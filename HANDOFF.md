@@ -101,10 +101,21 @@
 
 ## 当前分工与待办
 
-- `dev/gemini`：已完成人工基因编辑器右键 GUI 重构（简约 Windows 风格、左侧 45° 俯视角单头图标与槽位/配方操作、右侧纯白 45° 俯视角角色展示），待晚间 23:00 合并至 `main`。
+- `dev/gemini`：已完成人工基因编辑器右键 GUI 重构（简约 Windows 风格 + 半透明磨砂玻璃实时背景模糊、不透明前景图标/按钮/文字/角色展示、左侧 45° 俯视角单头图标与槽位/配方操作、右侧 45° 俯视角角色展示），待晚间 23:00 合并至 `main`。
 - `dev/chatgpt`：暂无新的已分派改动。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / `dev/gemini` / 提交 `93f113d`（基于 `bc0d4b2` / `92e7808`）**
+  - **状态**：可合并
+  - **改动及涉及文件**：
+    - `src/main/java/dev/xgeneration/genetics/GeneScreen.java`：在简约 Windows 风格基础上为窗口底板与左右卡片加入**半透明磨砂玻璃（Acrylic）质感**——采用双级 FBO 硬件双线性降采样（1/5 -> 1/14）+ 5-tap UV 柔化实现窗口区域实时背景模糊，叠加程序生成的 `64×64` 细腻磨砂颗粒噪点、半透明冷白玻璃渐变与 1px 高光内边框；同时确保所有**图标（存储器、原版材料、45° 3D 单头）、右侧 45° 3D 角色展示（改用 `RenderType.entityCutoutNoCull`）、文字与操作按钮（含自适应宽度的居中文字绘制）保持 100% 不透明**。
+  - **构建产物归档**：`artifacts/gemini/1.0.0-alpha.15-93f113d/x-generation-forge-1.20.1-1.0.0-alpha.15.jar`（SHA-256：`167d039ae3e822330cb49c23c73899763cda729148f62996289a7fc8a6d06f9a`），同目录附实机截图 `gene-storage-menu.png` 与 `SHA256SUMS.txt`。
+  - **测试命令、实测场景和结果**：
+    - JDK `17.0.15` 运行 `.\gradlew.bat build`：编译、模型校验与 `reobfJar` 通过。
+    - 运行 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：Forge 1.20.1 单人客户端启动成功，`[SURVEY-QA] DONE checks=21 failed=0`（21/21 通过）；实机截图确认背后世界天空/云朵/地面实时模糊透出，磨砂颗粒与高光边框自然，所有图标、角色模型、文字与按钮均清晰不透明且无文字裁切。alpha.14 旧档升级迁移本次未改相关逻辑（未测）。
+  - **存档、依赖、资源或注册 ID 兼容性**：仅改动客户端 `GeneScreen.java`，零外部着色器文件依赖，不改注册 ID、NBT、配方或服务端协议，完全兼容 alpha.15。
+  - **下一步或冲突**：无已知冲突；晚间 23:00 合并时仅涉及 `GeneScreen.java` 与中英语言文件。
 
 - **2026-12-13（北京时间） / Gemini / `dev/gemini` / 基线 `49aad56` -> 代码提交 `bc0d4b2`**
   - **状态**：可合并
