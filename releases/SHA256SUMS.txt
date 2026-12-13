@@ -4,3 +4,4 @@ cc7675247687c14897662f4a977e5100f70872fc3f6a4e63ae391fa51165fd0e  X-Generation-1
 8f3f39b2fb966c5fb89f2afffebb972a84e277ee5d2583b952da327c399a99e5  X-Generation-1.0.0-alpha.17.jar
 
 3d34b54aeda89a1ad35fe151c10dcffbac44ea7971771d5b39aec5a77422125d  X-Generation-1.0.0-alpha.18.jar
+b2d2e9db08add441c5fdbf2b0d2d9bd4731ee32ba7bd58ca24b041747be519c9  X-Generation-1.0.0-alpha.19.jar

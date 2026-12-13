@@ -27,7 +27,7 @@ public final class MutantRenderers {
     private static final ModelLayerLocation APOCALYPSE_GIANT_LAYER = new ModelLayerLocation(XGeneration.id("apocalypse_giant_npc"), "main");
     private static final ModelLayerLocation CYCLOPS_LAYER = new ModelLayerLocation(XGeneration.id("cyclops_npc"), "main");
 
-    private static final ResourceLocation MAGNETO_TEX = XGeneration.id("textures/entity/magneto_npc_head.png");
+    private static final ResourceLocation MAGNETO_TEX = XGeneration.id("textures/armor/magneto.png");
     private static final ResourceLocation XAVIER_TEX = XGeneration.id("textures/entity/xavier_film.png");
     private static final ResourceLocation APOCALYPSE_TEX = XGeneration.id("textures/armor/apocalypse.png");
     private static final ResourceLocation APOCALYPSE_GIANT_TEX = XGeneration.id("textures/armor/apocalypse_giant.png");
@@ -37,7 +37,7 @@ public final class MutantRenderers {
 
     @SubscribeEvent
     public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e) {
-        e.registerLayerDefinition(MAGNETO_LAYER, () -> SuitRig.bake(XGeneration.ID, "magneto_npc_head"));
+        e.registerLayerDefinition(MAGNETO_LAYER, () -> SuitRig.bake(XGeneration.ID, "magneto"));
         e.registerLayerDefinition(XAVIER_LAYER, () -> LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64));
         e.registerLayerDefinition(APOCALYPSE_LAYER, () -> SuitRig.bake(XGeneration.ID, "apocalypse"));
         e.registerLayerDefinition(APOCALYPSE_GIANT_LAYER, () -> SuitRig.bake(XGeneration.ID, "apocalypse_giant"));
