@@ -167,6 +167,13 @@
   "gui.xgeneration.status.in_slot": "Stored in Selected Bay",
   "gui.xgeneration.status.ready": "Ready to Encode",
   "gui.xgeneration.status.need_sample": "Requires Sample & Materials",
+  "gui.xgeneration.form.normal": "Normal",
+  "gui.xgeneration.form.giant": "Titan",
+  "gui.xgeneration.form.jean": "Jean",
+  "gui.xgeneration.form.dark_phoenix": "Phoenix",
+  "gui.xgeneration.preview.reset": "Reset to 45° Isometric View",
+  "gui.xgeneration.tooltip.sample": "Sample: %s/%s",
+  "gui.xgeneration.tooltip.material": "%s: %s/%s",
   "message.xgeneration.genetics.docked": "Inserted into bay %s.",
   "message.xgeneration.genetics.occupied": "Bay occupied. Sneak-use with an empty hand to retrieve it."
 }

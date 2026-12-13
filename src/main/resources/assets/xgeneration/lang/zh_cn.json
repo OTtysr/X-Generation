@@ -167,6 +167,13 @@
   "gui.xgeneration.status.in_slot": "已存入当前槽位",
   "gui.xgeneration.status.ready": "材料齐全 · 可写入",
   "gui.xgeneration.status.need_sample": "需要对应样本与材料",
+  "gui.xgeneration.form.normal": "常态",
+  "gui.xgeneration.form.giant": "巨人",
+  "gui.xgeneration.form.jean": "琴",
+  "gui.xgeneration.form.dark_phoenix": "黑凤凰",
+  "gui.xgeneration.preview.reset": "重置为 45° 俯视角",
+  "gui.xgeneration.tooltip.sample": "样本：%s/%s",
+  "gui.xgeneration.tooltip.material": "%s：%s/%s",
   "message.xgeneration.genetics.docked": "已装入插槽 %s。",
   "message.xgeneration.genetics.occupied": "该槽位已占用。空手潜行右键可取回。"
 }

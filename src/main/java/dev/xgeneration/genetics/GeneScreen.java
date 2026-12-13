@@ -10,16 +10,12 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
-import dev.xgeneration.SuitRig;
 import dev.xgeneration.XGeneration;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
@@ -29,23 +25,27 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.threetag.palladium.util.context.DataContext;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL30;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
 @Mod.EventBusSubscriber(modid = XGeneration.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu> {
-    // Frosted Acrylic Glass (translucent panels) + 100% opaque foreground controls/icons/text
+    // Frosted Acrylic Glass (translucent panels) + 100% opaque foreground controls/icons/text/models
     private static final int GLASS_OUTER_BORDER = 0x8A9AA8B8;
     private static final int GLASS_INNER_HIGHLIGHT = 0xCCFFFFFF;
     private static final int GLASS_TINT_TOP = 0x8AF4F7FB;
@@ -61,7 +61,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     private static final int PREVIEW_CARD_BG = 0x6AFFFFFF;
     private static final int PREVIEW_STAGE_BG = 0x50F8FAFD;
 
-    // 100% opaque colors for buttons, badges, and text
+    // 100% opaque foreground colors
     private static final int ACCENT_BLUE = 0xFF0067C0;
     private static final int ACCENT_BLUE_HOVER = 0xFF005A9E;
     private static final int BTN_WHITE = 0xFFFFFFFF;
@@ -72,45 +72,57 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     private static final int BTN_DISABLED_TEXT = 0xFF7D8792;
     private static final int PILL_LOADED_BG = 0xFFE3F2FD;
     private static final int PILL_LOADED_BORDER = 0xFF90CAF9;
+    private static final int SKILL_TILE_BG = 0xFFFFFFFF;
+    private static final int SKILL_TILE_HOVER = 0xFFEBF4FC;
+    private static final int SKILL_TILE_BORDER = 0xFFB8C4D0;
     private static final int TEXT_PRIMARY = 0xFF15191F;
     private static final int TEXT_MUTED = 0xFF4F5A66;
+    private static final int COUNT_OK = 0xFF107C10;
+    private static final int COUNT_MISSING = 0xFFC42B1C;
     private static final int CLOSE_HOVER = 0xFFC42B1C;
 
     private static final int LEFT_X = 12;
     private static final int LEFT_W = 192;
-    private static final int SLOT_Y = 38;
+    private static final int SLOT_Y = 37;
     private static final int SLOT_W = 93;
     private static final int SLOT_H = 26;
     private static final int SLOT_GAP = 6;
-    private static final int CARD_Y0 = 70;
+    private static final int LIST_Y = 69;
+    private static final int LIST_H = 121;
     private static final int CARD_H = 28;
     private static final int CARD_STEP = 31;
-    private static final int BTN_Y = 197;
+    private static final int BTN_Y = 204;
     private static final int BTN_H = 20;
+
     private static final int RIGHT_X = 212;
     private static final int RIGHT_W = 152;
-    private static final int PREVIEW_Y = 38;
-    private static final int PREVIEW_H = 179;
-    private static final int PREVIEW_STAGE_H = 148;
+    private static final int PREVIEW_Y = 37;
+    private static final int PREVIEW_H = 187;
+    private static final int PREVIEW_STAGE_H = 135;
+    private static final int SKILL_SIZE = 16;
+    private static final int SKILL_GAP = 2;
+    private static final int SKILL_Y = PREVIEW_Y + PREVIEW_STAGE_H + 30;
 
-    private static final ResourceLocation[] SKINS = {
-        XGeneration.id("textures/armor/apocalypse.png"),
-        XGeneration.id("textures/armor/magneto.png"),
-        XGeneration.id("textures/armor/phoenix.png"),
-        XGeneration.id("textures/entity/xavier_film.png")
-    };
-    private static ModelPart[] MODELS;
+    private static final float DEFAULT_YAW = 142.0f;
+    private static final float DEFAULT_PITCH = -30.0f;
+
     private static TextureTarget blurStep1;
     private static TextureTarget blurStep2;
     private static ResourceLocation acrylicNoiseTex;
 
     private int selectedBay;
     private int previewIndex;
+    private int formIndex;
+    private float scrollOffset;
+    private float previewYaw = DEFAULT_YAW;
+    private float previewPitch = DEFAULT_PITCH;
+    private boolean draggingPreview;
+    private long lastStageClickMs;
 
     public GeneScreen(Genetics.GeneMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
         imageWidth = 376;
-        imageHeight = 228;
+        imageHeight = 236;
         titleLabelX = 12;
         titleLabelY = 6;
     }
@@ -118,17 +130,6 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     @SubscribeEvent
     public static void setup(FMLClientSetupEvent e) {
         e.enqueueWork(() -> MenuScreens.register(Genetics.MENU.get(), GeneScreen::new));
-    }
-
-    private static ModelPart modelFor(int index) {
-        if (MODELS == null) {
-            MODELS = new ModelPart[4];
-            MODELS[0] = SuitRig.bake(XGeneration.ID, "apocalypse").bakeRoot();
-            MODELS[1] = SuitRig.bake(XGeneration.ID, "magneto").bakeRoot();
-            MODELS[2] = SuitRig.bake(XGeneration.ID, "phoenix").bakeRoot();
-            MODELS[3] = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64).bakeRoot();
-        }
-        return MODELS[index];
     }
 
     private static ResourceLocation noiseTexture() {
@@ -140,7 +141,6 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
                 for (int px = 0; px < size; px++) {
                     int lum = rng.nextBoolean() ? 255 : 212;
                     int alpha = 7 + rng.nextInt(12);
-                    // NativeImage ABGR layout
                     int abgr = (alpha << 24) | (lum << 16) | (lum << 8) | lum;
                     img.setPixelRGBA(px, py, abgr);
                 }
@@ -171,7 +171,6 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
 
         g.flush();
 
-        // Two-stage hardware bilinear downsample creates a creamy frosted-glass blur of the world behind the GUI.
         int w1 = Math.max(2, mw / 5);
         int h1 = Math.max(2, mh / 5);
         int w2 = Math.max(2, mw / 14);
@@ -190,7 +189,6 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         main.bindWrite(false);
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 
-        // Draw subtle soft dim outside/behind the window, then paint the real blurred backdrop strictly inside the window.
         g.fill(0, 0, this.width, this.height, 0x26000000);
         g.flush();
 
@@ -210,14 +208,12 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
         Matrix4f mat = g.pose().last().pose();
-        // 5-tap jittered blend removes any residual downsample artifacts for smooth frosted glass.
         blitBlurQuad(mat, ix0, iy0, ix1, iy1, u0, v0, u1, v1, 1.0f);
         blitBlurQuad(mat, ix0, iy0, ix1, iy1, u0 - du, v0 - dv, u1 - du, v1 - dv, 0.28f);
         blitBlurQuad(mat, ix0, iy0, ix1, iy1, u0 + du, v0 - dv, u1 + du, v1 - dv, 0.25f);
         blitBlurQuad(mat, ix0, iy0, ix1, iy1, u0 - du, v0 + dv, u1 - du, v1 + dv, 0.22f);
         blitBlurQuad(mat, ix0, iy0, ix1, iy1, u0 + du, v0 + dv, u1 + du, v1 + dv, 0.20f);
 
-        // Subtle tiled acrylic frosted micro-grain
         RenderSystem.setShaderTexture(0, noiseTexture());
         float nu = (ix1 - ix0) / 64.0f;
         float nv = (iy1 - iy0) / 64.0f;
@@ -256,6 +252,38 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         }
     }
 
+    private int maxScroll() {
+        int contentH = Math.max(0, Genetics.PROFILES.size() * CARD_STEP - (CARD_STEP - CARD_H));
+        return Math.max(0, contentH - LIST_H);
+    }
+
+    private boolean isRotated() {
+        return Math.abs(previewYaw - DEFAULT_YAW) > 0.5f || Math.abs(previewPitch - DEFAULT_PITCH) > 0.5f;
+    }
+
+    private void resetPreviewAngle() {
+        previewYaw = DEFAULT_YAW;
+        previewPitch = DEFAULT_PITCH;
+    }
+
+    private void selectProfile(int index) {
+        if (index < 0 || index >= Genetics.PROFILES.size()) return;
+        if (previewIndex != index) {
+            previewIndex = index;
+            formIndex = 0;
+            resetPreviewAngle();
+        }
+    }
+
+    private List<GeneGuiCatalog.FormVariant> currentForms() {
+        return GeneGuiCatalog.forms(Genetics.PROFILES.get(previewIndex));
+    }
+
+    private GeneGuiCatalog.FormVariant activeForm() {
+        var forms = currentForms();
+        return forms.get(Math.floorMod(formIndex, forms.size()));
+    }
+
     @Override
     protected void init() {
         super.init();
@@ -268,7 +296,10 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             var active = Genetics.active(minecraft.player);
             if (active != null) idx = Genetics.PROFILES.indexOf(active);
         }
-        previewIndex = idx >= 0 ? idx : 2;
+        previewIndex = idx >= 0 ? idx : Math.min(2, Genetics.PROFILES.size() - 1);
+        formIndex = 0;
+        scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll());
+        resetPreviewAngle();
     }
 
     private boolean canApply() {
@@ -283,13 +314,34 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         return st.is(Genetics.STORAGE.get()) && Genetics.Storage.sample(st) == null && Genetics.active(minecraft.player) != null;
     }
 
+    private GeneSurvey.Lineage lineageOf(int index) {
+        return GeneSurvey.Lineage.of(Genetics.PROFILES.get(index));
+    }
+
     private boolean canEncode(int i) {
         if (minecraft == null || minecraft.player == null) return false;
-        return Genetics.canCraft(minecraft.player, GeneSurvey.Lineage.values()[i], cell(selectedBay));
+        var lineage = lineageOf(i);
+        return lineage != null && Genetics.canCraft(minecraft.player, lineage, cell(selectedBay));
     }
 
     private static boolean hit(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private int formToggleWidth() {
+        var forms = currentForms();
+        if (forms.size() <= 1) return 0;
+        var label = Component.translatable(activeForm().labelKey());
+        return Math.max(30, font.width(label) + 12);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double delta) {
+        if (maxScroll() > 0 && hit(mx, my, leftPos + LEFT_X, topPos + LIST_Y, LEFT_W, LIST_H)) {
+            scrollOffset = Mth.clamp(scrollOffset - (float) delta * 18.0f, 0.0f, maxScroll());
+            return true;
+        }
+        return super.mouseScrolled(mx, my, delta);
     }
 
     @Override
@@ -310,26 +362,29 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
                     var id = Genetics.Storage.sample(cell(i));
                     if (id != null) {
                         int idx = Genetics.PROFILES.indexOf(id);
-                        if (idx >= 0) previewIndex = idx;
+                        if (idx >= 0) selectProfile(idx);
                     }
                     clickSound();
                     return true;
                 }
             }
-            // Four X-Gene character cards
-            for (int i = 0; i < Genetics.PROFILES.size(); i++) {
-                int cx = leftPos + LEFT_X;
-                int cy = topPos + CARD_Y0 + i * CARD_STEP;
-                if (hit(mx, my, cx, cy, LEFT_W, CARD_H)) {
-                    int pillW = Math.max(32, font.width(Component.translatable("gui.xgeneration.storage.encode")) + 10);
-                    boolean encodeBtn = canEncode(i) && hit(mx, my, cx + LEFT_W - pillW - 6, cy + 6, pillW, 16);
-                    boolean alreadySelected = previewIndex == i;
-                    previewIndex = i;
-                    if (encodeBtn || (alreadySelected && canEncode(i))) {
-                        send(i);
+            // Scrollable X-Gene character cards
+            int listW = maxScroll() > 0 ? LEFT_W - 5 : LEFT_W;
+            if (hit(mx, my, leftPos + LEFT_X, topPos + LIST_Y, listW, LIST_H)) {
+                for (int i = 0; i < Genetics.PROFILES.size(); i++) {
+                    int cx = leftPos + LEFT_X;
+                    int cy = topPos + LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
+                    if (hit(mx, my, cx, cy, listW, CARD_H)) {
+                        int pillW = Math.max(30, font.width(Component.translatable("gui.xgeneration.storage.encode")) + 10);
+                        boolean encodeBtn = canEncode(i) && hit(mx, my, cx + listW - pillW - 5, cy + 6, pillW, 16);
+                        boolean alreadySelected = previewIndex == i;
+                        selectProfile(i);
+                        if (encodeBtn || (alreadySelected && canEncode(i))) {
+                            send(i);
+                        }
+                        clickSound();
+                        return true;
                     }
-                    clickSound();
-                    return true;
                 }
             }
             // Bottom action buttons: Apply Gene / Store Active Gene
@@ -343,8 +398,60 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
                 clickSound();
                 return true;
             }
+            // Right stage overlay buttons: reset angle & alternate form toggle
+            int rx = leftPos + RIGHT_X;
+            int ry = topPos + PREVIEW_Y;
+            if (isRotated() && hit(mx, my, rx + 5, ry + 5, 16, 14)) {
+                resetPreviewAngle();
+                clickSound();
+                return true;
+            }
+            int fw = formToggleWidth();
+            if (fw > 0 && hit(mx, my, rx + RIGHT_W - fw - 5, ry + 5, fw, 14)) {
+                formIndex = (formIndex + 1) % currentForms().size();
+                clickSound();
+                return true;
+            }
+            // Drag-to-rotate inside right character showcase stage (double-click resets to 45 deg)
+            if (hit(mx, my, rx + 1, ry + 1, RIGHT_W - 2, PREVIEW_STAGE_H - 1)) {
+                long now = System.currentTimeMillis();
+                if (now - lastStageClickMs < 280L) {
+                    resetPreviewAngle();
+                    draggingPreview = false;
+                    lastStageClickMs = 0L;
+                    clickSound();
+                } else {
+                    draggingPreview = true;
+                    lastStageClickMs = now;
+                }
+                return true;
+            }
         }
         return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (button == 0 && draggingPreview) {
+            previewYaw = (previewYaw + (float) dx * 1.45f) % 360.0f;
+            previewPitch = Mth.clamp(previewPitch - (float) dy * 0.65f, -48.0f, 15.0f);
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(double mx, double my, int button) {
+        if (button == 0 && draggingPreview) {
+            draggingPreview = false;
+            return true;
+        }
+        return super.mouseReleased(mx, my, button);
+    }
+
+    private int skillRowStartX(int count) {
+        int totalW = count * SKILL_SIZE + Math.max(0, count - 1) * SKILL_GAP;
+        return RIGHT_X + (RIGHT_W - totalW) / 2;
     }
 
     @Override
@@ -360,7 +467,6 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         g.fill(x + imageWidth, y + 3, x + imageWidth + 2, y + imageHeight, 0x24000000);
         g.fillGradient(x + 1, y + 1, x + imageWidth - 1, y + imageHeight - 1, GLASS_TINT_TOP, GLASS_TINT_BOTTOM);
         g.fillGradient(x + 1, y + 1, x + imageWidth - 1, y + 54, GLASS_SHEEN_TOP, GLASS_SHEEN_BOTTOM);
-        // Inner specular glass highlight + outer glass border
         drawOutline(g, x + 1, y + 1, imageWidth - 2, imageHeight - 2, GLASS_INNER_HIGHLIGHT);
         drawRoundedBorder(g, x, y, imageWidth, imageHeight, GLASS_OUTER_BORDER);
 
@@ -398,47 +504,71 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             }
         }
 
-        // Left: four translucent frosted X-Gene character cards (3D heads, item icons & action pills are 100% opaque)
+        // Left: scrollable translucent frosted X-Gene character cards (3D heads, item icons & pills are 100% opaque)
         var selectedStack = cell(selectedBay);
         var storedGene = Genetics.Storage.sample(selectedStack);
+        int maxScr = maxScroll();
+        int listW = maxScr > 0 ? LEFT_W - 5 : LEFT_W;
+
+        g.flush();
+        g.enableScissor(x + LEFT_X, y + LIST_Y, x + LEFT_X + listW, y + LIST_Y + LIST_H);
         for (int i = 0; i < Genetics.PROFILES.size(); i++) {
             int cx = x + LEFT_X;
-            int cy = y + CARD_Y0 + i * CARD_STEP;
+            int cy = y + LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
+            if (cy + CARD_H < y + LIST_Y || cy > y + LIST_Y + LIST_H) continue;
+
             boolean sel = i == previewIndex;
-            boolean hov = hit(mx, my, cx, cy, LEFT_W, CARD_H);
+            boolean hov = hit(mx, my, x + LEFT_X, y + LIST_Y, listW, LIST_H) && hit(mx, my, cx, cy, listW, CARD_H);
             int bg = sel ? CARD_SELECTED : (hov ? CARD_HOVER : CARD_BG);
             int bd = sel ? ACCENT_BLUE : CARD_BORDER;
-            drawRoundedPanel(g, cx, cy, LEFT_W, CARD_H, bg, bd);
+            drawRoundedPanel(g, cx, cy, listW, CARD_H, bg, bd);
 
             if (sel) {
                 g.fill(cx + 2, cy + 6, cx + 4, cy + CARD_H - 6, ACCENT_BLUE);
             }
 
             // Opaque 45-degree isometric top-down 3D head-only icon
-            renderIsometricHead(g, i, cx + 19, cy + 14, 18.5f);
+            renderIsometricHead(g, Genetics.PROFILES.get(i), cx + 19, cy + 14, 18.5f);
 
-            // Opaque vanilla material icons below character name
-            var lineage = GeneSurvey.Lineage.values()[i];
-            renderMiniItem(g, new ItemStack(lineage.primary), cx + 36, cy + 15, 0.56f);
-            renderMiniItem(g, new ItemStack(lineage.secondary), cx + 54, cy + 15, 0.56f);
+            // Opaque sample + primary + secondary material icons with live counts
+            var lineage = lineageOf(i);
+            if (lineage != null) {
+                var status = GeneGuiCatalog.materials(minecraft != null ? minecraft.player : null, lineage);
+                int ix = cx + 35;
+                ix = renderMaterialBadge(g, GeneSurvey.sample(lineage), ix, cy + 15, status.sampleHave(), 1);
+                ix = renderMaterialBadge(g, new ItemStack(lineage.primary), ix, cy + 15, status.primaryHave(), 2);
+                renderMaterialBadge(g, new ItemStack(lineage.secondary), ix, cy + 15, status.secondaryHave(), 1);
+            }
 
             // Opaque right-side encode / loaded pill buttons
             boolean craftable = canEncode(i);
             boolean isStored = Genetics.PROFILES.get(i).equals(storedGene);
             if (craftable) {
-                int pillW = Math.max(32, font.width(Component.translatable("gui.xgeneration.storage.encode")) + 10);
-                int bx = cx + LEFT_W - pillW - 6;
+                int pillW = Math.max(30, font.width(Component.translatable("gui.xgeneration.storage.encode")) + 10);
+                int bx = cx + listW - pillW - 5;
                 int by = cy + 6;
-                boolean bhov = hit(mx, my, bx, by, pillW, 16);
+                boolean bhov = hit(mx, my, x + LEFT_X, y + LIST_Y, listW, LIST_H) && hit(mx, my, bx, by, pillW, 16);
                 int pillColor = bhov ? ACCENT_BLUE_HOVER : ACCENT_BLUE;
                 drawRoundedPanel(g, bx, by, pillW, 16, pillColor, pillColor);
             } else if (isStored) {
                 int pillW = Math.max(34, font.width(Component.translatable("gui.xgeneration.storage.encoded")) + 10);
-                drawRoundedPanel(g, cx + LEFT_W - pillW - 6, cy + 7, pillW, 14, PILL_LOADED_BG, PILL_LOADED_BORDER);
+                drawRoundedPanel(g, cx + listW - pillW - 5, cy + 7, pillW, 14, PILL_LOADED_BG, PILL_LOADED_BORDER);
             }
         }
+        g.flush();
+        g.disableScissor();
 
-        // Left bottom buttons: 100% OPAQUE Apply Gene (Windows Blue) & Store Active Gene (White)
+        // Minimal Windows 2px floating scrollbar pill (shown only when > 4 profiles exist)
+        if (maxScr > 0) {
+            int trackX = x + LEFT_X + LEFT_W - 2;
+            int contentH = Genetics.PROFILES.size() * CARD_STEP - (CARD_STEP - CARD_H);
+            int thumbH = Math.max(18, Math.round((float) LIST_H * LIST_H / contentH));
+            int thumbY = y + LIST_Y + Math.round((LIST_H - thumbH) * (scrollOffset / maxScr));
+            g.fill(trackX, y + LIST_Y, trackX + 2, y + LIST_Y + LIST_H, 0x26000000);
+            g.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0x995B6775);
+        }
+
+        // Left bottom buttons: 100% OPAQUE Apply Gene & Store Active Gene
         boolean applyOk = canApply();
         boolean applyHov = applyOk && hit(mx, my, x + LEFT_X, y + BTN_Y, SLOT_W, BTN_H);
         drawRoundedPanel(g, x + LEFT_X, y + BTN_Y, SLOT_W, BTN_H,
@@ -452,7 +582,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             extractOk ? (extractHov ? BTN_WHITE_HOVER : BTN_WHITE) : BTN_DISABLED_BG,
             extractOk ? BTN_WHITE_BORDER : BTN_DISABLED_BORDER);
 
-        // Right: translucent frosted glass showcase card + 100% OPAQUE 45-degree character model
+        // Right: translucent frosted glass showcase card + 100% OPAQUE 45-degree (or dragged) character model
         int rx = x + RIGHT_X;
         int ry = y + PREVIEW_Y;
         drawRoundedPanel(g, rx, ry, RIGHT_W, PREVIEW_H, PREVIEW_CARD_BG, CARD_BORDER);
@@ -461,20 +591,57 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
 
         // Subtle neutral floor shadow under character feet
         int scx = rx + RIGHT_W / 2;
-        int scy = ry + PREVIEW_STAGE_H - 22;
+        int scy = ry + PREVIEW_STAGE_H - 18;
         g.fill(scx - 18, scy - 2, scx + 18, scy + 3, 0x16000000);
         g.fill(scx - 12, scy - 4, scx + 12, scy + 5, 0x12000000);
 
-        // 100% opaque 45-degree top-down isometric full-body character model
-        renderIsometricCharacter(g, previewIndex, scx, ry + 84, 52f);
+        // 100% opaque full-body 3D character model
+        renderIsometricCharacter(g, activeForm(), scx, ry + 76);
+
+        // Minimal opaque reset-angle button (appears only when user rotated away from default 45 deg)
+        if (isRotated()) {
+            boolean rhov = hit(mx, my, rx + 5, ry + 5, 16, 14);
+            drawRoundedPanel(g, rx + 5, ry + 5, 16, 14, rhov ? BTN_WHITE_HOVER : BTN_WHITE, rhov ? ACCENT_BLUE : BTN_WHITE_BORDER);
+        }
+        // Minimal opaque alternate-form toggle pill (only for multi-form profiles like Phoenix / Apocalypse)
+        int fw = formToggleWidth();
+        if (fw > 0) {
+            int fx = rx + RIGHT_W - fw - 5;
+            int fy = ry + 5;
+            boolean fhov = hit(mx, my, fx, fy, fw, 14);
+            drawRoundedPanel(g, fx, fy, fw, 14, fhov ? SKILL_TILE_HOVER : BTN_WHITE, fhov ? ACCENT_BLUE : BTN_WHITE_BORDER);
+        }
+
+        // Right footer: 100% OPAQUE ability icon tiles dynamically read from Palladium PowerManager
+        var abilities = GeneGuiCatalog.abilities(minecraft != null ? minecraft.level : null, Genetics.PROFILES.get(previewIndex));
+        if (!abilities.isEmpty()) {
+            int visible = Math.min(abilities.size(), 8);
+            int startX = x + skillRowStartX(visible);
+            int sy = y + SKILL_Y;
+            DataContext ctx = minecraft != null && minecraft.player != null
+                ? DataContext.forEntity(minecraft.player)
+                : DataContext.create();
+            for (int i = 0; i < visible; i++) {
+                int tx = startX + i * (SKILL_SIZE + SKILL_GAP);
+                boolean hov = hit(mx, my, tx, sy, SKILL_SIZE, SKILL_SIZE);
+                drawRoundedPanel(g, tx, sy, SKILL_SIZE, SKILL_SIZE,
+                    hov ? SKILL_TILE_HOVER : SKILL_TILE_BG,
+                    hov ? ACCENT_BLUE : SKILL_TILE_BORDER);
+                var icon = abilities.get(i).icon();
+                if (icon != null && minecraft != null) {
+                    RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+                    icon.draw(minecraft, g, ctx, tx + 2, sy + 2, 12, 12);
+                }
+            }
+        }
     }
 
     @Override
     protected void renderLabels(GuiGraphics g, int mx, int my) {
         // All text is 100% opaque (0xFF...)
         g.drawString(font, title, titleLabelX, titleLabelY, TEXT_PRIMARY, false);
-        g.drawString(font, Component.translatable("gui.xgeneration.panel.select"), LEFT_X, 25, TEXT_PRIMARY, false);
-        g.drawString(font, Component.translatable("gui.xgeneration.panel.preview"), RIGHT_X, 25, TEXT_PRIMARY, false);
+        g.drawString(font, Component.translatable("gui.xgeneration.panel.select"), LEFT_X, 24, TEXT_PRIMARY, false);
+        g.drawString(font, Component.translatable("gui.xgeneration.panel.preview"), RIGHT_X, 24, TEXT_PRIMARY, false);
 
         for (int i = 0; i < 2; i++) {
             int sx = LEFT_X + i * (SLOT_W + SLOT_GAP);
@@ -487,31 +654,48 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             drawClipped(g, status, sx + 26, SLOT_Y + 14, SLOT_W - 30, TEXT_MUTED);
         }
 
+        // Scrollable character card text labels (clipped inside list viewport)
         var selectedStack = cell(selectedBay);
         var storedGene = Genetics.Storage.sample(selectedStack);
+        int listW = maxScroll() > 0 ? LEFT_W - 5 : LEFT_W;
+
+        g.flush();
+        g.enableScissor(leftPos + LEFT_X, topPos + LIST_Y, leftPos + LEFT_X + listW, topPos + LIST_Y + LIST_H);
         for (int i = 0; i < Genetics.PROFILES.size(); i++) {
-            int cy = CARD_Y0 + i * CARD_STEP;
+            int cy = LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
+            if (cy + CARD_H < LIST_Y || cy > LIST_Y + LIST_H) continue;
+
             var name = Genetics.name(Genetics.PROFILES.get(i));
             boolean craftable = canEncode(i);
             boolean isStored = Genetics.PROFILES.get(i).equals(storedGene);
-            int rightReserve = 8;
+            int rightReserve = 6;
             if (craftable) {
                 var enc = Component.translatable("gui.xgeneration.storage.encode");
-                int pillW = Math.max(32, font.width(enc) + 10);
-                rightReserve = pillW + 10;
-                g.drawString(font, enc, LEFT_X + LEFT_W - 6 - pillW + (pillW - font.width(enc)) / 2, cy + 10, 0xFFFFFFFF, false);
+                int pillW = Math.max(30, font.width(enc) + 10);
+                rightReserve = pillW + 9;
+                g.drawString(font, enc, LEFT_X + listW - 5 - pillW + (pillW - font.width(enc)) / 2, cy + 10, 0xFFFFFFFF, false);
             } else if (isStored) {
                 var loaded = Component.translatable("gui.xgeneration.storage.encoded");
                 int pillW = Math.max(34, font.width(loaded) + 10);
-                rightReserve = pillW + 10;
-                g.drawString(font, loaded, LEFT_X + LEFT_W - 6 - pillW + (pillW - font.width(loaded)) / 2, cy + 10, ACCENT_BLUE, false);
+                rightReserve = pillW + 9;
+                g.drawString(font, loaded, LEFT_X + listW - 5 - pillW + (pillW - font.width(loaded)) / 2, cy + 10, ACCENT_BLUE, false);
             }
-            drawClipped(g, name, LEFT_X + 36, cy + 4, LEFT_W - 36 - rightReserve, TEXT_PRIMARY);
+            drawClipped(g, name, LEFT_X + 35, cy + 4, listW - 35 - rightReserve, TEXT_PRIMARY);
 
-            g.drawString(font, "2", LEFT_X + 46, cy + 16, TEXT_MUTED, false);
-            g.drawString(font, "1", LEFT_X + 64, cy + 16, TEXT_MUTED, false);
+            // Live sample & material count text beside the 3 mini item icons
+            var lineage = lineageOf(i);
+            if (lineage != null) {
+                var status = GeneGuiCatalog.materials(minecraft != null ? minecraft.player : null, lineage);
+                int tx = LEFT_X + 35;
+                tx = drawMaterialCount(g, tx, cy + 16, status.sampleHave(), 1);
+                tx = drawMaterialCount(g, tx, cy + 16, status.primaryHave(), 2);
+                drawMaterialCount(g, tx, cy + 16, status.secondaryHave(), 1);
+            }
         }
+        g.flush();
+        g.disableScissor();
 
+        // Bottom button labels
         var applyTxt = Component.translatable("gui.xgeneration.storage.apply");
         drawFitCentered(g, applyTxt, LEFT_X + SLOT_W / 2, BTN_Y + 6, SLOT_W - 6,
             canApply() ? 0xFFFFFFFF : BTN_DISABLED_TEXT);
@@ -520,10 +704,21 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         drawFitCentered(g, extractTxt, LEFT_X + SLOT_W + SLOT_GAP + SLOT_W / 2, BTN_Y + 6, SLOT_W - 6,
             canExtract() ? TEXT_PRIMARY : BTN_DISABLED_TEXT);
 
+        // Right stage overlay button labels
+        if (isRotated()) {
+            g.drawString(font, "↺", RIGHT_X + 10, PREVIEW_Y + 8, TEXT_PRIMARY, false);
+        }
+        int fw = formToggleWidth();
+        if (fw > 0) {
+            var formLabel = Component.translatable(activeForm().labelKey());
+            int fx = RIGHT_X + RIGHT_W - fw - 5;
+            g.drawString(font, formLabel, fx + (fw - font.width(formLabel)) / 2, PREVIEW_Y + 8, ACCENT_BLUE, false);
+        }
+
+        // Right footer: character name + clean status text (above ability icon row)
         var previewId = Genetics.PROFILES.get(previewIndex);
         var previewName = Genetics.name(previewId);
-        int nameW = font.width(previewName);
-        g.drawString(font, previewName, RIGHT_X + (RIGHT_W - nameW) / 2, PREVIEW_Y + PREVIEW_STAGE_H + 6, TEXT_PRIMARY, false);
+        drawFitCentered(g, previewName, RIGHT_X + RIGHT_W / 2, PREVIEW_Y + PREVIEW_STAGE_H + 5, RIGHT_W - 10, TEXT_PRIMARY);
 
         Component sub;
         if (minecraft != null && minecraft.player != null && previewId.equals(Genetics.active(minecraft.player))) {
@@ -535,30 +730,94 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         } else {
             sub = Component.translatable("gui.xgeneration.status.need_sample");
         }
-        int subW = font.width(sub);
-        g.drawString(font, sub, RIGHT_X + (RIGHT_W - subW) / 2, PREVIEW_Y + PREVIEW_STAGE_H + 18, TEXT_MUTED, false);
+        drawFitCentered(g, sub, RIGHT_X + RIGHT_W / 2, PREVIEW_Y + PREVIEW_STAGE_H + 17, RIGHT_W - 10, TEXT_MUTED);
     }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
-        // Skip heavy dark vanilla renderBackground(g); renderFrostedBackdrop handles subtle dim + real blurred glass.
         super.render(g, mx, my, partialTick);
-        for (int i = 0; i < Genetics.PROFILES.size(); i++) {
-            int cx = leftPos + LEFT_X;
-            int cy = topPos + CARD_Y0 + i * CARD_STEP;
-            if (hit(mx, my, cx, cy, LEFT_W, CARD_H)) {
-                var gene = GeneSurvey.Lineage.values()[i];
-                g.renderComponentTooltip(font, List.of(
-                    Genetics.name(gene.power),
-                    Component.translatable("gui.xgeneration.ingredients", gene.primary.getDescription(), gene.secondary.getDescription())
-                ), mx, my);
-                break;
+        if (draggingPreview) return;
+
+        // 1. Tooltip for right-stage reset button
+        int rx = leftPos + RIGHT_X;
+        int ry = topPos + PREVIEW_Y;
+        if (isRotated() && hit(mx, my, rx + 5, ry + 5, 16, 14)) {
+            g.renderTooltip(font, Component.translatable("gui.xgeneration.preview.reset"), mx, my);
+            return;
+        }
+
+        // 2. Tooltip for right-footer ability icon tiles (wrapped full description)
+        var abilities = GeneGuiCatalog.abilities(minecraft != null ? minecraft.level : null, Genetics.PROFILES.get(previewIndex));
+        if (!abilities.isEmpty()) {
+            int visible = Math.min(abilities.size(), 8);
+            int startX = leftPos + skillRowStartX(visible);
+            int sy = topPos + SKILL_Y;
+            for (int i = 0; i < visible; i++) {
+                int tx = startX + i * (SKILL_SIZE + SKILL_GAP);
+                if (hit(mx, my, tx, sy, SKILL_SIZE, SKILL_SIZE)) {
+                    var ab = abilities.get(i);
+                    List<FormattedCharSequence> lines = new ArrayList<>();
+                    lines.add(ab.title().copy().withStyle(ChatFormatting.AQUA).getVisualOrderText());
+                    if (!ab.description().getString().isEmpty()) {
+                        lines.addAll(font.split(ab.description().copy().withStyle(ChatFormatting.GRAY), 175));
+                    }
+                    g.renderTooltip(font, lines, mx, my);
+                    return;
+                }
+            }
+        }
+
+        // 3. Detailed sample + material tooltip for hovered character card
+        int listW = maxScroll() > 0 ? LEFT_W - 5 : LEFT_W;
+        if (hit(mx, my, leftPos + LEFT_X, topPos + LIST_Y, listW, LIST_H)) {
+            for (int i = 0; i < Genetics.PROFILES.size(); i++) {
+                int cx = leftPos + LEFT_X;
+                int cy = topPos + LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
+                if (hit(mx, my, cx, cy, listW, CARD_H)) {
+                    var gene = lineageOf(i);
+                    if (gene != null) {
+                        var status = GeneGuiCatalog.materials(minecraft != null ? minecraft.player : null, gene);
+                        g.renderComponentTooltip(font, List.of(
+                            Genetics.name(gene.power).copy().withStyle(ChatFormatting.WHITE),
+                            Component.translatable("gui.xgeneration.tooltip.sample", status.sampleHave(), 1)
+                                .withStyle(status.hasSample() ? ChatFormatting.GREEN : ChatFormatting.RED),
+                            Component.translatable("gui.xgeneration.tooltip.material", gene.primary.getDescription(), status.primaryHave(), 2)
+                                .withStyle(status.hasPrimary() ? ChatFormatting.GREEN : ChatFormatting.RED),
+                            Component.translatable("gui.xgeneration.tooltip.material", gene.secondary.getDescription(), status.secondaryHave(), 1)
+                                .withStyle(status.hasSecondary() ? ChatFormatting.GREEN : ChatFormatting.RED)
+                        ), mx, my);
+                    }
+                    return;
+                }
             }
         }
     }
 
-    private void renderIsometricHead(GuiGraphics g, int index, int cx, int cy, float scale) {
-        var root = modelFor(index);
+    private int renderMaterialBadge(GuiGraphics g, ItemStack stack, int x, int y, int have, int need) {
+        renderMiniItem(g, stack, x, y, 0.56f);
+        String txt = formatCount(have, need);
+        return x + 10 + Math.round(font.width(txt) * 0.78f) + 5;
+    }
+
+    private int drawMaterialCount(GuiGraphics g, int x, int y, int have, int need) {
+        String txt = formatCount(have, need);
+        int color = have >= need ? COUNT_OK : COUNT_MISSING;
+        var pose = g.pose();
+        pose.pushPose();
+        pose.translate(x + 10, y + 1.0f, 0.0f);
+        pose.scale(0.78f, 0.78f, 1.0f);
+        g.drawString(font, txt, 0, 0, color, false);
+        pose.popPose();
+        return x + 10 + Math.round(font.width(txt) * 0.78f) + 5;
+    }
+
+    private static String formatCount(int have, int need) {
+        return (have > 99 ? "99+" : Integer.toString(have)) + "/" + need;
+    }
+
+    private void renderIsometricHead(GuiGraphics g, ResourceLocation profile, int cx, int cy, float scale) {
+        var variant = GeneGuiCatalog.headVariant(profile);
+        var root = variant.model();
         var pose = g.pose();
         pose.pushPose();
         pose.translate(cx, cy, 160.0f);
@@ -570,7 +829,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         RenderSystem.enableDepthTest();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         Lighting.setupForEntityInInventory();
-        var consumer = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(SKINS[index]));
+        var consumer = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(variant.skin()));
         if (root.hasChild("head")) {
             root.getChild("head").render(pose, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
         }
@@ -582,20 +841,21 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         pose.popPose();
     }
 
-    private void renderIsometricCharacter(GuiGraphics g, int index, int cx, int cy, float scale) {
-        var root = modelFor(index);
+    private void renderIsometricCharacter(GuiGraphics g, GeneGuiCatalog.FormVariant variant, int cx, int cy) {
+        var root = variant.model();
+        float scale = variant.previewScale();
         var pose = g.pose();
         pose.pushPose();
         pose.translate(cx, cy, 180.0f);
         pose.scale(scale, scale, scale);
-        pose.mulPose(Axis.XP.rotationDegrees(-30.0f));
-        pose.mulPose(Axis.YP.rotationDegrees(142.0f));
-        pose.translate(0.0f, -0.5f, 0.0f);
+        pose.mulPose(Axis.XP.rotationDegrees(previewPitch));
+        pose.mulPose(Axis.YP.rotationDegrees(previewYaw));
+        pose.translate(0.0f, -variant.centerY(), 0.0f);
 
         RenderSystem.enableDepthTest();
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         Lighting.setupForEntityInInventory();
-        var consumer = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(SKINS[index]));
+        var consumer = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(variant.skin()));
         root.render(pose, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
         g.flush();
         Lighting.setupFor3DItems();
@@ -613,7 +873,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     }
 
     private void drawClipped(GuiGraphics g, Component text, int x, int y, int maxWidth, int color) {
-        var trimmed = font.plainSubstrByWidth(text.getString(), maxWidth);
+        var trimmed = font.plainSubstrByWidth(text.getString(), Math.max(0, maxWidth));
         g.drawString(font, trimmed, x, y, color, false);
     }
 
