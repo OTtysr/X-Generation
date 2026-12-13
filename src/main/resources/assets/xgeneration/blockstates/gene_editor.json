@@ -1,0 +1,84 @@
+{
+  "variants": {
+    "facing=north,part=0": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 0
+    },
+    "facing=north,part=1": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 0
+    },
+    "facing=north,part=2": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 0
+    },
+    "facing=north,part=3": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 0
+    },
+    "facing=north,part=4": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 0
+    },
+    "facing=east,part=0": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 90
+    },
+    "facing=east,part=1": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 90
+    },
+    "facing=east,part=2": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 90
+    },
+    "facing=east,part=3": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 90
+    },
+    "facing=east,part=4": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 90
+    },
+    "facing=south,part=0": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 180
+    },
+    "facing=south,part=1": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 180
+    },
+    "facing=south,part=2": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 180
+    },
+    "facing=south,part=3": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 180
+    },
+    "facing=south,part=4": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 180
+    },
+    "facing=west,part=0": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 270
+    },
+    "facing=west,part=1": {
+      "model": "xgeneration:block/gene_editor",
+      "y": 270
+    },
+    "facing=west,part=2": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 270
+    },
+    "facing=west,part=3": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 270
+    },
+    "facing=west,part=4": {
+      "model": "xgeneration:block/gene_editor_part",
+      "y": 270
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "targets":["xg_astral_swap"],
+  "passes":[
+    {"name":"color_convolve","intarget":"minecraft:main","outtarget":"xg_astral_swap",
+     "uniforms":[{"name":"Saturation","values":[0.0]}]},
+    {"name":"blit","intarget":"xg_astral_swap","outtarget":"minecraft:main"}
+  ]
+}

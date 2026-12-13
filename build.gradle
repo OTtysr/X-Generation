@@ -1,0 +1,87 @@
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+group = 'dev.xgeneration'
+version = '1.0.0-alpha.15'
+base.archivesName = 'x-generation-forge-1.20.1'
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', project.layout.buildDirectory.file('createSrgToMcp/output.srg').get().asFile.absolutePath
+            mods { xgeneration { source sourceSets.main } }
+        }
+        client {
+            if (providers.gradleProperty('clientSmokeTest').isPresent()) {
+                property 'xgeneration.clientSmokeTest', 'true'
+                property 'xgeneration.recordVenom', providers.gradleProperty('recordVenom').isPresent().toString()
+                args '--width', '1080', '--height', '660'
+            }
+        }
+        server { args '--nogui' }
+        gameTestServer {
+            workingDirectory project.file(providers.gradleProperty('gameTestDir').getOrElse('run-gametest'))
+            property 'forge.enabledGameTestNamespaces', 'xgeneration'
+        }
+    }
+}
+
+repositories {
+    if (providers.gradleProperty('coexist').isPresent() || providers.gradleProperty('externalNeedle').isPresent()) {
+        maven { url = uri('qa-repo'); content { includeGroup 'qa.compat' } }
+    }
+    maven {
+        name = 'ThreeTAG'
+        url = 'https://maven.threetag.net/'
+        content { includeGroup 'net.threetag' }
+    }
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    if (providers.gradleProperty('coexist').isPresent()) {
+        runtimeOnly fg.deobf('qa.compat:original-supervillains:2.5.0-alpha.12')
+    }
+    if (providers.gradleProperty('externalNeedle').isPresent()) {
+        runtimeOnly fg.deobf('qa.compat:architectury:9.2.14')
+        runtimeOnly fg.deobf('qa.compat:rhino:2001.2.3')
+        runtimeOnly fg.deobf('qa.compat:kubejs:2001.6.5')
+        runtimeOnly 'qa.compat:power-extractor:1.0.2'
+    }
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.28'
+    implementation fg.deobf('net.threetag:palladium-forge:4.5.10+1.20.1') { transitive = false }
+    implementation fg.deobf('net.threetag:palladiumcore-forge:1.0.1+1.20.1') { transitive = false }
+    runtimeOnly fg.deobf('maven.modrinth:playeranimator:xe2EVE6q')
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('jar') {
+    manifest.attributes('Implementation-Title': 'X世代', 'Implementation-Version': project.version)
+    exclude '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
+            '**/VenomTests*.class', '**/VenomClientTest*.class', '**/VenomDevourClientTest*.class',
+            '**/DoomTests*.class', '**/DoomClientTest*.class',
+            '**/UltronTests*.class', '**/UltronClientTest*.class',
+            '**/LokiTests*.class', '**/LokiClientTest*.class',
+            '**/SupervillainsTests*.class', '**/SupervillainsClientTest*.class',
+            'data/*/structures/blank_test.nbt'
+    finalizedBy 'reobfJar'
+}
+
+// Refuse to distribute a placeholder: the player's actual original model is required.
+tasks.named('jar').configure {
+    doFirst {
+        def original = file('art/genetics/Gene-Storage-Original.bbmodel')
+        def baked = file('src/main/resources/assets/xgeneration/models/item/gene_storage.json')
+        if (!original.isFile() || !baked.isFile() || !baked.getText('UTF-8').contains('"loader": "forge:composite"'))
+            throw new GradleException('Import the original Blockbench Gene Storage model and bake its textures before building a release.')
+    }
+}

@@ -1,0 +1,32 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All rights reserved"
+
+[[mods]]
+modId="xgeneration"
+version="${file.jarVersion}"
+displayName="X世代"
+description='''独立 Palladium 附属：天启、万磁王、琴·葛蕾与黑凤凰。
+Standalone Palladium addon featuring Apocalypse, Magneto, and Jean Grey / Dark Phoenix.'''
+
+[[dependencies.xgeneration]]
+modId="forge"
+mandatory=true
+versionRange="[47.4.28,48)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.xgeneration]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.xgeneration]]
+modId="palladium"
+mandatory=true
+versionRange="[4.5.0,)"
+ordering="AFTER"
+side="BOTH"
+

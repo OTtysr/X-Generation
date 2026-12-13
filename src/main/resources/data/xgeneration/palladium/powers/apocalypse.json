@@ -1,0 +1,157 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.apocalypse"
+  },
+  "icon": "minecraft:ender_eye",
+  "primary_color": "#6c78ad",
+  "secondary_color": "#a175e1",
+  "abilities": {
+    "mind_giant": {
+      "type": "xgeneration:apocalypse_power",
+      "power": "mind_giant",
+      "title": {
+        "translate": "ability.xgeneration.apocalypse_mind_giant"
+      },
+      "description": {
+        "translate": "ability.xgeneration.apocalypse_mind_giant.desc"
+      },
+      "icon": "minecraft:ender_eye",
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "sand_edict": {
+      "type": "xgeneration:apocalypse_power",
+      "power": "sand_edict",
+      "title": {
+        "translate": "ability.xgeneration.apocalypse_sand_edict"
+      },
+      "description": {
+        "translate": "ability.xgeneration.apocalypse_sand_edict.desc"
+      },
+      "icon": "minecraft:sandstone",
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "possession": {
+      "type": "xgeneration:apocalypse_power",
+      "power": "possession",
+      "title": {
+        "translate": "ability.xgeneration.apocalypse_possession"
+      },
+      "description": {
+        "translate": "ability.xgeneration.apocalypse_possession.desc"
+      },
+      "icon": "minecraft:blaze_rod",
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "horsemen": {
+      "type": "xgeneration:apocalypse_power",
+      "power": "horsemen",
+      "title": {
+        "translate": "ability.xgeneration.apocalypse_horsemen"
+      },
+      "description": {
+        "translate": "ability.xgeneration.apocalypse_horsemen.desc"
+      },
+      "icon": "minecraft:golden_horse_armor",
+      "list_index": 3,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "ritual": {
+      "type": "xgeneration:apocalypse_power",
+      "power": "ritual",
+      "title": {
+        "translate": "ability.xgeneration.apocalypse_ritual"
+      },
+      "description": {
+        "translate": "ability.xgeneration.apocalypse_ritual.desc"
+      },
+      "icon": "minecraft:totem_of_undying",
+      "list_index": 4,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "beam": {
+      "type": "xgeneration:apocalypse_power",
+      "power": "beam",
+      "title": {
+        "translate": "ability.xgeneration.apocalypse_beam"
+      },
+      "description": {
+        "translate": "ability.xgeneration.apocalypse_beam.desc"
+      },
+      "icon": "minecraft:amethyst_shard",
+      "list_index": 5,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "tremor": {
+      "type": "xgeneration:apocalypse_power",
+      "power": "tremor",
+      "title": {
+        "translate": "ability.xgeneration.apocalypse_tremor"
+      },
+      "description": {
+        "translate": "ability.xgeneration.apocalypse_tremor.desc"
+      },
+      "icon": "minecraft:anvil",
+      "list_index": 6,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,22 @@
+allprojects {
+    tasks.configureEach { task ->
+        if (task.name != 'runClient') return
+        task.systemProperty 'xgeneration.clientSmoke', (!providers.gradleProperty('upgradeSmoke').isPresent() && !providers.gradleProperty('towerPreview').isPresent()).toString()
+        task.systemProperty 'xgeneration.upgradeSmoke', providers.gradleProperty('upgradeSmoke').isPresent().toString()
+        task.systemProperty 'xgeneration.towerPreview', providers.gradleProperty('towerPreview').isPresent().toString()
+        task.systemProperty 'xgeneration.storageUpgrade', providers.gradleProperty('storageUpgrade').isPresent().toString()
+        task.systemProperty 'xgeneration.fossilSmoke', providers.gradleProperty('fossilSmoke').isPresent().toString()
+        task.systemProperty 'xgeneration.fossilUpgrade', providers.gradleProperty('fossilUpgrade').isPresent().toString()
+        task.systemProperty 'xgeneration.xavierSmoke', providers.gradleProperty('xavierSmoke').isPresent().toString()
+        task.systemProperty 'xgeneration.externalNeedle', providers.gradleProperty('externalNeedle').isPresent().toString()
+        task.systemProperty 'xgeneration.expectOriginal', providers.gradleProperty('coexist').isPresent().toString()
+        task.systemProperty 'java.net.preferIPv4Stack', 'true'
+        task.systemProperty 'http.proxyHost', '127.0.0.1'
+        task.systemProperty 'http.proxyPort', '1'
+        task.systemProperty 'https.proxyHost', '127.0.0.1'
+        task.systemProperty 'https.proxyPort', '1'
+        task.jvmArgs '-XX:ActiveProcessorCount=4'
+        task.maxHeapSize = '2G'
+        task.args '--width', '960', '--height', '600'
+    }
+}

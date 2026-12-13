@@ -1,0 +1,196 @@
+{
+  "variants": {
+    "facing=north,lit=false,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 0
+    },
+    "facing=east,lit=false,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 90
+    },
+    "facing=south,lit=false,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 180
+    },
+    "facing=west,lit=false,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 270
+    },
+    "facing=north,lit=false,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 0
+    },
+    "facing=east,lit=false,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 90
+    },
+    "facing=south,lit=false,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 180
+    },
+    "facing=west,lit=false,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 270
+    },
+    "facing=north,lit=false,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 0
+    },
+    "facing=east,lit=false,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 90
+    },
+    "facing=south,lit=false,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 180
+    },
+    "facing=west,lit=false,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 270
+    },
+    "facing=north,lit=false,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 0
+    },
+    "facing=east,lit=false,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 90
+    },
+    "facing=south,lit=false,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 180
+    },
+    "facing=west,lit=false,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 270
+    },
+    "facing=north,lit=false,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 0
+    },
+    "facing=east,lit=false,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 90
+    },
+    "facing=south,lit=false,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 180
+    },
+    "facing=west,lit=false,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 270
+    },
+    "facing=north,lit=false,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 0
+    },
+    "facing=east,lit=false,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 90
+    },
+    "facing=south,lit=false,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 180
+    },
+    "facing=west,lit=false,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 270
+    },
+    "facing=north,lit=true,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 0
+    },
+    "facing=east,lit=true,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 90
+    },
+    "facing=south,lit=true,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 180
+    },
+    "facing=west,lit=true,phase=0,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_idle",
+      "y": 270
+    },
+    "facing=north,lit=true,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 0
+    },
+    "facing=east,lit=true,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 90
+    },
+    "facing=south,lit=true,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 180
+    },
+    "facing=west,lit=true,phase=0,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 270
+    },
+    "facing=north,lit=true,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 0
+    },
+    "facing=east,lit=true,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 90
+    },
+    "facing=south,lit=true,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 180
+    },
+    "facing=west,lit=true,phase=1,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_charge",
+      "y": 270
+    },
+    "facing=north,lit=true,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 0
+    },
+    "facing=east,lit=true,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 90
+    },
+    "facing=south,lit=true,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 180
+    },
+    "facing=west,lit=true,phase=1,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 270
+    },
+    "facing=north,lit=true,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 0
+    },
+    "facing=east,lit=true,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 90
+    },
+    "facing=south,lit=true,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 180
+    },
+    "facing=west,lit=true,phase=2,upper=false": {
+      "model": "xgeneration:block/terrigen_tower_vent",
+      "y": 270
+    },
+    "facing=north,lit=true,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 0
+    },
+    "facing=east,lit=true,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 90
+    },
+    "facing=south,lit=true,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 180
+    },
+    "facing=west,lit=true,phase=2,upper=true": {
+      "model": "xgeneration:block/terrigen_tower_upper",
+      "y": 270
+    }
+  }
+}

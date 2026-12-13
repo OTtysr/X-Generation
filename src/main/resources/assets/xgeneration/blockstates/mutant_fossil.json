@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "xgeneration:block/mutant_fossil"
+    }
+  }
+}

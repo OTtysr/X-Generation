@@ -1,0 +1,10 @@
+{
+  "type": "forge:add_spawns",
+  "biomes": "#xgeneration:jean_habitats",
+  "spawners": {
+    "type": "xgeneration:jean_grey",
+    "weight": 1,
+    "minCount": 1,
+    "maxCount": 1
+  }
+}

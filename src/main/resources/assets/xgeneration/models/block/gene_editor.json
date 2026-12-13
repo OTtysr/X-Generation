@@ -1,0 +1,39 @@
+{
+  "loader": "forge:composite",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "xgeneration:block/gene_editor"
+  },
+  "children": {
+    "body": {
+      "loader": "forge:obj",
+      "model": "xgeneration:models/block/gene_editor_body.obj",
+      "textures": {
+        "particle": "xgeneration:block/gene_editor"
+      },
+      "render_type": "minecraft:solid",
+      "automatic_culling": false,
+      "flip_v": false,
+      "shade_quads": true,
+      "emissive_ambient": false,
+      "ambientocclusion": false
+    },
+    "pane": {
+      "loader": "forge:obj",
+      "model": "xgeneration:models/block/gene_editor_pane.obj",
+      "textures": {
+        "particle": "xgeneration:block/gene_editor"
+      },
+      "render_type": "minecraft:translucent",
+      "automatic_culling": false,
+      "flip_v": false,
+      "shade_quads": false,
+      "emissive_ambient": false,
+      "ambientocclusion": false
+    }
+  },
+  "item_render_order": [
+    "body",
+    "pane"
+  ]
+}

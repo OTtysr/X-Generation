@@ -1,0 +1,17 @@
+{
+  "parent": "xgeneration:block/mutant_fossil",
+  "display": {
+    "gui": {
+      "rotation": [
+        62,
+        135,
+        0
+      ],
+      "scale": [
+        0.77,
+        0.77,
+        0.77
+      ]
+    }
+  }
+}

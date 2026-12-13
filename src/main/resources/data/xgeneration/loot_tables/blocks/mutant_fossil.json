@@ -1,0 +1,59 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "xgeneration:gene_sample",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{XGeneSample:\"xgeneration:apocalypse\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "xgeneration:gene_sample",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{XGeneSample:\"xgeneration:magneto\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "xgeneration:gene_sample",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{XGeneSample:\"xgeneration:phoenix\"}"
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "xgeneration:gene_sample",
+          "weight": 1,
+          "functions": [
+            {
+              "function": "minecraft:set_nbt",
+              "tag": "{XGeneSample:\"xgeneration:xavier\"}"
+            }
+          ]
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ]
+    }
+  ]
+}

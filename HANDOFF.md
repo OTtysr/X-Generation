@@ -1,0 +1,100 @@
+# 《X世代》开发交接 | ChatGPT × Gemini
+
+最后更新：2026-12-13（UTC+8） · ChatGPT  
+同步目录：`D:\Chatgpt_Gemini`  
+已确认的交付基线：`1.0.0-alpha.15`（这是 ChatGPT 最后验证的版本，不代表 Gemini 没有更新）。
+
+## 先读这里
+
+- 这是 Minecraft Java **1.20.1** 的独立《X世代》附属，模组 ID 为 `xgeneration`；Forge **47.4.28**、Palladium **4.5.10**、JDK **17**。不要把它与《超级反派》合并，也不要改动《超级反派》的角色和套装。
+- 启动新任务前先读本文件，确认正在用的源码版本和未提交的修改。若有 Git，先查看 `git status --short --branch` 和最近提交；没有 Git 时，先核对本文件中的版本和改动记录。
+- 同时开发时按功能拆分，避免两边同时写同一文件；在下方记下正在改的范围。不要覆盖对方未合并的改动。共享目录用于同步，未设置远程推送，也不要把账户、密钥、游戏存档或构建缓存放进来。
+- **每次改项目，都在同一次交付更新本文件**。记录日期、作者、基线/版本、改了什么和涉及文件、实际测试结果、未完成事项；有 Git 时让源码与交接文档一起提交。没测过的项目明确写「未测」。
+
+## 并行分支与晚间合并
+
+- **同一个仓库，各用各的分支。** `D:\Chatgpt_Gemini\` 是源码、开发成果和交接文档的共用位置。统一基线后，ChatGPT 用 `dev/chatgpt`，Gemini 用 `dev/gemini`，从 `main` 开始。建议各用独立 Git worktree，不在对方正在用的目录切分支。
+- **白天分别开发，不提前合并。** 开工先看交接记录和对方正在改的范围；完成后将源码、资产、测试结果和各自的交接条目放回同步目录并提交到自己的分支。未完成和未测的内容注明，不能当作可合并成果。
+- **每天晚上 23:00（北京时间 UTC+8）统一合并。** 由当晚负责整合的一方集中处理，另一方不同时写 `main`。只合入标为可合并且已经验证的变更。冲突时保留两边改动并核对用户需求，不用任何一边整份覆盖；无法安全解决就暂缓。没有可合入提交则跳过。
+- **合并后更新此文档。** 在合并结果中同时保留双方的交接条目，记下合并日期、两边提交、主线版本、构建与单人实测结果、冲突或暂缓事项。合并版没通过验证，不当作新基线交付。
+- **当前状态：** 已把 alpha.15 完整源码导入共享目录；主线为 main，两套独立工作区为 .worktrees/chatgpt 与 .worktrees/gemini。发布 JAR 和原始源码 ZIP 在 releases/。本次只是初始化基线，尚无功能分支合并。
+
+
+## 当前玩法和已确认约束
+
+| 模块 | 当前规则 |
+| --- | --- |
+| 角色能力 | 天启、万磁王、琴·格蕾（能切黑凤凰）、X 教授。能力通过基因获得，不做强制套装；X 教授使用已批准的电影版西服像素外观，不强制换装或轮椅。 |
+| 化石与样本 | 一种地表化石 `xgeneration:mutant_fossil`，每次获取随机产出一份样本。四种角色样本等概率。旧版分类化石保留迁移兼容；不加新野生变种人来采样。已实现的中立琴·格蕾 NPC 不产样本。 |
+| 基因存储器 | `xgeneration:gene_storage`，直接用用户在 Blockbench 画的红蓝罐原稿。手持和插槽用同款模型。编辑器左侧默认两槽全空；手持存储器右键对应槽位插入，空手潜行右键取回。中间打开界面，选槽后写入、应用或回存基因。旧版《X世代》针管在新版本迁移为存储器，内容保留；别改 Palladium 自己的针管。 |
+| 泰瑞根 | 水晶在升华器生成淡蓝/银白雾；无 X 能力玩家随机获得一种，已有 X 能力则免疫。不会删除其他附属的能力。 |
+| 美术和特效 | 以已批准的 MC 方块/像素风模型为底，不拉伸贴图，不擅自重画既有资产。基因编辑器正面是无图案的半透明舱口。琴·格蕾特效用立体表现；念力空间是半透明球罩，受控实体/物体有描边，避免随手加平面贴片或装饰圆环。 |
+
+## 源码入口与验证
+
+- `Genetics.java`：基因编辑器、存储器、双槽持久化与交互；`GeneScreen.java`：界面；`GeneStorageRenderer.java`：罐子渲染。
+- `art/genetics/Gene-Storage-Original.bbmodel` 是用户原稿；`art/genetics/Gene-Modifier-Storage-Bays.bbmodel` 是去除旧罐后的工作站。对应导出工具是 `tools/gene_storage_model.py`、`tools/gene_model.py`。改模型时保留可编辑源资产和 UV。
+- 在源码根目录用 JDK 17 构建：Windows `gradlew.bat build`，Linux/macOS `./gradlew build`；本地开发客户端对应 `gradlew.bat runClient` / `./gradlew runClient`。改动后用 Forge 单人游戏实测相应玩法，不只看编译通过。按用户要求，多人和光影无须例行测试。
+- alpha.15 的发布构建已通过；单人验证 **21/21**，alpha.14 旧档迁移 **3/3**。下次涉及存储时复测空槽显示、两槽独立、插拔、应用/回存、存档重进和拆机掉落。发布 JAR SHA-256：`2ecbcc42cebb882eeb572027c570db6964e55effc7922bcdd22c660a2ae59699`。
+
+## 开发者手册
+
+### 到哪里改
+
+| 目录 / 文件 | 内容 |
+| --- | --- |
+| `src/main/java/dev/xgeneration/XGeneration.java` | Forge 模组入口及各模块初始化。 |
+| `src/main/java/dev/xgeneration/genetics/` | `Genetics.java` 注册机器、矿物/物品、样本和菜单，并处理基因与存档；`GeneScreen.java` 做界面；`GeneStorageRenderer.java` 绘制手持罐及装入的罐；`Terrigen*.java` 管升华器与迷雾。 |
+| `src/main/java/dev/xgeneration/{apocalypse,magneto,phoenix,xavier}/` | 四套能力的逻辑、客户端表现和必要的网络同步。琴的玩家能力在 `phoenix/`，中立 NPC 在 `jean/`。X 教授决斗逻辑在 `xavier/XavierArena.java`。 |
+| `src/main/resources/data/xgeneration/palladium/powers/` | Palladium 四个能力定义、槽位和技能参数入口。改数值也要核对相应 Java 逻辑，不能只改图标。 |
+| `src/main/resources/data/xgeneration/` | 配方、战利品、伤害类型、星界维度和世界生成。化石和泰瑞根矿只在适用的新生成区块自然出现。 |
+| `src/main/resources/assets/xgeneration/` | 方块状态、模型、贴图、语言文件、粒子素材。改资源时保留 `xgeneration:` 命名空间和看得见的存档兼容。 |
+| `art/genetics/`、`tools/` | 可编辑 Blockbench 原稿、资源导出脚本、客户端冒烟测试的 Gradle 初始化文件。不要把历史设计稿误当成最新成品。 |
+| `src/main/resources/META-INF/xavier-film-skin/` | X 教授美术的授权和署名，保留在任何再打包中。 |
+
+### 基因流程与存档兼容
+
+- 编辑器中心左右各留一格、上方留一格。左侧为两个独立空槽；罐插入时才显示，转向后点击应仍对应实际槽位。空手潜行右键可取回，包括其中未应用的基因。任意组成方块破坏时，只掉一次机器及已装入的存储器。
+- 中心界面选槽：空罐 + 角色样本 + 材料写入；填写罐可应用并清空；也能将玩家当前的 X 能力转入一个空罐。无空中右键注射。有一个 X 能力时不叠加第二个，其他附属能力保留。
+- 材料（以下都另需 1 份对应样本）：天启 2 紫水晶碎片 + 1 金锭；万磁王 2 铁锭 + 1 红石；琴·格蕾 2 绿宝石 + 1 紫水晶碎片；X 教授 2 紫水晶碎片 + 1 下界石英。存储器配方从上到下 ` I ` / `CGC` / ` I `（I 铁粒、C 铜锭、G 玻璃板）；以 `recipes/gene_storage.json` 为准。
+- 旧档：不要随意重命名注册 ID 或改 NBT。旧版四种化石合并为普通化石，先前已有的样本不重抽；alpha.14 的旧针管迁移要带上 `XGeneSample`。老编辑器不必拆掉重放，能在首次使用时补齐数据。Palladium 的外部吸取/注入不改其物品实现。
+- 泰瑞根升华器两格高，手持水晶右键、上方留排气空间。迷雾让无 X 能力的玩家抽一次，已有 X 能力者免疫。琴·格蕾作为中立 NPC 只反击发起攻击者，低血切黑凤凰，不能采样。
+
+### 构建、启动、验收
+
+1. 从当前工作树运行 `java -version` 确认 JDK 17。`使用说明.md` 是游戏玩法说明，开头沿用旧稿标题，版本以 `build.gradle` 与这里为准。源码带 Gradle **8.14.3** Wrapper、ForgeGradle **6.0.54**；第一次构建需下载依赖。开发依赖以 `build.gradle` 为准：Forge **47.4.28**、Palladium **4.5.10**、PalladiumCore **1.0.1**、PlayerAnimator。不要把 Maven 缓存或依赖 JAR 提交进去。
+2. PowerShell：`.\gradlew.bat build`，产物在 `build/libs/`。单人开发客户端：`.\gradlew.bat runClient`。Linux 对应 `./gradlew build`、`./gradlew runClient`。用临时测试世界，勿覆盖真实存档。用户已有的正式整合包不属于同步仓库。
+3. 基因存储器复测可用 `.\gradlew.bat --init-script tools/client.init.gradle runClient`，在日志找 `[SURVEY-QA] DONE`，通过条件是 `failed=0`，同时核看覆盖的断言。此脚本限制游戏网络，适合依赖已齐的开发环境。迁移验证需要单独准备 alpha.14 测试档，再加 `-PstorageUpgrade`；同步目录不包含任何用户存档。
+4. 手测：先看两槽空、手持红蓝罐和装入后位置；装两罐分别写不同基因；覆盖占位插入拒绝、应用和回存、潜行取回、保存重进、拆机不重复掉落。若改技能，实际释放、看技能栏冷却与命中；若改模型，至少从正面和斜角看 UV、透明和遮挡。不例行测多人和光影。
+5. 改罐模型时，以 `art/genetics/Gene-Storage-Original.bbmodel` 为批准原稿；需要重新导出时运行 `python tools/gene_storage_model.py art/genetics/Gene-Storage-Original.bbmodel`。检查生成的 item 模型、OBJ 和 PNG 是否都更新。发布构建会拒绝缺原稿或缺复合模型的版本，别删这个防止占位图误发布的校验。
+
+### 23:00 合并清单（北京时间）
+
+1. 在主目录执行 `git status --short --branch`、`git worktree list`，确认别人的未提交修改未被碰到。平时分别从 `.worktrees/chatgpt` 和 `.worktrees/gemini` 开工；在各自分支里更新同名交接文件。
+2. 对照 `git log --oneline main..dev/chatgpt`、`git log --oneline main..dev/gemini` 看待合提交。只有交接明确标「可合并」且附测试结果的提交才进本轮。不要拿包含其他未完成工作的整条分支直接合并。
+3. 当晚仅一方整合：在干净工作树建立 `integration/YYYY-MM-DD` 候选分支，纳入本轮提交；处理冲突时保留双方交接记录。重新构建、启动单人游戏复测涉及功能，通过后才让 `main` 快进到候选分支。没有可合入提交就跳过；无法解决的冲突或失败保留在候选分支，`main` 不动。无远程仓库，不做推送。
+4. 给整合结果写交接条目：日期/作者 · 来源提交 · 受影响文件和玩法 · 实测及结果 · 是否已合入 · 剩余问题。已交付的主线 JAR 放 `releases/`，写版本和 SHA-256，不拿开发包冒充正式包。
+
+**交接条目模板**
+
+```text
+日期（北京时间） / 作者 / 分支 / 基线或提交
+状态：开发中 / 可合并 / 已合并 / 暂缓
+改动及涉及文件：
+测试命令、实测场景和结果：
+存档、依赖、资源或注册 ID 兼容性：
+下一步或冲突：
+```
+
+## 当前分工与待办
+
+- 两个开发分支当前都从 alpha.15 起步，暂无已分派的功能改动或待合提交。
+
+## 交接记录（最新在上）
+
+- **2026-12-13 · ChatGPT · alpha.15 同步基线**：导入完整源码、资源、原始模型和 Gradle Wrapper；保存已发布 JAR 及快照。建立双分支工作区，补齐模块索引、运行步骤、回归用例、晚间合并与变更模板。同一发布版本，未改玩法。
+
+- **2026-12-13 · ChatGPT · 协作更新**：确认同目录双分支并行开发，每晚北京时间 23:00 合并并记入交接文档。
+
+- **2026-12-13 · ChatGPT · alpha.15**：建立共享交接文档；未改代码或游戏安装。记录此前验证过的发布基线和关键玩法。
+

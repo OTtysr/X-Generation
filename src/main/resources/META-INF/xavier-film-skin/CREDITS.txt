@@ -1,0 +1,4 @@
+Xavier film portrait and Classic skin
+By Dot, based on user-provided visual reference. Eye layout adapted by Dot from eye_B 1.0.0 by SuiSuiNian721. Changes: vertical offset and colors; original character pixels and suit separately drawn.
+Source: https://github.com/SuiSuiNian721/minecraft-pixel-skin
+The adapted portion is distributed for noncommercial use under the included license and notice. This does not relicense other mod assets or third-party rights.

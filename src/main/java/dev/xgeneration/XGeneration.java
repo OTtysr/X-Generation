@@ -1,0 +1,51 @@
+package dev.xgeneration;
+
+import dev.xgeneration.magneto.Magneto;
+import dev.xgeneration.apocalypse.Apocalypse;
+import dev.xgeneration.phoenix.Phoenix;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+
+@Mod(XGeneration.ID)
+public final class XGeneration {
+    public static final String ID = "xgeneration";
+
+    private static final DeferredRegister<CreativeModeTab> TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+
+    static {
+        TABS.register("main", () -> CreativeModeTab.builder()
+                .title(Component.translatable("itemGroup." + ID))
+                    .icon(()->new net.minecraft.world.item.ItemStack(dev.xgeneration.genetics.Genetics.BLOCK_ITEM.get()))
+                .displayItems((params, output) -> {
+                    output.accept(dev.xgeneration.genetics.Genetics.BLOCK_ITEM.get());
+                    output.accept(dev.xgeneration.genetics.Genetics.STORAGE.get());
+                    dev.xgeneration.genetics.GeneSurvey.fillTab(output);
+                    dev.xgeneration.genetics.Terrigen.fillTab(output);
+                    dev.xgeneration.jean.JeanNpc.fillTab(output);
+                })
+                .build());
+    }
+
+    public XGeneration() {
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        TABS.register(bus);
+        dev.xgeneration.genetics.Genetics.register(bus);
+        dev.xgeneration.genetics.Terrigen.register(bus);
+        dev.xgeneration.jean.JeanNpc.register(bus);
+        Magneto.init(bus);
+        Apocalypse.init(bus);
+        Phoenix.init(bus);
+        dev.xgeneration.xavier.XavierAbility.init(bus);
+    }
+
+    public static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(ID, path);
+    }
+}

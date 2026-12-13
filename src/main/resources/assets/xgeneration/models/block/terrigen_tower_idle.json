@@ -1,0 +1,1892 @@
+{
+  "loader": "forge:composite",
+  "textures": {
+    "particle": "xgeneration:block/terrigen_tower_shell"
+  },
+  "children": {
+    "body": {
+      "textures": {
+        "shell": "xgeneration:block/terrigen_tower_shell",
+        "carbon": "xgeneration:block/terrigen_tower_carbon",
+        "dock": "xgeneration:block/terrigen_tower_dock",
+        "signal": "xgeneration:block/terrigen_tower_idle",
+        "particle": "xgeneration:block/terrigen_tower_shell"
+      },
+      "elements": [
+        {
+          "name": "Iso feet",
+          "from": [
+            1,
+            0,
+            1
+          ],
+          "to": [
+            15,
+            1,
+            15
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                1.0,
+                7.5,
+                15.0,
+                8.5
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                1.0,
+                7.5,
+                15.0,
+                8.5
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                1.0,
+                7.5,
+                15.0,
+                8.5
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                1.0,
+                7.5,
+                15.0,
+                8.5
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                1.0,
+                1.0,
+                15.0,
+                15.0
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                1.0,
+                1.0,
+                15.0,
+                15.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Plinth lower",
+          "from": [
+            2,
+            1,
+            2
+          ],
+          "to": [
+            14,
+            2,
+            14
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                7.5,
+                14.0,
+                8.5
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                7.5,
+                14.0,
+                8.5
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                7.5,
+                14.0,
+                8.5
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                7.5,
+                14.0,
+                8.5
+              ]
+            },
+            "up": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                2.0,
+                14.0,
+                14.0
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                2.0,
+                14.0,
+                14.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Recessed input housing",
+          "from": [
+            2,
+            2,
+            2
+          ],
+          "to": [
+            14,
+            7,
+            14
+          ],
+          "faces": {
+            "north": {
+              "texture": "#dock",
+              "uv": [
+                2.0,
+                5.5,
+                14.0,
+                10.5
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                5.5,
+                14.0,
+                10.5
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                5.5,
+                14.0,
+                10.5
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                5.5,
+                14.0,
+                10.5
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                2.0,
+                2.0,
+                14.0,
+                14.0
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                2.0,
+                2.0,
+                14.0,
+                14.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Port outer lip",
+          "from": [
+            4,
+            3,
+            1.5
+          ],
+          "to": [
+            12,
+            6.8,
+            2
+          ],
+          "faces": {
+            "north": {
+              "texture": "#dock",
+              "uv": [
+                4.0,
+                6.1,
+                12.0,
+                9.9
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                6.1,
+                12.0,
+                9.9
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                7.75,
+                6.1,
+                8.25,
+                9.9
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                7.75,
+                6.1,
+                8.25,
+                9.9
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                7.75,
+                12.0,
+                8.25
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                7.75,
+                12.0,
+                8.25
+              ]
+            }
+          }
+        },
+        {
+          "name": "Slot notch",
+          "from": [
+            5,
+            3.2,
+            1.15
+          ],
+          "to": [
+            11,
+            4.2,
+            1.5
+          ],
+          "faces": {
+            "north": {
+              "texture": "#signal",
+              "uv": [
+                5.0,
+                7.5,
+                11.0,
+                8.5
+              ]
+            },
+            "south": {
+              "texture": "#signal",
+              "uv": [
+                5.0,
+                7.5,
+                11.0,
+                8.5
+              ]
+            },
+            "east": {
+              "texture": "#signal",
+              "uv": [
+                7.825,
+                7.5,
+                8.175,
+                8.5
+              ]
+            },
+            "west": {
+              "texture": "#signal",
+              "uv": [
+                7.825,
+                7.5,
+                8.175,
+                8.5
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                5.0,
+                7.825,
+                11.0,
+                8.175
+              ]
+            },
+            "down": {
+              "texture": "#signal",
+              "uv": [
+                5.0,
+                7.825,
+                11.0,
+                8.175
+              ]
+            }
+          }
+        },
+        {
+          "name": "Operator indicator",
+          "from": [
+            11.9,
+            5.3,
+            1.4
+          ],
+          "to": [
+            13.1,
+            6.35,
+            2
+          ],
+          "faces": {
+            "north": {
+              "texture": "#signal",
+              "uv": [
+                7.4,
+                7.475,
+                8.6,
+                8.525
+              ]
+            },
+            "south": {
+              "texture": "#signal",
+              "uv": [
+                7.4,
+                7.475,
+                8.6,
+                8.525
+              ]
+            },
+            "east": {
+              "texture": "#signal",
+              "uv": [
+                7.7,
+                7.475,
+                8.3,
+                8.525
+              ]
+            },
+            "west": {
+              "texture": "#signal",
+              "uv": [
+                7.7,
+                7.475,
+                8.3,
+                8.525
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                7.4,
+                7.7,
+                8.6,
+                8.3
+              ]
+            },
+            "down": {
+              "texture": "#signal",
+              "uv": [
+                7.4,
+                7.7,
+                8.6,
+                8.3
+              ]
+            }
+          }
+        },
+        {
+          "name": "Input deck",
+          "from": [
+            1.7,
+            7,
+            1.7
+          ],
+          "to": [
+            14.3,
+            8.5,
+            14.3
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                1.7,
+                7.25,
+                14.3,
+                8.75
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                1.7,
+                7.25,
+                14.3,
+                8.75
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                1.7,
+                7.25,
+                14.3,
+                8.75
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                1.7,
+                7.25,
+                14.3,
+                8.75
+              ]
+            },
+            "up": {
+              "texture": "#shell",
+              "uv": [
+                1.7,
+                1.7,
+                14.3,
+                14.3
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                1.7,
+                1.7,
+                14.3,
+                14.3
+              ]
+            }
+          }
+        },
+        {
+          "name": "Chamber gasket",
+          "from": [
+            3,
+            8.5,
+            3
+          ],
+          "to": [
+            13,
+            9.2,
+            13
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.65,
+                13.0,
+                8.35
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.65,
+                13.0,
+                8.35
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.65,
+                13.0,
+                8.35
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.65,
+                13.0,
+                8.35
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                3.0,
+                13.0,
+                13.0
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                3.0,
+                13.0,
+                13.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Activation plate",
+          "from": [
+            4,
+            9.2,
+            4
+          ],
+          "to": [
+            12,
+            9.45,
+            12
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                7.875,
+                12.0,
+                8.125
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                7.875,
+                12.0,
+                8.125
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                7.875,
+                12.0,
+                8.125
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                7.875,
+                12.0,
+                8.125
+              ]
+            },
+            "up": {
+              "texture": "#dock",
+              "uv": [
+                4.0,
+                4.0,
+                12.0,
+                12.0
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                4.0,
+                4.0,
+                12.0,
+                12.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Chamber rear heat exchanger",
+          "from": [
+            5,
+            9.2,
+            11.6
+          ],
+          "to": [
+            11,
+            19.9,
+            12.7
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                2.65,
+                11.0,
+                13.35
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                2.65,
+                11.0,
+                13.35
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                7.45,
+                2.65,
+                8.55,
+                13.35
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                7.45,
+                2.65,
+                8.55,
+                13.35
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.45,
+                11.0,
+                8.55
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.45,
+                11.0,
+                8.55
+              ]
+            }
+          }
+        },
+        {
+          "name": "Inner field strip left",
+          "from": [
+            3.9,
+            10,
+            11.1
+          ],
+          "to": [
+            4.42,
+            19.35,
+            11.4
+          ],
+          "faces": {
+            "north": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                3.325,
+                8.26,
+                12.675
+              ]
+            },
+            "south": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                3.325,
+                8.26,
+                12.675
+              ]
+            },
+            "east": {
+              "texture": "#signal",
+              "uv": [
+                7.85,
+                3.325,
+                8.15,
+                12.675
+              ]
+            },
+            "west": {
+              "texture": "#signal",
+              "uv": [
+                7.85,
+                3.325,
+                8.15,
+                12.675
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                7.85,
+                8.26,
+                8.15
+              ]
+            },
+            "down": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                7.85,
+                8.26,
+                8.15
+              ]
+            }
+          }
+        },
+        {
+          "name": "Inner field strip right",
+          "from": [
+            11.58,
+            10,
+            11.1
+          ],
+          "to": [
+            12.1,
+            19.35,
+            11.4
+          ],
+          "faces": {
+            "north": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                3.325,
+                8.26,
+                12.675
+              ]
+            },
+            "south": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                3.325,
+                8.26,
+                12.675
+              ]
+            },
+            "east": {
+              "texture": "#signal",
+              "uv": [
+                7.85,
+                3.325,
+                8.15,
+                12.675
+              ]
+            },
+            "west": {
+              "texture": "#signal",
+              "uv": [
+                7.85,
+                3.325,
+                8.15,
+                12.675
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                7.85,
+                8.26,
+                8.15
+              ]
+            },
+            "down": {
+              "texture": "#signal",
+              "uv": [
+                7.74,
+                7.85,
+                8.26,
+                8.15
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ceiling gasket",
+          "from": [
+            3,
+            19.9,
+            3
+          ],
+          "to": [
+            13,
+            20.7,
+            13
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.6,
+                13.0,
+                8.4
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.6,
+                13.0,
+                8.4
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.6,
+                13.0,
+                8.4
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                7.6,
+                13.0,
+                8.4
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                3.0,
+                13.0,
+                13.0
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                3.0,
+                3.0,
+                13.0,
+                13.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Pressure lid",
+          "from": [
+            2.5,
+            20.7,
+            2.5
+          ],
+          "to": [
+            13.5,
+            22.1,
+            13.5
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                2.5,
+                7.3,
+                13.5,
+                8.7
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                2.5,
+                7.3,
+                13.5,
+                8.7
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                2.5,
+                7.3,
+                13.5,
+                8.7
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                2.5,
+                7.3,
+                13.5,
+                8.7
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                2.5,
+                2.5,
+                13.5,
+                13.5
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                2.5,
+                2.5,
+                13.5,
+                13.5
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cap shoulder",
+          "from": [
+            3.4,
+            22.1,
+            3.4
+          ],
+          "to": [
+            12.6,
+            23.35,
+            12.6
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                3.4,
+                7.375,
+                12.6,
+                8.625
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                3.4,
+                7.375,
+                12.6,
+                8.625
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                3.4,
+                7.375,
+                12.6,
+                8.625
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                3.4,
+                7.375,
+                12.6,
+                8.625
+              ]
+            },
+            "up": {
+              "texture": "#shell",
+              "uv": [
+                3.4,
+                3.4,
+                12.6,
+                12.6
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                3.4,
+                3.4,
+                12.6,
+                12.6
+              ]
+            }
+          }
+        },
+        {
+          "name": "Exhaust collar",
+          "from": [
+            4.7,
+            23.35,
+            4.7
+          ],
+          "to": [
+            11.3,
+            24.05,
+            11.3
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                4.7,
+                7.65,
+                11.3,
+                8.35
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                4.7,
+                7.65,
+                11.3,
+                8.35
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                4.7,
+                7.65,
+                11.3,
+                8.35
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                4.7,
+                7.65,
+                11.3,
+                8.35
+              ]
+            },
+            "up": {
+              "texture": "#carbon",
+              "uv": [
+                4.7,
+                4.7,
+                11.3,
+                11.3
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                4.7,
+                4.7,
+                11.3,
+                11.3
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reinforced glass upright",
+          "from": [
+            3,
+            9.2,
+            3
+          ],
+          "to": [
+            4.45,
+            19.9,
+            4.45
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "up": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reinforced glass upright",
+          "from": [
+            3,
+            9.2,
+            11.55
+          ],
+          "to": [
+            4.45,
+            19.9,
+            13.0
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "up": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reinforced glass upright",
+          "from": [
+            11.55,
+            9.2,
+            3
+          ],
+          "to": [
+            13.0,
+            19.9,
+            4.45
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "up": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reinforced glass upright",
+          "from": [
+            11.55,
+            9.2,
+            11.55
+          ],
+          "to": [
+            13.0,
+            19.9,
+            13.0
+          ],
+          "faces": {
+            "north": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "south": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "east": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "west": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                2.65,
+                8.725,
+                13.35
+              ]
+            },
+            "up": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            },
+            "down": {
+              "texture": "#shell",
+              "uv": [
+                7.275,
+                7.275,
+                8.725,
+                8.725
+              ]
+            }
+          }
+        },
+        {
+          "name": "Collimated vent north",
+          "from": [
+            5,
+            24.05,
+            5
+          ],
+          "to": [
+            11,
+            26,
+            6
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.025,
+                11.0,
+                8.975
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.025,
+                11.0,
+                8.975
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                5.0,
+                7.5,
+                11.0,
+                8.5
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.5,
+                11.0,
+                8.5
+              ]
+            }
+          }
+        },
+        {
+          "name": "Collimated vent south",
+          "from": [
+            5,
+            24.05,
+            10
+          ],
+          "to": [
+            11,
+            26,
+            11
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.025,
+                11.0,
+                8.975
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.025,
+                11.0,
+                8.975
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                5.0,
+                7.5,
+                11.0,
+                8.5
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                5.0,
+                7.5,
+                11.0,
+                8.5
+              ]
+            }
+          }
+        },
+        {
+          "name": "Collimated vent east",
+          "from": [
+            10,
+            24.05,
+            6
+          ],
+          "to": [
+            11,
+            26,
+            10
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                6.0,
+                7.025,
+                10.0,
+                8.975
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                6.0,
+                7.025,
+                10.0,
+                8.975
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                7.5,
+                6.0,
+                8.5,
+                10.0
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                6.0,
+                8.5,
+                10.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Collimated vent west",
+          "from": [
+            5,
+            24.05,
+            6
+          ],
+          "to": [
+            6,
+            26,
+            10
+          ],
+          "faces": {
+            "north": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "south": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                7.025,
+                8.5,
+                8.975
+              ]
+            },
+            "east": {
+              "texture": "#carbon",
+              "uv": [
+                6.0,
+                7.025,
+                10.0,
+                8.975
+              ]
+            },
+            "west": {
+              "texture": "#carbon",
+              "uv": [
+                6.0,
+                7.025,
+                10.0,
+                8.975
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                7.5,
+                6.0,
+                8.5,
+                10.0
+              ]
+            },
+            "down": {
+              "texture": "#carbon",
+              "uv": [
+                7.5,
+                6.0,
+                8.5,
+                10.0
+              ]
+            }
+          }
+        },
+        {
+          "name": "Blue exhaust baffle",
+          "from": [
+            6,
+            23.95,
+            6
+          ],
+          "to": [
+            10,
+            24,
+            10
+          ],
+          "faces": {
+            "north": {
+              "texture": "#signal",
+              "uv": [
+                6.0,
+                7.975,
+                10.0,
+                8.025
+              ]
+            },
+            "south": {
+              "texture": "#signal",
+              "uv": [
+                6.0,
+                7.975,
+                10.0,
+                8.025
+              ]
+            },
+            "east": {
+              "texture": "#signal",
+              "uv": [
+                6.0,
+                7.975,
+                10.0,
+                8.025
+              ]
+            },
+            "west": {
+              "texture": "#signal",
+              "uv": [
+                6.0,
+                7.975,
+                10.0,
+                8.025
+              ]
+            },
+            "up": {
+              "texture": "#signal",
+              "uv": [
+                6.0,
+                6.0,
+                10.0,
+                10.0
+              ]
+            },
+            "down": {
+              "texture": "#signal",
+              "uv": [
+                6.0,
+                6.0,
+                10.0,
+                10.0
+              ]
+            }
+          }
+        }
+      ],
+      "render_type": "minecraft:solid",
+      "ambientocclusion": false
+    },
+    "window": {
+      "textures": {
+        "glass": "xgeneration:block/terrigen_tower_glass",
+        "particle": "xgeneration:block/terrigen_tower_shell"
+      },
+      "elements": [
+        {
+          "name": "Front pane",
+          "from": [
+            4.45,
+            9.2,
+            3.58
+          ],
+          "to": [
+            11.55,
+            19.9,
+            3.73
+          ],
+          "faces": {
+            "north": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            },
+            "south": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            }
+          }
+        },
+        {
+          "name": "Rear pane",
+          "from": [
+            4.45,
+            9.2,
+            12.27
+          ],
+          "to": [
+            11.55,
+            19.9,
+            12.42
+          ],
+          "faces": {
+            "north": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            },
+            "south": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            }
+          }
+        },
+        {
+          "name": "Left pane",
+          "from": [
+            3.58,
+            9.2,
+            4.45
+          ],
+          "to": [
+            3.73,
+            19.9,
+            11.55
+          ],
+          "faces": {
+            "west": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            },
+            "east": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            }
+          }
+        },
+        {
+          "name": "Right pane",
+          "from": [
+            12.27,
+            9.2,
+            4.45
+          ],
+          "to": [
+            12.42,
+            19.9,
+            11.55
+          ],
+          "faces": {
+            "west": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            },
+            "east": {
+              "texture": "#glass",
+              "uv": [
+                4.45,
+                2.65,
+                11.55,
+                13.35
+              ]
+            }
+          }
+        }
+      ],
+      "render_type": "minecraft:translucent",
+      "ambientocclusion": false
+    }
+  },
+  "item_render_order": [
+    "body",
+    "window"
+  ]
+}

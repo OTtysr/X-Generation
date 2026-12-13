@@ -1,0 +1,14 @@
+/.worktrees/
+/.gradle/
+/.build-gradle/
+/build/
+/run/
+/run-gametest/
+/qa-repo/
+/releases/*
+!/releases/SHA256SUMS.txt
+/.idea/
+/.vscode/
+__pycache__/
+*.iml
+*.log
