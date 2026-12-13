@@ -158,6 +158,15 @@
   "gui.xgeneration.storage.blank": "Blank",
   "gui.xgeneration.storage.apply": "Apply Gene",
   "gui.xgeneration.storage.extract": "Store Active Gene",
+  "gui.xgeneration.panel.select": "Select X-Gene",
+  "gui.xgeneration.panel.preview": "Character Preview",
+  "gui.xgeneration.storage.slot": "Slot %s",
+  "gui.xgeneration.storage.encode": "Encode",
+  "gui.xgeneration.storage.encoded": "Loaded",
+  "gui.xgeneration.status.active": "Currently Active",
+  "gui.xgeneration.status.in_slot": "Stored in Selected Bay",
+  "gui.xgeneration.status.ready": "Ready to Encode",
+  "gui.xgeneration.status.need_sample": "Requires Sample & Materials",
   "message.xgeneration.genetics.docked": "Inserted into bay %s.",
   "message.xgeneration.genetics.occupied": "Bay occupied. Sneak-use with an empty hand to retrieve it."
 }

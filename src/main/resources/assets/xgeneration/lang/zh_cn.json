@@ -158,6 +158,15 @@
   "gui.xgeneration.storage.blank": "空存储器",
   "gui.xgeneration.storage.apply": "应用基因",
   "gui.xgeneration.storage.extract": "存入当前基因",
+  "gui.xgeneration.panel.select": "选择X基因",
+  "gui.xgeneration.panel.preview": "角色展示",
+  "gui.xgeneration.storage.slot": "槽位 %s",
+  "gui.xgeneration.storage.encode": "写入",
+  "gui.xgeneration.storage.encoded": "已写入",
+  "gui.xgeneration.status.active": "当前已激活",
+  "gui.xgeneration.status.in_slot": "已存入当前槽位",
+  "gui.xgeneration.status.ready": "材料齐全 · 可写入",
+  "gui.xgeneration.status.need_sample": "需要对应样本与材料",
   "message.xgeneration.genetics.docked": "已装入插槽 %s。",
   "message.xgeneration.genetics.occupied": "该槽位已占用。空手潜行右键可取回。"
 }
