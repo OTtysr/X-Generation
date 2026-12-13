@@ -1,6 +1,7 @@
 package dev.xgeneration.cyclops;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.SuitRig;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
@@ -9,6 +10,7 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
@@ -27,6 +29,8 @@ import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import org.joml.Matrix4f;
 
 /**
  * Client visuals for Cyclops:
@@ -80,6 +84,7 @@ public final class CyclopsClient {
         visorOpenTicks = 0;
         shake = 0f;
         closedVeilAlpha = 0f;
+        CyclopsAnimation.clear();
     }
 
     @SubscribeEvent
@@ -101,6 +106,11 @@ public final class CyclopsClient {
         else shake = 0f;
         if (cdTicks > 0) cdTicks--;
         if (visorOpenTicks > 0) visorOpenTicks--;
+        if (mc.level != null && CyclopsAnimation.activePoseOf(mc.player.getId()) == CyclopsFx.Pose.VISOR_OFF_CHARGE
+            && (mc.player.tickCount & 1) == 0) {
+            CyclopsPhotonFx.spawnVisorChargeVortex(mc.level,
+                CyclopsPhotonFx.computeBeamOrigin(mc.level, mc.player.getId(), mc.player.getEyePosition(), 1.0f));
+        }
     }
 
     @SubscribeEvent
@@ -230,6 +240,11 @@ public final class CyclopsClient {
     @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static final class Layers {
         @SubscribeEvent
+        public static void onClientSetup(FMLClientSetupEvent e) {
+            CyclopsAnimation.register();
+        }
+
+        @SubscribeEvent
         public static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions e) {
             e.registerLayerDefinition(VISOR_LAYER, () -> SuitRig.bake(XGeneration.ID, "cyclops_visor"));
         }
@@ -245,7 +260,7 @@ public final class CyclopsClient {
         }
     }
 
-    /** Renders ONLY the 3D Ruby Quartz Visor on the player's own head when equipped in HEAD slot. */
+    /** Renders ONLY the fitted 3D Ruby Quartz Visor + glowing ruby slit on the player's own head. */
     private static final class VisorRenderLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
         private final ModelPart visor;
 
@@ -261,13 +276,50 @@ public final class CyclopsClient {
             if (player.isInvisible() || !Cyclops.hasVisor(player)) return;
             pose.pushPose();
             getParentModel().head.translateAndRotate(pose);
-            // Slightly lift visor during Visor Off ultimate!
-            if (player == Minecraft.getInstance().player && visorOpenTicks > 0) {
-                pose.translate(0.0, -0.09, -0.02);
-                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-24.0f));
+
+            // Fit cleanly over standard player eyes (y = -4..-3 px) and outside outer hat layer (+-4.5 px)
+            pose.translate(0.0, 0.95 / 16.0, -0.35 / 16.0);
+            pose.scale(1.09f, 1.04f, 1.09f);
+
+            // Lift visor smoothly during Visor Off ultimate (synced for all players!)
+            CyclopsFx.Pose activePose = CyclopsAnimation.activePoseOf(player.getId());
+            float liftAmt = 0f;
+            if (activePose == CyclopsFx.Pose.VISOR_OFF_CHARGE) {
+                liftAmt = CyclopsAnimation.activeProgressOf(player.getId(), partialTick);
+            } else if (activePose == CyclopsFx.Pose.VISOR_OFF_TORRENT
+                || (player == Minecraft.getInstance().player && visorOpenTicks > 0)) {
+                liftAmt = 1.0f;
             }
+            if (liftAmt > 0.01f) {
+                pose.translate(0.0, -0.10 * liftAmt, -0.025 * liftAmt);
+                pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-28.0f * liftAmt));
+            }
+
             var consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(VISOR_TEX));
             visor.render(pose, consumer, packedLight, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
+
+            // Subtle emissive ruby-quartz slit glow (blazes bright when Cyclops is firing!)
+            boolean isFiring = activePose == CyclopsFx.Pose.OPTIC_BLAST
+                || activePose == CyclopsFx.Pose.PIERCING_LANCE
+                || activePose == CyclopsFx.Pose.RICOCHET_FIRE
+                || activePose == CyclopsFx.Pose.WIDE_SWEEP
+                || activePose == CyclopsFx.Pose.VISOR_OFF_TORRENT
+                || (player == Minecraft.getInstance().player && firing);
+            if (Cyclops.worn(player) || isFiring) {
+                float pulse = 0.72f + 0.28f * Mth.sin(ageInTicks * (isFiring ? 0.85f : 0.16f));
+                float alpha = isFiring ? 0.92f : 0.36f * pulse;
+                float gCol = isFiring ? 0.34f : 0.10f;
+                float bCol = isFiring ? 0.42f : 0.18f;
+                Matrix4f m = pose.last().pose();
+                VertexConsumer glow = buffers.getBuffer(RenderType.lightning());
+                float x0 = -3.75f / 16f, x1 = 3.75f / 16f;
+                float y0 = -5.18f / 16f, y1 = -4.32f / 16f;
+                float z = -4.68f / 16f;
+                glow.vertex(m, x0, y1, z).color(1.0f, gCol, bCol, alpha).endVertex();
+                glow.vertex(m, x1, y1, z).color(1.0f, gCol, bCol, alpha).endVertex();
+                glow.vertex(m, x1, y0, z).color(1.0f, gCol, bCol, alpha).endVertex();
+                glow.vertex(m, x0, y0, z).color(1.0f, gCol, bCol, alpha).endVertex();
+            }
             pose.popPose();
         }
     }

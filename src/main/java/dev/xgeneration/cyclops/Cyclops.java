@@ -8,17 +8,17 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.Equipable;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -130,24 +130,35 @@ public final class Cyclops {
         return Mth.clamp(Math.round(6.0f + 94.0f * (float) Math.pow(h / MAX_HEAT, 1.35)), 6, OVERHEAT_COOLDOWN_TICKS);
     }
 
-    public static final class RubyQuartzVisorItem extends Item implements Equipable {
+    private static final ArmorMaterial VISOR_MATERIAL = new ArmorMaterial() {
+        @Override public int getDurabilityForType(ArmorItem.Type type) { return 0; }
+        @Override public int getDefenseForType(ArmorItem.Type type) { return 2; }
+        @Override public int getEnchantmentValue() { return 12; }
+        @Override public SoundEvent getEquipSound() { return SoundEvents.ARMOR_EQUIP_IRON; }
+        @Override public Ingredient getRepairIngredient() { return Ingredient.EMPTY; }
+        @Override public String getName() { return XGeneration.ID + ":ruby_quartz_visor"; }
+        @Override public float getToughness() { return 0.5f; }
+        @Override public float getKnockbackResistance() { return 0.0f; }
+    };
+
+    /**
+     * Extends ArmorItem so vanilla CustomHeadLayer never renders a floating 2D item sprite on the head.
+     * Vanilla HumanoidArmorLayer receives an empty transparent texture while CyclopsClient.VisorRenderLayer
+     * draws the fitted 3D ruby-quartz visor directly on the player's own head.
+     */
+    public static final class RubyQuartzVisorItem extends ArmorItem {
         public RubyQuartzVisorItem(Properties props) {
-            super(props);
+            super(VISOR_MATERIAL, Type.HELMET, props);
         }
 
         @Override
-        public EquipmentSlot getEquipmentSlot() {
-            return EquipmentSlot.HEAD;
+        public boolean isDamageable(ItemStack stack) {
+            return false;
         }
 
         @Override
-        public SoundEvent getEquipSound() {
-            return SoundEvents.ARMOR_EQUIP_IRON;
-        }
-
-        @Override
-        public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-            return swapWithEquipmentSlot(this, level, player, hand);
+        public String getArmorTexture(ItemStack stack, Entity entity, EquipmentSlot slot, String type) {
+            return XGeneration.ID + ":textures/armor/empty.png";
         }
 
         @Override

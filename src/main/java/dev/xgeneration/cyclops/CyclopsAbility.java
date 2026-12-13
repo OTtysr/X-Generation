@@ -145,6 +145,21 @@ public final class CyclopsAbility extends Ability {
         settleLaserCooldown(p, s, s.heat >= Cyclops.MAX_HEAT - 0.001f);
         syncStatus(p, s, 0f);
     }
+    public static void triggerBeamForTest(ServerPlayer p, Cyclops.Gear gear) {
+        State s = state(p);
+        s.gear = gear;
+        Vec3 from = beamOrigin(p);
+        Vec3 to = traceSolid(p, from, from.add(p.getLookAngle().normalize().scale(gear.range))).getLocation();
+        CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.BEAM, List.of(from, to), gear.beamRadius, 12, gear.percent);
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.OPTIC_BLAST, 14, gear.ordinal());
+        syncStatus(p, s, 0.15f);
+    }
+    public static void triggerVentForTest(ServerPlayer p) {
+        State s = state(p);
+        s.heat = 85.0f;
+        s.nextVent = 0L;
+        castThermalVent(p, s);
+    }
 
     // --- Palladium Ability lifecycle ---
     @Override
@@ -171,6 +186,7 @@ public final class CyclopsAbility extends Ability {
                     return;
                 }
                 s.aimingRicochet = true;
+                CyclopsFx.broadcastPose(p, CyclopsFx.Pose.RICOCHET_AIM, 120, s.gear.ordinal());
                 syncStatus(p, s, 0f);
             }
             return;
@@ -216,6 +232,7 @@ public final class CyclopsAbility extends Ability {
             if (p.isAlive() && !p.isSpectator() && Cyclops.hasVisor(p)) {
                 fireRicochet(p, s);
             } else {
+                CyclopsFx.broadcastPose(p, CyclopsFx.Pose.NONE, 0, s.gear.ordinal());
                 syncStatus(p, s, 0f);
             }
         }
@@ -238,6 +255,7 @@ public final class CyclopsAbility extends Ability {
         if (s.windupRemaining > 0) {
             p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.55f, s.gear.soundPitch + 0.35f);
         }
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.OPTIC_BLAST, 10, s.gear.ordinal());
         syncStatus(p, s, 0.12f);
     }
 
@@ -287,6 +305,7 @@ public final class CyclopsAbility extends Ability {
             return;
         }
         if ((s.firingTicks & 1) == 0) {
+            CyclopsFx.broadcastPose(p, CyclopsFx.Pose.OPTIC_BLAST, 8, g.ordinal());
             syncStatus(p, s, g.percent >= 75 ? 0.35f : 0.12f);
         }
     }
@@ -296,12 +315,14 @@ public final class CyclopsAbility extends Ability {
         s.firingTicks = 0;
         s.windupRemaining = 0;
         settleLaserCooldown(p, s, overheatedNow || s.heat >= Cyclops.MAX_HEAT - 0.001f);
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.NONE, 0, s.gear.ordinal());
         syncStatus(p, s, 0f);
     }
 
     // --- Uncontrolled Eyes-Closed Burst ---
     private static void triggerUncontrolledBurst(ServerPlayer p, State s) {
         s.uncontrolledTicks = 24;
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.VISOR_OFF_TORRENT, 26, 3);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.95f, 1.35f);
         p.displayClientMessage(Component.translatable("message.xgeneration.cyclops.uncontrolled"), true);
         syncStatus(p, s, 0.85f);
@@ -314,6 +335,7 @@ public final class CyclopsAbility extends Ability {
             return;
         }
         s.gear = s.gear.step(delta);
+        CyclopsFx.broadcastPose(p, delta >= 0 ? CyclopsFx.Pose.GEAR_UP : CyclopsFx.Pose.GEAR_DOWN, 10, s.gear.ordinal());
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(),
             SoundSource.PLAYERS, 0.7f, 0.85f + s.gear.ordinal() * 0.22f);
         p.displayClientMessage(Component.translatable("message.xgeneration.cyclops.gear", s.gear.percent), true);
@@ -344,6 +366,7 @@ public final class CyclopsAbility extends Ability {
         s.nextRecoil = t + 28;
 
         CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.RECOIL_PULSE, List.of(from, to), 0.32f + g.ordinal() * 0.14f, 9, g.percent);
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.KINETIC_RECOIL, 18, g.ordinal());
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.65f, 1.45f - g.ordinal() * 0.12f);
         damageAlongSegment(p, s, from, to, 0.55 + g.ordinal() * 0.18, 3.0f + g.damagePerHit * 0.45f, 0.95f + g.ordinal() * 0.25f, true, true, false);
         spawnImpactSparks(p.serverLevel(), to, 0.7f);
@@ -405,6 +428,7 @@ public final class CyclopsAbility extends Ability {
         if (path.size() < 2) return;
 
         CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.RICOCHET, path, Math.max(0.24f, g.beamRadius * 0.72f), 14, g.percent);
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.RICOCHET_FIRE, 12, g.ordinal());
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0f, 1.35f);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.75f, g.soundPitch);
 
@@ -434,6 +458,7 @@ public final class CyclopsAbility extends Ability {
         Vec3 to = traceSolid(p, from, from.add(dir.scale(80.0))).getLocation();
 
         CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.LANCE, List.of(from, to), 0.16f + g.ordinal() * 0.04f, 14, g.percent);
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.PIERCING_LANCE, 14, g.ordinal());
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.75f, 1.65f);
         float dmg = 9.0f + g.damagePerHit * 1.15f;
         damageAlongSegment(p, s, from, to, 0.50, dmg, 0.55f, false, true, true);
@@ -458,6 +483,7 @@ public final class CyclopsAbility extends Ability {
 
         // Send fan anchor + direction tip for 3D wide-sweep cone renderer
         CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.WIDE_SWEEP, List.of(from, endCenter), (float) range, 12, g.percent);
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.WIDE_SWEEP, 14, g.ordinal());
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.85f, g.soundPitch);
 
         double cosHalf = Math.cos(Math.toRadians(34.0));
@@ -529,6 +555,7 @@ public final class CyclopsAbility extends Ability {
             s.lockedEntityId = best.getId();
             s.lockUntil = t + 240; // 12 seconds
             p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.65f, 1.45f);
+            CyclopsFx.broadcastPose(p, CyclopsFx.Pose.TACTICAL_LOCK, 12, s.gear.ordinal());
             p.displayClientMessage(Component.translatable("message.xgeneration.cyclops.locked", best.getDisplayName()), true);
         }
         syncStatus(p, s, 0f);
@@ -553,7 +580,8 @@ public final class CyclopsAbility extends Ability {
         float kb = 0.7f + ratio * 1.1f;
 
         Vec3 center = p.position().add(0, 1.0, 0);
-        CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.VENT_RING, List.of(center, center.add(radius, 0, 0)), (float) radius, 14, Math.round(s.heat));
+        CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.VENT_RING, List.of(center, center.add(radius, 0, 0)), (float) radius, 16, Math.round(s.heat));
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.THERMAL_VENT, 18, s.gear.ordinal());
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0f, 0.85f);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.7f, 1.25f);
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, center.x, center.y, center.z, 24, radius * 0.35, 0.4, radius * 0.35, 0.08);
@@ -597,6 +625,7 @@ public final class CyclopsAbility extends Ability {
         s.visorChargeTicks = 9;   // 0.45s charge-up
         s.visorTorrentTicks = 48; // 2.4s torrent
         s.nextVisorOff = t + 360; // 18s ultimate cooldown
+        CyclopsFx.broadcastPose(p, CyclopsFx.Pose.VISOR_OFF_CHARGE, 10, 3);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.1f, 0.7f);
         p.displayClientMessage(Component.translatable("message.xgeneration.cyclops.visor_off"), true);
         syncStatus(p, s, 0.45f);
@@ -653,6 +682,7 @@ public final class CyclopsAbility extends Ability {
             Vec3 eye = beamOrigin(p);
             p.serverLevel().sendParticles(RUBY_DUST, eye.x, eye.y, eye.z, 6, 0.25, 0.25, 0.25, 0.02);
             if (s.visorChargeTicks == 0) {
+                CyclopsFx.broadcastPose(p, CyclopsFx.Pose.VISOR_OFF_TORRENT, 50, 3);
                 p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.35f, 0.68f);
             }
             syncStatus(p, s, 0.35f);
@@ -681,6 +711,7 @@ public final class CyclopsAbility extends Ability {
             if (s.visorTorrentTicks == 0) {
                 s.heat = Cyclops.MAX_HEAT;
                 settleLaserCooldown(p, s, true);
+                CyclopsFx.broadcastPose(p, CyclopsFx.Pose.NONE, 0, s.gear.ordinal());
             }
             syncStatus(p, s, 0.85f);
             return;

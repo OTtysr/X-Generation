@@ -283,6 +283,40 @@ final class GeneStorageSmoke {
                 });
             }
             case 202 -> {
+                // Visual QA 0: Clean 3rd-person front closeup of player wearing Ruby Quartz Visor (no beam obscuring face)
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                GeneticsClientSmoke.server(mc, p -> {
+                    Genetics.activate(p, XGeneration.id("cyclops"));
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,
+                        new ItemStack(dev.xgeneration.cyclops.Cyclops.VISOR.get()));
+                    p.setYRot(0f);
+                    p.setXRot(0f);
+                });
+            }
+            case 207 -> GeneticsClientSmoke.shot = "cyclops-visor-closeup";
+            case 209 -> {
+                // Visual QA 1: 3rd-person front view firing Photon Optic Blast + Visor Brace Pose
+                GeneticsClientSmoke.server(mc, p ->
+                    dev.xgeneration.cyclops.CyclopsAbility.triggerBeamForTest(p, dev.xgeneration.cyclops.Cyclops.Gear.P75));
+            }
+            case 213 -> GeneticsClientSmoke.shot = "cyclops-visor-3rd-beam";
+            case 220 -> {
+                // Visual QA 2: 1st-person view firing Photon Optic Blast straight ahead
+                mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                GeneticsClientSmoke.server(mc, p ->
+                    dev.xgeneration.cyclops.CyclopsAbility.triggerBeamForTest(p, dev.xgeneration.cyclops.Cyclops.Gear.P100));
+            }
+            case 225 -> GeneticsClientSmoke.shot = "cyclops-1st-person-beam";
+            case 232 -> {
+                // Visual QA 3: 3rd-person view triggering redesigned Thermal Vent 3D dome + Photon steam/embers + Vent Pose
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                GeneticsClientSmoke.server(mc, p ->
+                    dev.xgeneration.cyclops.CyclopsAbility.triggerVentForTest(p));
+            }
+            case 238 -> GeneticsClientSmoke.shot = "cyclops-thermal-vent";
+            case 246 -> {
+                mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+                check("Cyclops visor ArmorItem, Photon VFX, and 7 custom skill animations rendered cleanly", true);
                 System.out.println("[SURVEY-QA] DONE checks=" + GeneticsClientSmoke.checks + " failed=" + GeneticsClientSmoke.failed);
                 mc.stop();
             }

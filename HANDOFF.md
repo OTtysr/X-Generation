@@ -101,10 +101,34 @@
 
 ## 当前分工与待办
 
-- `dev/gemini`：已完成①玩家本体皮肤保留修复（提交 `688747b`）、②主推旗舰角色「镭射眼」完整闭环（红石英护目镜与闭眼压制、25/50/75/100% 四挡与 0~100 发热 5 秒冷却、7 槽位技能组、3D 三层立体红石英光柱、Y-Harness 镭射眼生物与刷怪蛋、5 角色可扩展基因编辑器与样本/化石/泰瑞根接入，提交 `1b84c9d`），待合并至 `main`。
+- `dev/gemini`：已完成①玩家本体皮肤保留修复（提交 `688747b`）、②旗舰角色「镭射眼」完整玩法闭环（提交 `1b84c9d`）、③本次实测反馈 5 项重磅升级——接入 **Low-Drag-MC Photon + LDLib** Unreal Bloom 泛光特效库、将激光从圆柱全面重塑为贴合护目镜狭缝的**扁平宽幅矩形激光带**+横向矩形冲击脉冲框、彻底修复第一人称光束可见性、将散热排压重做为 3D 球形热压穹顶+360°光子蒸汽/余烬爆发、以 `ArmorItem` 彻底修复红石英护目镜 2D 贴图叠加/错位 bug，以及为全部 7 个技能（含潜行变体）定制原生 **PalladiumAnimation** 玩家全身与第一人称动作；待合并至 `main`。
 - `dev/chatgpt`：保留镭射眼/金刚狼 Blockbench 美术审阅提交（`c9999ea`..`edf23a5`，仅 `art/characters/` 与 `HANDOFF.md`），待美术定稿并接入游戏验证后再合入主线。
 
 ## 交接记录（最新在上）
+
+- **2026-12-14（北京时间） / Gemini / `dev/gemini` / 基于 `a2d7d58`（待填短提交）**
+  - **状态**：可合并
+  - **改动及涉及文件**：
+    - `build.gradle`、`src/main/resources/META-INF/mods.toml`：新增前置库依赖 **LowDragLib (`ldlib` `1.0.52.a`)** 与 **Photon (`photon` `1.1.17`)**（Modrinth Maven Forge 1.20.1），并在 `mods.toml` 中声明对应依赖。
+    - `src/main/java/dev/xgeneration/cyclops/Cyclops.java`、`CyclopsClient.java`、`assets/xgeneration/textures/armor/empty.png`：**修复红石英护目镜渲染 bug**——将 `RubyQuartzVisorItem` 从 `Item implements Equipable` 改为继承 `ArmorItem`（不可损耗、返回透明 `empty.png` 盔甲贴图），彻底消除原版 `CustomHeadLayer` 在头顶强行贴出一张巨大 2D 物品贴图的错乱；同时微调 `VisorRenderLayer` 偏移与缩放（`+0.95px Y`、`-0.35px Z`、`1.09×1.04×1.09`）使其精准贴合标准玩家双眼并位于帽层外侧，叠加自发光红石英目镜缝，并同步任意玩家的摘镜抬升动画。
+    - `src/main/java/dev/xgeneration/cyclops/CyclopsPhotonFx.java`（新增）、`CyclopsBeamRenderer.java`：**Photon Unreal Bloom 泛光特效 + 扁平宽幅矩形激光带 + 第一人称光束可见性 + 3D 球形散热排压重做**：
+      - 按用户反馈彻底移除圆柱光束与圆形冲击环，改用贴合护目镜狭缝比例的 **三层扁平宽幅矩形激光带**（横向宽、纵向薄，比例约 `4:1~5:1`）+ **沿束推进的横向矩形能量脉冲框**；配合 Photon 双轨边缘 + 核心脉冲 `BeamEmitter`（开启 Unreal Bloom 后期泛光）、命中爆裂粒子与 `TrailsSetting` 拖尾火星、折跃节点爆闪、摘镜汇聚能量漩涡。
+      - 第一人称将光束起点精准定位在视点略下方并水平对齐屏幕方向，全视角（平视/仰视/俯视）均清晰可见且不遮挡视野。
+      - 彻底删除散热排压旧版怪异平面细线，改为 **3D 半透明膨胀球形热压穹顶** + Photon 360° 球形翻涌白雾（`smoke.png`）+ 带泛光拖尾的红橙热能余烬爆发；广角横扫升级为弧形立体光幕月牙波。
+    - `src/main/java/dev/xgeneration/cyclops/CyclopsAnimation.java`（新增）、`CyclopsFx.java`、`CyclopsAbility.java`：**全部 7 个技能（含潜行变体）定制原生 Palladium 玩家动画**（`PalladiumAnimation` + `PosePacket` 全员同步，100% 保留玩家自身皮肤、装备与 3D 护目镜）：
+      - 槽 0 冲击光束：经典右手扶镜/扶太阳穴 + 按挡位加深的后坐压身架势；
+      - 槽 1 功率调挡：利落扶镜拨挡上/下拨动 + 微点头；
+      - 槽 2 动能反冲：《X战警97》标志性后仰屈膝空中滑步姿态；
+      - 槽 3 几何折跃（扶镜测角→利落反冲）/ 潜行穿甲狙击（双手护镜精确锁定）；
+      - 槽 4 广角横扫：头部、胸腔与扶镜手同步 `-36°→+36°` 横扫；
+      - 槽 5 战术锁定（左手点镜扫描+右手前指锁定）/ 潜行散热排压（双臂交叉胸前聚压→猛然张臂仰头泄压爆发）；
+      - 槽 6 摘镜解放：蓄力期双手抬镜→洪流期双臂大张后仰全功率释放。
+    - `src/main/java/dev/xgeneration/genetics/GeneStorageSmoke.java`：新增 4 项视觉实机截图采集（护目镜正面近景、第三人称扶镜光束、第一人称扁平光束、散热排压球形爆发），冒烟测试扩展至 **27/27**。
+  - **测试命令、实测场景和结果**：
+    - JDK `17.0.15` 运行 `.\gradlew.bat build` 与 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：**27/27 全部通过**（`[SURVEY-QA] DONE checks=27 failed=0`）。
+    - 逐帧实机截图核查确认：①护目镜精准贴合眼部、零 2D 贴图错乱；②第三人称与第一人称均为醒目扁平宽幅矩形激光带+横向冲击框+Photon Unreal Bloom 霓虹泛光；③散热排压为立体蒸汽+红光球形爆发、零怪异光线；④扶镜/张臂等定制动作流畅生效且完整保留玩家皮肤与护目镜。alpha.14 旧档迁移未重测。
+  - **存档、依赖、资源或注册 ID 兼容性**：客户端/服务端新增强制前置库依赖 `ldlib >= 1.0.0` 与 `photon >= 1.1.0`（请在整合包/启动器一并安装 LDLib 与 Photon）；不改动既有注册 ID、NBT 或存档结构，兼容 alpha.17。
+  - **下一步或冲突**：无已知冲突；待用户手测确认后合并主线。
 
 - **2026-12-13（北京时间） / Gemini / `dev/gemini` / 提交 `1b84c9d`（基于 `abdd250`）**
   - **状态**：可合并

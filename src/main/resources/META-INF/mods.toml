@@ -30,3 +30,18 @@ versionRange="[4.5.0,)"
 ordering="AFTER"
 side="BOTH"
 
+[[dependencies.xgeneration]]
+modId="ldlib"
+mandatory=true
+versionRange="[1.0.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.xgeneration]]
+modId="photon"
+mandatory=true
+versionRange="[1.1.0,)"
+ordering="AFTER"
+side="BOTH"
+
+

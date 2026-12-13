@@ -60,6 +60,8 @@ dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.4.28'
     implementation fg.deobf('net.threetag:palladium-forge:4.5.10+1.20.1') { transitive = false }
     implementation fg.deobf('net.threetag:palladiumcore-forge:1.0.1+1.20.1') { transitive = false }
+    implementation fg.deobf('maven.modrinth:ldlib:YSOP0G6O')
+    implementation fg.deobf('maven.modrinth:photon-editor:a7chTVuf')
     runtimeOnly fg.deobf('maven.modrinth:playeranimator:xe2EVE6q')
 }
 

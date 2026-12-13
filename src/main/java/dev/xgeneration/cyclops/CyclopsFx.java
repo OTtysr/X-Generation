@@ -18,20 +18,37 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
 
-/** S2C visual & HUD state synchronization for Cyclops beams, gear, heat, and visor pose. */
+/** S2C visual, animation pose, and HUD state synchronization for Cyclops. */
 public final class CyclopsFx {
     enum Kind {
         BEAM,           // Single/sustained ruby-quartz beam
         RICOCHET,       // Multi-segment bounced beam polyline
         LANCE,          // Ultra-thin high-intensity piercing beam
         WIDE_SWEEP,     // Wide fan wave
-        VENT_RING,      // Thermal vent radial shockwave ring
+        VENT_RING,      // Thermal vent 3D spherical heat dome + Photon steam/embers
         VISOR_OFF,      // Full-power massive torrent beam
-        RECOIL_PULSE    // Kinetic recoil burst + ground impact ring
+        RECOIL_PULSE    // Kinetic recoil burst + ground impact shock
+    }
+
+    /** Distinct custom player animations for all 7 Cyclops skill slots (+ sneak variants). */
+    enum Pose {
+        NONE,
+        OPTIC_BLAST,      // Slot 0: iconic two-finger visor brace + gear-scaled recoil lean
+        GEAR_UP,          // Slot 1: crisp temple dial flick upward
+        GEAR_DOWN,        // Slot 1 (sneak): crisp temple dial flick downward
+        KINETIC_RECOIL,   // Slot 2: X-Men '97 reverse aerial slide / tucked-leg recoil pose
+        RICOCHET_AIM,     // Slot 3 (hold): visor sighting + left-arm geometry framing
+        RICOCHET_FIRE,    // Slot 3 (release): crisp precision discharge recoil
+        PIERCING_LANCE,   // Slot 3 (sneak): two-hand sniper visor cup brace
+        WIDE_SWEEP,       // Slot 4: dramatic horizontal left-to-right visor sweep
+        TACTICAL_LOCK,    // Slot 5 (tap): left-hand scanner tap + right-hand target point
+        THERMAL_VENT,     // Slot 5 (sneak): cross-guard compression -> explosive outward vent fling
+        VISOR_OFF_CHARGE, // Slot 6 (charge): both hands reach up to lift visor
+        VISOR_OFF_TORRENT // Slot 6 (torrent): arms flung back, chest arched, full power unleashed
     }
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        XGeneration.id("cyclops_fx"), () -> "1", "1"::equals, "1"::equals);
+        XGeneration.id("cyclops_fx"), () -> "2", "2"::equals, "2"::equals);
 
     private CyclopsFx() {}
 
@@ -40,6 +57,8 @@ public final class CyclopsFx {
             StatusPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(1, BeamPacket.class, BeamPacket::write, BeamPacket::read,
             BeamPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2, PosePacket.class, PosePacket::write, PosePacket::read,
+            PosePacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     static void sendStatus(ServerPlayer player, int gearOrdinal, float heat, int cdTicks,
@@ -49,6 +68,16 @@ public final class CyclopsFx {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
             new StatusPacket(player.getId(), gearOrdinal, heat, cdTicks, overheated, firing,
                 aimingRicochet, lockedEntityId, visorOpenTicks, shake));
+    }
+
+    static void broadcastPose(ServerPlayer owner, Pose pose, int durationTicks, int gearOrdinal) {
+        var level = owner.serverLevel();
+        var pkt = new PosePacket(owner.getId(), pose, durationTicks, gearOrdinal);
+        for (var p : level.players()) {
+            if (p.connection != null && (p == owner || p.distanceToSqr(owner) <= 96 * 96)) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), pkt);
+            }
+        }
     }
 
     static void broadcastBeam(ServerPlayer owner, Kind kind, List<Vec3> points, float radius, int durationTicks, int gearPercent) {
@@ -133,6 +162,25 @@ public final class CyclopsFx {
         void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
             var ctx = ctxSupplier.get();
             ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> CyclopsBeamRenderer.receive(this)));
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    record PosePacket(int entityId, Pose pose, int durationTicks, int gearOrdinal) {
+        void write(FriendlyByteBuf buf) {
+            buf.writeVarInt(entityId);
+            buf.writeEnum(pose);
+            buf.writeVarInt(durationTicks);
+            buf.writeByte(gearOrdinal);
+        }
+
+        static PosePacket read(FriendlyByteBuf buf) {
+            return new PosePacket(buf.readVarInt(), buf.readEnum(Pose.class), buf.readVarInt(), buf.readByte());
+        }
+
+        void handle(Supplier<NetworkEvent.Context> ctxSupplier) {
+            var ctx = ctxSupplier.get();
+            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> CyclopsAnimation.onPose(this)));
             ctx.setPacketHandled(true);
         }
     }

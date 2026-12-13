@@ -23,13 +23,15 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * Renders 3-layer volumetric 3D ruby-quartz optic beams, traveling shockwave rings,
- * bounce node bursts, wide-angle sweep fans, thermal vent rings, live ricochet previews,
- * and tactical lock brackets.
+ * Volumetric 3D complement to CyclopsPhotonFx (Photon Unreal Bloom beams & particles):
+ *  - Double-sided 3D core volumes + camera-facing ribbons (guaranteed bold in 1st person from every look angle)
+ *  - Traveling volumetric shockwave rings along high-power beams
+ *  - Smooth 3D expanding spherical heat-pressure dome for Thermal Vent (replaces awkward flat lines)
+ *  - Curved volumetric crescent wavefront for Wide-Angle Sweep
+ *  - Live 3-bounce Ricochet Geometry preview polyline & 3D Tactical Lock bracket
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class CyclopsBeamRenderer {
-    private static final int SIDES = 8;
     private static final List<ActiveBeam> BEAMS = new ArrayList<>();
 
     private record ActiveBeam(CyclopsFx.Kind kind, ResourceLocation dim, int ownerId, List<Vec3> points,
@@ -40,7 +42,10 @@ public final class CyclopsBeamRenderer {
     static void receive(CyclopsFx.BeamPacket pkt) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !level.dimension().location().equals(pkt.dim())) return;
-        // Replace previous sustained beam from the same owner to avoid double stacking
+
+        // Dispatch native Photon Unreal Bloom beams, particle bursts, and trails
+        CyclopsPhotonFx.onPacket(level, pkt);
+
         if (pkt.kind() == CyclopsFx.Kind.BEAM || pkt.kind() == CyclopsFx.Kind.VISOR_OFF) {
             BEAMS.removeIf(b -> b.ownerId == pkt.ownerId() && b.kind == pkt.kind());
         }
@@ -52,6 +57,7 @@ public final class CyclopsBeamRenderer {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
         BEAMS.clear();
+        CyclopsPhotonFx.clear();
     }
 
     @SubscribeEvent
@@ -87,45 +93,48 @@ public final class CyclopsBeamRenderer {
         Matrix4f mat = pose.last().pose();
         float time = now + pt;
 
-        // 1. Active beams & VFX
+        // 1. Volumetric 3D beam cores, shock rings, crescent sweep wave & spherical thermal vent dome
         for (ActiveBeam b : BEAMS) {
             float age = (now - b.startTick) + pt;
             float prog = Mth.clamp(age / b.duration, 0.0f, 1.0f);
             float fade = b.kind == CyclopsFx.Kind.BEAM || b.kind == CyclopsFx.Kind.VISOR_OFF
-                ? 1.0f - prog * 0.35f
+                ? 1.0f - prog * 0.25f
                 : 1.0f - prog * prog;
 
             switch (b.kind) {
                 case BEAM, VISOR_OFF, LANCE, RECOIL_PULSE -> {
                     if (b.points.size() >= 2) {
-                        Vec3 from = liveOrigin(level, b, pt);
+                        Vec3 from = CyclopsPhotonFx.computeBeamOrigin(level, b.ownerId, b.points.get(0), pt);
                         Vec3 to = b.points.get(1);
-                        float pulse = 1.0f + 0.08f * Mth.sin(time * 1.4f);
+                        float pulse = 1.0f + 0.08f * Mth.sin(time * 1.6f);
                         float r = b.radius * pulse;
-                        drawRubyBeam(mat, vc, from, to, r, fade, time, b.kind == CyclopsFx.Kind.LANCE);
-                        drawShockRings(mat, vc, from, to, r, fade, time, b.kind == CyclopsFx.Kind.VISOR_OFF ? 6 : 3);
-                        drawRing(mat, vc, to, to.subtract(from).normalize(), r * (1.25f + prog * 0.9f), r * 0.32f, 1.0f, 0.20f, 0.28f, 0.65f * fade);
+                        drawVolumetricBeam(mat, vc, cam, from, to, r, fade, time,
+                            b.kind == CyclopsFx.Kind.LANCE, b.kind == CyclopsFx.Kind.VISOR_OFF);
+                        drawShockRings(mat, vc, from, to, r, fade, time, b.kind == CyclopsFx.Kind.VISOR_OFF ? 7 : 3);
                     }
                 }
                 case RICOCHET -> {
                     for (int i = 0; i < b.points.size() - 1; i++) {
-                        Vec3 a = b.points.get(i), c = b.points.get(i + 1);
+                        Vec3 a = i == 0
+                            ? CyclopsPhotonFx.computeBeamOrigin(level, b.ownerId, b.points.get(0), pt)
+                            : b.points.get(i);
+                        Vec3 c = b.points.get(i + 1);
                         float mult = 1.0f + i * 0.14f;
-                        drawRubyBeam(mat, vc, a, c, b.radius * mult, fade, time + i * 2.0f, false);
-                        Vec3 segDir = c.subtract(a).normalize();
-                        drawRing(mat, vc, c, segDir, b.radius * (1.5f + prog), b.radius * 0.35f, 1.0f, 0.35f, 0.42f, 0.80f * fade);
+                        drawVolumetricBeam(mat, vc, cam, a, c, b.radius * mult, fade, time + i * 2.0f, false, false);
                     }
                 }
                 case WIDE_SWEEP -> {
                     if (b.points.size() >= 2) {
-                        drawWideSweepFan(mat, vc, b.points.get(0), b.points.get(1).subtract(b.points.get(0)), prog, fade);
+                        Vec3 from = CyclopsPhotonFx.computeBeamOrigin(level, b.ownerId, b.points.get(0), pt);
+                        drawWideSweepCrescent(mat, vc, from, b.points.get(1).subtract(b.points.get(0)), prog, fade);
                     }
                 }
                 case VENT_RING -> {
                     if (!b.points.isEmpty()) {
-                        float rad = Math.max(0.6f, b.radius * (0.25f + 0.85f * prog));
-                        drawRing(mat, vc, b.points.get(0), new Vec3(0, 1, 0), rad, 0.45f, 1.0f, 0.22f, 0.30f, 0.78f * fade);
-                        drawRing(mat, vc, b.points.get(0), new Vec3(0, 1, 0), rad * 0.86f, 0.22f, 1.0f, 0.78f, 0.82f, 0.90f * fade);
+                        // True 3D smooth expanding translucent heat-pressure dome (zero weird flat lines!)
+                        float eased = 1.0f - (1.0f - prog) * (1.0f - prog);
+                        float rad = Math.max(0.75f, b.radius * (0.20f + 0.85f * eased));
+                        drawThermalDome(mat, vc, b.points.get(0).add(0, -0.55, 0), rad, fade);
                     }
                 }
             }
@@ -133,17 +142,18 @@ public final class CyclopsBeamRenderer {
 
         // 2. Live 3D 3-bounce Ricochet Geometry Preview Polyline while holding Slot 3
         if (showRicochetPreview) {
-            Vec3 eye = mc.player.getEyePosition(pt).add(mc.player.getViewVector(pt).scale(0.32));
+            Vec3 eye = CyclopsPhotonFx.computeBeamOrigin(level, mc.player.getId(),
+                mc.player.getEyePosition(pt).add(mc.player.getViewVector(pt).scale(0.32)), pt);
             Vec3 look = mc.player.getViewVector(pt).normalize();
             LivingEntity locked = lockedEnt instanceof LivingEntity liv && liv.isAlive() ? liv : null;
             List<Vec3> preview = CyclopsAbility.computeRicochetPath(level, mc.player, eye, look, locked);
-            float pulse = 0.50f + 0.20f * Mth.sin(time * 0.45f);
+            float pulse = 0.55f + 0.25f * Mth.sin(time * 0.5f);
             for (int i = 0; i < preview.size() - 1; i++) {
                 Vec3 a = preview.get(i), c = preview.get(i + 1);
-                drawCylinder(mat, vc, a, c, 0.045f, 1.0f, 0.22f, 0.30f, 0.65f * pulse);
-                drawCylinder(mat, vc, a, c, 0.020f, 1.0f, 0.85f, 0.88f, 0.90f * pulse);
+                drawRibbon(mat, vc, cam, a, c, 0.055f, 1.0f, 0.20f, 0.30f, 0.65f * pulse);
+                drawRibbon(mat, vc, cam, a, c, 0.022f, 1.0f, 0.88f, 0.92f, 0.92f * pulse);
                 if (i < preview.size() - 2) {
-                    drawRing(mat, vc, c, c.subtract(a).normalize(), 0.38f, 0.08f, 1.0f, 0.35f, 0.42f, 0.85f * pulse);
+                    drawRing(mat, vc, c, c.subtract(a).normalize(), 0.36f, 0.07f, 1.0f, 0.35f, 0.44f, 0.88f * pulse);
                 }
             }
         }
@@ -152,108 +162,245 @@ public final class CyclopsBeamRenderer {
         if (lockedEnt instanceof LivingEntity liv && liv.isAlive()) {
             Vec3 center = liv.getPosition(pt).add(0, liv.getBbHeight() * 0.55, 0);
             float r = Math.max(0.65f, liv.getBbWidth() * 0.85f);
-            float bob = Mth.sin(time * 0.22f) * 0.08f;
-            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r, 0.09f, 1.0f, 0.16f, 0.26f, 0.88f);
-            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r * 0.88f, 0.04f, 1.0f, 0.78f, 0.82f, 0.92f);
+            float bob = Mth.sin(time * 0.24f) * 0.08f;
+            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r, 0.08f, 1.0f, 0.16f, 0.26f, 0.85f);
+            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r * 0.88f, 0.035f, 1.0f, 0.80f, 0.84f, 0.92f);
         }
 
         pose.popPose();
         buffers.endBatch(RenderType.lightning());
     }
 
-    private static Vec3 liveOrigin(ClientLevel level, ActiveBeam b, float pt) {
-        if (b.points.size() < 2) return Vec3.ZERO;
-        Entity owner = level.getEntity(b.ownerId);
-        if (owner instanceof LivingEntity liv && liv.isAlive()) {
-            Vec3 eye = liv.getEyePosition(pt);
-            Vec3 look = liv.getViewVector(pt).normalize();
-            return eye.add(look.scale(0.32)).add(0, -0.06, 0);
-        }
-        return b.points.get(0);
+    /**
+     * Iconic Cyclops flat horizontal visor-slit optic beam (扁平宽幅矩形激光带, NOT a round cylinder!):
+     * Starts at true visor-slit aspect ratio (wide horizontally, razor-thin vertically) and expands
+     * into a crisp beveled horizontal ruby-quartz energy sheet with 3 nested luminous layers.
+     */
+    private static void drawVolumetricBeam(Matrix4f mat, VertexConsumer vc, Vec3 cam, Vec3 from, Vec3 to,
+                                           float radius, float fade, float time, boolean lance, boolean ult) {
+        Vec3 delta = to.subtract(from);
+        if (delta.lengthSqr() < 1e-4) return;
+        Minecraft mc = Minecraft.getInstance();
+        boolean fp = mc.options.getCameraType().isFirstPerson() && cam.distanceToSqr(from) < 1.5;
+
+        float flicker = 1.0f + 0.05f * Mth.sin(time * 2.4f);
+        float scale = fp ? 0.58f : 1.0f;
+
+        // Visor-slit origin dimensions (matches 3D ruby visor slit: wide horizontally, thin vertically!)
+        float startW = (ult ? 0.34f : (lance ? 0.16f : 0.23f)) * (fp ? 0.72f : 1.0f);
+        float startH = (ult ? 0.085f : (lance ? 0.025f : 0.040f)) * (fp ? 0.65f : 1.0f);
+
+        // Far end dimensions: unmistakably WIDE flat horizontal energy sheet (aspect ~4.2 : 1!)
+        float endW = Math.max(startW * 1.15f, radius * (ult ? 1.55f : (lance ? 0.70f : 1.25f)) * scale) * flicker;
+        float endH = Math.max(startH * 1.15f, radius * (ult ? 0.36f : (lance ? 0.14f : 0.24f)) * scale) * flicker;
+
+        // Layer 1: Soft outer crimson aura blade
+        drawSlitPrism(mat, vc, from, to, startW * 1.26f, startH * 1.75f, endW * 1.32f, endH * 1.70f,
+            0.94f, 0.06f, 0.16f, 0.30f * fade);
+        // Layer 2: Vivid ruby-quartz horizontal beam sheet
+        drawSlitPrism(mat, vc, from, to, startW, startH, endW, endH,
+            1.00f, 0.16f, 0.26f, 0.68f * fade);
+        // Layer 3: Incandescent white-pink razor core slit
+        drawSlitPrism(mat, vc, from, to, startW * 0.76f, startH * 0.44f, endW * 0.74f, endH * 0.42f,
+            1.00f, 0.90f, 0.94f, 0.95f * fade);
     }
 
-    private static void drawRubyBeam(Matrix4f mat, VertexConsumer vc, Vec3 from, Vec3 to,
-                                     float radius, float fade, float time, boolean lance) {
-        float flicker = 1.0f + 0.05f * Mth.sin(time * 2.2f);
-        float r = radius * flicker;
-        // Layer 1: Soft outer crimson glow sheath
-        drawCylinder(mat, vc, from, to, r * (lance ? 1.85f : 1.48f), 0.90f, 0.06f, 0.14f, 0.28f * fade);
-        // Layer 2: Vivid saturated ruby-quartz body
-        drawCylinder(mat, vc, from, to, r * 0.94f, 1.00f, 0.16f, 0.25f, 0.68f * fade);
-        // Layer 3: Blazing white-pink core
-        drawCylinder(mat, vc, from, to, r * (lance ? 0.56f : 0.44f), 1.00f, 0.86f, 0.90f, 0.96f * fade);
+    /** Draws a tapered 3D flat rectangular visor-slit beam prism (wide along right, thin along up). */
+    private static void drawSlitPrism(Matrix4f mat, VertexConsumer vc, Vec3 a, Vec3 b,
+                                      float w0, float h0, float w1, float h1,
+                                      float r, float g, float bl, float alpha) {
+        Vec3 delta = b.subtract(a);
+        if (delta.lengthSqr() < 1e-5 || alpha <= 1e-3f) return;
+        Vec3 fwd = delta.normalize();
+        Vec3 worldUp = Math.abs(fwd.y) > 0.96 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(worldUp).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
+        // 4 corners at start (a) and 4 corners at end (b)
+        Vec3 aTL = a.subtract(right.scale(w0)).add(up.scale(h0));
+        Vec3 aTR = a.add(right.scale(w0)).add(up.scale(h0));
+        Vec3 aBR = a.add(right.scale(w0)).subtract(up.scale(h0));
+        Vec3 aBL = a.subtract(right.scale(w0)).subtract(up.scale(h0));
+
+        Vec3 bTL = b.subtract(right.scale(w1)).add(up.scale(h1));
+        Vec3 bTR = b.add(right.scale(w1)).add(up.scale(h1));
+        Vec3 bBR = b.add(right.scale(w1)).subtract(up.scale(h1));
+        Vec3 bBL = b.subtract(right.scale(w1)).subtract(up.scale(h1));
+
+        // Top, Bottom, Left, Right faces (all double-sided so visible from any angle including 1st person)
+        drawDoubleSidedQuad(mat, vc, aTL, aTR, bTR, bTL, r, g, bl, alpha);
+        drawDoubleSidedQuad(mat, vc, aBL, aBR, bBR, bBL, r, g, bl, alpha);
+        drawDoubleSidedQuad(mat, vc, aTL, aBL, bBL, bTL, r, g, bl, alpha * 0.9f);
+        drawDoubleSidedQuad(mat, vc, aTR, aBR, bBR, bTR, r, g, bl, alpha * 0.9f);
+        // Horizontal mid-plane energy sheet for extra fullness from oblique angles
+        Vec3 aL = a.subtract(right.scale(w0)), aR = a.add(right.scale(w0));
+        Vec3 bL = b.subtract(right.scale(w1)), bR = b.add(right.scale(w1));
+        drawDoubleSidedQuad(mat, vc, aL, aR, bR, bL, r, g, bl, alpha * 0.85f);
     }
 
+    /** Traveling flat horizontal slit shockwave frames racing along the flat optic beam (NOT round rings!). */
     private static void drawShockRings(Matrix4f mat, VertexConsumer vc, Vec3 from, Vec3 to,
                                        float radius, float fade, float time, int count) {
         Vec3 delta = to.subtract(from);
         double len = delta.length();
-        if (len < 1.5) return;
-        Vec3 axis = delta.scale(1.0 / len);
+        if (len < 2.0) return;
+        Vec3 fwd = delta.scale(1.0 / len);
+        Vec3 worldUp = Math.abs(fwd.y) > 0.96 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
+        Vec3 right = fwd.cross(worldUp).normalize();
+        Vec3 up = right.cross(fwd).normalize();
+
         for (int i = 0; i < count; i++) {
-            double phase = ((time * 0.16 + (double) i / count) % 1.0);
-            Vec3 pos = from.add(axis.scale(phase * Math.min(len, 42.0)));
-            float ringR = radius * (1.25f + (float) phase * 0.65f);
+            double phase = ((time * 0.18 + (double) i / count) % 1.0);
+            Vec3 pos = from.add(fwd.scale(1.2 + phase * Math.min(len - 1.2, 42.0)));
+            float halfW = radius * (0.95f + (float) phase * 0.85f);
+            float halfH = radius * (0.24f + (float) phase * 0.22f);
+            float thick = Math.max(0.05f, radius * 0.14f);
             float alpha = (float) Math.sin(phase * Math.PI) * 0.62f * fade;
-            drawRing(mat, vc, pos, axis, ringR, Math.max(0.06f, radius * 0.24f), 1.0f, 0.26f, 0.36f, alpha);
+            drawSlitFrame(mat, vc, pos, right, up, halfW, halfH, thick, 1.0f, 0.28f, 0.38f, alpha);
         }
     }
 
-    private static void drawWideSweepFan(Matrix4f mat, VertexConsumer vc, Vec3 from, Vec3 dirVec, float prog, float fade) {
-        double len = dirVec.length();
-        if (len < 0.5) return;
-        Vec3 forward = dirVec.scale(1.0 / len);
-        Vec3 up = Math.abs(forward.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 right = forward.cross(up).normalize();
-        double reach = len * (0.35 + 0.65 * prog);
+    /** Draws a sleek flat horizontal rectangular energy pulse frame perpendicular to the beam. */
+    private static void drawSlitFrame(Matrix4f mat, VertexConsumer vc, Vec3 c, Vec3 right, Vec3 up,
+                                      float hw, float hh, float t, float r, float g, float bl, float alpha) {
+        if (alpha <= 1e-3f) return;
+        float iw = Math.max(0.02f, hw - t), ih = Math.max(0.01f, hh - t * 0.65f);
+        Vec3 oTL = c.subtract(right.scale(hw)).add(up.scale(hh));
+        Vec3 oTR = c.add(right.scale(hw)).add(up.scale(hh));
+        Vec3 oBR = c.add(right.scale(hw)).subtract(up.scale(hh));
+        Vec3 oBL = c.subtract(right.scale(hw)).subtract(up.scale(hh));
 
-        int ribs = 9;
-        for (int i = 0; i < ribs; i++) {
-            double frac = (double) i / (ribs - 1) * 2.0 - 1.0; // -1 .. +1
-            double angle = Math.toRadians(frac * 32.0);
-            Vec3 ray = forward.scale(Math.cos(angle)).add(right.scale(Math.sin(angle))).normalize();
-            Vec3 end = from.add(ray.scale(reach));
-            drawCylinder(mat, vc, from, end, 0.24f * (1.0f - prog * 0.3f), 1.0f, 0.15f, 0.24f, 0.55f * fade);
-            drawCylinder(mat, vc, from, end, 0.10f * (1.0f - prog * 0.3f), 1.0f, 0.82f, 0.86f, 0.85f * fade);
+        Vec3 iTL = c.subtract(right.scale(iw)).add(up.scale(ih));
+        Vec3 iTR = c.add(right.scale(iw)).add(up.scale(ih));
+        Vec3 iBR = c.add(right.scale(iw)).subtract(up.scale(ih));
+        Vec3 iBL = c.subtract(right.scale(iw)).subtract(up.scale(ih));
+
+        drawDoubleSidedQuad(mat, vc, oTL, oTR, iTR, iTL, r, g, bl, alpha);
+        drawDoubleSidedQuad(mat, vc, iBL, iBR, oBR, oBL, r, g, bl, alpha);
+        drawDoubleSidedQuad(mat, vc, oTL, iTL, iBL, oBL, r, g, bl, alpha);
+        drawDoubleSidedQuad(mat, vc, iTR, oTR, oBR, iBR, r, g, bl, alpha);
+    }
+
+    /**
+     * Smooth curved 3D volumetric crescent energy wavefront for Wide-Angle Sweep (Slot 4).
+     */
+    private static void drawWideSweepCrescent(Matrix4f mat, VertexConsumer vc, Vec3 from, Vec3 dirVec, float prog, float fade) {
+        double maxLen = dirVec.length();
+        if (maxLen < 0.5) return;
+        Vec3 forward = dirVec.scale(1.0 / maxLen);
+        Vec3 worldUp = Math.abs(forward.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = forward.cross(worldUp).normalize();
+        Vec3 up = right.cross(forward).normalize();
+
+        double eased = 1.0 - (1.0 - prog) * (1.0 - prog);
+        double outerR = maxLen * (0.22 + 0.82 * eased);
+        double innerR = Math.max(0.6, outerR - (2.4 + maxLen * 0.18));
+        double halfH = 0.65 + 0.45 * eased;
+
+        int segs = 18;
+        for (int i = 0; i < segs; i++) {
+            double f0 = (double) i / segs * 2.0 - 1.0;
+            double f1 = (double) (i + 1) / segs * 2.0 - 1.0;
+            double a0 = Math.toRadians(f0 * 34.0);
+            double a1 = Math.toRadians(f1 * 34.0);
+            Vec3 d0 = forward.scale(Math.cos(a0)).add(right.scale(Math.sin(a0))).normalize();
+            Vec3 d1 = forward.scale(Math.cos(a1)).add(right.scale(Math.sin(a1))).normalize();
+
+            float edgeFade0 = (float) Math.cos(f0 * Math.PI * 0.45);
+            float edgeFade1 = (float) Math.cos(f1 * Math.PI * 0.45);
+
+            // Outer translucent ruby crescent blade
+            Vec3 pIn0 = from.add(d0.scale(innerR));
+            Vec3 pOut0 = from.add(d0.scale(outerR));
+            Vec3 pOut1 = from.add(d1.scale(outerR));
+            Vec3 pIn1 = from.add(d1.scale(innerR));
+            drawDoubleSidedQuad(mat, vc, pIn0, pOut0, pOut1, pIn1,
+                1.0f, 0.14f, 0.24f, 0.48f * fade * Math.min(edgeFade0, edgeFade1));
+
+            // Curved vertical leading wall of the shockwave crescent
+            Vec3 top0 = pOut0.add(up.scale(halfH * edgeFade0));
+            Vec3 bot0 = pOut0.subtract(up.scale(halfH * edgeFade0));
+            Vec3 top1 = pOut1.add(up.scale(halfH * edgeFade1));
+            Vec3 bot1 = pOut1.subtract(up.scale(halfH * edgeFade1));
+            drawDoubleSidedQuad(mat, vc, bot0, top0, top1, bot1,
+                1.0f, 0.22f, 0.34f, 0.52f * fade);
+            // Blazing white-pink leading crest
+            Vec3 cTop0 = pOut0.add(up.scale(halfH * 0.28 * edgeFade0));
+            Vec3 cBot0 = pOut0.subtract(up.scale(halfH * 0.28 * edgeFade0));
+            Vec3 cTop1 = pOut1.add(up.scale(halfH * 0.28 * edgeFade1));
+            Vec3 cBot1 = pOut1.subtract(up.scale(halfH * 0.28 * edgeFade1));
+            drawDoubleSidedQuad(mat, vc, cBot0, cTop0, cTop1, cBot1,
+                1.0f, 0.88f, 0.92f, 0.88f * fade);
         }
-        // Sweeping front arc connecting the rib tips
-        Vec3 prev = null;
-        for (int i = 0; i < ribs; i++) {
-            double frac = (double) i / (ribs - 1) * 2.0 - 1.0;
-            double angle = Math.toRadians(frac * 32.0);
-            Vec3 ray = forward.scale(Math.cos(angle)).add(right.scale(Math.sin(angle))).normalize();
-            Vec3 tip = from.add(ray.scale(reach));
-            if (prev != null) {
-                drawCylinder(mat, vc, prev, tip, 0.42f, 1.0f, 0.18f, 0.28f, 0.68f * fade);
-                drawCylinder(mat, vc, prev, tip, 0.18f, 1.0f, 0.85f, 0.90f, 0.92f * fade);
+    }
+
+    /**
+     * Smooth 3D expanding translucent spherical thermal-pressure dome for Thermal Vent (散热排压).
+     * Completely replaces flat polygonal lines with an organic 3D energy/heat-wave dome!
+     */
+    private static void drawThermalDome(Matrix4f mat, VertexConsumer vc, Vec3 baseCenter, float radius, float fade) {
+        if (radius <= 0.1f || fade <= 0.01f) return;
+        // Outer warm-crimson pressurized heat dome + inner incandescent soft white-pink shell
+        drawDomeShell(mat, vc, baseCenter, radius, 1.00f, 0.18f, 0.26f, 0.32f * fade);
+        drawDomeShell(mat, vc, baseCenter, radius * 0.88f, 1.00f, 0.72f, 0.76f, 0.22f * fade);
+    }
+
+    private static void drawDomeShell(Matrix4f mat, VertexConsumer vc, Vec3 center, float radius,
+                                      float r, float g, float bl, float alpha) {
+        int latSteps = 8;
+        int lonSteps = 24;
+        for (int lat = 0; lat < latSteps; lat++) {
+            double phi0 = (Math.PI * 0.52) * lat / latSteps;
+            double phi1 = (Math.PI * 0.52) * (lat + 1) / latSteps;
+            double y0 = Math.sin(phi0) * radius;
+            double y1 = Math.sin(phi1) * radius;
+            double r0 = Math.cos(phi0) * radius;
+            double r1 = Math.cos(phi1) * radius;
+
+            // Soft fresnel-like fade: strongest around base/mid wave, gossamer soft at top zenith
+            float bandAlpha0 = alpha * (float) Math.pow(Math.cos(phi0), 0.55);
+            float bandAlpha1 = alpha * (float) Math.pow(Math.cos(phi1), 0.55);
+
+            for (int lon = 0; lon < lonSteps; lon++) {
+                double t0 = (Math.PI * 2.0 * lon) / lonSteps;
+                double t1 = (Math.PI * 2.0 * (lon + 1)) / lonSteps;
+
+                Vec3 p00 = center.add(Math.cos(t0) * r0, y0, Math.sin(t0) * r0);
+                Vec3 p01 = center.add(Math.cos(t1) * r0, y0, Math.sin(t1) * r0);
+                Vec3 p11 = center.add(Math.cos(t1) * r1, y1, Math.sin(t1) * r1);
+                Vec3 p10 = center.add(Math.cos(t0) * r1, y1, Math.sin(t0) * r1);
+
+                // Emit both sides so dome looks seamless from inside (1st person!) and outside (3rd person!)
+                vc.vertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).color(r, g, bl, bandAlpha0).endVertex();
+                vc.vertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).color(r, g, bl, bandAlpha0).endVertex();
+                vc.vertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).color(r, g, bl, bandAlpha1).endVertex();
+                vc.vertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).color(r, g, bl, bandAlpha1).endVertex();
+
+                vc.vertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).color(r, g, bl, bandAlpha1).endVertex();
+                vc.vertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).color(r, g, bl, bandAlpha1).endVertex();
+                vc.vertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).color(r, g, bl, bandAlpha0).endVertex();
+                vc.vertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).color(r, g, bl, bandAlpha0).endVertex();
             }
-            prev = tip;
         }
     }
 
-    private static void drawCylinder(Matrix4f mat, VertexConsumer vc, Vec3 a, Vec3 b,
-                                     float radius, float r, float g, float bl, float alpha) {
+    /** Camera-facing double-sided luminous ribbon — guaranteed visible straight ahead in 1st person. */
+    private static void drawRibbon(Matrix4f mat, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b,
+                                   float halfWidth, float r, float g, float bl, float alpha) {
         Vec3 delta = b.subtract(a);
-        if (delta.lengthSqr() < 1e-5 || radius <= 1e-4f || alpha <= 1e-3f) return;
-        Vec3 axis = delta.normalize();
-        Vec3 ref = Math.abs(axis.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 u = axis.cross(ref).normalize().scale(radius);
-        Vec3 v = axis.cross(u).normalize().scale(radius);
-
-        for (int i = 0; i < SIDES; i++) {
-            double a0 = (Math.PI * 2.0 * i) / SIDES;
-            double a1 = (Math.PI * 2.0 * (i + 1)) / SIDES;
-            Vec3 o0 = u.scale(Math.cos(a0)).add(v.scale(Math.sin(a0)));
-            Vec3 o1 = u.scale(Math.cos(a1)).add(v.scale(Math.sin(a1)));
-
-            Vec3 p00 = a.add(o0), p01 = a.add(o1);
-            Vec3 p11 = b.add(o1), p10 = b.add(o0);
-
-            vc.vertex(mat, (float) p00.x, (float) p00.y, (float) p00.z).color(r, g, bl, alpha).endVertex();
-            vc.vertex(mat, (float) p01.x, (float) p01.y, (float) p01.z).color(r, g, bl, alpha).endVertex();
-            vc.vertex(mat, (float) p11.x, (float) p11.y, (float) p11.z).color(r, g, bl, alpha).endVertex();
-            vc.vertex(mat, (float) p10.x, (float) p10.y, (float) p10.z).color(r, g, bl, alpha).endVertex();
+        if (delta.lengthSqr() < 1e-5 || halfWidth <= 1e-4f || alpha <= 1e-3f) return;
+        Vec3 dir = delta.normalize();
+        Vec3 toCam = a.subtract(cam);
+        Vec3 side = toCam.cross(dir);
+        if (side.lengthSqr() < 1e-6) {
+            Vec3 ref = Math.abs(dir.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+            side = dir.cross(ref);
         }
+        side = side.normalize().scale(halfWidth);
+
+        Vec3 p00 = a.add(side), p01 = a.subtract(side);
+        Vec3 p11 = b.subtract(side), p10 = b.add(side);
+        drawDoubleSidedQuad(mat, vc, p00, p01, p11, p10, r, g, bl, alpha);
     }
 
     private static void drawRing(Matrix4f mat, VertexConsumer vc, Vec3 center, Vec3 normal,
@@ -264,21 +411,31 @@ public final class CyclopsBeamRenderer {
         Vec3 u = axis.cross(ref).normalize();
         Vec3 v = axis.cross(u).normalize();
         float inner = Math.max(0.01f, radius - thickness);
-        int segs = 14;
+        int segs = 16;
 
         for (int i = 0; i < segs; i++) {
             double a0 = (Math.PI * 2.0 * i) / segs;
             double a1 = (Math.PI * 2.0 * (i + 1)) / segs;
             Vec3 d0 = u.scale(Math.cos(a0)).add(v.scale(Math.sin(a0)));
             Vec3 d1 = u.scale(Math.cos(a1)).add(v.scale(Math.sin(a1)));
-
-            Vec3 in0 = center.add(d0.scale(inner)), out0 = center.add(d0.scale(radius));
-            Vec3 out1 = center.add(d1.scale(radius)), in1 = center.add(d1.scale(inner));
-
-            vc.vertex(mat, (float) in0.x, (float) in0.y, (float) in0.z).color(r, g, bl, alpha).endVertex();
-            vc.vertex(mat, (float) out0.x, (float) out0.y, (float) out0.z).color(r, g, bl, alpha).endVertex();
-            vc.vertex(mat, (float) out1.x, (float) out1.y, (float) out1.z).color(r, g, bl, alpha).endVertex();
-            vc.vertex(mat, (float) in1.x, (float) in1.y, (float) in1.z).color(r, g, bl, alpha).endVertex();
+            drawDoubleSidedQuad(mat, vc,
+                center.add(d0.scale(inner)), center.add(d0.scale(radius)),
+                center.add(d1.scale(radius)), center.add(d1.scale(inner)),
+                r, g, bl, alpha);
         }
+    }
+
+    private static void drawDoubleSidedQuad(Matrix4f mat, VertexConsumer vc,
+                                            Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3,
+                                            float r, float g, float bl, float alpha) {
+        vc.vertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).color(r, g, bl, alpha).endVertex();
+        vc.vertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).color(r, g, bl, alpha).endVertex();
+        vc.vertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).color(r, g, bl, alpha).endVertex();
+        vc.vertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).color(r, g, bl, alpha).endVertex();
+
+        vc.vertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).color(r, g, bl, alpha).endVertex();
+        vc.vertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).color(r, g, bl, alpha).endVertex();
+        vc.vertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).color(r, g, bl, alpha).endVertex();
+        vc.vertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).color(r, g, bl, alpha).endVertex();
     }
 }
