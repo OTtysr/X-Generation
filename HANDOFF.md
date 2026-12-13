@@ -24,7 +24,7 @@
 
 | 模块 | 当前规则 |
 | --- | --- |
-| 角色能力 | 天启、万磁王、琴·格蕾（能切黑凤凰）、X 教授。能力通过基因获得，不做强制套装；X 教授使用已批准的电影版西服像素外观，不强制换装或轮椅。 |
+| 角色能力 | 天启、万磁王、琴·格蕾（能切黑凤凰）、X 教授、**镭射眼（旗舰角色）**。能力全部通过基因获得，全程保留玩家自身皮肤与已穿装备，不做强制套装；镭射眼未佩戴头盔槽「红石英护目镜（`xgeneration:ruby_quartz_visor`）」时进入闭眼压制状态，戴上后恢复清晰视野并在面部叠戴 3D 红石英目镜，支持 `25%/50%/75%/100%` 四挡功率调节与 `0~100` 发热冷却系统（满 100 热精确 5 秒冷却）。 |
 | 化石与样本 | 一种地表化石 `xgeneration:mutant_fossil`，每次获取随机产出一份样本（四种等概率）；**新增** `xgeneration:sample_extractor`（样本提取器），手持右键任意变种人生物（万磁王、X 教授、天启、琴·格蕾）可直接提取对应角色的基因样本。新增万磁王（`xgeneration:magneto`）、X 教授（`xgeneration:xavier`）、天启（`xgeneration:apocalypse`）三位中立生物，目前**仅通过刷怪蛋与指令生成，不在野外自然刷新**。 |
 | 基因存储器 | `xgeneration:gene_storage`，直接用用户在 Blockbench 画的红蓝罐原稿。手持和插槽用同款模型。编辑器左侧装置两槽物理左右与界面左右一一对齐：**左槽（`LEFT_BAY = 0`）**放空存储器以写入样本合成，或放成品存储器用于获得目标能力；**右槽（`RIGHT_BAY = 1`）**为回收槽——当玩家尚无 X 能力时可直接应用左槽，若玩家**已有 X 能力**则必须在右槽放入空存储器，点击「切换并回收」时右槽空存储器自动收回当前能力、玩家获得左槽能力并清空左槽。空手潜行右键可取回。旧版《X世代》针管迁移兼容保留；别改 Palladium 自己的针管。 |
 | 泰瑞根 | 水晶在升华器生成淡蓝/银白雾；无 X 能力玩家随机获得一种，已有 X 能力则免疫。不会删除其他附属的能力。 |
@@ -101,10 +101,27 @@
 
 ## 当前分工与待办
 
-- `dev/gemini`：已修复历史遗留的玩家强行套穿套装外观问题（天启巨人形态改为缩放玩家自身本体与装备，琴·格蕾/黑凤凰地面保持原版玩家本体、飞行姿态改用玩家自身皮肤与原版宽/细臂模型），代码提交 `688747b`，待合并至 `main`。
+- `dev/gemini`：已完成①玩家本体皮肤保留修复（提交 `688747b`）、②主推旗舰角色「镭射眼」完整闭环（红石英护目镜与闭眼压制、25/50/75/100% 四挡与 0~100 发热 5 秒冷却、7 槽位技能组、3D 三层立体红石英光柱、Y-Harness 镭射眼生物与刷怪蛋、5 角色可扩展基因编辑器与样本/化石/泰瑞根接入，提交 `1b84c9d`），待合并至 `main`。
 - `dev/chatgpt`：保留镭射眼/金刚狼 Blockbench 美术审阅提交（`c9999ea`..`edf23a5`，仅 `art/characters/` 与 `HANDOFF.md`），待美术定稿并接入游戏验证后再合入主线。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / `dev/gemini` / 提交 `1b84c9d`（基于 `abdd250`）**
+  - **状态**：可合并
+  - **改动及涉及文件**：
+    - `tools/cyclops_rig.py`、`assets/xgeneration/rig/{cyclops,cyclops_visor}.json`、`assets/xgeneration/textures/armor/cyclops.png`、`textures/item/ruby_quartz_visor.png`、`models/item/{ruby_quartz_visor,cyclops_spawn_egg}.json`：只读导出用户在 `.worktrees/chatgpt/art/characters/cyclops-y-harness/Cyclops - Y Harness.bbmodel` 确认的 Y-Harness 方块模型（39 方块、自动打包每面 UV 至 `256×256` 图集）与独立头部 3D 红石英护目镜模型（未触碰 `.worktrees/chatgpt`）。
+    - `src/main/java/dev/xgeneration/cyclops/{Cyclops,CyclopsAbility,CyclopsFx,CyclopsBeamRenderer,CyclopsClient}.java`、`data/xgeneration/palladium/powers/cyclops.json`、`damage_type/optic_force.json`、`recipes/ruby_quartz_visor.json`：
+      - **红石英护目镜与闭眼机制**：新增头盔槽装备 `xgeneration:ruby_quartz_visor`（仅在玩家头部叠戴 3D 红石英目镜，绝不替换皮肤/衣服）；激活镭射眼基因但未戴护目镜时自动进入柔和闭眼暗幕（打开容器界面时自动隐藏防卡死），强行开火触发 1.2s 失控爆发并拉满 100 热。
+      - **四挡功率（25%/50%/75%/100%）+ 0~100 发热系统**：低挡持久、快射、低伤、无后坐、几乎不发热；高挡短爆发、高伤、粗光柱、明显乃至强烈后坐滑退、高发热；停火按当前热量结算下一次 CD，**满 `100` 热精确 `100 ticks`（5.0 秒）过热排汽冷却**；左下角配备磨砂风极简四挡/热量 HUD。
+      - **7 槽位完整技能组（全技能不毁方块）**：槽 0 红石英射线（按住/点射）、槽 1 功率调挡（升/潜行降）、槽 2 动能反冲（高坠缓冲/后坐滑步）、槽 3 几何弹射（按住 3 次反射 3D 预测折线→松手连弹增伤）/ 潜行穿甲狙击（80 格破盾）、槽 4 广角扫射（65° 扇形清怪与弹幕）、槽 5 战术凝视（锁框+25%易伤+弹射自瞄）/ 潜行散热排压（热量化为近身冲击波并快速清热）、槽 6 摘镜解放·全功率（2.4s 巨型三层洪流+后坐滑行→100 热 5 秒冷却）。
+      - **3D 立体视觉**：三层自发光圆柱红石英光柱 + 沿束冲击环 + 落点爆裂环 + 反射节点环 + 实时预测折线 + 战术锁框 + 微震镜。
+    - `src/main/java/dev/xgeneration/mutant/*`、`src/main/java/dev/xgeneration/genetics/{GeneSurvey,Genetics,GeneScreen,GeneStorageSmoke}.java`、`XGeneration.java`、`assets/xgeneration/lang/{zh_cn,en_us}.json`：新增中立镭射眼生物（`xgeneration:cyclops`）与刷怪蛋（仅生物蛋/指令生成、不野外刷新）、接入样本提取器/化石/泰瑞根池（合成材料 `2×红石粉 + 1×紫水晶碎片`）；升级 `Genetics.GeneMenu` 为动态按钮协议（`ACTION_APPLY = 64`、`ACTION_EXTRACT = 65`），彻底解除 4 角色上限并启用 `GeneScreen` 5 角色滚动列表。
+  - **构建产物归档**：`artifacts/gemini/1.0.0-alpha.17-1b84c9d/x-generation-forge-1.20.1-1.0.0-alpha.17.jar`（SHA-256：`92b1e267513da97b05b8d18c25908858ff485f396d9f6ac7991c274f1a70723e`），同目录附实机截图 `gene-storage-rack-loaded.png`、`gene-storage-menu.png` 与 `SHA256SUMS.txt`。
+  - **测试命令、实测场景和结果**：
+    - `python tools/cyclops_rig.py` 导出 39 方块（含 5 目镜方块）无报错。
+    - JDK `17.0.15` 运行 `.\gradlew.bat build` 与 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：**26/26 全部通过**（`[SURVEY-QA] DONE checks=26 failed=0`），实机覆盖 5 位变种人生成与采样、镭射眼 7 技能加载、护目镜闭眼规则、四挡参数梯度、满 100 热精确 5 秒（100 ticks）CD 以及 5 角色滚动基因编辑器左右槽交换；实机截图确认 Y-Harness 镭射眼建模与 5 角色滚动条渲染精确无误。alpha.14 旧档迁移未重测。
+  - **存档、依赖、资源或注册 ID 兼容性**：新增实体 `xgeneration:cyclops`、物品 `xgeneration:ruby_quartz_visor` / `cyclops_spawn_egg`、能力 `xgeneration:cyclops` 与伤害类型 `xgeneration:optic_force`；完全兼容既有存档，且不改动 `.worktrees/chatgpt`。
+  - **下一步或冲突**：无已知冲突；确认后可合并主线并启动客户端手测全套镭射眼技能与 3D 光束演出。
 
 - **2026-12-13（北京时间） / Gemini / `dev/gemini` / 基线 `f0f19c2` -> 提交 `688747b`**
   - **状态**：可合并
