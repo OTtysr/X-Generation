@@ -400,12 +400,12 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             }
             // Bottom action buttons: Apply/Swap Gene (from Left Bay, returning current to Right Bay) / Store Active Gene (into Right Bay)
             if (hit(mx, my, leftPos + LEFT_X, topPos + BTN_Y, SLOT_W, BTN_H) && canApply()) {
-                send(4, Genetics.LEFT_BAY);
+                send(Genetics.ACTION_APPLY, Genetics.LEFT_BAY);
                 clickSound();
                 return true;
             }
             if (hit(mx, my, leftPos + LEFT_X + SLOT_W + SLOT_GAP, topPos + BTN_Y, SLOT_W, BTN_H) && canExtract()) {
-                send(5, Genetics.RIGHT_BAY);
+                send(Genetics.ACTION_EXTRACT, Genetics.RIGHT_BAY);
                 clickSound();
                 return true;
             }

@@ -28,6 +28,7 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.STORAGE.get());
                     dev.xgeneration.genetics.GeneSurvey.fillTab(output);
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
+                    dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.jean.JeanNpc.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                 })
@@ -45,6 +46,7 @@ public final class XGeneration {
         Apocalypse.init(bus);
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);
+        dev.xgeneration.cyclops.Cyclops.init(bus);
     }
 
     public static ResourceLocation id(String path) {

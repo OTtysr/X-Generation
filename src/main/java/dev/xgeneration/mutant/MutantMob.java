@@ -284,4 +284,20 @@ public abstract class MutantMob extends PathfinderMob implements NeutralMob, Mut
                 .add(Attributes.ATTACK_DAMAGE, 7);
         }
     }
+
+    public static final class CyclopsMob extends MutantMob {
+        public CyclopsMob(EntityType<? extends CyclopsMob> type, Level level) { super(type, level); }
+        @Override public GeneSurvey.Lineage geneLineage() { return GeneSurvey.Lineage.CYCLOPS; }
+        @Override public String profileKey() { return "cyclops"; }
+
+        public static AttributeSupplier.Builder attributes() {
+            return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 120)
+                .add(Attributes.MOVEMENT_SPEED, 0.30)
+                .add(Attributes.FOLLOW_RANGE, 42)
+                .add(Attributes.ARMOR, 6)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.3)
+                .add(Attributes.ATTACK_DAMAGE, 5);
+        }
+    }
 }

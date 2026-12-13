@@ -96,38 +96,64 @@ final class GeneStorageSmoke {
                 var f = p.level().getBlockState(origin).getValue(HorizontalDirectionalBlock.FACING);
                 rack = origin.relative(f.getClockWise());
 
-                // Verify all 3 new mutant mobs + Jean Grey can be spawned and sampled via Sample Extractor (no wild spawns added).
+                // Verify all 4 new mutant mobs + Jean Grey can be spawned and sampled via Sample Extractor (no wild spawns added).
                 var lvl = p.serverLevel();
                 var mag = MutantMobs.MAGNETO.get().create(lvl);
                 var xav = MutantMobs.XAVIER.get().create(lvl);
                 var apo = MutantMobs.APOCALYPSE.get().create(lvl);
+                var cyc = MutantMobs.CYCLOPS.get().create(lvl);
                 var jean = JeanNpc.TYPE.get().create(lvl);
-                boolean spawned = mag != null && xav != null && apo != null && jean != null;
+                boolean spawned = mag != null && xav != null && apo != null && cyc != null && jean != null;
                 if (spawned) {
-                    mag.moveTo(origin.getX() - 1.9, origin.getY(), origin.getZ() + 0.8, 0, 0);
-                    xav.moveTo(origin.getX() - 2.9, origin.getY(), origin.getZ() + 0.3, 0, 0);
+                    cyc.moveTo(origin.getX() - 1.55, origin.getY(), origin.getZ() + 1.0, 0, 0);
+                    mag.moveTo(origin.getX() - 2.65, origin.getY(), origin.getZ() + 0.6, 0, 0);
+                    xav.moveTo(origin.getX() - 3.65, origin.getY(), origin.getZ() + 0.3, 0, 0);
                     apo.moveTo(origin.getX() + 2.1, origin.getY(), origin.getZ() + 0.8, 0, 0);
                     jean.moveTo(origin.getX() + 3.1, origin.getY(), origin.getZ() + 0.3, 0, 0);
-                    for (var m : java.util.List.of(mag, xav, apo, jean)) {
+                    for (var m : java.util.List.of(mag, cyc, xav, apo, jean)) {
                         m.setYBodyRot(180); m.setYHeadRot(180); m.setYRot(180); m.setNoAi(true);
                     }
-                    lvl.addFreshEntity(mag); lvl.addFreshEntity(xav); lvl.addFreshEntity(apo); lvl.addFreshEntity(jean);
+                    lvl.addFreshEntity(mag); lvl.addFreshEntity(cyc); lvl.addFreshEntity(xav); lvl.addFreshEntity(apo); lvl.addFreshEntity(jean);
 
                     p.getInventory().clearContent();
                     var extractor = new ItemStack(GeneSurvey.EXTRACTOR.get());
                     p.getInventory().setItem(0, extractor);
                     p.getInventory().selected = 0;
 
-                    for (var mob : java.util.List.of(mag, xav, apo, jean)) {
+                    for (var mob : java.util.List.of(mag, cyc, xav, apo, jean)) {
                         p.getCooldowns().removeCooldown(GeneSurvey.EXTRACTOR.get());
                         extractor.interactLivingEntity(p, mob, InteractionHand.MAIN_HAND);
                     }
                     boolean allExtracted = java.util.Arrays.stream(GeneSurvey.Lineage.values())
                         .allMatch(g -> p.getInventory().items.stream().anyMatch(st -> GeneSurvey.sampleType(st) == g));
-                    check("sample extractor right-click yields exact gene sample from Magneto, Xavier, Apocalypse, and Jean",
+                    check("sample extractor right-click yields exact gene sample from Magneto, Cyclops, Xavier, Apocalypse, and Jean",
                         allExtracted && lvl.getRecipeManager().byKey(XGeneration.id("sample_extractor")).isPresent());
-                    check("spawn eggs exist for Magneto, Xavier, and Apocalypse",
-                        MutantMobs.MAGNETO_EGG.isPresent() && MutantMobs.XAVIER_EGG.isPresent() && MutantMobs.APOCALYPSE_EGG.isPresent());
+                    check("spawn eggs exist for Magneto, Xavier, Apocalypse, and Cyclops",
+                        MutantMobs.MAGNETO_EGG.isPresent() && MutantMobs.XAVIER_EGG.isPresent()
+                            && MutantMobs.APOCALYPSE_EGG.isPresent() && MutantMobs.CYCLOPS_EGG.isPresent());
+
+                    // Verify Cyclops 7-slot Palladium power, Ruby Quartz Visor closed-eyes rule, 4 gears, and exact 5s overheat CD at 100 heat.
+                    var cycPower = net.threetag.palladium.power.PowerManager.getInstance(lvl).getPower(XGeneration.id("cyclops"));
+                    check("Cyclops Palladium power loads all 7 abilities and visor recipe exists",
+                        cycPower != null && cycPower.getAbilities().size() == 7
+                            && lvl.getRecipeManager().byKey(XGeneration.id("ruby_quartz_visor")).isPresent());
+                    net.threetag.palladium.power.SuperpowerUtil.addSuperpower(p, XGeneration.id("cyclops"));
+                    boolean closedWithoutVisor = dev.xgeneration.cyclops.Cyclops.eyesClosed(p);
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(dev.xgeneration.cyclops.Cyclops.VISOR.get()));
+                    boolean openWithVisor = !dev.xgeneration.cyclops.Cyclops.eyesClosed(p);
+                    dev.xgeneration.cyclops.CyclopsAbility.setGearForTest(p, dev.xgeneration.cyclops.Cyclops.Gear.P25);
+                    boolean gearOrderOk = dev.xgeneration.cyclops.Cyclops.Gear.P25.maxDurationTicks > dev.xgeneration.cyclops.Cyclops.Gear.P100.maxDurationTicks
+                        && dev.xgeneration.cyclops.Cyclops.Gear.P25.heatPerTick < dev.xgeneration.cyclops.Cyclops.Gear.P50.heatPerTick
+                        && dev.xgeneration.cyclops.Cyclops.Gear.P50.heatPerTick < dev.xgeneration.cyclops.Cyclops.Gear.P75.heatPerTick
+                        && dev.xgeneration.cyclops.Cyclops.Gear.P75.heatPerTick < dev.xgeneration.cyclops.Cyclops.Gear.P100.heatPerTick
+                        && dev.xgeneration.cyclops.Cyclops.Gear.P100.recoilPerTick > dev.xgeneration.cyclops.Cyclops.Gear.P75.recoilPerTick;
+                    dev.xgeneration.cyclops.CyclopsAbility.addHeatAndSettleForTest(p, 100.0f);
+                    boolean overheat5s = dev.xgeneration.cyclops.Cyclops.cooldownForHeat(100.0f) == 100
+                        && dev.xgeneration.cyclops.CyclopsAbility.remainingLaserCooldown(p) == 100;
+                    p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
+                    net.threetag.palladium.power.SuperpowerUtil.removeSuperpower(p, XGeneration.id("cyclops"));
+                    check("Cyclops visor closed-eyes rule, 4-gear curve, and exact 5.0s overheat CD at 100 heat verified",
+                        closedWithoutVisor && openWithVisor && gearOrderOk && overheat5s);
                 } else {
                     check("new mutant mobs instantiate cleanly", false);
                 }
@@ -178,7 +204,7 @@ final class GeneStorageSmoke {
                         && GeneticsClientSmoke.samples(mc, MAG) == 0 && Genetics.active(mc.player) == null
                         && mc.player.getInventory().items.stream().noneMatch(st -> st.is(MAG.primary) || st.is(MAG.secondary)));
                 // Apply Magneto with empty right bay (player has no active gene yet -> allowed!)
-                press(mc, 8);
+                press(mc, 2 * Genetics.ACTION_APPLY + Genetics.LEFT_BAY);
             }
             case 106 -> {
                 check("first apply grants Magneto from left bay without needing right bay and clears left bay",
@@ -192,7 +218,7 @@ final class GeneStorageSmoke {
                 check("left bay encodes Phoenix cleanly after clearing",
                     PHO.power.equals(Genetics.Storage.sample(bay(mc).get(Genetics.LEFT_BAY))));
                 // Attempt to apply Phoenix while player already has Magneto AND RIGHT_BAY is empty -> MUST BE REFUSED!
-                press(mc, 8);
+                press(mc, 2 * Genetics.ACTION_APPLY + Genetics.LEFT_BAY);
             }
             case 128 -> {
                 check("applying while already powered is refused when right bay lacks an empty storage",
@@ -213,7 +239,7 @@ final class GeneStorageSmoke {
             }
             case 154 -> {
                 // Now swap: gain Phoenix from LEFT_BAY, reclaim Magneto into RIGHT_BAY!
-                press(mc, 8);
+                press(mc, 2 * Genetics.ACTION_APPLY + Genetics.LEFT_BAY);
             }
             case 164 -> {
                 check("swap grants left bay Phoenix, reclaims Magneto into right bay, and clears left bay",

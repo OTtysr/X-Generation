@@ -193,7 +193,32 @@ final class MutantCombat extends Goal {
             case MAGNETO -> resolveMagneto(level, kind, away);
             case XAVIER -> resolveXavier(level, kind, away);
             case APOCALYPSE -> resolveApocalypse(level, kind, away);
+            case CYCLOPS -> resolveCyclops(level, kind, away);
             default -> hit(3.0f, false);
+        }
+    }
+
+    private void resolveCyclops(ServerLevel level, int kind, Vec3 away) {
+        Vec3 eye = actor.getEyePosition();
+        Vec3 targetPos = foe.getBoundingBox().getCenter();
+        switch (kind) {
+            case CLOSE -> {
+                nextClose = age + 50;
+                dev.xgeneration.cyclops.CyclopsFx.broadcastMobBeam(actor, eye, targetPos, 0.55f, 8);
+                actor.playSound(SoundEvents.WARDEN_SONIC_BOOM, 0.65f, 1.35f);
+                if (hit(4.5f, false)) push(away.scale(1.15), 0.34);
+            }
+            case CONTROL -> {
+                nextControl = age + 100;
+                dev.xgeneration.cyclops.CyclopsFx.broadcastMobBeam(actor, eye, targetPos, 0.42f, 10);
+                actor.playSound(SoundEvents.BLAZE_SHOOT, 0.8f, 0.95f);
+                if (hit(5.0f, false)) push(away.scale(0.85), 0.22);
+            }
+            default -> {
+                dev.xgeneration.cyclops.CyclopsFx.broadcastMobBeam(actor, eye, targetPos, 0.28f, 7);
+                actor.playSound(SoundEvents.BLAZE_SHOOT, 0.65f, 1.2f);
+                hit(3.5f, false);
+            }
         }
     }
 

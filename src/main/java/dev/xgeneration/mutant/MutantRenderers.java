@@ -25,11 +25,13 @@ public final class MutantRenderers {
     private static final ModelLayerLocation XAVIER_LAYER = new ModelLayerLocation(XGeneration.id("xavier_npc"), "main");
     private static final ModelLayerLocation APOCALYPSE_LAYER = new ModelLayerLocation(XGeneration.id("apocalypse_npc"), "main");
     private static final ModelLayerLocation APOCALYPSE_GIANT_LAYER = new ModelLayerLocation(XGeneration.id("apocalypse_giant_npc"), "main");
+    private static final ModelLayerLocation CYCLOPS_LAYER = new ModelLayerLocation(XGeneration.id("cyclops_npc"), "main");
 
     private static final ResourceLocation MAGNETO_TEX = XGeneration.id("textures/armor/magneto.png");
     private static final ResourceLocation XAVIER_TEX = XGeneration.id("textures/entity/xavier_film.png");
     private static final ResourceLocation APOCALYPSE_TEX = XGeneration.id("textures/armor/apocalypse.png");
     private static final ResourceLocation APOCALYPSE_GIANT_TEX = XGeneration.id("textures/armor/apocalypse_giant.png");
+    private static final ResourceLocation CYCLOPS_TEX = XGeneration.id("textures/armor/cyclops.png");
 
     private MutantRenderers() {}
 
@@ -39,6 +41,7 @@ public final class MutantRenderers {
         e.registerLayerDefinition(XAVIER_LAYER, () -> LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64));
         e.registerLayerDefinition(APOCALYPSE_LAYER, () -> SuitRig.bake(XGeneration.ID, "apocalypse"));
         e.registerLayerDefinition(APOCALYPSE_GIANT_LAYER, () -> SuitRig.bake(XGeneration.ID, "apocalypse_giant"));
+        e.registerLayerDefinition(CYCLOPS_LAYER, () -> SuitRig.bake(XGeneration.ID, "cyclops"));
     }
 
     @SubscribeEvent
@@ -48,6 +51,8 @@ public final class MutantRenderers {
         e.registerEntityRenderer(MutantMobs.XAVIER.get(),
             ctx -> new SimpleMutantRenderer<>(ctx, new ClassicPlayerModel<>(ctx.bakeLayer(XAVIER_LAYER)), XAVIER_TEX, 0.34f));
         e.registerEntityRenderer(MutantMobs.APOCALYPSE.get(), ApocalypseRenderer::new);
+        e.registerEntityRenderer(MutantMobs.CYCLOPS.get(),
+            ctx -> new SimpleMutantRenderer<>(ctx, new RigModel<>(ctx.bakeLayer(CYCLOPS_LAYER)), CYCLOPS_TEX, 0.35f));
     }
 
     private static void applyCastPose(HumanoidModel<? extends MutantMob> model, MutantMob e, float age) {

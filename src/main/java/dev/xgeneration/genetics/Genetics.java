@@ -45,7 +45,9 @@ public final class Genetics {
         ()->BlockEntityType.Builder.of(StorageBay::new,EDITOR.get()).build(null));
     public static final RegistryObject<MenuType<GeneMenu>> MENU=MENUS.register("gene_editor",()->IForgeMenuType.create(GeneMenu::new));
     public static final int LEFT_BAY = 0, RIGHT_BAY = 1;
-    public static final List<ResourceLocation> PROFILES=List.of(XGeneration.id("apocalypse"),XGeneration.id("magneto"),XGeneration.id("phoenix"),XGeneration.id("xavier"));
+    public static final int ACTION_APPLY = 64, ACTION_EXTRACT = 65;
+    public static final List<ResourceLocation> PROFILES=List.of(
+        XGeneration.id("apocalypse"),XGeneration.id("magneto"),XGeneration.id("phoenix"),XGeneration.id("xavier"),XGeneration.id("cyclops"));
     public static void register(IEventBus bus){BLOCKS.register(bus);ITEMS.register(bus);MENUS.register(bus);BLOCK_ENTITIES.register(bus);GeneSurvey.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(Genetics::remapSyringe);}
     private static void remapSyringe(MissingMappingsEvent e){
@@ -241,22 +243,22 @@ public final class Genetics {
         @Override public boolean stillValid(Player p){return stillValid(ContainerLevelAccess.create(p.level(),pos),p,EDITOR.get());}
         @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
         @Override public boolean clickMenuButton(Player p,int button){
-            if(!(p instanceof ServerPlayer server)||!stillValid(p)||!p.isAlive()||p.isSpectator()||button<0||button>=12)return false;
+            if(!(p instanceof ServerPlayer server)||!stillValid(p)||!p.isAlive()||p.isSpectator()||button<0)return false;
             int i=button%2;
             int action=button/2;
             var bay=bay(p);
             if(bay==null)return false;
-            if(action<4){
+            if(action<PROFILES.size()){
                 var cell=bay.get(i);
                 if(!cell.is(STORAGE.get()))return false;
-                var gene=GeneSurvey.Lineage.values()[action];
-                if(!craft(server,gene,cell)){
+                var gene=GeneSurvey.Lineage.of(PROFILES.get(action));
+                if(gene==null||!craft(server,gene,cell)){
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.missing"),true);
                     return false;
                 }
                 bay.sync();
                 server.displayClientMessage(Component.translatable("message.xgeneration.genetics.crafted",name(gene.power)),true);
-            }else if(action==4){
+            }else if(action==ACTION_APPLY){
                 // Left bay holds the target gene to obtain; if the player already holds an X-gene,
                 // the right bay must hold an empty storage to receive the current gene during the swap.
                 var left=bay.get(LEFT_BAY);
@@ -284,7 +286,7 @@ public final class Genetics {
                     bay.sync();
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.applied",name(targetId)),true);
                 }
-            }else{
+            }else if(action==ACTION_EXTRACT){
                 var id=active(p);
                 var dest=bay.get(RIGHT_BAY);
                 if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null)dest=bay.get(i);
@@ -292,7 +294,7 @@ public final class Genetics {
                 dest.getOrCreateTag().putString(Storage.SAMPLE,id.toString());
                 bay.sync();
                 server.displayClientMessage(Component.translatable("message.xgeneration.genetics.extracted",name(id)),true);
-            }
+            }else return false;
             return true;
         }
     }

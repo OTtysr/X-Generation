@@ -1,0 +1,157 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.cyclops"
+  },
+  "icon": "xgeneration:ruby_quartz_visor",
+  "primary_color": "#d92338",
+  "secondary_color": "#e2ae3c",
+  "abilities": {
+    "optic_blast": {
+      "type": "xgeneration:cyclops_power",
+      "slot": 0,
+      "title": {
+        "translate": "ability.xgeneration.cyclops_optic_blast"
+      },
+      "description": {
+        "translate": "ability.xgeneration.cyclops_optic_blast.desc"
+      },
+      "icon": "minecraft:redstone",
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "aperture_gear": {
+      "type": "xgeneration:cyclops_power",
+      "slot": 1,
+      "title": {
+        "translate": "ability.xgeneration.cyclops_aperture_gear"
+      },
+      "description": {
+        "translate": "ability.xgeneration.cyclops_aperture_gear.desc"
+      },
+      "icon": "minecraft:comparator",
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "kinetic_recoil": {
+      "type": "xgeneration:cyclops_power",
+      "slot": 2,
+      "title": {
+        "translate": "ability.xgeneration.cyclops_kinetic_recoil"
+      },
+      "description": {
+        "translate": "ability.xgeneration.cyclops_kinetic_recoil.desc"
+      },
+      "icon": "minecraft:feather",
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "ricochet_lance": {
+      "type": "xgeneration:cyclops_power",
+      "slot": 3,
+      "title": {
+        "translate": "ability.xgeneration.cyclops_ricochet_lance"
+      },
+      "description": {
+        "translate": "ability.xgeneration.cyclops_ricochet_lance.desc"
+      },
+      "icon": "minecraft:amethyst_shard",
+      "list_index": 3,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "wide_sweep": {
+      "type": "xgeneration:cyclops_power",
+      "slot": 4,
+      "title": {
+        "translate": "ability.xgeneration.cyclops_wide_sweep"
+      },
+      "description": {
+        "translate": "ability.xgeneration.cyclops_wide_sweep.desc"
+      },
+      "icon": "minecraft:blaze_powder",
+      "list_index": 4,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "tactical_vent": {
+      "type": "xgeneration:cyclops_power",
+      "slot": 5,
+      "title": {
+        "translate": "ability.xgeneration.cyclops_tactical_vent"
+      },
+      "description": {
+        "translate": "ability.xgeneration.cyclops_tactical_vent.desc"
+      },
+      "icon": "minecraft:spyglass",
+      "list_index": 5,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "visor_off": {
+      "type": "xgeneration:cyclops_power",
+      "slot": 6,
+      "title": {
+        "translate": "ability.xgeneration.cyclops_visor_off"
+      },
+      "description": {
+        "translate": "ability.xgeneration.cyclops_visor_off.desc"
+      },
+      "icon": "minecraft:nether_star",
+      "list_index": 6,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
+}
