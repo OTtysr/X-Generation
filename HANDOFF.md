@@ -106,7 +106,7 @@
 
 ## 交接记录（最新在上）
 
-- **2026-12-14（北京时间） / Gemini / `dev/gemini` / 基于 `a2d7d58`（待填短提交）**
+- **2026-12-14（北京时间） / Gemini / `dev/gemini` / 提交 `bbfd953`（基于 `a2d7d58`）**
   - **状态**：可合并
   - **改动及涉及文件**：
     - `build.gradle`、`src/main/resources/META-INF/mods.toml`：新增前置库依赖 **LowDragLib (`ldlib` `1.0.52.a`)** 与 **Photon (`photon` `1.1.17`)**（Modrinth Maven Forge 1.20.1），并在 `mods.toml` 中声明对应依赖。
@@ -124,6 +124,7 @@
       - 槽 5 战术锁定（左手点镜扫描+右手前指锁定）/ 潜行散热排压（双臂交叉胸前聚压→猛然张臂仰头泄压爆发）；
       - 槽 6 摘镜解放：蓄力期双手抬镜→洪流期双臂大张后仰全功率释放。
     - `src/main/java/dev/xgeneration/genetics/GeneStorageSmoke.java`：新增 4 项视觉实机截图采集（护目镜正面近景、第三人称扶镜光束、第一人称扁平光束、散热排压球形爆发），冒烟测试扩展至 **27/27**。
+  - **构建产物归档**：`artifacts/gemini/1.0.0-alpha.17-bbfd953/x-generation-forge-1.20.1-1.0.0-alpha.17.jar`（SHA-256：`ca68864c4d5ccb47461658bfdd7a3bd14f42f5c86eb44f8794429a31ccf47a9a`），同目录附实机截图 `cyclops-visor-closeup.png`、`cyclops-visor-3rd-beam.png`、`cyclops-1st-person-beam.png`、`cyclops-thermal-vent.png` 与 `SHA256SUMS.txt`。
   - **测试命令、实测场景和结果**：
     - JDK `17.0.15` 运行 `.\gradlew.bat build` 与 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：**27/27 全部通过**（`[SURVEY-QA] DONE checks=27 failed=0`）。
     - 逐帧实机截图核查确认：①护目镜精准贴合眼部、零 2D 贴图错乱；②第三人称与第一人称均为醒目扁平宽幅矩形激光带+横向冲击框+Photon Unreal Bloom 霓虹泛光；③散热排压为立体蒸汽+红光球形爆发、零怪异光线；④扶镜/张臂等定制动作流畅生效且完整保留玩家皮肤与护目镜。alpha.14 旧档迁移未重测。
