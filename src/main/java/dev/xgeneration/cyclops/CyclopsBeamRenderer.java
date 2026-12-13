@@ -282,7 +282,10 @@ public final class CyclopsBeamRenderer {
     }
 
     /**
-     * Smooth curved 3D volumetric crescent energy wavefront for Wide-Angle Sweep (Slot 4).
+     * Wide-Angle Sweep (Slot 4):
+     *  - ONE crisp flat horizontal visor-slit beam sweeping smoothly from -34 deg to +34 deg
+     *  - ONE seamless translucent glowing crimson light-sheet afterimage trailing behind the beam
+     *  - ZERO multi-ray forks!
      */
     private static void drawWideSweepCrescent(Matrix4f mat, VertexConsumer vc, Vec3 from, Vec3 dirVec, float prog, float fade) {
         double maxLen = dirVec.length();
@@ -292,45 +295,42 @@ public final class CyclopsBeamRenderer {
         Vec3 right = forward.cross(worldUp).normalize();
         Vec3 up = right.cross(forward).normalize();
 
-        double eased = 1.0 - (1.0 - prog) * (1.0 - prog);
-        double outerR = maxLen * (0.22 + 0.82 * eased);
-        double innerR = Math.max(0.6, outerR - (2.4 + maxLen * 0.18));
-        double halfH = 0.65 + 0.45 * eased;
+        // Smooth cubic ease matching CyclopsAnimation & CyclopsPhotonFx (-34° -> +34°)
+        float eased = prog < 0.5f ? 4f * prog * prog * prog : 1f - (float) Math.pow(-2f * prog + 2f, 3) / 2f;
+        double headDeg = Mth.lerp(eased, -34.0f, 34.0f);
+        double tailDeg = Math.max(-34.0, headDeg - 38.0); // Smooth glowing afterimage wake behind the beam
 
-        int segs = 18;
-        for (int i = 0; i < segs; i++) {
-            double f0 = (double) i / segs * 2.0 - 1.0;
-            double f1 = (double) (i + 1) / segs * 2.0 - 1.0;
-            double a0 = Math.toRadians(f0 * 34.0);
-            double a1 = Math.toRadians(f1 * 34.0);
-            Vec3 d0 = forward.scale(Math.cos(a0)).add(right.scale(Math.sin(a0))).normalize();
-            Vec3 d1 = forward.scale(Math.cos(a1)).add(right.scale(Math.sin(a1))).normalize();
+        // 1. Primary single flat horizontal sweeping beam at headDeg
+        double headRad = Math.toRadians(headDeg);
+        Vec3 headDir = forward.scale(Math.cos(headRad)).add(right.scale(Math.sin(headRad))).normalize();
+        Vec3 headTip = from.add(headDir.scale(maxLen));
+        drawSlitPrism(mat, vc, from, headTip, 0.24f, 0.055f, 0.85f, 0.16f, 0.96f, 0.12f, 0.24f, 0.55f * fade);
+        drawSlitPrism(mat, vc, from, headTip, 0.18f, 0.025f, 0.52f, 0.07f, 1.00f, 0.90f, 0.94f, 0.92f * fade);
 
-            float edgeFade0 = (float) Math.cos(f0 * Math.PI * 0.45);
-            float edgeFade1 = (float) Math.cos(f1 * Math.PI * 0.45);
+        // 2. Seamless continuous glowing ruby-quartz light-sheet wake trailing behind the sweeping beam
+        if (headDeg > tailDeg + 1.0) {
+            int segs = 16;
+            for (int i = 0; i < segs; i++) {
+                double t0 = (double) i / segs;
+                double t1 = (double) (i + 1) / segs;
+                double a0 = Math.toRadians(Mth.lerp(t0, tailDeg, headDeg));
+                double a1 = Math.toRadians(Mth.lerp(t1, tailDeg, headDeg));
+                Vec3 d0 = forward.scale(Math.cos(a0)).add(right.scale(Math.sin(a0))).normalize();
+                Vec3 d1 = forward.scale(Math.cos(a1)).add(right.scale(Math.sin(a1))).normalize();
 
-            // Outer translucent ruby crescent blade
-            Vec3 pIn0 = from.add(d0.scale(innerR));
-            Vec3 pOut0 = from.add(d0.scale(outerR));
-            Vec3 pOut1 = from.add(d1.scale(outerR));
-            Vec3 pIn1 = from.add(d1.scale(innerR));
-            drawDoubleSidedQuad(mat, vc, pIn0, pOut0, pOut1, pIn1,
-                1.0f, 0.14f, 0.24f, 0.48f * fade * Math.min(edgeFade0, edgeFade1));
+                // Fades smoothly from 0 at tail edge to bright ruby right behind the sweeping beam!
+                float wakeA = (float) Math.pow((t0 + t1) * 0.5, 1.6) * 0.42f * fade;
+                Vec3 near0 = from.add(d0.scale(0.35));
+                Vec3 near1 = from.add(d1.scale(0.35));
+                Vec3 far0 = from.add(d0.scale(maxLen));
+                Vec3 far1 = from.add(d1.scale(maxLen));
 
-            // Curved vertical leading wall of the shockwave crescent
-            Vec3 top0 = pOut0.add(up.scale(halfH * edgeFade0));
-            Vec3 bot0 = pOut0.subtract(up.scale(halfH * edgeFade0));
-            Vec3 top1 = pOut1.add(up.scale(halfH * edgeFade1));
-            Vec3 bot1 = pOut1.subtract(up.scale(halfH * edgeFade1));
-            drawDoubleSidedQuad(mat, vc, bot0, top0, top1, bot1,
-                1.0f, 0.22f, 0.34f, 0.52f * fade);
-            // Blazing white-pink leading crest
-            Vec3 cTop0 = pOut0.add(up.scale(halfH * 0.28 * edgeFade0));
-            Vec3 cBot0 = pOut0.subtract(up.scale(halfH * 0.28 * edgeFade0));
-            Vec3 cTop1 = pOut1.add(up.scale(halfH * 0.28 * edgeFade1));
-            Vec3 cBot1 = pOut1.subtract(up.scale(halfH * 0.28 * edgeFade1));
-            drawDoubleSidedQuad(mat, vc, cBot0, cTop0, cTop1, cBot1,
-                1.0f, 0.88f, 0.92f, 0.88f * fade);
+                drawDoubleSidedQuad(mat, vc, near0, far0, far1, near1, 1.0f, 0.16f, 0.28f, wakeA);
+                // Soft vertical glow curtain along the outer sweeping arc
+                Vec3 top0 = far0.add(up.scale(0.28)), bot0 = far0.subtract(up.scale(0.28));
+                Vec3 top1 = far1.add(up.scale(0.28)), bot1 = far1.subtract(up.scale(0.28));
+                drawDoubleSidedQuad(mat, vc, bot0, top0, top1, bot1, 1.0f, 0.24f, 0.36f, wakeA * 1.1f);
+            }
         }
     }
 

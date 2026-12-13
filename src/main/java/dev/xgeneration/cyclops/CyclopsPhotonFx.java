@@ -180,28 +180,73 @@ public final class CyclopsPhotonFx {
         }
     }
 
+    /**
+     * Wide-Angle Sweep (广角横扫) Photon VFX:
+     *  - ZERO multiple fork-like rays!
+     *  - ONE single Unreal-Bloom beam that smoothly sweeps from -34 deg (left) to +34 deg (right)
+     *    synchronized 1:1 with Cyclops's turning head, plus trailing plasma embers along the cut!
+     */
     private static void handleWideSweep(ClientLevel level, CyclopsFx.BeamPacket pkt) {
         if (pkt.points().size() < 2) return;
-        Vec3 from = computeBeamOrigin(level, pkt.ownerId(), pkt.points().get(0), 1.0f);
-        Vec3 dir = pkt.points().get(1).subtract(pkt.points().get(0));
+        Vec3 fallbackFrom = pkt.points().get(0);
+        Vec3 from = computeBeamOrigin(level, pkt.ownerId(), fallbackFrom, 1.0f);
+        Vec3 dir = pkt.points().get(1).subtract(fallbackFrom);
         double reach = Math.max(4.0, dir.length());
         Vec3 forward = dir.normalize();
-        Vec3 up = Math.abs(forward.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 right = forward.cross(up).normalize();
+        Vec3 worldUp = Math.abs(forward.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 right = forward.cross(worldUp).normalize();
+        int dur = Math.max(10, pkt.durationTicks());
+        long startTick = level.getGameTime();
+        int ownerId = pkt.ownerId();
+        float vs = visualScaleFor(level, ownerId);
 
-        // Spawn a sweeping fan of Photon bloom energy streaks & plasma sparks across the 65 deg arc
-        int beams = 7;
-        for (int i = 0; i < beams; i++) {
-            double frac = (double) i / (beams - 1) * 2.0 - 1.0;
-            double angle = Math.toRadians(frac * 32.0);
-            Vec3 ray = forward.scale(Math.cos(angle)).add(right.scale(Math.sin(angle))).normalize();
-            Vec3 tip = from.add(ray.scale(reach));
-            emitStaticBeam(level, from, tip, 0.42f, 10, 0xCCFF1830, 0xFFFF1832, 2.4f);
-            emitStaticBeam(level, from, tip, 0.16f, 10, 0xFFFFDDE4, 0xFFFF889A, 3.2f);
-            spawnImpactBurst(level, from.add(ray.scale(reach * 0.65)), 0.7f, 6, false);
-        }
-        spawnConeBlast(level, from, forward, 28, 1.3f);
-        spawnMuzzleFlare(level, from, 0.75f, true);
+        // ONE sweeping Unreal-Bloom outer glow + ONE hot inner core sweeping from -34° to +34°
+        Vec3 startRay = forward.scale(Math.cos(Math.toRadians(-34.0)))
+            .add(right.scale(Math.sin(Math.toRadians(-34.0)))).normalize();
+        Vec3 startTip = from.add(startRay.scale(reach));
+
+        BeamEmitter outer = makeBeamEmitter(from, startTip, 0.72f * vs, dur, 0xCCFF1632, 0xFFFF1834, 3.0f, false);
+        BeamEmitter core = makeBeamEmitter(from, startTip, 0.30f * vs, dur, 0xFFFFE6EC, 0xFFFF889E, 4.2f, false);
+
+        IEffect sweepEffect = new IEffect() {
+            private long lastSparkTick = -1;
+
+            @Override
+            public Level getLevel() {
+                return level;
+            }
+
+            @Override
+            public void updateFXObjectFrame(IFXObject obj, float pt) {
+                float age = (level.getGameTime() - startTick) + pt;
+                float prog = Mth.clamp(age / dur, 0.0f, 1.0f);
+                // Smooth cubic ease-in-out matching CyclopsAnimation.animateWideSweep (-34° -> +34°)
+                float eased = prog < 0.5f ? 4f * prog * prog * prog : 1f - (float) Math.pow(-2f * prog + 2f, 3) / 2f;
+                double angle = Math.toRadians(Mth.lerp(eased, -34.0f, 34.0f));
+                Vec3 liveFrom = computeBeamOrigin(level, ownerId, fallbackFrom, pt);
+                Vec3 ray = forward.scale(Math.cos(angle)).add(right.scale(Math.sin(angle))).normalize();
+                Vec3 tip = liveFrom.add(ray.scale(reach));
+
+                obj.updatePos(toVec3f(liveFrom));
+                if (obj instanceof BeamEmitter be) {
+                    be.getConfig().getEnd().set(
+                        (float) (tip.x - liveFrom.x), (float) (tip.y - liveFrom.y), (float) (tip.z - liveFrom.z));
+                }
+
+                // Spawn glowing bloom spark trail along the sweeping cut once per tick
+                long now = level.getGameTime();
+                if (obj == core && now != lastSparkTick && prog < 0.95f) {
+                    lastSparkTick = now;
+                    spawnImpactBurst(level, liveFrom.add(ray.scale(reach * 0.55)), 0.65f, 6, true);
+                    spawnImpactBurst(level, tip, 0.75f, 6, false);
+                }
+            }
+        };
+
+        Vector3f originVec = toVec3f(from);
+        outer.emmit(sweepEffect, originVec, null, null);
+        core.emmit(sweepEffect, originVec, null, null);
+        spawnMuzzleFlare(level, from, 0.65f, true);
     }
 
     /**

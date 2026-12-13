@@ -114,7 +114,7 @@
     - `src/main/java/dev/xgeneration/cyclops/CyclopsPhotonFx.java`（新增）、`CyclopsBeamRenderer.java`：**Photon Unreal Bloom 泛光特效 + 扁平宽幅矩形激光带 + 第一人称光束可见性 + 3D 球形散热排压重做**：
       - 按用户反馈彻底移除圆柱光束与圆形冲击环，改用贴合护目镜狭缝比例的 **三层扁平宽幅矩形激光带**（横向宽、纵向薄，比例约 `4:1~5:1`）+ **沿束推进的横向矩形能量脉冲框**；配合 Photon 双轨边缘 + 核心脉冲 `BeamEmitter`（开启 Unreal Bloom 后期泛光）、命中爆裂粒子与 `TrailsSetting` 拖尾火星、折跃节点爆闪、摘镜汇聚能量漩涡。
       - 第一人称将光束起点精准定位在视点略下方并水平对齐屏幕方向，全视角（平视/仰视/俯视）均清晰可见且不遮挡视野。
-      - 彻底删除散热排压旧版怪异平面细线，改为 **3D 半透明膨胀球形热压穹顶** + Photon 360° 球形翻涌白雾（`smoke.png`）+ 带泛光拖尾的红橙热能余烬爆发；广角横扫升级为弧形立体光幕月牙波。
+      - 彻底删除散热排压旧版怪异平面细线，改为 **3D 半透明膨胀球形热压穹顶** + Photon 360° 球形翻涌白雾（`smoke.png`）+ 带泛光拖尾的红橙热能余烬爆发；广角横扫（槽 4）彻底移除多道分叉射线，改为**单道扁平激光从 `-34°→+34°` 同步转头平滑横扫 + 连续红光残影幕**。
     - `src/main/java/dev/xgeneration/cyclops/CyclopsAnimation.java`（新增）、`CyclopsFx.java`、`CyclopsAbility.java`：**全部 7 个技能（含潜行变体）定制原生 Palladium 玩家动画**（`PalladiumAnimation` + `PosePacket` 全员同步，100% 保留玩家自身皮肤、装备与 3D 护目镜）：
       - 槽 0 冲击光束：经典右手扶镜/扶太阳穴 + 按挡位加深的后坐压身架势；
       - 槽 1 功率调挡：利落扶镜拨挡上/下拨动 + 微点头；
