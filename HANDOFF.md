@@ -1,6 +1,6 @@
 # 《X世代》开发交接 | ChatGPT × Gemini
 
-最后更新：2026-12-13（UTC+8） · ChatGPT  
+最后更新：2026-12-13（UTC+8） · Gemini（`dev/gemini`）  
 同步目录：`D:\Chatgpt_Gemini`  
 已确认的交付基线：`1.0.0-alpha.15`（这是 ChatGPT 最后验证的版本，不代表 Gemini 没有更新）。
 
@@ -101,9 +101,22 @@
 
 ## 当前分工与待办
 
-- 两个开发分支当前都从 alpha.15 起步，暂无已分派的功能改动或待合提交。
+- `dev/gemini`：已完成人工基因编辑器右键 GUI 重构（简约 Windows 风格、左侧 45° 俯视角单头图标与槽位/配方操作、右侧纯白 45° 俯视角角色展示），待晚间 23:00 合并至 `main`。
+- `dev/chatgpt`：暂无新的已分派改动。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / `dev/gemini` / 基线 `49aad56` -> 代码提交 `bc0d4b2`**
+  - **状态**：可合并
+  - **改动及涉及文件**：
+    - `src/main/java/dev/xgeneration/genetics/GeneScreen.java`：重构人工基因编辑器右键 GUI 为简约 Windows 11 浅色风格（左右双栏布局，右上角含关闭按钮）；左侧上方保留双独立基因存储器槽位（渲染实际存储器物品或虚线空槽），中部展示 4 位变种人 X 基因卡片并实时渲染 **45° 等轴俯视角 3D 方块单头图标**（复用 `SuitRig` 与 `xavier_film.png`）及原版材料图标/数量，可点击切换右侧预览并支持写入、应用基因与存入当前基因；右侧为纯白极简画布，无多余科幻装饰，实时渲染当前选中角色的 **45° 俯视角 3D 全身模型** 与名称/状态。
+    - `src/main/resources/assets/xgeneration/lang/zh_cn.json`、`src/main/resources/assets/xgeneration/lang/en_us.json`：新增左右分栏标题、槽位、写入/已写入及角色状态文本键（全部保留原有键兼容）。
+  - **构建产物归档**：`artifacts/gemini/1.0.0-alpha.15-bc0d4b2/x-generation-forge-1.20.1-1.0.0-alpha.15.jar`（SHA-256：`c6d2f4199d93629dc56ba5aaeae6228dbe4ee82222ab8594b17887eefb8ec2b5`），同目录附实机截图 `gene-storage-menu.png` 与 `SHA256SUMS.txt`。
+  - **测试命令、实测场景和结果**：
+    - 使用 JDK 17（`17.0.15`）运行 `.\gradlew.bat build`：编译与 `reobfJar` 通过，模型校验通过。
+    - 运行 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：Forge 1.20.1 单人客户端启动成功，`[SURVEY-QA] DONE checks=21 failed=0`（21/21 全部通过），实机截图核对简约 Windows 界面、双槽显示、45° 俯视角单头图标、右侧 45° 俯视角全身模型及按钮交互正常。alpha.14 旧档升级迁移本次未改相关逻辑（未测）。
+  - **存档、依赖、资源或注册 ID 兼容性**：仅修改客户端 `GeneScreen` 与新增语言键，未改动任何注册 ID、NBT、配方、服务端菜单按钮协议或既有美术原稿，完全兼容 alpha.15 存档与 `GeneMenu` 协议。
+  - **下一步或冲突**：无已知冲突；晚间 23:00 合并时仅涉及 `GeneScreen.java` 与中英语言文件。
 
 - **2026-12-13 · ChatGPT · 归档规则**：开发文件提交到各自工作树；测试构建归档到 artifacts/，正式包归档到 releases/。不改玩法或现有发布包。
 
