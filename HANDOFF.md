@@ -1,6 +1,6 @@
 # 《X世代》开发交接 | ChatGPT × Gemini
 
-最后更新：2026-12-13（UTC+8） · Gemini（主线合并 `main`）  
+最后更新：2026-12-13（UTC+8） · Gemini（`dev/gemini`）  
 同步目录：`D:\Chatgpt_Gemini`  
 已确认的交付基线：`1.0.0-alpha.16`（已合入 `dev/gemini` 简约 Windows 磨砂玻璃基因编辑器 GUI 并通过主线单人验证）。
 
@@ -101,9 +101,23 @@
 
 ## 当前分工与待办
 
-- 主线 `main` 已更新至 `1.0.0-alpha.16`；`dev/gemini` 与 `dev/chatgpt` 当前均无待合并的未整合改动。下一步功能开发请从最新 `main` 同步各自分支后开工。
+- `dev/gemini`：已完成磨砂玻璃人工基因编辑器 GUI 深度强化（Palladium 动态技能条+悬浮说明、样本/材料实时绿红计数、右侧拖动旋转+45°复位+琴/天启多形态预览、左侧多角色滚动视口），代码提交 `a2bd68c`，待晚间 23:00 合并至 `main`。
+- `dev/chatgpt`：正在推进新角色 Blockbench 模型（镭射眼、金刚狼）；本次 `dev/gemini` 未改 `Genetics.java` / `GeneSurvey.java`，零文件冲突。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / `dev/gemini` / 基线 `4555df3` -> 提交 `a2bd68c`**
+  - **状态**：可合并
+  - **改动及涉及文件**：
+    - `src/main/java/dev/xgeneration/genetics/GeneGuiCatalog.java`（新增）：客户端动态目录，按 `ResourceLocation` 自动解析 `SuitRig` / 64×64 人形模型、贴图与多形态（琴·格蕾↔黑凤凰、天启常态↔巨人），运行时直读 Palladium `PowerManager` 可见技能图标/标题/描述，并统计玩家背包中对应样本与主副材料实时数量。
+    - `src/main/java/dev/xgeneration/genetics/GeneScreen.java`：在半透明磨砂玻璃 Windows 风格下新增：① 左侧角色卡片三项实时库存比对（样本 `0/1`、主材料 `0/2`、副材料 `0/1` 绿/红不透明计数 + 详细缺口 Tooltip）；② 左侧 `enableScissor` 滚动视口与极简悬浮滚动条（4 角色时隐藏滚动条，提前兼容未来 5+ 新角色不溢出）；③ 右侧角色舞台保持默认 45° 俯视角，支持鼠标左键拖动 360° 旋转、偏离后显示 `↺` 复位按钮与双击复位，以及多形态角色右上角不透明切换胶囊；④ 右侧底栏居中展示 100% 不透明技能图标条，悬停弹出自动换行技能全称与说明。
+    - `src/main/resources/assets/xgeneration/lang/{zh_cn,en_us}.json`：新增形态胶囊、视角复位与样本/材料 Tooltip 文本键（全部旧键保留）。
+  - **构建产物归档**：`artifacts/gemini/1.0.0-alpha.16-a2bd68c/x-generation-forge-1.20.1-1.0.0-alpha.16.jar`（SHA-256：`729db6884fb894d4d565fdaea1039616c55e80a31827d084e6b7715f0b21f259`），同目录附实机截图 `gene-storage-menu.png` 与 `SHA256SUMS.txt`。
+  - **测试命令、实测场景和结果**：
+    - JDK `17.0.15` 运行 `.\gradlew.bat build`：编译、`reobfJar` 与模型校验通过。
+    - 运行 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：Forge 1.20.1 单人客户端启动成功，`[SURVEY-QA] DONE checks=21 failed=0`（21/21 全部通过）。实机截图核验磨砂玻璃透景、样本+材料红/绿实时计数、不透明 45° 单头与角色展示、右上角多形态切换胶囊以及底部 7 个 Palladium 技能图标均准确清晰、无重叠或裁切。alpha.14 旧档迁移未改动相关逻辑（未测）。
+  - **存档、依赖、资源或注册 ID 兼容性**：仅改动客户端界面与语言键，未修改 `Genetics.java`、`GeneSurvey.java`、注册 ID、NBT、配方或服务端菜单协议，完全兼容 alpha.16 存档；后续 `dev/chatgpt` 新增角色时可零冲突自动接入技能条与滚动列表。
+  - **下一步或冲突**：无已知冲突；晚间 23:00 合并时仅涉及 `GeneGuiCatalog.java`、`GeneScreen.java` 与中英语言文件。
 
 - **2026-12-13（北京时间） / Gemini / 主线合并 `integration/2026-12-13` -> `main` / 主线版本 `1.0.0-alpha.16`**
   - **状态**：已合并
