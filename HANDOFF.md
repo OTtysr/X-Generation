@@ -1,6 +1,6 @@
 # 《X世代》开发交接 | ChatGPT × Gemini
 
-最后更新：2026-12-13（UTC+8） · Gemini（主线合并 `main`）  
+最后更新：2026-12-13（UTC+8） · Gemini（`dev/gemini`）  
 同步目录：`D:\Chatgpt_Gemini`  
 已确认的交付基线：`1.0.0-alpha.17`（已合入 `dev/gemini` 磨砂玻璃 GUI 强化、万磁王/X教授/天启中立生物、样本提取器及左右双槽能力交换机制，并通过主线单人验证 24/24）。
 
@@ -101,10 +101,22 @@
 
 ## 当前分工与待办
 
-- 主线 `main` 已更新至 `1.0.0-alpha.17`（`dev/gemini` 已同步至最新 `main`，无未合并改动）。
+- `dev/gemini`：已修复历史遗留的玩家强行套穿套装外观问题（天启巨人形态改为缩放玩家自身本体与装备，琴·格蕾/黑凤凰地面保持原版玩家本体、飞行姿态改用玩家自身皮肤与原版宽/细臂模型），代码提交 `688747b`，待合并至 `main`。
 - `dev/chatgpt`：保留镭射眼/金刚狼 Blockbench 美术审阅提交（`c9999ea`..`edf23a5`，仅 `art/characters/` 与 `HANDOFF.md`），待美术定稿并接入游戏验证后再合入主线。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / `dev/gemini` / 基线 `f0f19c2` -> 提交 `688747b`**
+  - **状态**：可合并
+  - **改动及涉及文件**：
+    - `src/main/java/dev/xgeneration/apocalypse/ApocalypseClient.java`：移除天启巨人/心象巨神形态下取消 `RenderPlayerEvent.Pre` 并强行绘制 `apocalypse_giant.png` 套装模型的历史遗留逻辑；改为在 `Pre`/`Post` 中直接按 `1.75x` 缩放玩家自身原版模型、皮肤与已穿装备（天启 NPC 生物和编辑器预览仍保留各自独立的 `apocalypse_giant` 资源，不受影响）。
+    - `src/main/java/dev/xgeneration/phoenix/PhoenixFlightPose.java`、`src/main/java/dev/xgeneration/phoenix/PhoenixClient.java`：移除黑凤凰地面形态与凤凰飞行下强行绘制 `phoenix.png` / `phoenix_red.png` 琴·格蕾战衣模型的遗留逻辑；地面（含黑凤凰状态）完全保持原版 `PlayerRenderer` 与玩家本体/装备；三种飞行姿态（念力浮空、喷射、振翅）改用原版 `ModelLayers.PLAYER` / `PLAYER_SLIM` 匹配玩家自身宽/细臂与 `p.getSkinTextureLocation()` 皮肤（同步外层皮肤），并完整保留飞行动作、手持物品、尾焰与念力描边特效。
+  - **构建产物归档**：`artifacts/gemini/1.0.0-alpha.17-688747b/x-generation-forge-1.20.1-1.0.0-alpha.17.jar`（SHA-256：`d4604e8c99d9176c06c3d6885a81eb445abfb029f4634ddaeb4d15cc9c391855`），同目录附 `SHA256SUMS.txt`。
+  - **测试命令、实测场景和结果**：
+    - JDK `17.0.15` 运行 `.\gradlew.bat build`：编译、`reobfJar` 与原稿校验通过。
+    - 运行 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：`[SURVEY-QA] DONE checks=24 failed=0`（24/24 通过）。未改动注册 ID、NBT、配方或 NPC 渲染。天启巨人形态与黑凤凰/飞行第三人称手测建议进游戏实看确认。
+  - **存档、依赖、资源或注册 ID 兼容性**：纯客户端玩家渲染层修复，完全兼容 alpha.17 存档与所有现有贴图/NPC/基因编辑器预览。
+  - **下一步或冲突**：无已知冲突；确认后可合并至 `main`。
 
 - **2026-12-13（北京时间） / Gemini / 主线合并 `integration/2026-12-13-r2` -> `main` / 主线版本 `1.0.0-alpha.17`**
   - **状态**：已合并
