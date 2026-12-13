@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class GeneStorageSmoke {
     static BlockPos rack;
+    static int leftDockWaitTicks;
     static boolean upgradeStarted, upgradeFinished;
     static final GeneSurvey.Lineage MAG = GeneSurvey.Lineage.MAGNETO, PHO = GeneSurvey.Lineage.PHOENIX;
 
@@ -181,10 +182,25 @@ final class GeneStorageSmoke {
             }
             case 55 -> dock(mc, 0, Genetics.LEFT_BAY);
             case 65 -> {
-                check("right-click on left socket installs only into LEFT_BAY (0)",
-                    bay(mc).get(Genetics.LEFT_BAY).is(Genetics.STORAGE.get())
-                        && bay(mc).get(Genetics.RIGHT_BAY).isEmpty()
-                        && mc.player.getInventory().getItem(0).isEmpty());
+                var clientBay = bay(mc);
+                boolean installed = clientBay != null
+                    && clientBay.get(Genetics.LEFT_BAY).is(Genetics.STORAGE.get())
+                    && clientBay.get(Genetics.RIGHT_BAY).isEmpty()
+                    && mc.player.getInventory().getItem(0).isEmpty();
+                if (!installed && leftDockWaitTicks < 40) {
+                    // The use packet and the block/inventory update cross the integrated server.
+                    // Recheck client-visible state without sending another use packet.
+                    leftDockWaitTicks++;
+                    GeneticsClientSmoke.tick--;
+                    return;
+                }
+                System.out.println("[SURVEY-QA] left dock sync wait ticks=" + leftDockWaitTicks);
+                check("right-click on left socket installs only into LEFT_BAY (0)", installed);
+                if (!installed && clientBay != null) {
+                    System.out.println("[SURVEY-QA] left dock diagnostic: left=" + clientBay.get(Genetics.LEFT_BAY)
+                        + ", right=" + clientBay.get(Genetics.RIGHT_BAY)
+                        + ", held=" + mc.player.getInventory().getItem(0));
+                }
                 dock(mc, 2, Genetics.LEFT_BAY);
             }
             case 74 -> {
