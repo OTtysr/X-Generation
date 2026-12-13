@@ -1,8 +1,8 @@
 # 《X世代》开发交接 | ChatGPT × Gemini
 
-最后更新：2026-12-13（UTC+8） · Gemini（`dev/gemini`）  
+最后更新：2026-12-13（UTC+8） · Gemini（主线合并 `main`）  
 同步目录：`D:\Chatgpt_Gemini`  
-已确认的交付基线：`1.0.0-alpha.16`（已合入 `dev/gemini` 简约 Windows 磨砂玻璃基因编辑器 GUI 并通过主线单人验证）。
+已确认的交付基线：`1.0.0-alpha.17`（已合入 `dev/gemini` 磨砂玻璃 GUI 强化、万磁王/X教授/天启中立生物、样本提取器及左右双槽能力交换机制，并通过主线单人验证 24/24）。
 
 ## 先读这里
 
@@ -17,7 +17,7 @@
 - **白天分别开发，不提前合并。** 开工先看交接记录和对方正在改的范围；完成后将源码、资产、测试结果和各自的交接条目放回同步目录并提交到自己的分支。未完成和未测的内容注明，不能当作可合并成果。
 - **每天晚上 23:00（北京时间 UTC+8）统一合并。** 由当晚负责整合的一方集中处理，另一方不同时写 `main`。只合入标为可合并且已经验证的变更。冲突时保留两边改动并核对用户需求，不用任何一边整份覆盖；无法安全解决就暂缓。没有可合入提交则跳过。
 - **合并后更新此文档。** 在合并结果中同时保留双方的交接条目，记下合并日期、两边提交、主线版本、构建与单人实测结果、冲突或暂缓事项。合并版没通过验证，不当作新基线交付。
-- **当前状态：** 主线 `main` 已合并并发布 `1.0.0-alpha.16`（合入 `dev/gemini` 提交 `bc0d4b2`..`6779260`；`dev/chatgpt` 当前无待合提交）。正式发布包位于 `releases/X-Generation-1.0.0-alpha.16.jar`（保留 `alpha.15` 旧包）。两套独立工作区仍为 `.worktrees/chatgpt` 与 `.worktrees/gemini`。
+- **当前状态：** 主线 `main` 已合并并发布 `1.0.0-alpha.17`（合入 `dev/gemini` 提交 `a2bd68c`..`3603b86`；`dev/chatgpt` 提交 `c9999ea`..`edf23a5` 为纯 Blockbench 角色美术审阅稿，按其交接标记暂缓合并并保留原分支不动）。正式发布包位于 `releases/X-Generation-1.0.0-alpha.17.jar`（保留 `alpha.15`、`alpha.16` 旧包）。两套独立工作区仍为 `.worktrees/chatgpt` 与 `.worktrees/gemini`。
 
 
 ## 当前玩法和已确认约束
@@ -35,7 +35,7 @@
 - `Genetics.java`：基因编辑器、存储器、双槽持久化与交互；`GeneScreen.java`：界面；`GeneStorageRenderer.java`：罐子渲染。
 - `art/genetics/Gene-Storage-Original.bbmodel` 是用户原稿；`art/genetics/Gene-Modifier-Storage-Bays.bbmodel` 是去除旧罐后的工作站。对应导出工具是 `tools/gene_storage_model.py`、`tools/gene_model.py`。改模型时保留可编辑源资产和 UV。
 - 在源码根目录用 JDK 17 构建：Windows `gradlew.bat build`，Linux/macOS `./gradlew build`；本地开发客户端对应 `gradlew.bat runClient` / `./gradlew runClient`。改动后用 Forge 单人游戏实测相应玩法，不只看编译通过。按用户要求，多人和光影无须例行测试。
-- `1.0.0-alpha.16` 的主线发布构建已通过；单人自动化验证 **21/21**（`[SURVEY-QA] DONE checks=21 failed=0`），alpha.14 旧档迁移本次未改动相关逻辑（沿用 alpha.15 的 **3/3** 验证结果，本次未重测）。发布 JAR：`releases/X-Generation-1.0.0-alpha.16.jar`，SHA-256：`69c6de5496b9049902a9a248bfc2b6feecaae4b205d280b7d42116efa9d994de`（旧版 alpha.15 SHA-256：`2ecbcc42cebb882eeb572027c570db6964e55effc7922bcdd22c660a2ae59699` 保留在 `releases/`）。
+- `1.0.0-alpha.17` 的主线发布构建已通过；单人自动化验证 **24/24**（`[SURVEY-QA] DONE checks=24 failed=0`），alpha.14 旧档迁移本次未改动旧存档兼容逻辑（沿用 alpha.15 的 **3/3** 验证结果，本次未重测）。发布 JAR：`releases/X-Generation-1.0.0-alpha.17.jar`，SHA-256：`8f3f39b2fb966c5fb89f2afffebb972a84e277ee5d2583b952da327c399a99e5`（`alpha.15` 与 `alpha.16` 旧包均保留在 `releases/`）。
 
 ## 开发成果与构建产物归档
 
@@ -101,10 +101,24 @@
 
 ## 当前分工与待办
 
-- `dev/gemini`：已完成①万磁王/X教授/天启中立变种人生物（仅生物蛋生成、不野外刷新）、②「样本提取器」右键变种人采样、③人工基因编辑器左槽合成/获得 + 右槽收回当前能力原子交换机制与磨砂玻璃 GUI 联动（提交 `d5e2074`），待晚间合并至 `main`。
-- `dev/chatgpt`：正在推进新角色 Blockbench 模型（镭射眼、金刚狼）。
+- 主线 `main` 已更新至 `1.0.0-alpha.17`（`dev/gemini` 已同步至最新 `main`，无未合并改动）。
+- `dev/chatgpt`：保留镭射眼/金刚狼 Blockbench 美术审阅提交（`c9999ea`..`edf23a5`，仅 `art/characters/` 与 `HANDOFF.md`），待美术定稿并接入游戏验证后再合入主线。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / 主线合并 `integration/2026-12-13-r2` -> `main` / 主线版本 `1.0.0-alpha.17`**
+  - **状态**：已合并
+  - **来源提交**：
+    - `dev/gemini`：`a2bd68c`、`b47a4f7`、`d5e2074`、`3603b86`（均标为可合并并验证通过，已合入）。
+    - `dev/chatgpt`：`c9999ea`、`3dacf60`、`ebfd2ee`、`c4e1969`、`63f9289`、`edf23a5`（均为镭射眼/金刚狼纯 Blockbench 美术审阅稿，交接明确标注「仅美术 / 未接入游戏 / 暂不合主线」，按规则暂缓合入，保持 `dev/chatgpt` 分支与工作区原样）。
+  - **受影响文件和玩法**：
+    - `src/main/java/dev/xgeneration/genetics/{GeneGuiCatalog,GeneScreen,Genetics,GeneSurvey,GeneStorageRenderer,GeneStorageSmoke}.java`：磨砂玻璃 GUI 强化（动态 Palladium 技能图标条+悬浮说明、样本/材料绿红实时计数、右侧 45° 默认/拖动旋转/复位与琴·天启多形态胶囊、左侧多角色滚动视口）；新增物品「样本提取器」（`xgeneration:sample_extractor`）右键变种人采样；物理与界面左右槽对齐并落地「左槽·获得 / 右槽·回收」原子能力切换机制。
+    - `src/main/java/dev/xgeneration/mutant/*`、`src/main/java/dev/xgeneration/jean/JeanMob.java`、`src/main/java/dev/xgeneration/XGeneration.java`：新增万磁王（`xgeneration:magneto`）、X 教授（`xgeneration:xavier`）、天启（`xgeneration:apocalypse`，低血切巨人形态）三位中立变种人生物及刷怪蛋（仅生物蛋/指令生成，不野外刷新）。
+    - `build.gradle`：版本升级为 `1.0.0-alpha.17`；发布包 `releases/X-Generation-1.0.0-alpha.17.jar`（SHA-256：`8f3f39b2fb966c5fb89f2afffebb972a84e277ee5d2583b952da327c399a99e5`），已记录至 `releases/SHA256SUMS.txt`。
+  - **实测及结果**：
+    - 在候选分支 `integration/2026-12-13-r2` 使用 JDK `17.0.15` 执行 `.\gradlew.bat build`（通过）与 `.\gradlew.bat --init-script tools/client.init.gradle runClient`（`[SURVEY-QA] DONE checks=24 failed=0`，24/24 全通过，无冲突）。
+    - alpha.14 旧档升级迁移本次未改动旧档映射逻辑，未重测。
+  - **剩余问题 / 冲突**：无冲突；`dev/chatgpt` 的角色美术审阅分支按标记暂缓，待定稿并接入实测后再合入主线。
 
 - **2026-12-13（北京时间） / Gemini / `dev/gemini` / 提交 `d5e2074`（基于 `b47a4f7`）**
   - **状态**：可合并
