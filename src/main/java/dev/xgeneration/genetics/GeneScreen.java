@@ -240,9 +240,9 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         return bay == null ? ItemStack.EMPTY : bay.get(i);
     }
 
-    private void send(int action) {
+    private void send(int action, int bayIndex) {
         if (minecraft != null && minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 2 * action + selectedBay);
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 2 * action + bayIndex);
         }
     }
 
@@ -287,10 +287,8 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     @Override
     protected void init() {
         super.init();
-        if (cell(selectedBay).isEmpty() && !cell(1 - selectedBay).isEmpty()) {
-            selectedBay = 1 - selectedBay;
-        }
-        var stored = Genetics.Storage.sample(cell(selectedBay));
+        selectedBay = Genetics.LEFT_BAY;
+        var stored = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
         int idx = stored != null ? Genetics.PROFILES.indexOf(stored) : -1;
         if (idx < 0 && minecraft != null && minecraft.player != null) {
             var active = Genetics.active(minecraft.player);
@@ -302,16 +300,29 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         resetPreviewAngle();
     }
 
+    private boolean isBlankStorage(int bayIndex) {
+        var st = cell(bayIndex);
+        return st.is(Genetics.STORAGE.get()) && Genetics.Storage.sample(st) == null;
+    }
+
+    private boolean needsReturnBay() {
+        if (minecraft == null || minecraft.player == null) return false;
+        var leftId = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
+        var active = Genetics.active(minecraft.player);
+        return leftId != null && active != null && !leftId.equals(active) && !isBlankStorage(Genetics.RIGHT_BAY);
+    }
+
     private boolean canApply() {
         if (minecraft == null || minecraft.player == null) return false;
-        var id = Genetics.Storage.sample(cell(selectedBay));
-        return id != null && !id.equals(Genetics.active(minecraft.player));
+        var leftId = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
+        var active = Genetics.active(minecraft.player);
+        if (leftId == null || leftId.equals(active)) return false;
+        return active == null || isBlankStorage(Genetics.RIGHT_BAY);
     }
 
     private boolean canExtract() {
         if (minecraft == null || minecraft.player == null) return false;
-        var st = cell(selectedBay);
-        return st.is(Genetics.STORAGE.get()) && Genetics.Storage.sample(st) == null && Genetics.active(minecraft.player) != null;
+        return isBlankStorage(Genetics.RIGHT_BAY) && Genetics.active(minecraft.player) != null;
     }
 
     private GeneSurvey.Lineage lineageOf(int index) {
@@ -321,7 +332,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     private boolean canEncode(int i) {
         if (minecraft == null || minecraft.player == null) return false;
         var lineage = lineageOf(i);
-        return lineage != null && Genetics.canCraft(minecraft.player, lineage, cell(selectedBay));
+        return lineage != null && Genetics.canCraft(minecraft.player, lineage, cell(Genetics.LEFT_BAY));
     }
 
     private static boolean hit(double mx, double my, int x, int y, int w, int h) {
@@ -380,21 +391,21 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
                         boolean alreadySelected = previewIndex == i;
                         selectProfile(i);
                         if (encodeBtn || (alreadySelected && canEncode(i))) {
-                            send(i);
+                            send(i, Genetics.LEFT_BAY);
                         }
                         clickSound();
                         return true;
                     }
                 }
             }
-            // Bottom action buttons: Apply Gene / Store Active Gene
+            // Bottom action buttons: Apply/Swap Gene (from Left Bay, returning current to Right Bay) / Store Active Gene (into Right Bay)
             if (hit(mx, my, leftPos + LEFT_X, topPos + BTN_Y, SLOT_W, BTN_H) && canApply()) {
-                send(4);
+                send(4, Genetics.LEFT_BAY);
                 clickSound();
                 return true;
             }
             if (hit(mx, my, leftPos + LEFT_X + SLOT_W + SLOT_GAP, topPos + BTN_Y, SLOT_W, BTN_H) && canExtract()) {
-                send(5);
+                send(5, Genetics.RIGHT_BAY);
                 clickSound();
                 return true;
             }
@@ -485,14 +496,15 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             g.fill(closeX + 13 - k, y + 7 + k, closeX + 14 - k, y + 8 + k, xColor);
         }
 
-        // Left: two translucent frosted storage bay cards (icons remain 100% opaque)
+        // Left: two translucent frosted storage bay cards (Left = Target/Apply, Right = Return)
+        boolean warnRight = needsReturnBay();
         for (int i = 0; i < 2; i++) {
             int sx = x + LEFT_X + i * (SLOT_W + SLOT_GAP);
             int sy = y + SLOT_Y;
             boolean sel = i == selectedBay;
             boolean hov = hit(mx, my, sx, sy, SLOT_W, SLOT_H);
             int bg = sel ? CARD_SELECTED : (hov ? CARD_HOVER : CARD_BG);
-            int bd = sel ? ACCENT_BLUE : CARD_BORDER;
+            int bd = (i == Genetics.RIGHT_BAY && warnRight) ? 0xFFD97706 : (sel ? ACCENT_BLUE : CARD_BORDER);
             drawRoundedPanel(g, sx, sy, SLOT_W, SLOT_H, bg, bd);
 
             var st = cell(i);
@@ -500,13 +512,12 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
                 RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
                 g.renderItem(st, sx + 5, sy + 5);
             } else {
-                drawDashedBox(g, sx + 6, sy + 5, 16, 16, 0xFFAEB9C5);
+                drawDashedBox(g, sx + 6, sy + 5, 16, 16, (i == Genetics.RIGHT_BAY && warnRight) ? 0xFFD97706 : 0xFFAEB9C5);
             }
         }
 
         // Left: scrollable translucent frosted X-Gene character cards (3D heads, item icons & pills are 100% opaque)
-        var selectedStack = cell(selectedBay);
-        var storedGene = Genetics.Storage.sample(selectedStack);
+        var storedGene = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
         int maxScr = maxScroll();
         int listW = maxScr > 0 ? LEFT_W - 5 : LEFT_W;
 
@@ -647,16 +658,17 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             int sx = LEFT_X + i * (SLOT_W + SLOT_GAP);
             var st = cell(i);
             var id = Genetics.Storage.sample(st);
-            g.drawString(font, Component.translatable("gui.xgeneration.storage.slot", i + 1), sx + 26, SLOT_Y + 4, TEXT_PRIMARY, false);
+            String titleKey = i == Genetics.LEFT_BAY ? "gui.xgeneration.storage.left_bay" : "gui.xgeneration.storage.right_bay";
+            drawClipped(g, Component.translatable(titleKey), sx + 26, SLOT_Y + 4, SLOT_W - 30, TEXT_PRIMARY);
             Component status = id != null
                 ? Genetics.name(id)
                 : Component.translatable(st.isEmpty() ? "gui.xgeneration.storage.vacant" : "gui.xgeneration.storage.blank");
-            drawClipped(g, status, sx + 26, SLOT_Y + 14, SLOT_W - 30, TEXT_MUTED);
+            drawClipped(g, status, sx + 26, SLOT_Y + 14, SLOT_W - 30,
+                (i == Genetics.RIGHT_BAY && needsReturnBay()) ? COUNT_MISSING : TEXT_MUTED);
         }
 
         // Scrollable character card text labels (clipped inside list viewport)
-        var selectedStack = cell(selectedBay);
-        var storedGene = Genetics.Storage.sample(selectedStack);
+        var storedGene = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
         int listW = maxScroll() > 0 ? LEFT_W - 5 : LEFT_W;
 
         g.flush();
@@ -696,7 +708,8 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         g.disableScissor();
 
         // Bottom button labels
-        var applyTxt = Component.translatable("gui.xgeneration.storage.apply");
+        boolean swapMode = minecraft != null && minecraft.player != null && Genetics.active(minecraft.player) != null;
+        var applyTxt = Component.translatable(swapMode ? "gui.xgeneration.storage.swap" : "gui.xgeneration.storage.apply");
         drawFitCentered(g, applyTxt, LEFT_X + SLOT_W / 2, BTN_Y + 6, SLOT_W - 6,
             canApply() ? 0xFFFFFFFF : BTN_DISABLED_TEXT);
 
@@ -737,6 +750,13 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
         super.render(g, mx, my, partialTick);
         if (draggingPreview) return;
+
+        // 0. Helpful hint when hovering disabled Apply/Swap button that requires an empty return storage in Right Bay
+        if (needsReturnBay() && hit(mx, my, leftPos + LEFT_X, topPos + BTN_Y, SLOT_W, BTN_H)) {
+            g.renderTooltip(font, font.split(Component.translatable("message.xgeneration.genetics.need_return_bay")
+                .withStyle(ChatFormatting.GOLD), 175), mx, my);
+            return;
+        }
 
         // 1. Tooltip for right-stage reset button
         int rx = leftPos + RIGHT_X;

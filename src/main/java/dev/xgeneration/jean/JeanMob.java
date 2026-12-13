@@ -1,5 +1,7 @@
 package dev.xgeneration.jean;
 
+import dev.xgeneration.genetics.GeneSurvey;
+import dev.xgeneration.mutant.MutantNpc;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -24,7 +26,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 
-public final class JeanMob extends PathfinderMob implements NeutralMob {
+public final class JeanMob extends PathfinderMob implements NeutralMob, MutantNpc {
+    @Override public GeneSurvey.Lineage geneLineage() { return GeneSurvey.Lineage.PHOENIX; }
     private static final EntityDataAccessor<Boolean> PHOENIX =
             SynchedEntityData.defineId(JeanMob.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Integer> CAST =
@@ -157,6 +160,7 @@ public final class JeanMob extends PathfinderMob implements NeutralMob {
 
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
+        if (held.is(GeneSurvey.EXTRACTOR.get())) return InteractionResult.PASS;
         boolean feed = held.is(Items.APPLE) && getHealth() < getMaxHealth();
         if (!held.isEmpty() && !feed) return super.mobInteract(player, hand);
         if (!level().isClientSide) {

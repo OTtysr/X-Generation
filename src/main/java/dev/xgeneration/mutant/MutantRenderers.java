@@ -1,0 +1,126 @@
+package dev.xgeneration.mutant;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.xgeneration.SuitRig;
+import dev.xgeneration.XGeneration;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.MobRenderer;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+@Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class MutantRenderers {
+    private static final ModelLayerLocation MAGNETO_LAYER = new ModelLayerLocation(XGeneration.id("magneto_npc"), "main");
+    private static final ModelLayerLocation XAVIER_LAYER = new ModelLayerLocation(XGeneration.id("xavier_npc"), "main");
+    private static final ModelLayerLocation APOCALYPSE_LAYER = new ModelLayerLocation(XGeneration.id("apocalypse_npc"), "main");
+    private static final ModelLayerLocation APOCALYPSE_GIANT_LAYER = new ModelLayerLocation(XGeneration.id("apocalypse_giant_npc"), "main");
+
+    private static final ResourceLocation MAGNETO_TEX = XGeneration.id("textures/armor/magneto.png");
+    private static final ResourceLocation XAVIER_TEX = XGeneration.id("textures/entity/xavier_film.png");
+    private static final ResourceLocation APOCALYPSE_TEX = XGeneration.id("textures/armor/apocalypse.png");
+    private static final ResourceLocation APOCALYPSE_GIANT_TEX = XGeneration.id("textures/armor/apocalypse_giant.png");
+
+    private MutantRenderers() {}
+
+    @SubscribeEvent
+    public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e) {
+        e.registerLayerDefinition(MAGNETO_LAYER, () -> SuitRig.bake(XGeneration.ID, "magneto"));
+        e.registerLayerDefinition(XAVIER_LAYER, () -> LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, false), 64, 64));
+        e.registerLayerDefinition(APOCALYPSE_LAYER, () -> SuitRig.bake(XGeneration.ID, "apocalypse"));
+        e.registerLayerDefinition(APOCALYPSE_GIANT_LAYER, () -> SuitRig.bake(XGeneration.ID, "apocalypse_giant"));
+    }
+
+    @SubscribeEvent
+    public static void renderers(EntityRenderersEvent.RegisterRenderers e) {
+        e.registerEntityRenderer(MutantMobs.MAGNETO.get(),
+            ctx -> new SimpleMutantRenderer<>(ctx, new RigModel<>(ctx.bakeLayer(MAGNETO_LAYER)), MAGNETO_TEX, 0.36f));
+        e.registerEntityRenderer(MutantMobs.XAVIER.get(),
+            ctx -> new SimpleMutantRenderer<>(ctx, new ClassicPlayerModel<>(ctx.bakeLayer(XAVIER_LAYER)), XAVIER_TEX, 0.34f));
+        e.registerEntityRenderer(MutantMobs.APOCALYPSE.get(), ApocalypseRenderer::new);
+    }
+
+    private static void applyCastPose(HumanoidModel<? extends MutantMob> model, MutantMob e, float age) {
+        int cast = e.getCastKind();
+        if (cast == 0) return;
+        float pulse = Mth.sin(age * 0.28f) * 0.06f;
+        if (cast == 4 || cast == 5) {
+            model.rightArm.xRot = model.leftArm.xRot = (cast == 5 ? -1.55f : -1.08f) + pulse;
+            model.rightArm.zRot = cast == 5 ? -0.68f : -0.26f;
+            model.leftArm.zRot = -model.rightArm.zRot;
+        } else {
+            model.rightArm.xRot = -1.42f + model.head.xRot * 0.55f + pulse;
+            model.rightArm.yRot = model.head.yRot * 0.55f - 0.10f;
+            model.rightArm.zRot = -0.12f;
+            model.leftArm.xRot = (cast == 2 ? -1.12f : -0.50f) - pulse;
+        }
+    }
+
+    private static final class RigModel<T extends MutantMob> extends HumanoidModel<T> {
+        RigModel(ModelPart root) { super(root); }
+
+        @Override
+        public void setupAnim(T e, float swing, float amount, float age, float yaw, float pitch) {
+            super.setupAnim(e, swing, amount, age, yaw, pitch);
+            applyCastPose(this, e, age);
+        }
+    }
+
+    private static final class ClassicPlayerModel<T extends MutantMob> extends PlayerModel<T> {
+        ClassicPlayerModel(ModelPart root) { super(root, false); }
+
+        @Override
+        public void setupAnim(T e, float swing, float amount, float age, float yaw, float pitch) {
+            super.setupAnim(e, swing, amount, age, yaw, pitch);
+            applyCastPose(this, e, age);
+        }
+    }
+
+    private static final class SimpleMutantRenderer<T extends MutantMob, M extends HumanoidModel<T>> extends MobRenderer<T, M> {
+        private final ResourceLocation texture;
+
+        SimpleMutantRenderer(EntityRendererProvider.Context ctx, M model, ResourceLocation texture, float shadow) {
+            super(ctx, model, shadow);
+            this.texture = texture;
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(T entity) {
+            return texture;
+        }
+    }
+
+    private static final class ApocalypseRenderer extends MobRenderer<MutantMob.ApocalypseMob, RigModel<MutantMob.ApocalypseMob>> {
+        private final RigModel<MutantMob.ApocalypseMob> normalModel;
+        private final RigModel<MutantMob.ApocalypseMob> giantModel;
+
+        ApocalypseRenderer(EntityRendererProvider.Context ctx) {
+            super(ctx, new RigModel<>(ctx.bakeLayer(APOCALYPSE_LAYER)), 0.42f);
+            this.normalModel = this.model;
+            this.giantModel = new RigModel<>(ctx.bakeLayer(APOCALYPSE_GIANT_LAYER));
+        }
+
+        @Override
+        public void render(MutantMob.ApocalypseMob mob, float yaw, float partialTick, PoseStack pose,
+                           MultiBufferSource buffers, int light) {
+            this.model = mob.isAlternate() ? giantModel : normalModel;
+            this.shadowRadius = mob.isAlternate() ? 0.68f : 0.42f;
+            super.render(mob, yaw, partialTick, pose, buffers, light);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(MutantMob.ApocalypseMob mob) {
+            return mob.isAlternate() ? APOCALYPSE_GIANT_TEX : APOCALYPSE_TEX;
+        }
+    }
+}

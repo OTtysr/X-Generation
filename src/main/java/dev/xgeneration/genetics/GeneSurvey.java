@@ -36,6 +36,7 @@ public final class GeneSurvey {
     }
 
     public static final RegistryObject<Item> COLLECTOR=ITEMS.register("gene_collector",()->new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> EXTRACTOR=ITEMS.register("sample_extractor",()->new SampleExtractor(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> SAMPLE_ITEM=ITEMS.register("gene_sample",()->new Sample(new Item.Properties().stacksTo(16)));
     public static final RegistryObject<Fossil> FOSSIL=BLOCKS.register("mutant_fossil",Fossil::new);
     public static final RegistryObject<Item> FOSSIL_ITEM=ITEMS.register("mutant_fossil",()->new BlockItem(FOSSIL.get(),new Item.Properties()));
@@ -77,7 +78,28 @@ public final class GeneSurvey {
     }
     public static void fillTab(CreativeModeTab.Output out){
         out.accept(COLLECTOR.get());
+        out.accept(EXTRACTOR.get());
         out.accept(FOSSIL_ITEM.get());
+    }
+    private static final class SampleExtractor extends Item {
+        SampleExtractor(Properties prop){super(prop);}
+        @Override public InteractionResult interactLivingEntity(ItemStack stack,Player player,net.minecraft.world.entity.LivingEntity target,InteractionHand hand){
+            if(!(target instanceof dev.xgeneration.mutant.MutantNpc mutant)||player.isSpectator()||!target.isAlive())return InteractionResult.PASS;
+            if(player instanceof ServerPlayer server&&!player.getCooldowns().isOnCooldown(this)){
+                var gene=mutant.geneLineage();
+                var sample=sample(gene);
+                if(!server.getInventory().add(sample))server.drop(sample,false);
+                server.getCooldowns().addCooldown(this,16);
+                server.playSound(SoundEvents.AMETHYST_BLOCK_CHIME,.85f,1.35f);
+                server.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                    target.getX(),target.getY()+target.getBbHeight()*0.6,target.getZ(),8,0.28,0.32,0.28,0.02);
+                server.displayClientMessage(Component.translatable("message.xgeneration.genetics.surveyed",Genetics.name(gene.power)),true);
+            }
+            return InteractionResult.sidedSuccess(player.level().isClientSide);
+        }
+        @Override public void appendHoverText(ItemStack stack,Level level,java.util.List<Component> tip,TooltipFlag flag){
+            tip.add(Component.translatable("tooltip.xgeneration.sample_extractor").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
     }
     private static final class Sample extends Item {
         Sample(Properties prop){super(prop);}

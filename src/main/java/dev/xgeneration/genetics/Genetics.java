@@ -44,6 +44,7 @@ public final class Genetics {
     public static final RegistryObject<BlockEntityType<StorageBay>> BAY=BLOCK_ENTITIES.register("gene_storage_bay",
         ()->BlockEntityType.Builder.of(StorageBay::new,EDITOR.get()).build(null));
     public static final RegistryObject<MenuType<GeneMenu>> MENU=MENUS.register("gene_editor",()->IForgeMenuType.create(GeneMenu::new));
+    public static final int LEFT_BAY = 0, RIGHT_BAY = 1;
     public static final List<ResourceLocation> PROFILES=List.of(XGeneration.id("apocalypse"),XGeneration.id("magneto"),XGeneration.id("phoenix"),XGeneration.id("xavier"));
     public static void register(IEventBus bus){BLOCKS.register(bus);ITEMS.register(bus);MENUS.register(bus);BLOCK_ENTITIES.register(bus);GeneSurvey.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(Genetics::remapSyringe);}
@@ -122,10 +123,11 @@ public final class Genetics {
             return made;
         }
         public static int clickedSocket(BlockState state,BlockPos origin,BlockHitResult hit){
-            // A north-facing model's rack is east of the machine; rotate the hit into model space.
-            var right=state.getValue(FACING).getClockWise();
+            // Facing the workstation front, clockwise points to the player's left:
+            // outer-left (15/16) is LEFT_BAY (target/encode), inner-right (11/16) is RIGHT_BAY (return).
+            var leftAxis=state.getValue(FACING).getClockWise();
             var delta=hit.getLocation().subtract(net.minecraft.world.phys.Vec3.atCenterOf(origin));
-            return delta.x*right.getStepX()+delta.z*right.getStepZ()<13.0/16?0:1;
+            return delta.x*leftAxis.getStepX()+delta.z*leftAxis.getStepZ()>=13.0/16?LEFT_BAY:RIGHT_BAY;
         }
         @Override public RenderShape getRenderShape(BlockState s){
             return s.getValue(PART)>BASE?RenderShape.INVISIBLE:RenderShape.MODEL;
@@ -243,9 +245,10 @@ public final class Genetics {
             int i=button%2;
             int action=button/2;
             var bay=bay(p);
-            if(bay==null||!bay.get(i).is(STORAGE.get()))return false;
-            var cell=bay.get(i);
+            if(bay==null)return false;
             if(action<4){
+                var cell=bay.get(i);
+                if(!cell.is(STORAGE.get()))return false;
                 var gene=GeneSurvey.Lineage.values()[action];
                 if(!craft(server,gene,cell)){
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.missing"),true);
@@ -254,18 +257,39 @@ public final class Genetics {
                 bay.sync();
                 server.displayClientMessage(Component.translatable("message.xgeneration.genetics.crafted",name(gene.power)),true);
             }else if(action==4){
-                var id=Storage.sample(cell);
-                if(id==null||!activate(server,id)){
+                // Left bay holds the target gene to obtain; if the player already holds an X-gene,
+                // the right bay must hold an empty storage to receive the current gene during the swap.
+                var left=bay.get(LEFT_BAY);
+                var targetId=left.is(STORAGE.get())?Storage.sample(left):null;
+                var currentId=active(p);
+                if(targetId==null||targetId.equals(currentId)){
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.unavailable"),true);
                     return false;
                 }
-                cell.removeTagKey(Storage.SAMPLE);
-                bay.sync();
-                server.displayClientMessage(Component.translatable("message.xgeneration.genetics.applied",name(id)),true);
+                ItemStack right=bay.get(RIGHT_BAY);
+                if(currentId!=null&&(!right.is(STORAGE.get())||Storage.sample(right)!=null)){
+                    server.displayClientMessage(Component.translatable("message.xgeneration.genetics.need_return_bay"),true);
+                    return false;
+                }
+                if(!activate(server,targetId)){
+                    server.displayClientMessage(Component.translatable("message.xgeneration.genetics.unavailable"),true);
+                    return false;
+                }
+                left.removeTagKey(Storage.SAMPLE);
+                if(currentId!=null){
+                    right.getOrCreateTag().putString(Storage.SAMPLE,currentId.toString());
+                    bay.sync();
+                    server.displayClientMessage(Component.translatable("message.xgeneration.genetics.swapped",name(targetId),name(currentId)),true);
+                }else{
+                    bay.sync();
+                    server.displayClientMessage(Component.translatable("message.xgeneration.genetics.applied",name(targetId)),true);
+                }
             }else{
                 var id=active(p);
-                if(Storage.sample(cell)!=null||id==null||!SuperpowerUtil.removeSuperpower(p,id))return false;
-                cell.getOrCreateTag().putString(Storage.SAMPLE,id.toString());
+                var dest=bay.get(RIGHT_BAY);
+                if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null)dest=bay.get(i);
+                if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null||id==null||!SuperpowerUtil.removeSuperpower(p,id))return false;
+                dest.getOrCreateTag().putString(Storage.SAMPLE,id.toString());
                 bay.sync();
                 server.displayClientMessage(Component.translatable("message.xgeneration.genetics.extracted",name(id)),true);
             }

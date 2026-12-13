@@ -33,7 +33,8 @@ public final class GeneStorageRenderer implements BlockEntityRenderer<Genetics.S
             var stack=bay.get(i);
             if(stack.isEmpty())continue;
             pose.pushPose();
-            pose.translate((11+4*i)/16.0,.5,1/16.0);
+            // Facing the workstation front, +X is player-left: LEFT_BAY (0) at 15/16, RIGHT_BAY (1) at 11/16.
+            pose.translate((i==Genetics.LEFT_BAY?15:11)/16.0,.5,1/16.0);
             // The exported hand model is centered in a 16-unit box, scaled uniformly.
             pose.scale(.52f,.52f,.52f);
             Minecraft.getInstance().getItemRenderer().renderStatic(stack,ItemDisplayContext.NONE,light,

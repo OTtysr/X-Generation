@@ -1,0 +1,68 @@
+package dev.xgeneration.mutant;
+
+import dev.xgeneration.XGeneration;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacements;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+public final class MutantMobs {
+    private static final DeferredRegister<EntityType<?>> ENTITIES =
+        DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, XGeneration.ID);
+    private static final DeferredRegister<Item> ITEMS =
+        DeferredRegister.create(ForgeRegistries.ITEMS, XGeneration.ID);
+
+    public static final RegistryObject<EntityType<MutantMob.MagnetoMob>> MAGNETO = ENTITIES.register("magneto",
+        () -> EntityType.Builder.<MutantMob.MagnetoMob>of(MutantMob.MagnetoMob::new, MobCategory.CREATURE)
+            .sized(0.60f, 1.85f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("magneto").toString()));
+
+    public static final RegistryObject<EntityType<MutantMob.XavierMob>> XAVIER = ENTITIES.register("xavier",
+        () -> EntityType.Builder.<MutantMob.XavierMob>of(MutantMob.XavierMob::new, MobCategory.CREATURE)
+            .sized(0.60f, 1.80f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("xavier").toString()));
+
+    public static final RegistryObject<EntityType<MutantMob.ApocalypseMob>> APOCALYPSE = ENTITIES.register("apocalypse",
+        () -> EntityType.Builder.<MutantMob.ApocalypseMob>of(MutantMob.ApocalypseMob::new, MobCategory.CREATURE)
+            .sized(0.66f, 1.95f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("apocalypse").toString()));
+
+    public static final RegistryObject<Item> MAGNETO_EGG = ITEMS.register("magneto_spawn_egg",
+        () -> new ForgeSpawnEggItem(MAGNETO, 0x8E1B3B, 0x6A3F9B, new Item.Properties()));
+    public static final RegistryObject<Item> XAVIER_EGG = ITEMS.register("xavier_spawn_egg",
+        () -> new ForgeSpawnEggItem(XAVIER, 0x2E3A59, 0xD8B36A, new Item.Properties()));
+    public static final RegistryObject<Item> APOCALYPSE_EGG = ITEMS.register("apocalypse_spawn_egg",
+        () -> new ForgeSpawnEggItem(APOCALYPSE, 0x4C608A, 0x9E82D6, new Item.Properties()));
+
+    private MutantMobs() {}
+
+    public static void register(IEventBus bus) {
+        ENTITIES.register(bus);
+        ITEMS.register(bus);
+        bus.addListener((EntityAttributeCreationEvent e) -> {
+            e.put(MAGNETO.get(), MutantMob.MagnetoMob.attributes().build());
+            e.put(XAVIER.get(), MutantMob.XavierMob.attributes().build());
+            e.put(APOCALYPSE.get(), MutantMob.ApocalypseMob.attributes().build());
+        });
+        bus.addListener((SpawnPlacementRegisterEvent e) -> {
+            e.register(MAGNETO.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(XAVIER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(APOCALYPSE.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+        });
+    }
+
+    public static void fillTab(CreativeModeTab.Output out) {
+        out.accept(MAGNETO_EGG.get());
+        out.accept(XAVIER_EGG.get());
+        out.accept(APOCALYPSE_EGG.get());
+    }
+}
