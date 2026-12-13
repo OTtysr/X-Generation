@@ -1,8 +1,8 @@
 # 《X世代》开发交接 | ChatGPT × Gemini
 
-最后更新：2026-12-13（UTC+8） · Gemini（`dev/gemini`）  
+最后更新：2026-12-13（UTC+8） · Gemini（主线合并 `main`）  
 同步目录：`D:\Chatgpt_Gemini`  
-已确认的交付基线：`1.0.0-alpha.15`（这是 ChatGPT 最后验证的版本，不代表 Gemini 没有更新）。
+已确认的交付基线：`1.0.0-alpha.16`（已合入 `dev/gemini` 简约 Windows 磨砂玻璃基因编辑器 GUI 并通过主线单人验证）。
 
 ## 先读这里
 
@@ -17,7 +17,7 @@
 - **白天分别开发，不提前合并。** 开工先看交接记录和对方正在改的范围；完成后将源码、资产、测试结果和各自的交接条目放回同步目录并提交到自己的分支。未完成和未测的内容注明，不能当作可合并成果。
 - **每天晚上 23:00（北京时间 UTC+8）统一合并。** 由当晚负责整合的一方集中处理，另一方不同时写 `main`。只合入标为可合并且已经验证的变更。冲突时保留两边改动并核对用户需求，不用任何一边整份覆盖；无法安全解决就暂缓。没有可合入提交则跳过。
 - **合并后更新此文档。** 在合并结果中同时保留双方的交接条目，记下合并日期、两边提交、主线版本、构建与单人实测结果、冲突或暂缓事项。合并版没通过验证，不当作新基线交付。
-- **当前状态：** 已把 alpha.15 完整源码导入共享目录；主线为 main，两套独立工作区为 .worktrees/chatgpt 与 .worktrees/gemini。发布 JAR 和原始源码 ZIP 在 releases/。本次只是初始化基线，尚无功能分支合并。
+- **当前状态：** 主线 `main` 已合并并发布 `1.0.0-alpha.16`（合入 `dev/gemini` 提交 `bc0d4b2`..`6779260`；`dev/chatgpt` 当前无待合提交）。正式发布包位于 `releases/X-Generation-1.0.0-alpha.16.jar`（保留 `alpha.15` 旧包）。两套独立工作区仍为 `.worktrees/chatgpt` 与 `.worktrees/gemini`。
 
 
 ## 当前玩法和已确认约束
@@ -35,7 +35,7 @@
 - `Genetics.java`：基因编辑器、存储器、双槽持久化与交互；`GeneScreen.java`：界面；`GeneStorageRenderer.java`：罐子渲染。
 - `art/genetics/Gene-Storage-Original.bbmodel` 是用户原稿；`art/genetics/Gene-Modifier-Storage-Bays.bbmodel` 是去除旧罐后的工作站。对应导出工具是 `tools/gene_storage_model.py`、`tools/gene_model.py`。改模型时保留可编辑源资产和 UV。
 - 在源码根目录用 JDK 17 构建：Windows `gradlew.bat build`，Linux/macOS `./gradlew build`；本地开发客户端对应 `gradlew.bat runClient` / `./gradlew runClient`。改动后用 Forge 单人游戏实测相应玩法，不只看编译通过。按用户要求，多人和光影无须例行测试。
-- alpha.15 的发布构建已通过；单人验证 **21/21**，alpha.14 旧档迁移 **3/3**。下次涉及存储时复测空槽显示、两槽独立、插拔、应用/回存、存档重进和拆机掉落。发布 JAR SHA-256：`2ecbcc42cebb882eeb572027c570db6964e55effc7922bcdd22c660a2ae59699`。
+- `1.0.0-alpha.16` 的主线发布构建已通过；单人自动化验证 **21/21**（`[SURVEY-QA] DONE checks=21 failed=0`），alpha.14 旧档迁移本次未改动相关逻辑（沿用 alpha.15 的 **3/3** 验证结果，本次未重测）。发布 JAR：`releases/X-Generation-1.0.0-alpha.16.jar`，SHA-256：`69c6de5496b9049902a9a248bfc2b6feecaae4b205d280b7d42116efa9d994de`（旧版 alpha.15 SHA-256：`2ecbcc42cebb882eeb572027c570db6964e55effc7922bcdd22c660a2ae59699` 保留在 `releases/`）。
 
 ## 开发成果与构建产物归档
 
@@ -101,10 +101,23 @@
 
 ## 当前分工与待办
 
-- `dev/gemini`：已完成人工基因编辑器右键 GUI 重构（简约 Windows 风格 + 半透明磨砂玻璃实时背景模糊、不透明前景图标/按钮/文字/角色展示、左侧 45° 俯视角单头图标与槽位/配方操作、右侧 45° 俯视角角色展示），待晚间 23:00 合并至 `main`。
-- `dev/chatgpt`：暂无新的已分派改动。
+- 主线 `main` 已更新至 `1.0.0-alpha.16`；`dev/gemini` 与 `dev/chatgpt` 当前均无待合并的未整合改动。下一步功能开发请从最新 `main` 同步各自分支后开工。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / 主线合并 `integration/2026-12-13` -> `main` / 主线版本 `1.0.0-alpha.16`**
+  - **状态**：已合并
+  - **来源提交**：
+    - `dev/gemini`：`bc0d4b2`、`92e7808`、`93f113d`、`6779260`（全部标记可合并并完成验证）。
+    - `dev/chatgpt`：无新增待合提交（停留在 `49aad56`）。
+  - **受影响文件和玩法**：
+    - `src/main/java/dev/xgeneration/genetics/GeneScreen.java`、`src/main/resources/assets/xgeneration/lang/{zh_cn,en_us}.json`：人工基因编辑器右键 GUI 升级为简约 Windows 11 半透明磨砂玻璃风格（实时背景模糊 + 磨砂颗粒），左侧为双槽位与 4 位角色 45° 俯视角 3D 单头选择/写入操作，右侧为 45° 俯视角 3D 全身角色展示；所有图标、角色模型、文字与按钮均保持 100% 不透明。
+    - `build.gradle`：版本升级为 `1.0.0-alpha.16`。
+    - `releases/X-Generation-1.0.0-alpha.16.jar` 与 `releases/SHA256SUMS.txt`：发布正式主线包（SHA-256：`69c6de5496b9049902a9a248bfc2b6feecaae4b205d280b7d42116efa9d994de`），保留 `alpha.15` 旧包。
+  - **实测及结果**：
+    - 在候选分支 `integration/2026-12-13` 使用 JDK `17.0.15` 重新执行 `.\gradlew.bat build`（通过）与 `.\gradlew.bat --init-script tools/client.init.gradle runClient`（`[SURVEY-QA] DONE checks=21 failed=0`，21/21 通过，无冲突）。
+    - alpha.14 旧档迁移本次未改动存档/注册逻辑，未重测。
+  - **剩余问题 / 冲突**：无冲突；无残留问题。ChatGPT 下次开工前可将 `dev/chatgpt` 同步到最新 `main`。
 
 - **2026-12-13（北京时间） / Gemini / `dev/gemini` / 提交 `93f113d`（基于 `bc0d4b2` / `92e7808`）**
   - **状态**：可合并
