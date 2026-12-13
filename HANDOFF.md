@@ -25,8 +25,8 @@
 | 模块 | 当前规则 |
 | --- | --- |
 | 角色能力 | 天启、万磁王、琴·格蕾（能切黑凤凰）、X 教授。能力通过基因获得，不做强制套装；X 教授使用已批准的电影版西服像素外观，不强制换装或轮椅。 |
-| 化石与样本 | 一种地表化石 `xgeneration:mutant_fossil`，每次获取随机产出一份样本。四种角色样本等概率。旧版分类化石保留迁移兼容；不加新野生变种人来采样。已实现的中立琴·格蕾 NPC 不产样本。 |
-| 基因存储器 | `xgeneration:gene_storage`，直接用用户在 Blockbench 画的红蓝罐原稿。手持和插槽用同款模型。编辑器左侧默认两槽全空；手持存储器右键对应槽位插入，空手潜行右键取回。中间打开界面，选槽后写入、应用或回存基因。旧版《X世代》针管在新版本迁移为存储器，内容保留；别改 Palladium 自己的针管。 |
+| 化石与样本 | 一种地表化石 `xgeneration:mutant_fossil`，每次获取随机产出一份样本（四种等概率）；**新增** `xgeneration:sample_extractor`（样本提取器），手持右键任意变种人生物（万磁王、X 教授、天启、琴·格蕾）可直接提取对应角色的基因样本。新增万磁王（`xgeneration:magneto`）、X 教授（`xgeneration:xavier`）、天启（`xgeneration:apocalypse`）三位中立生物，目前**仅通过刷怪蛋与指令生成，不在野外自然刷新**。 |
+| 基因存储器 | `xgeneration:gene_storage`，直接用用户在 Blockbench 画的红蓝罐原稿。手持和插槽用同款模型。编辑器左侧装置两槽物理左右与界面左右一一对齐：**左槽（`LEFT_BAY = 0`）**放空存储器以写入样本合成，或放成品存储器用于获得目标能力；**右槽（`RIGHT_BAY = 1`）**为回收槽——当玩家尚无 X 能力时可直接应用左槽，若玩家**已有 X 能力**则必须在右槽放入空存储器，点击「切换并回收」时右槽空存储器自动收回当前能力、玩家获得左槽能力并清空左槽。空手潜行右键可取回。旧版《X世代》针管迁移兼容保留；别改 Palladium 自己的针管。 |
 | 泰瑞根 | 水晶在升华器生成淡蓝/银白雾；无 X 能力玩家随机获得一种，已有 X 能力则免疫。不会删除其他附属的能力。 |
 | 美术和特效 | 以已批准的 MC 方块/像素风模型为底，不拉伸贴图，不擅自重画既有资产。基因编辑器正面是无图案的半透明舱口。琴·格蕾特效用立体表现；念力空间是半透明球罩，受控实体/物体有描边，避免随手加平面贴片或装饰圆环。 |
 
@@ -101,10 +101,25 @@
 
 ## 当前分工与待办
 
-- `dev/gemini`：已完成磨砂玻璃人工基因编辑器 GUI 深度强化（Palladium 动态技能条+悬浮说明、样本/材料实时绿红计数、右侧拖动旋转+45°复位+琴/天启多形态预览、左侧多角色滚动视口），代码提交 `a2bd68c`，待晚间 23:00 合并至 `main`。
-- `dev/chatgpt`：正在推进新角色 Blockbench 模型（镭射眼、金刚狼）；本次 `dev/gemini` 未改 `Genetics.java` / `GeneSurvey.java`，零文件冲突。
+- `dev/gemini`：已完成①万磁王/X教授/天启中立变种人生物（仅生物蛋生成、不野外刷新）、②「样本提取器」右键变种人采样、③人工基因编辑器左槽合成/获得 + 右槽收回当前能力原子交换机制与磨砂玻璃 GUI 联动（提交 `d5e2074`），待晚间合并至 `main`。
+- `dev/chatgpt`：正在推进新角色 Blockbench 模型（镭射眼、金刚狼）。
 
 ## 交接记录（最新在上）
+
+- **2026-12-13（北京时间） / Gemini / `dev/gemini` / 提交 `d5e2074`（基于 `b47a4f7`）**
+  - **状态**：可合并
+  - **改动及涉及文件**：
+    - `src/main/java/dev/xgeneration/mutant/{MutantNpc,MutantMob,MutantCombat,MutantMobs,MutantRenderers}.java`（新增）、`src/main/java/dev/xgeneration/jean/JeanMob.java`、`src/main/java/dev/xgeneration/XGeneration.java`：新增**万磁王**（`xgeneration:magneto`）、**X 教授**（`xgeneration:xavier`）、**天启**（`xgeneration:apocalypse`，低血切换巨人形态）三位中立变种人生物与对应刷怪蛋（不添加野外生态自然生成，仅通过生物蛋/指令生成），并让 `JeanMob` 接入统一 `MutantNpc` 接口；配套新增 3 枚刷怪蛋模型与实体战利品表。
+    - `src/main/java/dev/xgeneration/genetics/GeneSurvey.java`、`assets/xgeneration/textures/item/sample_extractor.png`、`models/item/sample_extractor.json`、`data/xgeneration/recipes/sample_extractor.json`：新增物品**样本提取器**（`xgeneration:sample_extractor`），手持右键任意变种人生物（万磁王、X 教授、天启、琴·格蕾）即可直接提取该变种人的基因样本（原有化石采集路线仍兼容保留）。
+    - `src/main/java/dev/xgeneration/genetics/{Genetics,GeneStorageRenderer,GeneScreen,GeneStorageSmoke}.java`、`assets/xgeneration/lang/{zh_cn,en_us}.json`：
+      - 物理左侧槽位对齐为 `LEFT_BAY = 0`（`15/16`），物理右侧槽位对齐为 `RIGHT_BAY = 1`（`11/16`），与 GUI 左右槽位一致。
+      - **左槽·获得**用于放空存储器合成基因存储器及获得目标能力；**右槽·回收**用于回收当前能力——当玩家已有 X 能力时，必须先在右槽放入空的基因存储器，点击「切换并回收」时右槽自动收回当前能力、玩家同时获得左槽能力并清空左槽；右槽缺空存储器时拒绝替换并在界面高亮提示。
+  - **构建产物归档**：`artifacts/gemini/1.0.0-alpha.16-d5e2074/x-generation-forge-1.20.1-1.0.0-alpha.16.jar`（SHA-256：`7bcd964dcafc316f9b0fa7f55e194b95e02c382341660591b5e8691b3930b22b`），同目录附实机截图 `gene-storage-rack-loaded.png`、`gene-storage-menu.png` 与 `SHA256SUMS.txt`。
+  - **测试命令、实测场景和结果**：
+    - JDK `17.0.15` 运行 `.\gradlew.bat build`：编译、`reobfJar` 与原稿校验通过。
+    - 运行 `.\gradlew.bat --init-script tools/client.init.gradle runClient`：`[SURVEY-QA] DONE checks=24 failed=0`（24/24 全部通过），实机覆盖 3 位新变种人生成与刷怪蛋注册、样本提取器右键全部 4 位变种人精确出样、左槽合成与首次无右槽应用、已有能力且右槽空缺时正确拒绝、右槽放空罐后原子切换（获得左槽琴·格蕾并自动把万磁王收回右槽）、方块实体存档重载、潜行取回与拆机掉落。alpha.14 旧档升级迁移本次未重测。
+  - **存档、依赖、资源或注册 ID 兼容性**：新增实体 ID `xgeneration:magneto`/`xavier`/`apocalypse` 与物品 ID `xgeneration:sample_extractor`（避开旧 alpha.4 已忽略的 `wild_*` ID）；`StorageBay` NBT 格式保持两槽 `ItemStack` 不变。
+  - **下一步或冲突**：无已知冲突；待主线合并时将 `dev/gemini` 一并整合。
 
 - **2026-12-13（北京时间） / Gemini / `dev/gemini` / 基线 `4555df3` -> 提交 `a2bd68c`**
   - **状态**：可合并
