@@ -18,6 +18,11 @@ minecraft {
             mods { xgeneration { source sourceSets.main } }
         }
         client {
+            if (providers.gradleProperty('factoryQA').isPresent()) {
+                workingDirectory project.file('build/factory-qa')
+                property 'xgeneration.factoryQA', 'true'
+                args '--width', '1100', '--height', '700'
+            }
             if (providers.gradleProperty('sentinelQA').isPresent()) {
                 workingDirectory project.file('build/sentinel-qa')
                 property 'xgeneration.sentinelQA', 'true'

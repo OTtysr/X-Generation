@@ -44,6 +44,7 @@ public final class XGeneration {
         dev.xgeneration.jean.JeanNpc.register(bus);
         dev.xgeneration.mutant.MutantMobs.register(bus);
         dev.xgeneration.sentinel.HeavySentinel.register(bus);
+        dev.xgeneration.sentinel.FactoryControls.register(bus);
         Magneto.init(bus);
         Apocalypse.init(bus);
         Phoenix.init(bus);

@@ -1,4 +1,9 @@
 {
+  "block.xgeneration.sentinel_dock": "哨兵装配台",
+  "block.xgeneration.factory_console": "工厂控制终端",
+  "message.xgeneration.factory.alarm": "警报！重型哨兵正在启动",
+  "message.xgeneration.factory.disabled": "警戒已解除，装配台已停机",
+  "message.xgeneration.factory.offline": "装配台已离线，终端无法控制已启动的哨兵",
   "entity.xgeneration.heavy_sentinel": "重型哨兵",
   "item.xgeneration.heavy_sentinel_spawn_egg": "重型哨兵刷怪蛋",
   "suit.xgeneration.magneto": "万磁王",

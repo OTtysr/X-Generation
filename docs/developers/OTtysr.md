@@ -1,5 +1,13 @@
 # @OTtysr
 
+## 2026-12-14 · 哨兵工厂
+
+- @OTtysr / ChatGPT / codex/OTtysr/sentinel-factory / 基线 b5c4b2f。
+- 加入[哨兵工厂](../哨兵工厂.md)，涉及 FactoryControls、FactoryStructure、注册、结构模板和生成器、战利品、方块资源及 SentinelSmoke 测试。
+- JDK 17 执行 `.\gradlew.bat --offline build runClient -PfactoryQA` 成功。修复山崖挡门后，Forge 单人种子 1541 实测 14 项通过，覆盖自然生成、入口通行、检修停机、单次部署和战利品。
+- 开发包 SHA-256 为 `57cf8d1353a8eeba69a123360e6f6c28bf68278bdce0bd104704a6f90efe12d0`。
+- 多人和其他种子待测，暂缓合并，无 PR。
+
 ## 2026-12-14 · 重型哨兵 v4
 
 - @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 0eada3b。
