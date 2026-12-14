@@ -1,5 +1,51 @@
 # @OTtysr
 
+## 2026-12-14 · 新角色：黑蝠王（异人族）、泰瑞根仅觉醒异人族 & 快银去动量条（alpha.22 发布）
+
+- @OTtysr / Gemini / `codex/OTtysr/black-bolt-ability` / 基线 `86e4bf7`（含克里实验室与泰瑞根蜕变舱），导入 `codex/OTtysr/black-bolt`（`60d5b52`）中 `@OTtysr` 制作的黑蝠王双形态模型与贴图素材 `art/characters/black-bolt/*`。
+- 涉及文件：`dev.xgeneration.blackbolt.{BlackBolt,BlackBoltAbility,BlackBoltAnimation,BlackBoltClient,BlackBoltFx,BlackBoltVfx,BlackBoltSmoke}`（新增）、`tools/black_bolt_rig.py`（新增）、`XGeneration.java`、`Genetics.java`、`GeneSurvey.java`、`Terrigen.java`、`GeneGuiCatalog.java`、`MutantMob.java`、`MutantMobs.java`、`MutantRenderers.java`、`MutantCombat.java`、`Quicksilver.java`、`QuicksilverAbility.java`、`QuicksilverClient.java`、`QuicksilverFx.java`、`QuicksilverSmoke.java`、`build.gradle`、`rig/{black_bolt,black_bolt_flight,black_bolt_overlay}.json`、`textures/armor/black_bolt.png`、`textures/item/black_bolt_icon.png`、`models/item/black_bolt_spawn_egg.json`、`data/xgeneration/{palladium/powers/black_bolt,damage_type/quasi_sonic,loot_tables/entities/black_bolt}.json`、`lang/{zh_cn,en_us}.json`、文档与校验清单。
+- 核心功能：
+  1. **泰瑞根收口为仅异人族**：在 `Genetics` 新增独立的 `INHUMAN_PROFILES`（首发黑蝠王，后续新异人族直接追加），克里实验室蜕变舱与旧升华器均仅觉醒异人族；地表远古变种人化石改用 `Lineage.mutantPool()` 仅抽取 6 位变种人；黑蝠王仍可通过 NPC 取样 + 人工基因编辑器获取（非泰瑞根独占）。
+  2. **黑蝠王 5 大技能与双形态视觉（无 0~100 条、无多余专属头盔、零地形破坏）**：玩家保留自身皮肤与装备，自动获得额前 3D 银色音叉（施法发亮）与飞行自动展开的 3D 腋下蝠翼膜；包含 **低语 · 准声波**（蓄力锥形 36 边同心声波环、粉碎弹幕）、**王之拳 · 电子强击**（前冲电子冲击波、硬直重型哨兵）、**反重力展翼飞行**（悬浮滑翔、免疫摔落）、**音叉电子射线**（44 格精准电子光束）、**毁灭咆哮 · 肃静**（0.8 秒吸气 + 32 格同心声波洪流）及「沉默誓言」聊天误伤低语彩蛋；接入黑蝠王中立反击 NPC、刷怪蛋、样本提取器与基因编辑器 7 角色双形态预览（常态/展翼滑翔）。
+  3. **移除快银 0~100 动量条**：彻底清理快银的动量数值与 HUD 进度条，马赫冲击直接按当前速度挡位放大，左下角 HUD 收敛为简洁单行 4 挡胶囊条。
+- 验证：JDK 17 离线执行 `.\gradlew.bat --offline build` 及三套实机自动化测试全部通过（`-PblackBoltQA` 6/6 PASS、`-PkreeQA` 14/14 PASS、`-PquicksilverQA` 9/9 PASS），并经真机 8 分钟完整试玩核对；`X-Generation-1.0.0-alpha.22.jar` SHA-256 为 `97d463a7ea5eece071550868651aa94927a2f5216287c3b179d964de91d1f888`。未测多人与光影；已快进合并 `main` 并推送远端。
+
+## 2026-12-14 · 本地整合克里实验室
+
+- @OTtysr / ChatGPT / main 从 c4f8b5a 快进到 codex/OTtysr/kree-lab 的 a9e7eaf。更新 README、使用说明、项目架构、版本记录和主线交接。
+- JDK 17 执行 `.\gradlew.bat --offline build` 成功。逐项比对 JAR 内容与 SHA-256，和上次 14 项单人检查通过的蜕变舱测试包一致。本轮未重跑客户端。多人、旧档和其他种子待测。
+- 仅本地合入，保留 alpha.22-dev，未推送、未发布、无 PR。
+
+## 2026-12-14 · 泰瑞根蜕变舱独立模型
+
+- @OTtysr / ChatGPT / codex/OTtysr/kree-lab / 基线 309cfc2。
+- [模型与预览](../../art/structures/terrigen-chamber)、tools/terrigen_chamber.py 和 .mjs、实验室模板及生成器、ChamberShell、Terrigen、KreeSmoke、方块资源和语言文件。背面依照正面风格补全，编辑器站台在游戏中换成原舱芯。
+- bb-atelier validate 零错误零警告。96 个状态及 UV 范围通过检查。JDK 17 执行 `.\gradlew.bat --offline build runClient -PkreeQA`，种子 1541 单人 14 项通过，复核实机舱体和粉雾。JAR 内贴图、模型与模板一致。
+- 测试包 SHA-256 为 `f9a49a479e0f37ee9442e416e8d36e83da5f67db437bd8a405c09383fc611328`。未测多人、旧档和其余朝向实机显示。待评审，未合并，无 PR。
+
+## 2026-12-14 · 克里实验室和泰瑞根蜕变舱
+
+- @OTtysr / ChatGPT / codex/OTtysr/kree-lab / 基线 c4f8b5a。
+- [克里实验室](../克里实验室.md) 涉及 Terrigen、TerrigenVisuals、KreeSmoke、TerrigenSmoke、生成器、世界生成、战利品、贴图、语言、使用说明和开发构建配置。删除升华器配方和创造栏入口，保留旧设备兼容。
+- JDK 17 执行 `.\gradlew.bat --offline build runClient -PkreeQA`，Forge 单人种子 1541，12 项通过。检查共鸣、定位、三本档案、矿石、封存奖励、无升华器、舱体、舱外拒绝、中断、觉醒、扣费、免疫。实机检查舱内粉雾。原版 large_dripstone 生成时有远区块写入日志。
+- 测试包 SHA-256 为 `090daec36131e81574d2650ad63de20a2fe4f65812223441fbec7abe5213af86`。未测多人、旧档和其他种子。待评审，未合并，无 PR。
+
+## 2026-12-14 · 新角色：电影版快银（Quicksilver）与子弹时间系统
+
+- @OTtysr / Gemini / `codex/OTtysr/quicksilver` / 基线 `94e36ed`（`1.0.0-alpha.20`），导入 `codex/OTtysr/mystique-quicksilver`（`a3ac71f`）中 `@OTtysr` 制作的快银双层模型与贴图素材 `art/characters/quicksilver/*`。
+- 涉及文件：`dev.xgeneration.quicksilver.{Quicksilver,QuicksilverAbility,QuicksilverAnimation,QuicksilverClient,QuicksilverFx,QuicksilverVfx,QuicksilverSmoke}`（新增）、`tools/quicksilver_rig.py`（新增）、`XGeneration.java`、`Genetics.java`、`GeneSurvey.java`、`GeneGuiCatalog.java`、`MutantMob.java`、`MutantMobs.java`、`MutantRenderers.java`、`MutantCombat.java`、`build.gradle`、`rig/{quicksilver,quicksilver_goggles,quicksilver_headgear}.json`、`textures/armor/quicksilver.png`、`textures/item/quicksilver_goggles.png`、`models/item/{quicksilver_goggles,quicksilver_spawn_egg}.json`、`data/xgeneration/{palladium/powers/quicksilver,damage_type/sonic_impact,loot_tables/entities/quicksilver,recipes/quicksilver_goggles}.json`、`lang/{zh_cn,en_us}.json`。
+- 核心功能：
+  1. **4 档音速调速与 0~100 动量系统**：常态 / 疾影 / 音速 / 超音四档切换，2/3 档支持**客户端+服务端同步平贴水面疾跑**、贴墙垂直跑酷、冲刺撞飞小怪与 3 倍速进食被动；左下角磨砂 HUD 清晰标注档位与「动量」条，高速移动自动积累动量并增幅技能威力。
+  2. **可选 3D 快银护目镜（`xgeneration:quicksilver_goggles`）**：头盔槽可选佩戴（不强制套皮肤），平时护目镜挂在额头 + 耳机贴合双耳，进入 2/3 档或子弹时间时自动拉下遮眼，并使子弹时间延长 2 秒。
+  3. **五大标志性主动技能（全技能零毁方块）**：
+     - **子弹时间 · 瓶中时光**：6 秒（戴护目镜 8 秒）24 格极速感知领域，敌人与空中弹幕 95% 慢放近乎静止；子弹时间内打出的所有攻击累计挂标并在恢复瞬间同步炸开结算；右键/潜行靠近静止弹幕可手拨反弹射回原主人；潜行右键生物可高速抱走救场。
+     - **残影百裂拳 / 贯穿闪击**：短按瞬移绕目标连打 5 拳留 3D 残影；潜行+按直线贯穿 18 格并 0.4 秒后集体音爆击飞。
+     - **音速龙卷 · 真空涡流**：按住卷起 8 格银白气旋，卷怪切割、甩飞弹幕、吹灭周围火焰。
+     - **相位振动 · 穿墙闪避**：2.5 秒物理与弹幕穿透免疫，贴近 1~2 格厚实心墙前冲可安全穿墙。
+     - **马赫冲击 · 音爆急停**：消耗动量轰出 5.5~11 格银白马赫锥音爆环，粉碎弹幕并可震停重型哨兵。
+  4. **1:1 等身 3D 残影、Photon 光效与自定义动作**：修复成人比例与宽/细手臂适配、全身 `-14°` 真正前倾短跑动作（零关节错位）、第一人称残影防贴脸与水上残影高度对齐；接入快银生物（脱战护目镜上抬、战斗自动拉下）、刷怪蛋、基因样本提取与人工基因编辑器 6 角色双形态 3D 预览。
+- 验证：JDK 17 离线执行 `.\gradlew.bat --offline build runClient -PquicksilverQA`（**9/9 PASS**）与多轮真机试玩复核，已合入 `1.0.0-alpha.21` 整合分支；未测多人与光影。
+
 ## 2026-12-14 · 变种人暴露警报与哨兵轨道空投系统
 
 - @OTtysr / Gemini / `codex/OTtysr/mutant-exposure-alert` / 基线 `19810c1`。

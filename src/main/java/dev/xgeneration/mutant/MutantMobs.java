@@ -37,6 +37,14 @@ public final class MutantMobs {
         () -> EntityType.Builder.<MutantMob.CyclopsMob>of(MutantMob.CyclopsMob::new, MobCategory.CREATURE)
             .sized(0.60f, 1.85f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("cyclops").toString()));
 
+    public static final RegistryObject<EntityType<MutantMob.QuicksilverMob>> QUICKSILVER = ENTITIES.register("quicksilver",
+        () -> EntityType.Builder.<MutantMob.QuicksilverMob>of(MutantMob.QuicksilverMob::new, MobCategory.CREATURE)
+            .sized(0.60f, 1.85f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("quicksilver").toString()));
+
+    public static final RegistryObject<EntityType<MutantMob.BlackBoltMob>> BLACK_BOLT = ENTITIES.register("black_bolt",
+        () -> EntityType.Builder.<MutantMob.BlackBoltMob>of(MutantMob.BlackBoltMob::new, MobCategory.CREATURE)
+            .sized(0.60f, 1.85f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("black_bolt").toString()));
+
     public static final RegistryObject<Item> MAGNETO_EGG = ITEMS.register("magneto_spawn_egg",
         () -> new ForgeSpawnEggItem(MAGNETO, 0x8E1B3B, 0x6A3F9B, new Item.Properties()));
     public static final RegistryObject<Item> XAVIER_EGG = ITEMS.register("xavier_spawn_egg",
@@ -45,6 +53,10 @@ public final class MutantMobs {
         () -> new ForgeSpawnEggItem(APOCALYPSE, 0x4C608A, 0x9E82D6, new Item.Properties()));
     public static final RegistryObject<Item> CYCLOPS_EGG = ITEMS.register("cyclops_spawn_egg",
         () -> new ForgeSpawnEggItem(CYCLOPS, 0x1B4E8A, 0xE2AE3C, new Item.Properties()));
+    public static final RegistryObject<Item> QUICKSILVER_EGG = ITEMS.register("quicksilver_spawn_egg",
+        () -> new ForgeSpawnEggItem(QUICKSILVER, 0xB8C7D9, 0x38A6E8, new Item.Properties()));
+    public static final RegistryObject<Item> BLACK_BOLT_EGG = ITEMS.register("black_bolt_spawn_egg",
+        () -> new ForgeSpawnEggItem(BLACK_BOLT, 0x161B2A, 0x8EC8E8, new Item.Properties()));
 
     private MutantMobs() {}
 
@@ -56,6 +68,8 @@ public final class MutantMobs {
             e.put(XAVIER.get(), MutantMob.XavierMob.attributes().build());
             e.put(APOCALYPSE.get(), MutantMob.ApocalypseMob.attributes().build());
             e.put(CYCLOPS.get(), MutantMob.CyclopsMob.attributes().build());
+            e.put(QUICKSILVER.get(), MutantMob.QuicksilverMob.attributes().build());
+            e.put(BLACK_BOLT.get(), MutantMob.BlackBoltMob.attributes().build());
         });
         bus.addListener((SpawnPlacementRegisterEvent e) -> {
             e.register(MAGNETO.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
@@ -66,6 +80,10 @@ public final class MutantMobs {
                 MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
             e.register(CYCLOPS.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(QUICKSILVER.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(BLACK_BOLT.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
         });
     }
 
@@ -74,5 +92,7 @@ public final class MutantMobs {
         out.accept(XAVIER_EGG.get());
         out.accept(APOCALYPSE_EGG.get());
         out.accept(CYCLOPS_EGG.get());
+        out.accept(QUICKSILVER_EGG.get());
+        out.accept(BLACK_BOLT_EGG.get());
     }
 }

@@ -45,7 +45,7 @@ final class TerrigenSmoke {
             &&level.getBlockEntity(machine) instanceof Terrigen.SublimationCore);
         level.setBlockAndUpdate(machine.above(2),Blocks.IRON_BLOCK.defaultBlockState());
         p.getInventory().setItem(0,new ItemStack(Terrigen.CRYSTAL.get(),2));
-        check("sublimator has a real crafting recipe",level.getRecipeManager().byKey(XGeneration.id("terrigen_sublimator")).orElseThrow().getResultItem(level.registryAccess()).is(Terrigen.MACHINE_ITEM.get()));
+        check("legacy tower has no survival recipe",level.getRecipeManager().byKey(XGeneration.id("terrigen_sublimator")).isEmpty());
         check("Terrigen ore is attached to natural underground generation",level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE).get(XGeneration.id("terrigen_ore"))!=null);
         var c0=p.chunkPosition();int total=0;
         for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){

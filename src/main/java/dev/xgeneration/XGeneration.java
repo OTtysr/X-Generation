@@ -33,6 +33,7 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.freshFeralSample());
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
+                    dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
                     dev.xgeneration.jean.JeanNpc.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
@@ -60,6 +61,8 @@ public final class XGeneration {
         dev.xgeneration.feral.ImplantChamber.register(bus);
         dev.xgeneration.feral.AlloyFurnace.register(bus);
         dev.xgeneration.feral.WolverineSuits.register(bus);
+        dev.xgeneration.quicksilver.Quicksilver.init(bus);
+        dev.xgeneration.blackbolt.BlackBolt.init(bus);
     }
 
     public static ResourceLocation id(String path) {

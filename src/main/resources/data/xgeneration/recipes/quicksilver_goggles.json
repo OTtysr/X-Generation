@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "LIL",
+    "GIG"
+  ],
+  "key": {
+    "L": { "item": "minecraft:leather" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "G": { "item": "minecraft:light_blue_stained_glass_pane" }
+  },
+  "result": {
+    "item": "xgeneration:quicksilver_goggles",
+    "count": 1
+  }
+}
