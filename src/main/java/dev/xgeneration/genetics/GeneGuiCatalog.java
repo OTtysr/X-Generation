@@ -59,7 +59,7 @@ final class GeneGuiCatalog {
         List<AbilityEntry> list = new ArrayList<>();
         int fallbackOrder = 0;
         for (AbilityConfiguration cfg : power.getAbilities()) {
-            if (Boolean.TRUE.equals(cfg.get(Ability.HIDDEN_IN_GUI)) || Boolean.TRUE.equals(cfg.get(Ability.HIDDEN_IN_BAR))) {
+            if (Boolean.TRUE.equals(cfg.get(Ability.HIDDEN_IN_GUI))) {
                 continue;
             }
             Integer idx = cfg.get(Ability.LIST_INDEX);

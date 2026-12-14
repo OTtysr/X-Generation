@@ -420,13 +420,17 @@
   "ability.xgeneration.black_bolt_fork_beam": "音叉电子射线",
   "ability.xgeneration.black_bolt_fork_beam.desc": "由额前银色音叉瞬发 44 格高精准银蓝电子粒子束，远程点杀并震退沿途敌人。",
   "ability.xgeneration.black_bolt_roar": "毁灭咆哮 · 肃静",
-  "ability.xgeneration.black_bolt_roar.desc": "深吸气汇聚环境电子（0.8 秒后）轰出 32 格宽域准声波洪流，持续粉碎前方弹幕与敌阵并硬直重型哨兵（不破坏方块）。沉默誓言被动：在聊天框发言会触发轻微误伤低语。",
+  "ability.xgeneration.black_bolt_roar.desc": "深吸气汇聚环境电子（0.8 秒后）轰出 32 格宽域准声波洪流，持续粉碎前方弹幕与敌阵并硬直重型哨兵（不破坏方块）。",
+  "ability.xgeneration.black_bolt_chat_voice": "言出法随 · 聊天音波（被动）",
+  "ability.xgeneration.black_bolt_chat_voice.desc": "在聊天框打字发言即可向准星释放准声波攻击：有效字数越多，射程（9~28 格）、波幅与伤害（6~24）越高，40 字封顶；15 字以上可硬直重型哨兵并粉碎敌方弹幕（不破坏方块，冷却 3~7 秒）。",
 
   "hud.xgeneration.black_bolt.whisper": "低语蓄力 · 准声波",
   "hud.xgeneration.black_bolt.roar": "毁灭咆哮 · 电子吸聚中",
 
   "message.xgeneration.black_bolt.cd": "技能冷却中 · 剩余 %s 秒",
+  "message.xgeneration.black_bolt.chat_cd": "声带缓息中 · %s 秒后可再次开口震荡",
+  "message.xgeneration.black_bolt.chat_capped": " · 已达上限",
+  "message.xgeneration.black_bolt.chat_wave": "言出法随（%1$s 字%2$s）：释放 %3$s 格准声波（伤害 %4$s）！",
   "message.xgeneration.black_bolt.roar_charge": "黑蝠王正在深吸气……",
-  "message.xgeneration.black_bolt.roar_unleash": "「肃静。」—— 准声波洪流倾泻而出！",
-  "message.xgeneration.black_bolt.vow_whisper": "沉默誓言破戒：脱口而出的低语震开了前方的空气！"
+  "message.xgeneration.black_bolt.roar_unleash": "「肃静。」—— 准声波洪流倾泻而出！"
 }

@@ -121,9 +121,45 @@ public final class BlackBoltAbility extends Ability {
         }
     }
 
-    public static void triggerChatWhisperForTest(ServerPlayer p) {
+    public static final int CHAT_MAX_CHARS = 40;
+
+    public record ChatWaveStats(int rawChars, int effectiveChars, boolean capped,
+                                float ratio, float range, float radius, float damage,
+                                float knockback, int durationTicks, int cooldownTicks, boolean staggerSentinel) {}
+
+    public static int countSpokenChars(String text) {
+        if (text == null || text.isEmpty()) return 0;
+        int count = 0;
+        for (int i = 0; i < text.length(); ) {
+            int cp = text.codePointAt(i);
+            if (!Character.isWhitespace(cp)) count++;
+            i += Character.charCount(cp);
+        }
+        return count;
+    }
+
+    public static ChatWaveStats computeChatStats(String message) {
+        int raw = countSpokenChars(message);
+        if (raw <= 0) {
+            return new ChatWaveStats(0, 0, false, 0f, 0f, 0f, 0f, 0f, 0, 0, false);
+        }
+        int effective = Math.min(CHAT_MAX_CHARS, raw);
+        boolean capped = raw >= CHAT_MAX_CHARS;
+        float linear = Mth.clamp((effective - 1) / (float) (CHAT_MAX_CHARS - 1), 0f, 1f);
+        float curve = (float) Math.pow(linear, 0.85);
+        float range = Mth.lerp(curve, 9.0f, 28.0f);
+        float radius = Mth.lerp(curve, 2.6f, 6.8f);
+        float damage = Mth.lerp(curve, 6.0f, 24.0f);
+        float knock = Mth.lerp(curve, 0.95f, 2.35f);
+        int duration = Math.round(Mth.lerp(curve, 14f, 24f));
+        int cooldown = Math.round(Mth.lerp(curve, 60f, 140f));
+        return new ChatWaveStats(raw, effective, capped, curve, range, radius, damage, knock, duration, cooldown, effective >= 15);
+    }
+
+    public static ChatWaveStats triggerChatWhisperForTest(ServerPlayer p, String message) {
         State st = state(p);
-        triggerAccidentalChatWhisper(p, st, p.serverLevel().getGameTime());
+        st.nextChatWhisper = 0;
+        return triggerSpokenChatWave(p, st, p.serverLevel().getGameTime(), message);
     }
 
     // ==================== PALLADIUM LIFECYCLE ====================
@@ -395,27 +431,65 @@ public final class BlackBoltAbility extends Ability {
         }
     }
 
-    // ==================== VOW OF SILENCE CHAT EASTER EGG ====================
+    // ==================== VOW OF SILENCE · CHAT SONIC ATTACK (SCALES WITH LENGTH, CAPPED) ====================
     private static void onServerChat(ServerChatEvent e) {
         ServerPlayer sp = e.getPlayer();
         if (sp == null || !sp.isAlive() || sp.isSpectator() || !BlackBolt.worn(sp)) return;
+        String raw = e.getRawText();
+        if (raw == null || raw.isBlank()) {
+            raw = e.getMessage() != null ? e.getMessage().getString() : "";
+        }
+        if (countSpokenChars(raw) <= 0) return;
+
         State st = state(sp);
         long now = sp.serverLevel().getGameTime();
-        if (now < st.nextChatWhisper) return;
-        triggerAccidentalChatWhisper(sp, st, now);
+        if (now < st.nextChatWhisper) {
+            sp.displayClientMessage(Component.translatable("message.xgeneration.black_bolt.chat_cd",
+                String.format(java.util.Locale.ROOT, "%.1f", (st.nextChatWhisper - now) / 20.0)), true);
+            return;
+        }
+        triggerSpokenChatWave(sp, st, now, raw);
     }
 
-    private static void triggerAccidentalChatWhisper(ServerPlayer sp, State st, long now) {
-        st.nextChatWhisper = now + 100; // 5s cooldown so chatting never spams
-        st.forkGlowTicks = 18;
+    private static ChatWaveStats triggerSpokenChatWave(ServerPlayer sp, State st, long now, String message) {
+        ChatWaveStats stats = computeChatStats(message);
+        if (stats.rawChars() <= 0) return stats;
+
+        st.nextChatWhisper = now + stats.cooldownTicks();
+        st.forkGlowTicks = Math.round(Mth.lerp(stats.ratio(), 16f, 34f));
+
         ServerLevel lvl = sp.serverLevel();
         Vec3 dir = sp.getLookAngle().normalize();
-        Vec3 origin = sp.getEyePosition().add(dir.scale(0.6)).add(0, -0.12, 0);
-        BlackBoltFx.broadcastWave(lvl, BlackBoltFx.WaveKind.CHAT_WHISPER, sp.getId(), origin, dir, 7.5f, 3.2f, 14);
-        lvl.playSound(null, sp.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.55f, 1.65f);
-        applySonicCone(lvl, sp, origin, dir, 7.5f, 3.2f, 4.5f, 0.95f, false);
-        sp.displayClientMessage(Component.translatable("message.xgeneration.black_bolt.vow_whisper"), true);
-        sync(sp, st, 0.20f);
+        Vec3 origin = sp.getEyePosition().add(dir.scale(0.65)).add(0, -0.14, 0);
+
+        BlackBoltFx.broadcastWave(lvl, BlackBoltFx.WaveKind.CHAT_WHISPER, sp.getId(),
+            origin, dir, stats.range(), stats.radius(), stats.durationTicks());
+        BlackBoltFx.broadcastPose(sp,
+            stats.ratio() >= 0.65f ? BlackBoltFx.Pose.ROAR_UNLEASH : BlackBoltFx.Pose.WHISPER_RELEASE,
+            stats.ratio() >= 0.65f ? 18 : 12);
+
+        lvl.playSound(null, sp.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS,
+            Mth.lerp(stats.ratio(), 0.70f, 1.85f), Mth.lerp(stats.ratio(), 1.60f, 0.68f));
+        if (stats.ratio() >= 0.70f) {
+            lvl.playSound(null, sp.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 0.9f, 0.65f);
+            sp.setDeltaMovement(sp.getDeltaMovement().subtract(dir.scale(0.35 * stats.ratio())).add(0, 0.08, 0));
+            sp.hurtMarked = true;
+        }
+        lvl.sendParticles(SONIC_VIOLET, origin.x + dir.x, origin.y + dir.y, origin.z + dir.z,
+            Math.round(Mth.lerp(stats.ratio(), 10f, 34f)), 0.55, 0.55, 0.55, 0.08);
+
+        applySonicCone(lvl, sp, origin, dir, stats.range(), stats.radius(), stats.damage(), stats.knockback(), stats.staggerSentinel());
+
+        Component capTag = stats.capped()
+            ? Component.translatable("message.xgeneration.black_bolt.chat_capped")
+            : Component.empty();
+        sp.displayClientMessage(Component.translatable("message.xgeneration.black_bolt.chat_wave",
+            stats.effectiveChars(),
+            capTag,
+            Math.round(stats.range()),
+            String.format(java.util.Locale.ROOT, "%.1f", stats.damage())), true);
+        sync(sp, st, Mth.lerp(stats.ratio(), 0.18f, 0.78f));
+        return stats;
     }
 
     // ==================== SHARED QUASI-SONIC CONE LOGIC (ZERO BLOCK DAMAGE) ====================

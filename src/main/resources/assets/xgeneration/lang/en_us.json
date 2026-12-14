@@ -420,13 +420,17 @@
   "ability.xgeneration.black_bolt_fork_beam": "Tuning Fork Electron Beam",
   "ability.xgeneration.black_bolt_fork_beam.desc": "Project a razor-sharp 44-block silver-blue electron lance directly from your forehead tuning fork.",
   "ability.xgeneration.black_bolt_roar": "Destructive Roar · ENOUGH",
-  "ability.xgeneration.black_bolt_roar.desc": "Inhale deeply (0.8s) to unleash a 32-block wide quasi-sonic devastation corridor that shreds projectiles and staggers Heavy Sentinels (no block damage). Vow of Silence passive: speaking in chat leaks an accidental whisper.",
+  "ability.xgeneration.black_bolt_roar.desc": "Inhale deeply (0.8s) to unleash a 32-block wide quasi-sonic devastation corridor that shreds projectiles and staggers Heavy Sentinels (no block damage).",
+  "ability.xgeneration.black_bolt_chat_voice": "Spoken Force · Chat Sonic Wave (Passive)",
+  "ability.xgeneration.black_bolt_chat_voice.desc": "Typing and sending any chat message unleashes a quasi-sonic wave toward your aim: more characters mean longer range (9-28 blocks), wider rings, and higher damage (6-24), capped at 40 characters; 15+ characters stagger Heavy Sentinels and shatter projectiles (no block damage, 3-7s cooldown).",
 
   "hud.xgeneration.black_bolt.whisper": "WHISPER · QUASI-SONIC CHARGE",
   "hud.xgeneration.black_bolt.roar": "DESTRUCTIVE ROAR · INHALING",
 
   "message.xgeneration.black_bolt.cd": "Ability recharging · %s s remaining",
+  "message.xgeneration.black_bolt.chat_cd": "Voice recovering · %s s until next spoken wave",
+  "message.xgeneration.black_bolt.chat_capped": " · MAX CAP",
+  "message.xgeneration.black_bolt.chat_wave": "Spoken Force (%1$s chars%2$s): %3$s-block quasi-sonic wave (%4$s dmg)!",
   "message.xgeneration.black_bolt.roar_charge": "Black Bolt draws a deep breath...",
-  "message.xgeneration.black_bolt.roar_unleash": "\"ENOUGH.\" — Quasi-sonic torrent unleashed!",
-  "message.xgeneration.black_bolt.vow_whisper": "Vow of Silence broken: an accidental whisper shakes the air!"
+  "message.xgeneration.black_bolt.roar_unleash": "\"ENOUGH.\" — Quasi-sonic torrent unleashed!"
 }

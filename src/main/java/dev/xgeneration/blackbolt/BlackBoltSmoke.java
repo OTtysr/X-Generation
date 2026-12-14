@@ -48,7 +48,8 @@ public final class BlackBoltSmoke {
     private static Zombie whisperTarget;
     private static Zombie fistTarget;
     private static Zombie beamTarget;
-    private static Zombie chatTarget;
+    private static Zombie chatShortTarget;
+    private static Zombie chatFarTarget;
     private static Zombie roarTarget;
     private static Arrow hostileArrow;
     private static BlockPos intactCheckPos;
@@ -101,10 +102,10 @@ public final class BlackBoltSmoke {
             level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, event.getServer());
             p.connection.teleport(0.5, -60.0, 0.5, 0.0f, 6.0f);
 
-            // 1. Grant Black Bolt Inhuman power & verify Palladium power + 5 abilities
+            // 1. Grant Black Bolt Inhuman power & verify Palladium power + 6 abilities (5 active + 1 passive chat voice)
             SuperpowerUtil.addSuperpower(p, XGeneration.id("black_bolt"));
             var power = PowerManager.getInstance(level).getPower(XGeneration.id("black_bolt"));
-            check("gene_power_loaded", BlackBolt.worn(p) && power != null && power.getAbilities().size() == 5);
+            check("gene_power_loaded", BlackBolt.worn(p) && power != null && power.getAbilities().size() == 6);
 
             // 2. Verify Terrigen Inhuman-only pool vs Mutant-only fossil pool
             boolean inhumanOnly = Genetics.INHUMAN_PROFILES.size() == 1
@@ -182,7 +183,7 @@ public final class BlackBoltSmoke {
                     && !hostileArrow.isAlive()
                     && level.getBlockState(intactCheckPos).is(Blocks.GLASS));
 
-            // 6. King's Fist + Tuning Fork Electron Beam + Vow of Silence chat whisper
+            // 6. King's Fist + Tuning Fork Electron Beam + Length-Scaled Chat Sonic Wave (with 40-char cap!)
             p.connection.teleport(52.5, -60.0, 0.5, 0.0f, 2.0f);
             fistTarget = EntityType.ZOMBIE.create(level);
             fistTarget.moveTo(52.5, -60.0, 3.6, 180.0f, 0.0f);
@@ -193,24 +194,59 @@ public final class BlackBoltSmoke {
             beamTarget.moveTo(52.5, -60.0, 14.5, 180.0f, 0.0f);
             beamTarget.setNoAi(true);
             level.addFreshEntity(beamTarget);
-
-            chatTarget = EntityType.ZOMBIE.create(level);
-            chatTarget.moveTo(52.5, -60.0, 5.2, 180.0f, 0.0f);
-            chatTarget.setNoAi(true);
-            level.addFreshEntity(chatTarget);
         }
 
         if (t == 105) {
             BlackBoltAbility.triggerSkillForTest(p, 3, 0f); // Fork beam first (long range)
-            BlackBoltAbility.triggerChatWhisperForTest(p);   // Chat whisper easter egg
             BlackBoltAbility.triggerSkillForTest(p, 1, 0f); // King's Fist lunge
         }
 
         if (t == 110) {
-            check("fist_beam_and_chat_whisper",
+            check("fist_and_beam",
                 (!fistTarget.isAlive() || fistTarget.getHealth() < fistTarget.getMaxHealth())
-                    && (!beamTarget.isAlive() || beamTarget.getHealth() < beamTarget.getMaxHealth())
-                    && (!chatTarget.isAlive() || chatTarget.getHealth() < chatTarget.getMaxHealth()));
+                    && (!beamTarget.isAlive() || beamTarget.getHealth() < beamTarget.getMaxHealth()));
+
+            // 6b. Chat Sonic Wave scaling & cap check (blank vs short vs medium vs 40-char cap vs 65-char over-cap)
+            var blankStats = BlackBoltAbility.computeChatStats("     ");
+            var shortStats = BlackBoltAbility.computeChatStats("哈");
+            var medStats = BlackBoltAbility.computeChatStats("这是一段测试黑蝠王聊天声波缩放的句子");
+            var capStats = BlackBoltAbility.computeChatStats("一二三四五六七八九十".repeat(4));
+            var overStats = BlackBoltAbility.computeChatStats("一二三四五六七八九十".repeat(6) + "超越上限");
+            boolean mathOk = blankStats.rawChars() == 0 && blankStats.damage() == 0f
+                && shortStats.damage() < medStats.damage() && medStats.damage() < capStats.damage()
+                && shortStats.range() < medStats.range() && medStats.range() < capStats.range()
+                && capStats.capped() && overStats.capped()
+                && overStats.effectiveChars() == BlackBoltAbility.CHAT_MAX_CHARS
+                && overStats.damage() == capStats.damage()
+                && overStats.range() == capStats.range();
+            check("chat_wave_cap_math", mathOk);
+
+            p.connection.teleport(64.5, -60.0, 0.5, 0.0f, 2.0f);
+            chatShortTarget = EntityType.ZOMBIE.create(level);
+            chatShortTarget.moveTo(64.5, -60.0, 5.5, 180.0f, 0.0f);
+            chatShortTarget.setNoAi(true);
+            level.addFreshEntity(chatShortTarget);
+
+            chatFarTarget = EntityType.ZOMBIE.create(level);
+            chatFarTarget.moveTo(64.5, -60.0, 22.5, 180.0f, 0.0f);
+            chatFarTarget.setNoAi(true);
+            level.addFreshEntity(chatFarTarget);
+        }
+
+        if (t == 114) {
+            // Short 1-char message hits close target lightly (~6 dmg) and does NOT reach far target at 22 blocks
+            BlackBoltAbility.triggerChatWhisperForTest(p, "哈");
+            check("chat_short_range_bound",
+                chatShortTarget.isAlive() && chatShortTarget.getHealth() < chatShortTarget.getMaxHealth()
+                    && chatFarTarget.getHealth() == chatFarTarget.getMaxHealth());
+
+            // Long 50-char capped message reaches 22 blocks and kills/heavily damages the far target!
+            BlackBoltAbility.triggerChatWhisperForTest(p, "黑蝠王开口宣告全功率准声波测试消息超出四十字符上限仍然保持平稳封顶威力！");
+        }
+
+        if (t == 118) {
+            check("chat_long_reaches_far",
+                !chatFarTarget.isAlive() || chatFarTarget.getHealth() < chatFarTarget.getMaxHealth() - 18.0f);
 
             // 7. Destructive Roar ("ENOUGH") + live quasi-sonic ripple VFX screenshot!
             p.connection.teleport(76.5, -60.0, 0.5, 0.0f, 4.0f);
@@ -223,19 +259,19 @@ public final class BlackBoltSmoke {
             level.addFreshEntity(roarTarget);
 
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            BlackBoltAbility.triggerSkillForTest(p, 4, 0f); // 16-tick inhale -> unleashes at t == 126
+            BlackBoltAbility.triggerSkillForTest(p, 4, 0f); // 16-tick inhale -> unleashes at t == 134
         }
 
-        if (t == 128) {
+        if (t == 136) {
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
 
-        if (t == 131) {
+        if (t == 139) {
             // Capture right in the middle of the propagating 32-block quasi-sonic ripple corridor!
             pendingShot = "blackbolt-sonic-vfx.png";
         }
 
-        if (t == 142) {
+        if (t == 150) {
             check("roar_hit_and_no_grief",
                 (!roarTarget.isAlive() || roarTarget.getHealth() < roarTarget.getMaxHealth())
                     && level.getBlockState(intactCheckPos).is(Blocks.GLASS));
