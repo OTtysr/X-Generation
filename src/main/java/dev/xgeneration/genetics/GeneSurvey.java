@@ -24,17 +24,20 @@ public final class GeneSurvey {
     private static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(ForgeRegistries.BLOCKS,XGeneration.ID);
 
     public enum Lineage {
-        APOCALYPSE("apocalypse",Items.AMETHYST_SHARD,Items.GOLD_INGOT),
-        MAGNETO("magneto",Items.IRON_INGOT,Items.REDSTONE),
-        PHOENIX("phoenix",Items.EMERALD,Items.AMETHYST_SHARD),
-        XAVIER("xavier",Items.AMETHYST_SHARD,Items.QUARTZ),
-        CYCLOPS("cyclops",Items.REDSTONE,Items.AMETHYST_SHARD),
-        QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER);
+        APOCALYPSE("apocalypse",Items.AMETHYST_SHARD,Items.GOLD_INGOT,false),
+        MAGNETO("magneto",Items.IRON_INGOT,Items.REDSTONE,false),
+        PHOENIX("phoenix",Items.EMERALD,Items.AMETHYST_SHARD,false),
+        XAVIER("xavier",Items.AMETHYST_SHARD,Items.QUARTZ,false),
+        CYCLOPS("cyclops",Items.REDSTONE,Items.AMETHYST_SHARD,false),
+        QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER,false),
+        BLACK_BOLT("black_bolt",Items.IRON_INGOT,Items.AMETHYST_SHARD,true);
         public final String id;
         public final ResourceLocation power;
         public final Item primary,secondary;
-        Lineage(String id,Item primary,Item secondary){this.id=id;this.primary=primary;this.secondary=secondary;power=XGeneration.id(id);}
+        public final boolean inhuman;
+        Lineage(String id,Item primary,Item secondary,boolean inhuman){this.id=id;this.primary=primary;this.secondary=secondary;this.inhuman=inhuman;power=XGeneration.id(id);}
         public static Lineage of(ResourceLocation id){for(var e:values())if(e.power.equals(id))return e;return null;}
+        public static Lineage[] mutantPool(){return java.util.Arrays.stream(values()).filter(l->!l.inhuman).toArray(Lineage[]::new);}
     }
 
     public static final RegistryObject<Item> COLLECTOR=ITEMS.register("gene_collector",()->new Item(new Item.Properties().stacksTo(1)));
@@ -121,7 +124,7 @@ public final class GeneSurvey {
         @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
             if(!p.getItemInHand(hand).is(COLLECTOR.get())||p.isSpectator())return InteractionResult.PASS;
             if(p instanceof ServerPlayer server&&!p.getCooldowns().isOnCooldown(COLLECTOR.get())&&level.removeBlock(pos,false)){
-                var pool=Lineage.values();
+                var pool=Lineage.mutantPool();
                 deliver(server,pool[level.getRandom().nextInt(pool.length)]);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

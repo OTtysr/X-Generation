@@ -279,7 +279,7 @@
   "death.attack.xgeneration.sonic_impact.player": "%1$s was blitzed by %2$s before they could blink",
 
   "ability.xgeneration.quicksilver_speed_gear": "Speed Gear",
-  "ability.xgeneration.quicksilver_speed_gear.desc": "Tap to shift up (Normal→Dash→Sonic→Supersonic), sneak-tap to shift down. Sonic/Supersonic unlocks water-running, wall-running, mob bump, 3D afterimages, Momentum buildup, and 3x fast eating.",
+  "ability.xgeneration.quicksilver_speed_gear.desc": "Tap to shift up (Normal→Dash→Sonic→Supersonic), sneak-tap to shift down. Sonic/Supersonic unlocks water-running, wall-running, mob bump, 3D afterimages, and 3x fast eating.",
   "ability.xgeneration.quicksilver_rapid_blitz": "Afterimage Blitz / Flash-Through",
   "ability.xgeneration.quicksilver_rapid_blitz.desc": "Tap to blink around a target for 5 rapid afterimage strikes; sneak-tap to flash 18 blocks straight through enemies with a 0.4s delayed sonic pop.",
   "ability.xgeneration.quicksilver_sonic_vortex": "Sonic Vortex",
@@ -287,7 +287,7 @@
   "ability.xgeneration.quicksilver_phase_shift": "Phase Vibration",
   "ability.xgeneration.quicksilver_phase_shift.desc": "2.5s molecular vibration: arrows and physical hits pass harmlessly through you, and sprinting into 1-2 block walls safely phases right through.",
   "ability.xgeneration.quicksilver_mach_slam": "Mach Slam",
-  "ability.xgeneration.quicksilver_mach_slam.desc": "Expend Momentum to halt and unleash an expanding silver Mach shockwave cone that shatters projectiles and knocks enemies flying (no block damage).",
+  "ability.xgeneration.quicksilver_mach_slam.desc": "Halt in place to unleash an expanding silver Mach shockwave cone scaled by your current speed gear, shattering projectiles and launching enemies (no block damage).",
   "ability.xgeneration.quicksilver_bullet_time": "Bullet Time · Time in a Bottle",
   "ability.xgeneration.quicksilver_bullet_time.desc": "6s (8s with goggles) hyper-perception dome: freezes nearby foes & mid-air projectiles at 95% slow-mo. Stack hits to detonate simultaneously when time resumes, hand-deflect frozen arrows, or sneak-right-click allies to rescue-carry them.",
 
@@ -295,7 +295,6 @@
   "hud.xgeneration.quicksilver.gear.dash": "Dash",
   "hud.xgeneration.quicksilver.gear.sonic": "Sonic",
   "hud.xgeneration.quicksilver.gear.supersonic": "Mach",
-  "hud.xgeneration.quicksilver.momentum": "MOM",
   "hud.xgeneration.quicksilver.bt_active": "BULLET TIME · TIME IN A BOTTLE",
   "hud.xgeneration.quicksilver.bt_hits": "BULLET TIME · STACKED HITS x%s",
   "hud.xgeneration.quicksilver.phase": "PHASE",
@@ -308,5 +307,33 @@
   "message.xgeneration.quicksilver.deflected": "Redirected frozen projectile!",
   "message.xgeneration.quicksilver.delayed_stack": "Bullet Time Combo x%1$s (%2$s dmg queued for detonation)",
   "message.xgeneration.quicksilver.carry_pick": "Scooped up %s (sneak + right-click to set down)",
-  "message.xgeneration.quicksilver.carry_drop": "Safely set down %s"
+  "message.xgeneration.quicksilver.carry_drop": "Safely set down %s",
+
+  "suit.xgeneration.black_bolt": "Black Bolt",
+  "entity.xgeneration.black_bolt": "Black Bolt",
+  "item.xgeneration.black_bolt_spawn_egg": "Black Bolt Spawn Egg",
+  "entity.xgeneration.black_bolt.greeting": "Black Bolt: ... (He watches in silence as his silver tuning fork hums.)",
+  "entity.xgeneration.black_bolt.warning": "Black Bolt: ... (The air trembles with gathered quasi-sonic force.)",
+  "gui.xgeneration.form.flight": "Winged Flight",
+  "death.attack.xgeneration.quasi_sonic": "%1$s was shattered by quasi-sonic resonance",
+  "death.attack.xgeneration.quasi_sonic.player": "%1$s was annihilated by %2$s's whisper",
+
+  "ability.xgeneration.black_bolt_whisper": "Whisper · Quasi-Sonic Wave",
+  "ability.xgeneration.black_bolt_whisper.desc": "Hold to scale from a Whisper to a Stern Voice, releasing propagating silver-indigo quasi-sonic ripple rings that shatter projectiles and launch foes (no block damage).",
+  "ability.xgeneration.black_bolt_kings_fist": "King's Fist · Electron Strike",
+  "ability.xgeneration.black_bolt_kings_fist.desc": "Channel ambient electrons into a forward lunge and devastating shockwave punch that staggers Heavy Sentinels.",
+  "ability.xgeneration.black_bolt_flight": "Anti-Gravity Winged Flight",
+  "ability.xgeneration.black_bolt_flight.desc": "Toggle anti-gravity hover and high-speed gliding flight with 3D spread wing membranes and zero fall damage.",
+  "ability.xgeneration.black_bolt_fork_beam": "Tuning Fork Electron Beam",
+  "ability.xgeneration.black_bolt_fork_beam.desc": "Project a razor-sharp 44-block silver-blue electron lance directly from your forehead tuning fork.",
+  "ability.xgeneration.black_bolt_roar": "Destructive Roar · ENOUGH",
+  "ability.xgeneration.black_bolt_roar.desc": "Inhale deeply (0.8s) to unleash a 32-block wide quasi-sonic devastation corridor that shreds projectiles and staggers Heavy Sentinels (no block damage). Vow of Silence passive: speaking in chat leaks an accidental whisper.",
+
+  "hud.xgeneration.black_bolt.whisper": "WHISPER · QUASI-SONIC CHARGE",
+  "hud.xgeneration.black_bolt.roar": "DESTRUCTIVE ROAR · INHALING",
+
+  "message.xgeneration.black_bolt.cd": "Ability recharging · %s s remaining",
+  "message.xgeneration.black_bolt.roar_charge": "Black Bolt draws a deep breath...",
+  "message.xgeneration.black_bolt.roar_unleash": "\"ENOUGH.\" — Quasi-sonic torrent unleashed!",
+  "message.xgeneration.black_bolt.vow_whisper": "Vow of Silence broken: an accidental whisper shakes the air!"
 }

@@ -154,7 +154,6 @@ public final class QuicksilverSmoke {
             frozenArrow.setDeltaMovement(0.0, 0.02, -1.6);
             level.addFreshEntity(frozenArrow);
 
-            QuicksilverAbility.setMomentum(p, 85.0f);
             QuicksilverAbility.triggerSkillForTest(p, 5, false); // Activate Bullet Time!
             check("bullet_time_active", QuicksilverAbility.isInBulletTime(p));
         }
@@ -186,7 +185,6 @@ public final class QuicksilverSmoke {
 
             // 6. Sonic Vortex + Mach Slam spectacle & non-destructive check
             p.connection.teleport(55.5, -60.0, 0.5, 0.0f, 8.0f);
-            QuicksilverAbility.setMomentum(p, 100.0f);
             QuicksilverAbility.triggerSkillForTest(p, 2, false); // Vortex
             QuicksilverAbility.triggerSkillForTest(p, 4, false); // Mach Slam
             QuicksilverFx.broadcastFx(level, QuicksilverFx.FxKind.AFTERIMAGE, p.getId(), new Vec3(54.0, -60.0, 4.5), Vec3.ZERO, 155f, 1.0f, 30);

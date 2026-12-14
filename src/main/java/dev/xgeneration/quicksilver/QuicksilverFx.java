@@ -54,11 +54,11 @@ public final class QuicksilverFx {
             EventFxPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
-    static void sendStatus(ServerPlayer p, int gearOrdinal, float momentum, int bulletTimeTicks, int bulletTimeMax,
+    static void sendStatus(ServerPlayer p, int gearOrdinal, int bulletTimeTicks, int bulletTimeMax,
                            int phaseTicks, boolean carrying, int delayedCount, int cdBulletTime, int cdMach) {
         if (p.connection == null) return;
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new StatusPacket(
-            p.getId(), gearOrdinal, momentum, bulletTimeTicks, bulletTimeMax, phaseTicks, carrying, delayedCount, cdBulletTime, cdMach));
+            p.getId(), gearOrdinal, bulletTimeTicks, bulletTimeMax, phaseTicks, carrying, delayedCount, cdBulletTime, cdMach));
     }
 
     static void broadcastPose(ServerPlayer source, Pose pose, int durationTicks, int gearOrdinal, boolean bulletTime) {
@@ -80,12 +80,11 @@ public final class QuicksilverFx {
         }
     }
 
-    public record StatusPacket(int entityId, int gearOrdinal, float momentum, int bulletTimeTicks, int bulletTimeMax,
+    public record StatusPacket(int entityId, int gearOrdinal, int bulletTimeTicks, int bulletTimeMax,
                                int phaseTicks, boolean carrying, int delayedCount, int cdBulletTime, int cdMach) {
         void write(FriendlyByteBuf buf) {
             buf.writeVarInt(entityId);
             buf.writeVarInt(gearOrdinal);
-            buf.writeFloat(momentum);
             buf.writeVarInt(bulletTimeTicks);
             buf.writeVarInt(bulletTimeMax);
             buf.writeVarInt(phaseTicks);
@@ -96,7 +95,7 @@ public final class QuicksilverFx {
         }
 
         static StatusPacket read(FriendlyByteBuf buf) {
-            return new StatusPacket(buf.readVarInt(), buf.readVarInt(), buf.readFloat(),
+            return new StatusPacket(buf.readVarInt(), buf.readVarInt(),
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(),
                 buf.readVarInt(), buf.readVarInt(), buf.readVarInt());
         }

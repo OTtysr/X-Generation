@@ -318,4 +318,22 @@ public abstract class MutantMob extends PathfinderMob implements NeutralMob, Mut
                 .add(Attributes.ATTACK_DAMAGE, 5);
         }
     }
+
+    public static final class BlackBoltMob extends MutantMob {
+        public BlackBoltMob(EntityType<? extends BlackBoltMob> type, Level level) { super(type, level); }
+        @Override public GeneSurvey.Lineage geneLineage() { return GeneSurvey.Lineage.BLACK_BOLT; }
+        @Override public String profileKey() { return "black_bolt"; }
+        @Override public boolean supportsAlternateForm() { return true; }
+        @Override protected int calculateFallDamage(float distance, float multiplier) { return 0; }
+
+        public static AttributeSupplier.Builder attributes() {
+            return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 145)
+                .add(Attributes.MOVEMENT_SPEED, 0.30)
+                .add(Attributes.FOLLOW_RANGE, 44)
+                .add(Attributes.ARMOR, 8)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.5)
+                .add(Attributes.ATTACK_DAMAGE, 7);
+        }
+    }
 }

@@ -45,16 +45,14 @@ public final class Quicksilver {
     public static final RegistryObject<Item> GOGGLES = ITEMS.register("quicksilver_goggles",
         () -> new QuicksilverGogglesItem(new Item.Properties().stacksTo(1)));
 
-    public static final float MAX_MOMENTUM = 100.0f;
-
     /**
      * Four selectable speed gears so indoor precision and supersonic traversal both feel effortless.
      */
     public enum Gear {
-        NORMAL(0, "normal", 0.00, 0.0f, false, false, 0.0f, 0.0f),
-        DASH(1, "dash", 0.085, 0.50f, false, false, 1.5f, 1.0f),
-        SONIC(2, "sonic", 0.175, 0.75f, true, true, 3.0f, 1.35f),
-        SUPERSONIC(3, "supersonic", 0.275, 1.00f, true, true, 4.8f, 1.75f);
+        NORMAL(0, "normal", 0.00, 0.0f, false, false, 1.0f),
+        DASH(1, "dash", 0.085, 0.50f, false, false, 1.15f),
+        SONIC(2, "sonic", 0.175, 0.75f, true, true, 1.35f),
+        SUPERSONIC(3, "supersonic", 0.275, 1.00f, true, true, 1.65f);
 
         public final int tier;
         public final String id;
@@ -62,18 +60,16 @@ public final class Quicksilver {
         public final float stepBonus;
         public final boolean waterRun;
         public final boolean wallRun;
-        public final float momentumPerTick;
         public final float impactScale;
 
         Gear(int tier, String id, double speedBonus, float stepBonus, boolean waterRun, boolean wallRun,
-             float momentumPerTick, float impactScale) {
+             float impactScale) {
             this.tier = tier;
             this.id = id;
             this.speedBonus = speedBonus;
             this.stepBonus = stepBonus;
             this.waterRun = waterRun;
             this.wallRun = wallRun;
-            this.momentumPerTick = momentumPerTick;
             this.impactScale = impactScale;
         }
 

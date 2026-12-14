@@ -195,6 +195,7 @@ final class MutantCombat extends Goal {
             case APOCALYPSE -> resolveApocalypse(level, kind, away);
             case CYCLOPS -> resolveCyclops(level, kind, away);
             case QUICKSILVER -> resolveQuicksilver(level, kind, away);
+            case BLACK_BOLT -> resolveBlackBolt(level, kind, away);
             default -> hit(3.0f, false);
         }
     }
@@ -246,6 +247,38 @@ final class MutantCombat extends Goal {
                 beam(level, actor.position().add(0, 1.0, 0), foe.position().add(0, 1.0, 0), XAVIER_CYAN, 12);
                 actor.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.75f, 1.65f);
                 hit(3.8f, false);
+            }
+        }
+    }
+
+    private void resolveBlackBolt(ServerLevel level, int kind, Vec3 away) {
+        Vec3 eye = actor.getEyePosition();
+        Vec3 dir = foe.getBoundingBox().getCenter().subtract(eye);
+        dir = dir.lengthSqr() < 1e-4 ? away : dir.normalize();
+        switch (kind) {
+            case CLOSE -> {
+                nextClose = age + 50;
+                dev.xgeneration.blackbolt.BlackBoltFx.broadcastWave(
+                    level, dev.xgeneration.blackbolt.BlackBoltFx.WaveKind.KINGS_FIST_SHOCK,
+                    actor.getId(), eye.add(dir.scale(2.0)), dir, 4.0f, 3.6f, 14);
+                actor.playSound(SoundEvents.GENERIC_EXPLODE, 0.7f, 1.35f);
+                if (hit(5.5f, false)) push(away.scale(1.25), 0.42);
+            }
+            case CONTROL -> {
+                nextControl = age + 95;
+                dev.xgeneration.blackbolt.BlackBoltFx.broadcastWave(
+                    level, dev.xgeneration.blackbolt.BlackBoltFx.WaveKind.WHISPER_CONE,
+                    actor.getId(), eye.add(dir.scale(0.6)), dir, 15.0f, 3.4f, 16);
+                actor.playSound(SoundEvents.WARDEN_SONIC_BOOM, 0.85f, 1.25f);
+                if (hit(6.0f, false)) push(away.scale(1.45), 0.44);
+            }
+            default -> {
+                float reach = (float) Math.min(24.0, Math.max(2.0, eye.distanceTo(foe.getBoundingBox().getCenter())));
+                dev.xgeneration.blackbolt.BlackBoltFx.broadcastWave(
+                    level, dev.xgeneration.blackbolt.BlackBoltFx.WaveKind.FORK_BEAM,
+                    actor.getId(), eye.add(0, 0.12, 0), dir, reach, 0.36f, 12);
+                actor.playSound(SoundEvents.BEACON_ACTIVATE, 0.75f, 1.75f);
+                hit(4.5f, false);
             }
         }
     }

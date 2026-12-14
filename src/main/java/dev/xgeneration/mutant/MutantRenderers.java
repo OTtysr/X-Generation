@@ -28,6 +28,8 @@ public final class MutantRenderers {
     private static final ModelLayerLocation CYCLOPS_LAYER = new ModelLayerLocation(XGeneration.id("cyclops_npc"), "main");
     private static final ModelLayerLocation QUICKSILVER_LAYER = new ModelLayerLocation(XGeneration.id("quicksilver_npc"), "main");
     private static final ModelLayerLocation QUICKSILVER_GOGGLES_LAYER = new ModelLayerLocation(XGeneration.id("quicksilver_goggles_npc"), "main");
+    private static final ModelLayerLocation BLACK_BOLT_LAYER = new ModelLayerLocation(XGeneration.id("black_bolt_npc"), "main");
+    private static final ModelLayerLocation BLACK_BOLT_FLIGHT_LAYER = new ModelLayerLocation(XGeneration.id("black_bolt_flight_npc"), "main");
 
     private static final ResourceLocation MAGNETO_TEX = XGeneration.id("textures/armor/magneto.png");
     private static final ResourceLocation XAVIER_TEX = XGeneration.id("textures/entity/xavier_film.png");
@@ -35,6 +37,7 @@ public final class MutantRenderers {
     private static final ResourceLocation APOCALYPSE_GIANT_TEX = XGeneration.id("textures/armor/apocalypse_giant.png");
     private static final ResourceLocation CYCLOPS_TEX = XGeneration.id("textures/armor/cyclops.png");
     private static final ResourceLocation QUICKSILVER_TEX = XGeneration.id("textures/armor/quicksilver.png");
+    private static final ResourceLocation BLACK_BOLT_TEX = XGeneration.id("textures/armor/black_bolt.png");
 
     private MutantRenderers() {}
 
@@ -47,6 +50,8 @@ public final class MutantRenderers {
         e.registerLayerDefinition(CYCLOPS_LAYER, () -> SuitRig.bake(XGeneration.ID, "cyclops"));
         e.registerLayerDefinition(QUICKSILVER_LAYER, () -> SuitRig.bake(XGeneration.ID, "quicksilver"));
         e.registerLayerDefinition(QUICKSILVER_GOGGLES_LAYER, () -> SuitRig.bake(XGeneration.ID, "quicksilver_goggles"));
+        e.registerLayerDefinition(BLACK_BOLT_LAYER, () -> SuitRig.bake(XGeneration.ID, "black_bolt"));
+        e.registerLayerDefinition(BLACK_BOLT_FLIGHT_LAYER, () -> SuitRig.bake(XGeneration.ID, "black_bolt_flight"));
     }
 
     @SubscribeEvent
@@ -59,6 +64,7 @@ public final class MutantRenderers {
         e.registerEntityRenderer(MutantMobs.CYCLOPS.get(),
             ctx -> new SimpleMutantRenderer<>(ctx, new RigModel<>(ctx.bakeLayer(CYCLOPS_LAYER)), CYCLOPS_TEX, 0.35f));
         e.registerEntityRenderer(MutantMobs.QUICKSILVER.get(), QuicksilverRenderer::new);
+        e.registerEntityRenderer(MutantMobs.BLACK_BOLT.get(), BlackBoltRenderer::new);
     }
 
     private static void applyCastPose(HumanoidModel<? extends MutantMob> model, MutantMob e, float age) {
@@ -77,7 +83,7 @@ public final class MutantRenderers {
         }
     }
 
-    private static final class RigModel<T extends MutantMob> extends HumanoidModel<T> {
+    private static class RigModel<T extends MutantMob> extends HumanoidModel<T> {
         RigModel(ModelPart root) { super(root); }
 
         @Override
@@ -155,6 +161,46 @@ public final class MutantRenderers {
         @Override
         public ResourceLocation getTextureLocation(MutantMob.QuicksilverMob mob) {
             return QUICKSILVER_TEX;
+        }
+    }
+
+    private static final class BlackBoltFlightModel extends RigModel<MutantMob.BlackBoltMob> {
+        BlackBoltFlightModel(ModelPart root) { super(root); }
+
+        @Override
+        public void setupAnim(MutantMob.BlackBoltMob e, float swing, float amount, float age, float yaw, float pitch) {
+            super.setupAnim(e, swing, amount, age, yaw, pitch);
+            if (e.getCastKind() == 0) {
+                float sway = Mth.sin(age * 0.14f) * 0.04f;
+                this.rightArm.xRot = 0.06f;
+                this.leftArm.xRot = 0.06f;
+                this.rightArm.zRot = 1.15f + sway;
+                this.leftArm.zRot = -1.15f - sway;
+            }
+        }
+    }
+
+    private static final class BlackBoltRenderer extends MobRenderer<MutantMob.BlackBoltMob, RigModel<MutantMob.BlackBoltMob>> {
+        private final RigModel<MutantMob.BlackBoltMob> foldedWings;
+        private final RigModel<MutantMob.BlackBoltMob> spreadWings;
+
+        BlackBoltRenderer(EntityRendererProvider.Context ctx) {
+            super(ctx, new RigModel<>(ctx.bakeLayer(BLACK_BOLT_LAYER)), 0.36f);
+            this.foldedWings = this.model;
+            this.spreadWings = new BlackBoltFlightModel(ctx.bakeLayer(BLACK_BOLT_FLIGHT_LAYER));
+        }
+
+        @Override
+        public void render(MutantMob.BlackBoltMob mob, float yaw, float partialTick, PoseStack pose,
+                           MultiBufferSource buffers, int light) {
+            this.model = (mob.isAlternate() || mob.isNoGravity() || (!mob.onGround() && Math.abs(mob.getDeltaMovement().y) > 0.08))
+                ? spreadWings : foldedWings;
+            super.render(mob, yaw, partialTick, pose, buffers, light);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(MutantMob.BlackBoltMob mob) {
+            return BLACK_BOLT_TEX;
         }
     }
 }

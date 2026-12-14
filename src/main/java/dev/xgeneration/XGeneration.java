@@ -54,6 +54,7 @@ public final class XGeneration {
         dev.xgeneration.xavier.XavierAbility.init(bus);
         dev.xgeneration.cyclops.Cyclops.init(bus);
         dev.xgeneration.quicksilver.Quicksilver.init(bus);
+        dev.xgeneration.blackbolt.BlackBolt.init(bus);
     }
 
     public static ResourceLocation id(String path) {

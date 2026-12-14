@@ -1,5 +1,15 @@
 # @OTtysr
 
+## 2026-12-14 · 新角色：黑蝠王（异人族）、泰瑞根仅觉醒异人族 & 快银去动量条（alpha.22 发布）
+
+- @OTtysr / Gemini / `codex/OTtysr/black-bolt-ability` / 基线 `86e4bf7`（含克里实验室与泰瑞根蜕变舱），导入 `codex/OTtysr/black-bolt`（`60d5b52`）中 `@OTtysr` 制作的黑蝠王双形态模型与贴图素材 `art/characters/black-bolt/*`。
+- 涉及文件：`dev.xgeneration.blackbolt.{BlackBolt,BlackBoltAbility,BlackBoltAnimation,BlackBoltClient,BlackBoltFx,BlackBoltVfx,BlackBoltSmoke}`（新增）、`tools/black_bolt_rig.py`（新增）、`XGeneration.java`、`Genetics.java`、`GeneSurvey.java`、`Terrigen.java`、`GeneGuiCatalog.java`、`MutantMob.java`、`MutantMobs.java`、`MutantRenderers.java`、`MutantCombat.java`、`Quicksilver.java`、`QuicksilverAbility.java`、`QuicksilverClient.java`、`QuicksilverFx.java`、`QuicksilverSmoke.java`、`build.gradle`、`rig/{black_bolt,black_bolt_flight,black_bolt_overlay}.json`、`textures/armor/black_bolt.png`、`textures/item/black_bolt_icon.png`、`models/item/black_bolt_spawn_egg.json`、`data/xgeneration/{palladium/powers/black_bolt,damage_type/quasi_sonic,loot_tables/entities/black_bolt}.json`、`lang/{zh_cn,en_us}.json`、文档与校验清单。
+- 核心功能：
+  1. **泰瑞根收口为仅异人族**：在 `Genetics` 新增独立的 `INHUMAN_PROFILES`（首发黑蝠王，后续新异人族直接追加），克里实验室蜕变舱与旧升华器均仅觉醒异人族；地表远古变种人化石改用 `Lineage.mutantPool()` 仅抽取 6 位变种人；黑蝠王仍可通过 NPC 取样 + 人工基因编辑器获取（非泰瑞根独占）。
+  2. **黑蝠王 5 大技能与双形态视觉（无 0~100 条、无多余专属头盔、零地形破坏）**：玩家保留自身皮肤与装备，自动获得额前 3D 银色音叉（施法发亮）与飞行自动展开的 3D 腋下蝠翼膜；包含 **低语 · 准声波**（蓄力锥形 36 边同心声波环、粉碎弹幕）、**王之拳 · 电子强击**（前冲电子冲击波、硬直重型哨兵）、**反重力展翼飞行**（悬浮滑翔、免疫摔落）、**音叉电子射线**（44 格精准电子光束）、**毁灭咆哮 · 肃静**（0.8 秒吸气 + 32 格同心声波洪流）及「沉默誓言」聊天误伤低语彩蛋；接入黑蝠王中立反击 NPC、刷怪蛋、样本提取器与基因编辑器 7 角色双形态预览（常态/展翼滑翔）。
+  3. **移除快银 0~100 动量条**：彻底清理快银的动量数值与 HUD 进度条，马赫冲击直接按当前速度挡位放大，左下角 HUD 收敛为简洁单行 4 挡胶囊条。
+- 验证：JDK 17 离线执行 `.\gradlew.bat --offline build` 及三套实机自动化测试全部通过（`-PblackBoltQA` 6/6 PASS、`-PkreeQA` 14/14 PASS、`-PquicksilverQA` 9/9 PASS），并经真机 8 分钟完整试玩核对；`X-Generation-1.0.0-alpha.22.jar` SHA-256 为 `97d463a7ea5eece071550868651aa94927a2f5216287c3b179d964de91d1f888`。未测多人与光影；已快进合并 `main` 并推送远端。
+
 ## 2026-12-14 · 本地整合克里实验室
 
 - @OTtysr / ChatGPT / main 从 c4f8b5a 快进到 codex/OTtysr/kree-lab 的 a9e7eaf。更新 README、使用说明、项目架构、版本记录和主线交接。

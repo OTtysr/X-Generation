@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'dev.xgeneration'
-version = '1.0.0-alpha.22-dev'
+version = '1.0.0-alpha.22'
 base.archivesName = 'x-generation-forge-1.20.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
@@ -41,6 +41,11 @@ minecraft {
             if (providers.gradleProperty('quicksilverQA').isPresent()) {
                 workingDirectory project.file('build/quicksilver-qa')
                 property 'xgeneration.quicksilverQA', 'true'
+                args '--width', '1080', '--height', '680'
+            }
+            if (providers.gradleProperty('blackBoltQA').isPresent()) {
+                workingDirectory project.file('build/black-bolt-qa')
+                property 'xgeneration.blackBoltQA', 'true'
                 args '--width', '1080', '--height', '680'
             }
             if (providers.gradleProperty('clientSmokeTest').isPresent()) {
@@ -93,7 +98,7 @@ dependencies {
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('jar') {
     manifest.attributes('Implementation-Title': 'X涓栦唬', 'Implementation-Version': project.version)
-    exclude '**/KreeSmoke*.class', '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
+    exclude '**/KreeSmoke*.class', '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/BlackBoltSmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
             '**/VenomTests*.class', '**/VenomClientTest*.class', '**/VenomDevourClientTest*.class',
             '**/DoomTests*.class', '**/DoomClientTest*.class',
             '**/UltronTests*.class', '**/UltronClientTest*.class',

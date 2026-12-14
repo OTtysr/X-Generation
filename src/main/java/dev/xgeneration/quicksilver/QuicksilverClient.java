@@ -44,7 +44,6 @@ public final class QuicksilverClient {
     private static final ResourceLocation QUICKSILVER_TEX = XGeneration.id("textures/armor/quicksilver.png");
 
     static Quicksilver.Gear gear = Quicksilver.Gear.NORMAL;
-    static float momentum;
     static int bulletTimeTicks;
     static int bulletTimeMax = 120;
     static int phaseTicks;
@@ -61,7 +60,6 @@ public final class QuicksilverClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || pkt.entityId() != mc.player.getId()) return;
         gear = Quicksilver.Gear.byOrdinal(pkt.gearOrdinal());
-        momentum = pkt.momentum();
         bulletTimeTicks = pkt.bulletTimeTicks();
         bulletTimeMax = Math.max(1, pkt.bulletTimeMax());
         phaseTicks = pkt.phaseTicks();
@@ -74,7 +72,6 @@ public final class QuicksilverClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
         gear = Quicksilver.Gear.NORMAL;
-        momentum = 0f;
         bulletTimeTicks = 0;
         phaseTicks = 0;
         carrying = false;
@@ -187,8 +184,12 @@ public final class QuicksilverClient {
 
         if (!Quicksilver.worn(mc.player) || mc.screen != null) return;
 
-        // 2. Sleek Bottom-Left Frosted Speed Gear + Labeled 0..100 Momentum HUD
-        int w = 160, h = 42;
+        // 2. Compact Bottom-Left Frosted Speed Gear HUD (no clutter 0-100 bar!)
+        String statusTag = phaseTicks > 0
+            ? Component.translatable("hud.xgeneration.quicksilver.phase").getString()
+            : (carrying ? Component.translatable("hud.xgeneration.quicksilver.carry").getString() : "");
+        int tagExtra = statusTag.isEmpty() ? 0 : mc.font.width(statusTag) + 10;
+        int w = 158 + tagExtra, h = 23;
         int x = 12;
         int y = sh - h - 14;
 
@@ -213,36 +214,10 @@ public final class QuicksilverClient {
             g.drawString(mc.font, label, gx + (chipW - lw) / 2, cy + 3, txt, false);
         }
 
-        // Labeled Momentum bar (clearly tells player what the bar is!)
-        String momLabel = Component.translatable("hud.xgeneration.quicksilver.momentum").getString();
-        int labelW = mc.font.width(momLabel);
-        int by = y + 24;
-        g.drawString(mc.font, momLabel, x + 5, by + 1, 0xFFB8CCE0, false);
-
-        int bx = x + 8 + labelW;
-        int bw = Math.max(54, w - labelW - 56);
-        int bh = 9;
-        g.fill(bx, by, bx + bw, by + bh, 0xFF1A2230);
-        float ratio = Mth.clamp(momentum / Quicksilver.MAX_MOMENTUM, 0f, 1f);
-        int fillW = Math.round((bw - 2) * ratio);
-        if (fillW > 0) {
-            int barCol = ratio >= 0.75f ? 0xFF38BDF8 : (ratio >= 0.40f ? 0xFF60A5FA : 0xFF94A3B8);
-            g.fill(bx + 1, by + 1, bx + 1 + fillW, by + bh - 1, barCol);
+        if (!statusTag.isEmpty()) {
+            int col = phaseTicks > 0 ? 0xFF67E8F9 : 0xFFFDE047;
+            g.drawString(mc.font, statusTag, x + 158, cy + 3, col, false);
         }
-
-        String rightTxt;
-        int rightCol;
-        if (phaseTicks > 0) {
-            rightTxt = Component.translatable("hud.xgeneration.quicksilver.phase").getString();
-            rightCol = 0xFF67E8F9;
-        } else if (carrying) {
-            rightTxt = Component.translatable("hud.xgeneration.quicksilver.carry").getString();
-            rightCol = 0xFFFDE047;
-        } else {
-            rightTxt = Math.round(momentum) + "/100";
-            rightCol = ratio >= 0.75f ? 0xFF7DD3FC : 0xFFE2E8F0;
-        }
-        g.drawString(mc.font, rightTxt, x + w - mc.font.width(rightTxt) - 5, by + 1, rightCol, false);
     }
 
     private static void drawBoxBorder(GuiGraphics g, int x, int y, int w, int h, int color) {

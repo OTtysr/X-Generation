@@ -127,7 +127,6 @@ public final class QuicksilverAbility extends Ability {
 
     private static final class State {
         Quicksilver.Gear gear = Quicksilver.Gear.NORMAL;
-        float momentum = 0.0f;
         Vec3 lastPos;
 
         long nextBlitz;
@@ -201,17 +200,6 @@ public final class QuicksilverAbility extends Ability {
         State st = state(p);
         st.gear = gear;
         applyAttributes(p, st);
-        sync(p, st);
-    }
-
-    public static float getMomentum(ServerPlayer p) {
-        State st = STATES.get(p);
-        return st == null ? 0f : st.momentum;
-    }
-
-    public static void setMomentum(ServerPlayer p, float value) {
-        State st = state(p);
-        st.momentum = Mth.clamp(value, 0f, Quicksilver.MAX_MOMENTUM);
         sync(p, st);
     }
 
@@ -365,7 +353,6 @@ public final class QuicksilverAbility extends Ability {
         st.blitzTickGap = 0;
         st.blitzReturnPos = p.position();
         st.nextBlitz = now + 70; // 3.5s CD
-        st.momentum = Math.min(Quicksilver.MAX_MOMENTUM, st.momentum + 16.0f);
         QuicksilverFx.broadcastPose(p, QuicksilverFx.Pose.RAPID_PUNCH, 14, st.gear.ordinal(), st.bulletTimeTicks > 0);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.85f, 1.85f);
         sync(p, st);
@@ -401,7 +388,7 @@ public final class QuicksilverAbility extends Ability {
         QuicksilverFx.broadcastFx(lvl, QuicksilverFx.FxKind.BLITZ_STREAK, p.getId(),
             prevPos.add(0, 1.0, 0), target.position().add(0, target.getBbHeight() * 0.55, 0), p.getYRot(), 0.22f, 10);
 
-        float dmg = 3.6f + st.momentum * 0.03f;
+        float dmg = 4.2f * st.gear.impactScale;
         Vec3 push = target.position().subtract(p.position()).normalize().scale(stepIdx == 4 ? 0.9 : 0.25);
         applyQuicksilverHit(p, st, target, dmg, push);
 
@@ -450,11 +437,9 @@ public final class QuicksilverAbility extends Ability {
 
         // Tag every enemy along corridor for a dramatic 8-tick delayed sonic pop!
         AABB box = new AABB(start, dest).inflate(2.4);
-        float popDmg = 10.0f + st.momentum * 0.08f;
-        int hitCnt = 0;
+        float popDmg = 11.0f * st.gear.impactScale;
         for (LivingEntity mob : lvl.getEntitiesOfClass(LivingEntity.class, box, e -> validTarget(p, e))) {
             if (distanceToSegment(mob.position().add(0, mob.getBbHeight() * 0.5, 0), start.add(0, 1, 0), dest.add(0, 1, 0)) <= 2.35) {
-                hitCnt++;
                 if (st.bulletTimeTicks > 0) {
                     applyQuicksilverHit(p, st, mob, popDmg, horiz.scale(1.1).add(0, 0.45, 0));
                 } else {
@@ -468,7 +453,6 @@ public final class QuicksilverAbility extends Ability {
         p.connection.teleport(dest.x, dest.y, dest.z, p.getYRot(), p.getXRot());
         p.fallDistance = 0f;
         st.nextBlitz = now + 75;
-        st.momentum = Math.min(Quicksilver.MAX_MOMENTUM, st.momentum + 14.0f + hitCnt * 4.0f);
         lvl.playSound(null, BlockPos.containing(dest), SoundEvents.TRIDENT_RIPTIDE_3, SoundSource.PLAYERS, 1.05f, 1.65f);
         sync(p, st);
     }
@@ -530,8 +514,6 @@ public final class QuicksilverAbility extends Ability {
                 ent.clearFire();
             }
         }
-
-        st.momentum = Math.min(Quicksilver.MAX_MOMENTUM, st.momentum + 0.85f);
     }
 
     // ==================== SLOT 3: PHASE VIBRATION & WALL PHASING ====================
@@ -597,10 +579,9 @@ public final class QuicksilverAbility extends Ability {
             return;
         }
         ServerLevel lvl = p.serverLevel();
-        float ratio = Mth.clamp(st.momentum / Quicksilver.MAX_MOMENTUM, 0f, 1f);
-        float radius = 5.5f + 5.5f * ratio;
-        float damage = 8.5f + 11.5f * ratio;
-        st.momentum *= 0.35f;
+        float tierRatio = st.gear.tier / 3.0f;
+        float radius = 6.5f + 4.0f * tierRatio;
+        float damage = 11.0f + 7.5f * tierRatio;
         st.nextMach = now + 110; // 5.5s CD
 
         Vec3 center = p.position();
@@ -622,8 +603,8 @@ public final class QuicksilverAbility extends Ability {
         for (LivingEntity mob : lvl.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(radius), e -> validTarget(p, e))) {
             Vec3 away = mob.position().subtract(center);
             Vec3 dir = away.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, p.getYRot()) : away.normalize();
-            applyQuicksilverHit(p, st, mob, damage, dir.scale(1.15 + 0.75 * ratio).add(0, 0.45 + 0.25 * ratio, 0));
-            if (mob instanceof HeavySentinel hs && ratio >= 0.5f) {
+            applyQuicksilverHit(p, st, mob, damage, dir.scale(1.25 + 0.60 * tierRatio).add(0, 0.48 + 0.22 * tierRatio, 0));
+            if (mob instanceof HeavySentinel hs && st.gear.tier >= 2) {
                 hs.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 4, false, false));
                 hs.getNavigation().stop();
                 lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, hs.getX(), hs.getY() + 3.0, hs.getZ(), 18, 1.0, 1.4, 1.0, 0.12);
@@ -950,9 +931,8 @@ public final class QuicksilverAbility extends Ability {
         double moved = st.lastPos == null ? 0.0 : curPos.subtract(st.lastPos).horizontalDistance();
         st.lastPos = curPos;
 
-        // 1. Momentum accumulation & smooth idle decay
+        // 1. High-speed movement perks (Water-Run, Wall-Run, Mob Bump, 3D Afterimages)
         if (st.gear.tier > 0 && moved > 0.14) {
-            st.momentum = Math.min(Quicksilver.MAX_MOMENTUM, st.momentum + st.gear.momentumPerTick * 0.35f);
             // Smooth flat Water-Running in Gear 2/3 (paired with client-side LocalPlayer tick -> zero bouncing!)
             if (st.gear.waterRun && !p.isShiftKeyDown()) {
                 BlockPos waterPos = findWaterSurface(lvl, p);
@@ -995,8 +975,6 @@ public final class QuicksilverAbility extends Ability {
                 QuicksilverFx.broadcastFx(lvl, QuicksilverFx.FxKind.AFTERIMAGE, p.getId(),
                     ghostPos, ghostPos, p.getYRot(), 0.7f + st.gear.tier * 0.15f, 9 + st.gear.tier * 2);
             }
-        } else if (st.momentum > 0f && !st.vortexHeld && st.bulletTimeTicks <= 0) {
-            st.momentum = Math.max(0f, st.momentum - 0.55f);
         }
 
         // 2. Tick active skills
@@ -1039,7 +1017,7 @@ public final class QuicksilverAbility extends Ability {
         for (DelayedHit h : st.delayedHits.values()) delayed += h.hitCount;
         int cdBt = (int) Math.max(0, st.nextBulletTime - now);
         int cdMach = (int) Math.max(0, st.nextMach - now);
-        QuicksilverFx.sendStatus(p, st.gear.ordinal(), st.momentum, st.bulletTimeTicks, st.bulletTimeMax,
+        QuicksilverFx.sendStatus(p, st.gear.ordinal(), st.bulletTimeTicks, st.bulletTimeMax,
             st.phaseTicks, st.carryingUuid != null, delayed, cdBt, cdMach);
     }
 

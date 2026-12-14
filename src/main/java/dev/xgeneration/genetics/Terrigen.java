@@ -280,7 +280,8 @@ public final class Terrigen {
                 if(exposure.merge(uuid,1,Integer::sum)<EXPOSURE)continue;
                 exposure.remove(uuid);processed.add(uuid);
                 if(Genetics.active(p)!=null)continue;
-                var profile=Genetics.PROFILES.get(random.nextInt(Genetics.PROFILES.size()));
+                var pool=Genetics.INHUMAN_PROFILES;
+                var profile=pool.get(random.nextInt(pool.size()));
                 if(Genetics.activate(p,profile)){
                     p.displayClientMessage(Component.translatable("message.xgeneration.terrigen.awakened",Genetics.name(profile)),true);
                     p.playSound(SoundEvents.AMETHYST_BLOCK_RESONATE,.8f,1.15f);
@@ -298,7 +299,8 @@ public final class Terrigen {
             }
             if(elapsed%10==0) p.displayClientMessage(Component.translatable("message.xgeneration.chamber.progress",elapsed),true);
             if(elapsed<100)return;
-            var profile=Genetics.PROFILES.get(random.nextInt(Genetics.PROFILES.size()));
+            var pool=Genetics.INHUMAN_PROFILES;
+            var profile=pool.get(random.nextInt(pool.size()));
             if(Genetics.activate(p,profile)){
                 if(!p.getAbilities().instabuild)p.getItemInHand(hand).shrink(1);
                 p.displayClientMessage(Component.translatable("message.xgeneration.terrigen.awakened",Genetics.name(profile)),true);
