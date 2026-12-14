@@ -432,5 +432,41 @@
   "message.xgeneration.black_bolt.chat_capped": " · 已达上限",
   "message.xgeneration.black_bolt.chat_wave": "言出法随（%1$s 字%2$s）：释放 %3$s 格准声波（伤害 %4$s）！",
   "message.xgeneration.black_bolt.roar_charge": "黑蝠王正在深吸气……",
-  "message.xgeneration.black_bolt.roar_unleash": "「肃静。」—— 准声波洪流倾泻而出！"
+  "message.xgeneration.black_bolt.roar_unleash": "「肃静。」—— 准声波洪流倾泻而出！",
+
+  "suit.xgeneration.scarlet_witch": "绯红女巫",
+  "entity.xgeneration.scarlet_witch": "绯红女巫",
+  "item.xgeneration.scarlet_witch_spawn_egg": "绯红女巫刷怪蛋",
+  "entity.xgeneration.scarlet_witch.greeting": "绯红女巫：你破坏规则，他们叫你英雄；我破坏规则，我就成了敌人。",
+  "entity.xgeneration.scarlet_witch.warning": "绯红女巫：别逼我把你的现实彻底改写。",
+  "gui.xgeneration.form.chaos": "混沌形态",
+  "death.attack.xgeneration.chaos_magic": "%1$s 被混沌魔法从现实中抹除了",
+  "death.attack.xgeneration.chaos_magic.player": "%1$s 被 %2$s 的猩红混沌魔法彻底抹除了",
+
+  "ability.xgeneration.scarlet_witch_barrage": "混沌箭矢 · 猩红织法",
+  "ability.xgeneration.scarlet_witch_barrage.desc": "短按甩出追踪型猩红混沌弹，命中挂上「混沌印记」（受到女巫全部技能伤害 +25%）；按住双手交替高速连发，每第 3 发变为穿透敌群的 34 格双螺旋猩红冲击束。",
+  "ability.xgeneration.scarlet_witch_crush": "现实碎握 · 念力控杀",
+  "ability.xgeneration.scarlet_witch_crush.desc": "凌空锁控准星 24 格内最多 5 名敌人；期间再按猛砸向准星落点，潜行+按发动「现实捏爆」造成超高额混沌伤害并破甲硬直重型哨兵。",
+  "ability.xgeneration.scarlet_witch_levitation": "猩红悬浮 · 混沌踏空",
+  "ability.xgeneration.scarlet_witch_levitation.desc": "开关式反重力悬浮与高速滑翔，脚下浮现旋转 3D 猩红符文阵，免疫摔落，且飞行中自动偏转飞向自身的敌方弹幕。",
+  "ability.xgeneration.scarlet_witch_ward": "符文反制 · 猩红魔盾",
+  "ability.xgeneration.scarlet_witch_ward.desc": "短按炸开 10 格符文反制环，夺取并反向射回周围所有敌方弹幕并驱散负面效果；按住展开 3D 猩红六芒星魔盾格挡 85% 伤害，松手将吸收伤害炸回前方敌群。",
+  "ability.xgeneration.scarlet_witch_erasure": "现实撕裂 · 混沌湮灭",
+  "ability.xgeneration.scarlet_witch_erasure.desc": "双手在前方撕开 3D 黑红空间裂隙，强力内吸 12 格敌人、封锁移动与瞬移并持续造成混沌伤害；坍缩瞬间对带有「混沌印记」或生命低于 35% 的敌人触发高额现实抹除斩杀。",
+  "ability.xgeneration.scarlet_witch_hex": "猩红魔域 · The Hex",
+  "ability.xgeneration.scarlet_witch_hex.desc": "18 秒混沌降临 + 展开半径 22 格 3D 猩红六边形穹顶：全技能冷却 -45%、伤害 +35%、自动悬空减伤；域内敌方弹幕消散、敌人受猩红侵蚀并周期性陷入现实错乱互相攻击；期间再按提前引爆「No More…」终结震爆（不破坏方块）。",
+
+  "hud.xgeneration.scarlet_witch.hex": "猩红魔域 · The Hex  %ss（再按终结引爆）",
+  "hud.xgeneration.scarlet_witch.held": "现实碎握 · 已锁控 %s 名目标（再按砸落 / 潜行+按捏爆）",
+
+  "message.xgeneration.scarlet_witch.cd": "混沌魔力流转中 · 剩余 %s 秒",
+  "message.xgeneration.scarlet_witch.no_target": "准星 24 格内没有可抓举的敌人",
+  "message.xgeneration.scarlet_witch.grabbed": "现实碎握：已凌空锁控 %s 名目标（再按砸落 / 潜行+按捏爆）",
+  "message.xgeneration.scarlet_witch.slammed": "混沌猛砸：%s 名目标已轰向准星落点！",
+  "message.xgeneration.scarlet_witch.crushed": "「哪来的嘴？」—— 现实捏爆 %s 名目标！",
+  "message.xgeneration.scarlet_witch.reflected": "符文反制：已夺取并逆向反弹 %s 发弹幕！",
+  "message.xgeneration.scarlet_witch.erased": "现实抹除：已将 %s 名目标坍缩湮灭！",
+  "message.xgeneration.scarlet_witch.hex_on": "猩红魔域 · The Hex 已展开！混沌降临（CD -45% · 伤害 +35%）",
+  "message.xgeneration.scarlet_witch.hex_end": "猩红魔域已平稳消散",
+  "message.xgeneration.scarlet_witch.hex_finale": "「No More…」—— 猩红魔域终结震爆！"
 }

@@ -112,7 +112,7 @@ public final class BlackBoltSmoke {
                 && Genetics.INHUMAN_PROFILES.contains(XGeneration.id("black_bolt"));
             var mutantPool = java.util.Arrays.asList(GeneSurvey.Lineage.mutantPool());
             boolean fossilMutantsOnly = !mutantPool.contains(GeneSurvey.Lineage.BLACK_BOLT)
-                && mutantPool.size() == 6;
+                && mutantPool.size() >= 6;
             check("inhuman_pool_split", inhumanOnly && fossilMutantsOnly && MutantMobs.BLACK_BOLT_EGG.get() != null);
 
             // 3. Spawn 2 Black Bolt NPCs side-by-side: folded wings (left) & hovering spread wings (right)

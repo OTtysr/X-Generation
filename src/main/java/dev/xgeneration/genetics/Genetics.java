@@ -48,7 +48,7 @@ public final class Genetics {
     public static final int LEFT_BAY = 0, RIGHT_BAY = 1;
     public static final int ACTION_APPLY = 64, ACTION_EXTRACT = 65;
     public static final List<ResourceLocation> PROFILES=List.of(
-        XGeneration.id("apocalypse"),XGeneration.id("magneto"),XGeneration.id("phoenix"),XGeneration.id("xavier"),XGeneration.id("cyclops"),XGeneration.id("quicksilver"),XGeneration.id("black_bolt"));
+        XGeneration.id("apocalypse"),XGeneration.id("magneto"),XGeneration.id("phoenix"),XGeneration.id("xavier"),XGeneration.id("cyclops"),XGeneration.id("quicksilver"),XGeneration.id("black_bolt"),XGeneration.id("scarlet_witch"));
     /** Dedicated Inhuman pool awakened by Terrigenesis (Kree Terrigen Chamber & legacy Sublimator). */
     public static final List<ResourceLocation> INHUMAN_PROFILES=List.of(
         XGeneration.id("black_bolt"));

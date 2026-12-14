@@ -129,6 +129,14 @@ final class GeneGuiCatalog {
                 new FormVariant("gui.xgeneration.form.flight", tex, flight, 44.0f, 0.50f)
             );
         }
+        if (XGeneration.ID.equals(ns) && "scarlet_witch".equals(path)) {
+            ModelPart normal = bakeRigOrHumanoid(ns, "scarlet_witch");
+            ModelPart chaos = bakeRigOrHumanoid(ns, "scarlet_witch_chaos");
+            return List.of(
+                new FormVariant("gui.xgeneration.form.normal", XGeneration.id("textures/armor/scarlet_witch.png"), normal, 49.0f, 0.50f),
+                new FormVariant("gui.xgeneration.form.chaos", XGeneration.id("textures/armor/scarlet_witch_chaos.png"), chaos, 47.0f, 0.50f)
+            );
+        }
 
         ModelPart model = bakeRigOrHumanoid(ns, path);
         ResourceLocation skin = findSkin(ns, path);
