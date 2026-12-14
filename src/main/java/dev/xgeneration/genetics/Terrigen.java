@@ -41,6 +41,7 @@ public final class Terrigen {
     public static final RegistryObject<Block> ORE=BLOCKS.register("terrigen_ore",
         ()->new DropExperienceBlock(BlockBehaviour.Properties.of().strength(4,4).sound(SoundType.DEEPSLATE).requiresCorrectToolForDrops(),
             net.minecraft.util.valueproviders.UniformInt.of(1,3)));
+    static final RegistryObject<ChamberShell> SHELL=BLOCKS.register("terrigen_shell",ChamberShell::new);
     public static final RegistryObject<Block> FRAME=BLOCKS.register("kree_frame",
         ()->new Block(BlockBehaviour.Properties.of().strength(4,10).sound(SoundType.METAL)));
     public static final RegistryObject<Block> CHAMBER=BLOCKS.register("terrigen_chamber",
@@ -102,7 +103,14 @@ public final class Terrigen {
         }
     }
     static boolean intact(Level level,BlockPos floor){
-        if (!level.getBlockState(floor).is(CHAMBER.get()) || !level.getBlockState(floor.above(4)).is(Blocks.SEA_LANTERN)) return false;
+        if (!level.getBlockState(floor).is(CHAMBER.get())) return false;
+        var lid=level.getBlockState(floor.above(4));
+        if(lid.is(SHELL.get())){
+            for(int i=1;i<=3;i++) if(!level.isEmptyBlock(floor.above(i))) return false;
+            return ChamberShell.complete(level,floor,lid);
+        }
+        // Labs generated before the dedicated shell retain their original iron-frame check.
+        if (!lid.is(Blocks.SEA_LANTERN)) return false;
         for (int y=1;y<=3;y++) {
             if (!level.isEmptyBlock(floor.above(y))) return false;
             for (int x : new int[]{-1,1}) for (int z : new int[]{-1,1})

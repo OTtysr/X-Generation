@@ -103,8 +103,11 @@ public final class KreeSmoke {
             check("no tower",towers==0);
             check("chamber",core!=null && Terrigen.intact(level,core));
             if(core==null){done=true;return;}
+            var lid=level.getBlockState(core.above(4));
+            check("shell",lid.is(Terrigen.SHELL.get()));
+            check("clearance",level.noCollision(new net.minecraft.world.phys.AABB(core.above()).deflate(.15).expandTowards(0,1,0)));
             for(var d:Direction.Plane.HORIZONTAL){
-                if(level.isEmptyBlock(core.above().relative(d)))yaw=d.getOpposite().toYRot();
+                if(level.isEmptyBlock(core.above(2).relative(d)))yaw=d.getOpposite().toYRot();
             }
             System.out.println("KreeQA core "+core+" yaw "+yaw);
             move(p,-11);

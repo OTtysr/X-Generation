@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-14 · 泰瑞根蜕变舱独立模型
+
+- @OTtysr / ChatGPT / codex/OTtysr/kree-lab / 基线 309cfc2。
+- [模型与预览](../../art/structures/terrigen-chamber)、tools/terrigen_chamber.py 和 .mjs、实验室模板及生成器、ChamberShell、Terrigen、KreeSmoke、方块资源和语言文件。背面依照正面风格补全，编辑器站台在游戏中换成原舱芯。
+- bb-atelier validate 零错误零警告。96 个状态及 UV 范围通过检查。JDK 17 执行 `.\gradlew.bat --offline build runClient -PkreeQA`，种子 1541 单人 14 项通过，复核实机舱体和粉雾。JAR 内贴图、模型与模板一致。
+- 测试包 SHA-256 为 `f9a49a479e0f37ee9442e416e8d36e83da5f67db437bd8a405c09383fc611328`。未测多人、旧档和其余朝向实机显示。待评审，未合并，无 PR。
+
 ## 2026-12-14 · 克里实验室和泰瑞根蜕变舱
 
 - @OTtysr / ChatGPT / codex/OTtysr/kree-lab / 基线 c4f8b5a。

@@ -25,8 +25,6 @@ frame='polished_blackstone'
 wall='deepslate_tiles'
 lamp='sea_lantern'
 trim='oxidized_cut_copper'
-glass='magenta_stained_glass'
-silver='xgeneration:kree_frame'
 # Sealed octagonal pressure hull. The axial lights lead from the breach to the vault.
 for x in range(35):
     for z in range(35):
@@ -86,23 +84,13 @@ for i in range(-4,5):
     for j in range(-4,5):
         if abs(i)+abs(j) in (3,4):
             blocks[17+i,0,17+j]='amethyst_block' if i*j else 'pearlescent_froglight'
-for y in (0,4):
-    fill(16,y,16,18,y,18,'smooth_quartz')
-for x in (16,18):
-    for z in (16,18):
-        fill(x,1,z,x,3,z,silver)
-    fill(x,1,17,x,3,17,glass)
-fill(17,1,18,17,3,18,glass)
-blocks[17,4,17]=lamp
+fill(16,0,16,18,0,18,'polished_blackstone')
 blocks[17,0,17]='xgeneration:terrigen_chamber'
-for x in (15,19):
-    fill(x,1,17,x,4,17,'quartz_pillar')
-    blocks[x,3,16]='amethyst_cluster[facing=north]'
-    blocks[x,4,17]='pearlescent_froglight'
-fill(16,5,17,18,5,17,'purpur_pillar')
-for x in (16,18):
-    blocks[x,4,16]=silver
-blocks[17,4,16]='chiseled_quartz_block'
+ring=[(0,-1),(1,-1),(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1)]
+for part in range(24):
+    x,z=ring[part%8]
+    pos=(17,4,17) if part==8 else (17+x,1+part//8,17+z)
+    blocks[pos]=f'xgeneration:terrigen_shell[facing=north,part={part}]'
 # Four surface scars in the hull are visible from adjacent caves.
 for i in (0,34):
     for x in (15,19):
@@ -127,7 +115,7 @@ for x in (14,20):
     fill(x,2,31,x,5,31,'purpur_pillar')
     blocks[x,6,31]=lamp
 for z in range(2,33):
-    if z not in (6,17,18,30,31,32):
+    if z not in (6,16,17,18,30,31,32):
         assert all(blocks[17,y,z]=='air' for y in (1,2))
 palette={}
 entries=List[Compound]()
