@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-14 · 重型哨兵机械外观修订
+
+- @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 5a2d449。
+- 改动 heavy_sentinel.py、骨骼、底色与发光图层、工程和预览。换用整块胸壳、外露轴座、收窄的机械四肢与传动柱。保留六套动作、原碰撞和战斗逻辑。
+- bb-atelier 结构检查 0 错误 0 警告，UV 与动作引用检查通过。JDK 17 离线 build runClient -PsentinelQA 单人八项通过，已查看实机图。未逐帧排除穿模，未测多人和光影。
+- 本地 artifacts/OTtysr/heavy-sentinel 下的 alpha.20-dev-mechanical.jar 为独立测试副本，内部版本仍为 alpha.20-dev。未推送、未发 PR，待审阅。
+
 ## 2026-12-14 · 哨兵计划第一阶段 · alpha.20-dev
 
 - @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 ae97231。

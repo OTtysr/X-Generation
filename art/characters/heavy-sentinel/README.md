@@ -1,6 +1,6 @@
 # 重型哨兵 · 开发版
 
-本模型根据用户提供的参考图制作。打开 [HeavySentinel.bbmodel](HeavySentinel.bbmodel) 可查看 140 个立方体与六套动作。工程内嵌亮灯预览贴图。游戏使用单独的 256×256 底色和发光遮罩，能在休眠、唤醒和倒地时改变亮度。
+本模型根据用户提供的参考图制作。打开 [HeavySentinel.bbmodel](HeavySentinel.bbmodel) 可查看 180 个立方体、31 个骨骼组与六套动作。工程内嵌亮灯预览贴图。游戏使用单独的 256×256 底色和发光遮罩，能在休眠、唤醒和倒地时改变亮度。
 
 [四视图](preview.png) · [关键帧](motions.png) · [动作预览](animation.gif)
 
