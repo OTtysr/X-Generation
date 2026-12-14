@@ -1,0 +1,79 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.feral"
+  },
+  "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/mask.png"},
+  "primary_color": "#206b68",
+  "secondary_color": "#adefdc",
+  "abilities": {
+    "claws": {
+      "type": "xgeneration:feral_power",
+      "slot": 0,
+      "title": {
+        "translate": "ability.xgeneration.feral_claws"
+      },
+      "description": {
+        "translate": "ability.xgeneration.feral_claws.desc"
+      },
+      "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/claws.png"},
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "xgeneration:feral_claw_toggle"
+          }
+        ]
+      }
+    },
+    "sense": {
+      "type": "xgeneration:feral_power",
+      "slot": 2,
+      "title": {
+        "translate": "ability.xgeneration.feral_sense"
+      },
+      "description": {
+        "translate": "ability.xgeneration.feral_sense.desc"
+      },
+      "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/sense.png"},
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 240,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "heal": {
+      "type": "xgeneration:feral_power",
+      "slot": 3,
+      "title": {
+        "translate": "ability.xgeneration.feral_heal"
+      },
+      "description": {
+        "translate": "ability.xgeneration.feral_heal.desc"
+      },
+      "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/heal.png"},
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 6,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "pounce": {
+      "type": "xgeneration:feral_power",
+      "slot": 1,
+      "title": {"translate":"ability.xgeneration.feral_pounce"},
+      "description": {"translate":"ability.xgeneration.feral_pounce.desc"},
+      "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/pounce.png"},
+      "list_index": 3
+    }
+  }
+}

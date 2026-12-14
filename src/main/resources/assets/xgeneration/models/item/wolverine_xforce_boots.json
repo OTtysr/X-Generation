@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "xgeneration:item/wolverine_xforce_boots"
+  }
+}

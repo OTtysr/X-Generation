@@ -1,6 +1,7 @@
 package dev.xgeneration.genetics;
 
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.feral.FeralImplants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -55,19 +56,25 @@ public final class Genetics {
             if(mapping.getKey().equals(XGeneration.id("gene_syringe")))mapping.remap(STORAGE.get());
     }
     public static Component name(ResourceLocation id){return Component.translatable("suit.xgeneration."+id.getPath());}
+    private static boolean installedGene(ResourceLocation id){return PROFILES.contains(id)||FeralImplants.POWER.equals(id);}
+    public static ItemStack freshFeralSample(){
+        var cell=new ItemStack(STORAGE.get());
+        cell.getOrCreateTag().putString(Storage.SAMPLE,FeralImplants.POWER.toString());
+        return cell;
+    }
     public static ResourceLocation active(Player p){
-        return SuperpowerUtil.getSuperpowerIds(p).stream().filter(PROFILES::contains).findFirst().orElse(null);
+        return SuperpowerUtil.getSuperpowerIds(p).stream().filter(Genetics::installedGene).findFirst().orElse(null);
     }
     static boolean activate(ServerPlayer p,ResourceLocation profile){
-        if(!PROFILES.contains(profile)||p.isSpectator()||!p.isAlive())return false;
+        if(!installedGene(profile)||p.isSpectator()||!p.isAlive())return false;
         var pm=PowerManager.getInstance(p.level());
         if(pm.getPower(profile)==null)return false;
         var old=List.copyOf(SuperpowerUtil.getSuperpowerIds(p));
         if(old.contains(profile))return false;
         // Replacing a gene frees only the old X Generation slot; never overwrite another addon.
-        for(var id:old)if(PROFILES.contains(id))SuperpowerUtil.removeSuperpower(p,id);
+        for(var id:old)if(installedGene(id))SuperpowerUtil.removeSuperpower(p,id);
         if(SuperpowerUtil.addSuperpower(p,profile))return true;
-        for(var id:old)if(PROFILES.contains(id))SuperpowerUtil.addSuperpower(p,id);
+        for(var id:old)if(installedGene(id))SuperpowerUtil.addSuperpower(p,id);
         return false;
     }
     public static final class Editor extends HorizontalDirectionalBlock implements EntityBlock {
@@ -206,7 +213,6 @@ public final class Genetics {
                 }
                 return InteractionResult.sidedSuccess(l.isClientSide);
             }
-            if(held.is(STORAGE.get()))return InteractionResult.PASS;
             if(p instanceof ServerPlayer sp&&ensureBay(l,origin)!=null){
                 var provider=new SimpleMenuProvider((id,inventory,player)->new GeneMenu(id,inventory,origin),
                     Component.translatable("block.xgeneration.gene_editor"));
@@ -215,11 +221,24 @@ public final class Genetics {
             return InteractionResult.sidedSuccess(l.isClientSide);
         }
     }
-    public static final class StorageBay extends BlockEntity {
+    public static final class StorageBay extends BlockEntity implements Container {
         private final net.minecraft.core.NonNullList<ItemStack> cells=net.minecraft.core.NonNullList.withSize(2,ItemStack.EMPTY);
         StorageBay(BlockPos pos,BlockState state){super(BAY.get(),pos,state);}
         public ItemStack get(int i){return cells.get(i);}
-        private void put(int i,ItemStack stack){cells.set(i,stack);sync();}
+        private void put(int i,ItemStack stack){setItem(i,stack);}
+        @Override public int getContainerSize(){return cells.size();}
+        @Override public int getMaxStackSize(){return 1;}
+        @Override public ItemStack getItem(int i){return cells.get(i);}
+        @Override public boolean isEmpty(){return cells.stream().allMatch(ItemStack::isEmpty);}
+        @Override public ItemStack removeItem(int i,int count){
+            var removed=ContainerHelper.removeItem(cells,i,count);
+            if(!removed.isEmpty())sync();
+            return removed;
+        }
+        @Override public ItemStack removeItemNoUpdate(int i){return cells.set(i,ItemStack.EMPTY);}
+        @Override public void setItem(int i,ItemStack stack){cells.set(i,stack);sync();}
+        @Override public boolean stillValid(Player p){return Container.stillValidBlockEntity(this,p);}
+        @Override public void clearContent(){cells.clear();sync();}
         private void sync(){
             setChanged();
             if(level!=null&&!level.isClientSide)level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),Block.UPDATE_CLIENTS);
@@ -238,10 +257,48 @@ public final class Genetics {
     public static final class GeneMenu extends AbstractContainerMenu {
         private final BlockPos pos;
         public GeneMenu(int id,Inventory inv,FriendlyByteBuf buf){this(id,inv,buf.readBlockPos());}
-        public GeneMenu(int id,Inventory inv,BlockPos pos){super(MENU.get(),id);this.pos=pos;}
+        static final int BAY_X=17, BAY_Y=42, BAY_GAP=99;
+        static final int INV_X=216, INV_Y=151, INV_DX=16, INV_DY=18, HOTBAR_Y=207;
+        public GeneMenu(int id,Inventory inv,BlockPos pos){
+            super(MENU.get(),id);
+            this.pos=pos;
+            Container cells=inv.player.level().isClientSide ? new SimpleContainer(2) : bay(inv.player);
+            if(cells==null)cells=new SimpleContainer(2);
+            for(int i=0;i<2;i++){
+                final boolean returning=i==RIGHT_BAY;
+                addSlot(new Slot(cells,i,BAY_X+i*BAY_GAP,BAY_Y){
+                    @Override public int getMaxStackSize(){return 1;}
+                    @Override public boolean mayPlace(ItemStack stack){
+                        return stack.is(STORAGE.get())&&(!returning||Storage.sample(stack)==null);
+                    }
+                });
+            }
+            for(int row=0;row<3;row++)for(int col=0;col<9;col++)
+                addSlot(new Slot(inv,9+row*9+col,INV_X+col*INV_DX,INV_Y+row*INV_DY));
+            for(int col=0;col<9;col++)addSlot(new Slot(inv,col,INV_X+col*INV_DX,HOTBAR_Y));
+        }
         public StorageBay bay(Player p){return Editor.bay(p.level(),pos);}
         @Override public boolean stillValid(Player p){return stillValid(ContainerLevelAccess.create(p.level(),pos),p,EDITOR.get());}
-        @Override public ItemStack quickMoveStack(Player p,int slot){return ItemStack.EMPTY;}
+        @Override public void clicked(int slot,int button,ClickType type,Player player){
+            if(type==ClickType.CLONE&&slot>=0&&slot<2)return;
+            super.clicked(slot,button,type,player);
+        }
+        @Override public ItemStack quickMoveStack(Player p,int index){
+            if(index<0||index>=slots.size())return ItemStack.EMPTY;
+            var slot=getSlot(index);
+            if(!slot.hasItem())return ItemStack.EMPTY;
+            var stack=slot.getItem();
+            var original=stack.copy();
+            if(index<2){
+                if(!moveItemStackTo(stack,2,slots.size(),true))return ItemStack.EMPTY;
+            }else if(stack.is(STORAGE.get())){
+                boolean moved=Storage.sample(stack)==null&&moveItemStackTo(stack,RIGHT_BAY,RIGHT_BAY+1,false);
+                if(!moved&&!moveItemStackTo(stack,LEFT_BAY,LEFT_BAY+1,false))return ItemStack.EMPTY;
+            }else return ItemStack.EMPTY;
+            if(stack.isEmpty())slot.set(ItemStack.EMPTY);else slot.setChanged();
+            slot.onTake(p,stack);
+            return original;
+        }
         @Override public boolean clickMenuButton(Player p,int button){
             if(!(p instanceof ServerPlayer server)||!stillValid(p)||!p.isAlive()||p.isSpectator()||button<0)return false;
             int i=button%2;
@@ -273,13 +330,18 @@ public final class Genetics {
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.need_return_bay"),true);
                     return false;
                 }
+                var priorMaterial=FeralImplants.POWER.equals(currentId)?FeralImplants.material(p):null;
                 if(!activate(server,targetId)){
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.unavailable"),true);
                     return false;
                 }
+                if(FeralImplants.POWER.equals(targetId)) FeralImplants.loadSample(server,left.getTag());
+                else if(FeralImplants.POWER.equals(currentId)) FeralImplants.loadSample(server,null);
                 left.removeTagKey(Storage.SAMPLE);
+                left.removeTagKey(FeralImplants.MATERIAL);
                 if(currentId!=null){
                     right.getOrCreateTag().putString(Storage.SAMPLE,currentId.toString());
+                    FeralImplants.saveSample(right,priorMaterial);
                     bay.sync();
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.swapped",name(targetId),name(currentId)),true);
                 }else{
@@ -292,6 +354,8 @@ public final class Genetics {
                 if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null)dest=bay.get(i);
                 if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null||id==null||!SuperpowerUtil.removeSuperpower(p,id))return false;
                 dest.getOrCreateTag().putString(Storage.SAMPLE,id.toString());
+                FeralImplants.saveSample(dest,FeralImplants.POWER.equals(id)?FeralImplants.material(p):null);
+                if(FeralImplants.POWER.equals(id)) FeralImplants.loadSample(server,null);
                 bay.sync();
                 server.displayClientMessage(Component.translatable("message.xgeneration.genetics.extracted",name(id)),true);
             }else return false;
@@ -331,7 +395,7 @@ public final class Genetics {
         Storage(Properties p){super(p);}
         public static ResourceLocation sample(ItemStack stack){
             var tag=stack.getTag();var id=tag==null?null:ResourceLocation.tryParse(tag.getString(SAMPLE));
-            return id!=null&&PROFILES.contains(id)?id:null;
+            return id!=null&&installedGene(id)?id:null;
         }
         @Override public Component getName(ItemStack stack){
             var id=sample(stack);
@@ -339,6 +403,14 @@ public final class Genetics {
         }
         @Override public void appendHoverText(ItemStack stack,Level level,List<Component> tip,TooltipFlag flag){
             tip.add(Component.translatable("item.xgeneration.gene_storage.tip").withStyle(net.minecraft.ChatFormatting.GRAY));
+            if(FeralImplants.POWER.equals(sample(stack))){
+                String material=stack.getTag().getString(FeralImplants.MATERIAL);
+                var materialId=material.isEmpty()?null:ResourceLocation.tryParse(material);
+                var item=materialId==null?null:ForgeRegistries.ITEMS.getValue(materialId);
+                tip.add((materialId==null?Component.translatable("item.xgeneration.feral_sample.bone"):
+                    Component.translatable("item.xgeneration.feral_sample.bound",item==null?material:item.getDescription()))
+                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+            }
         }
     }
 }

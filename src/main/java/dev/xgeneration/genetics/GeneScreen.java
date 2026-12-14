@@ -98,7 +98,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     private static final int RIGHT_W = 152;
     private static final int PREVIEW_Y = 37;
     private static final int PREVIEW_H = 187;
-    private static final int PREVIEW_STAGE_H = 135;
+    private static final int PREVIEW_STAGE_H = 56;
     private static final int SKILL_SIZE = 16;
     private static final int SKILL_GAP = 2;
     private static final int SKILL_Y = PREVIEW_Y + PREVIEW_STAGE_H + 30;
@@ -162,8 +162,10 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         return target;
     }
 
-    private void renderFrostedBackdrop(GuiGraphics g, int x, int y, int w, int h) {
-        if (minecraft == null || this.width <= 0 || this.height <= 0) return;
+    private static void renderFrostedBackdrop(GuiGraphics g, int x, int y, int w, int h) {
+        var minecraft = Minecraft.getInstance();
+        int screenWidth = g.guiWidth(), screenHeight = g.guiHeight();
+        if (minecraft == null || screenWidth <= 0 || screenHeight <= 0) return;
         RenderTarget main = minecraft.getMainRenderTarget();
         int mw = main.width;
         int mh = main.height;
@@ -189,14 +191,14 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         main.bindWrite(false);
         GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
 
-        g.fill(0, 0, this.width, this.height, 0x26000000);
+        g.fill(0, 0, screenWidth, screenHeight, 0x26000000);
         g.flush();
 
         int ix0 = x + 1, iy0 = y + 1, ix1 = x + w - 1, iy1 = y + h - 1;
-        float u0 = (float) ix0 / (float) this.width;
-        float u1 = (float) ix1 / (float) this.width;
-        float v0 = 1.0f - (float) iy0 / (float) this.height;
-        float v1 = 1.0f - (float) iy1 / (float) this.height;
+        float u0 = (float) ix0 / (float) screenWidth;
+        float u1 = (float) ix1 / (float) screenWidth;
+        float v0 = 1.0f - (float) iy0 / (float) screenHeight;
+        float v1 = 1.0f - (float) iy1 / (float) screenHeight;
         float du = 0.75f / (float) w2;
         float dv = 0.75f / (float) h2;
 
@@ -235,9 +237,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     }
 
     private ItemStack cell(int i) {
-        if (minecraft == null || minecraft.player == null) return ItemStack.EMPTY;
-        var bay = menu.bay(minecraft.player);
-        return bay == null ? ItemStack.EMPTY : bay.get(i);
+        return menu.getSlot(i).getItem();
     }
 
     private void send(int action, int bayIndex) {
@@ -370,6 +370,10 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
                 int sy = topPos + SLOT_Y;
                 if (hit(mx, my, sx, sy, SLOT_W, SLOT_H)) {
                     selectedBay = i;
+                    if (hit(mx, my, leftPos + Genetics.GeneMenu.BAY_X + i * Genetics.GeneMenu.BAY_GAP,
+                            topPos + Genetics.GeneMenu.BAY_Y, 16, 16)) {
+                        return super.mouseClicked(mx, my, button);
+                    }
                     var id = Genetics.Storage.sample(cell(i));
                     if (id != null) {
                         int idx = Genetics.PROFILES.indexOf(id);
@@ -470,31 +474,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         int x = leftPos;
         int y = topPos;
 
-        // 1. Real-time frosted glass blur of the world behind the window
-        renderFrostedBackdrop(g, x, y, imageWidth, imageHeight);
-
-        // 2. Soft drop shadow + translucent acrylic glass tint & specular highlight frame
-        g.fill(x + 2, y + imageHeight, x + imageWidth + 2, y + imageHeight + 3, 0x28000000);
-        g.fill(x + imageWidth, y + 3, x + imageWidth + 2, y + imageHeight, 0x24000000);
-        g.fillGradient(x + 1, y + 1, x + imageWidth - 1, y + imageHeight - 1, GLASS_TINT_TOP, GLASS_TINT_BOTTOM);
-        g.fillGradient(x + 1, y + 1, x + imageWidth - 1, y + 54, GLASS_SHEEN_TOP, GLASS_SHEEN_BOTTOM);
-        drawOutline(g, x + 1, y + 1, imageWidth - 2, imageHeight - 2, GLASS_INNER_HIGHLIGHT);
-        drawRoundedBorder(g, x, y, imageWidth, imageHeight, GLASS_OUTER_BORDER);
-
-        // Top title bar separator & opaque minimal window controls (-, [], x)
-        g.fill(x + 2, y + 19, x + imageWidth - 2, y + 20, GLASS_DIVIDER);
-        int closeX = x + imageWidth - 22;
-        boolean closeHover = hit(mx, my, closeX, y + 1, 21, 18);
-        if (closeHover) {
-            g.fill(closeX, y + 1, x + imageWidth - 1, y + 19, CLOSE_HOVER);
-        }
-        g.fill(x + imageWidth - 57, y + 10, x + imageWidth - 49, y + 11, TEXT_MUTED);
-        drawOutline(g, x + imageWidth - 39, y + 6, 8, 8, TEXT_MUTED);
-        int xColor = closeHover ? 0xFFFFFFFF : TEXT_MUTED;
-        for (int k = 0; k < 7; k++) {
-            g.fill(closeX + 7 + k, y + 7 + k, closeX + 8 + k, y + 8 + k, xColor);
-            g.fill(closeX + 13 - k, y + 7 + k, closeX + 14 - k, y + 8 + k, xColor);
-        }
+        drawGlassWindow(g, x, y, imageWidth, imageHeight, mx, my);
 
         // Left: two translucent frosted storage bay cards (Left = Target/Apply, Right = Return)
         boolean warnRight = needsReturnBay();
@@ -508,11 +488,9 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             drawRoundedPanel(g, sx, sy, SLOT_W, SLOT_H, bg, bd);
 
             var st = cell(i);
-            if (!st.isEmpty()) {
-                RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-                g.renderItem(st, sx + 5, sy + 5);
-            } else {
-                drawDashedBox(g, sx + 6, sy + 5, 16, 16, (i == Genetics.RIGHT_BAY && warnRight) ? 0xFFD97706 : 0xFFAEB9C5);
+            g.fill(sx + 5, sy + 5, sx + 21, sy + 21, 0x406F8394);
+            if (st.isEmpty()) {
+                drawDashedBox(g, sx + 5, sy + 5, 16, 16, (i == Genetics.RIGHT_BAY && warnRight) ? 0xFFD97706 : 0xFFAEB9C5);
             }
         }
 
@@ -602,12 +580,12 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
 
         // Subtle neutral floor shadow under character feet
         int scx = rx + RIGHT_W / 2;
-        int scy = ry + PREVIEW_STAGE_H - 18;
+        int scy = ry + PREVIEW_STAGE_H - 7;
         g.fill(scx - 18, scy - 2, scx + 18, scy + 3, 0x16000000);
         g.fill(scx - 12, scy - 4, scx + 12, scy + 5, 0x12000000);
 
         // 100% opaque full-body 3D character model
-        renderIsometricCharacter(g, activeForm(), scx, ry + 76);
+        renderIsometricCharacter(g, activeForm(), scx, ry + 29);
 
         // Minimal opaque reset-angle button (appears only when user rotated away from default 45 deg)
         if (isRotated()) {
@@ -621,6 +599,14 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             int fy = ry + 5;
             boolean fhov = hit(mx, my, fx, fy, fw, 14);
             drawRoundedPanel(g, fx, fy, fw, 14, fhov ? SKILL_TILE_HOVER : BTN_WHITE, fhov ? ACCENT_BLUE : BTN_WHITE_BORDER);
+        }
+
+        // Backing squares for the real backpack and hotbar slots.
+        for (int i = 2; i < menu.slots.size(); i++) {
+            var slot = menu.getSlot(i);
+            int sx = x + slot.x, sy = y + slot.y;
+            g.fill(sx, sy, sx + 16, sy + 16, 0x9699ADBC);
+            g.fill(sx + 1, sy + 1, sx + 15, sy + 15, 0xDDEDF4FA);
         }
 
         // Right footer: 100% OPAQUE ability icon tiles dynamically read from Palladium PowerManager
@@ -707,6 +693,9 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         g.flush();
         g.disableScissor();
 
+        g.drawString(font, Component.translatable("container.inventory"), RIGHT_X + 4, 141, TEXT_PRIMARY, false);
+        drawClipped(g, Component.translatable("gui.xgeneration.storage.place_hint"), LEFT_X, 193, LEFT_W, TEXT_MUTED);
+
         // Bottom button labels
         boolean swapMode = minecraft != null && minecraft.player != null && Genetics.active(minecraft.player) != null;
         var applyTxt = Component.translatable(swapMode ? "gui.xgeneration.storage.swap" : "gui.xgeneration.storage.apply");
@@ -750,6 +739,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     public void render(GuiGraphics g, int mx, int my, float partialTick) {
         super.render(g, mx, my, partialTick);
         if (draggingPreview) return;
+        renderTooltip(g, mx, my);
 
         // 0. Helpful hint when hovering disabled Apply/Swap button that requires an empty return storage in Right Bay
         if (needsReturnBay() && hit(mx, my, leftPos + LEFT_X, topPos + BTN_Y, SLOT_W, BTN_H)) {
@@ -863,7 +853,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
 
     private void renderIsometricCharacter(GuiGraphics g, GeneGuiCatalog.FormVariant variant, int cx, int cy) {
         var root = variant.model();
-        float scale = variant.previewScale();
+        float scale = variant.previewScale() * .45f;
         var pose = g.pose();
         pose.pushPose();
         pose.translate(cx, cy, 180.0f);
@@ -912,7 +902,35 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         pose.popPose();
     }
 
-    private static void drawRoundedPanel(GuiGraphics g, int x, int y, int w, int h, int fill, int border) {
+    public static void drawGlassWindow(GuiGraphics g,int x,int y,int w,int h,int mx,int my){
+        // 1. Real-time frosted glass blur of the world behind the window
+        renderFrostedBackdrop(g, x, y, w, h);
+
+        // 2. Soft drop shadow + translucent acrylic glass tint & specular highlight frame
+        g.fill(x + 2, y + h, x + w + 2, y + h + 3, 0x28000000);
+        g.fill(x + w, y + 3, x + w + 2, y + h, 0x24000000);
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, GLASS_TINT_TOP, GLASS_TINT_BOTTOM);
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + 54, GLASS_SHEEN_TOP, GLASS_SHEEN_BOTTOM);
+        drawOutline(g, x + 1, y + 1, w - 2, h - 2, GLASS_INNER_HIGHLIGHT);
+        drawRoundedBorder(g, x, y, w, h, GLASS_OUTER_BORDER);
+
+        // Top title bar separator & opaque minimal window controls (-, [], x)
+        g.fill(x + 2, y + 19, x + w - 2, y + 20, GLASS_DIVIDER);
+        int closeX = x + w - 22;
+        boolean closeHover = hit(mx, my, closeX, y + 1, 21, 18);
+        if (closeHover) {
+            g.fill(closeX, y + 1, x + w - 1, y + 19, CLOSE_HOVER);
+        }
+        g.fill(x + w - 57, y + 10, x + w - 49, y + 11, TEXT_MUTED);
+        drawOutline(g, x + w - 39, y + 6, 8, 8, TEXT_MUTED);
+        int xColor = closeHover ? 0xFFFFFFFF : TEXT_MUTED;
+        for (int k = 0; k < 7; k++) {
+            g.fill(closeX + 7 + k, y + 7 + k, closeX + 8 + k, y + 8 + k, xColor);
+            g.fill(closeX + 13 - k, y + 7 + k, closeX + 14 - k, y + 8 + k, xColor);
+        }
+    }
+
+    public static void drawRoundedPanel(GuiGraphics g, int x, int y, int w, int h, int fill, int border) {
         g.fill(x + 1, y + 1, x + w - 1, y + h - 1, fill);
         drawRoundedBorder(g, x, y, w, h, border);
     }

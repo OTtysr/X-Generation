@@ -1,0 +1,53 @@
+{
+  "type": "palladium:item_tailoring",
+  "title": {
+    "translate": "tailoring.xgeneration.wolverine.brown"
+  },
+  "category": "xgeneration:wolverine",
+  "requires_unlocking": false,
+  "tool": {
+    "item": "minecraft:shears"
+  },
+  "consume_tool": false,
+  "tool_icon": "minecraft:item/shears",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:leather"
+      },
+      "count": 10
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:string"
+      },
+      "count": 4
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:orange_dye"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:brown_dye"
+      },
+      "count": 2
+    }
+  ],
+  "results": {
+    "head": {
+      "item": "xgeneration:wolverine_brown_helmet"
+    },
+    "chest": {
+      "item": "xgeneration:wolverine_brown_chestplate"
+    },
+    "legs": {
+      "item": "xgeneration:wolverine_brown_leggings"
+    },
+    "feet": {
+      "item": "xgeneration:wolverine_brown_boots"
+    }
+  }
+}
