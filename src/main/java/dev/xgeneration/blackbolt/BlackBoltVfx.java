@@ -70,6 +70,14 @@ public final class BlackBoltVfx {
         try {
             switch (pkt.kind()) {
                 case WHISPER_CONE -> spawnPhotonBurst(level, pkt.origin().add(pkt.dir().scale(1.6)), 0.55f, 22, 0xFFB8C8FF);
+                case CHAT_WHISPER -> {
+                    float scale = Mth.clamp((pkt.range() - 9.0f) / 19.0f, 0f, 1f);
+                    int burstCount = Math.round(Mth.lerp(scale, 14f, 44f));
+                    spawnPhotonBurst(level, pkt.origin().add(pkt.dir().scale(1.8)), Mth.lerp(scale, 0.42f, 0.95f), burstCount, 0xFFC8D4FF);
+                    if (scale >= 0.55f) {
+                        spawnPhotonBurst(level, pkt.origin().add(pkt.dir().scale(pkt.range() * 0.40)), 0.80f, 28, 0xFF88B4FF);
+                    }
+                }
                 case KINGS_FIST_SHOCK -> spawnPhotonBurst(level, pkt.origin(), 0.72f, 34, 0xFF7DD8FF);
                 case FORK_BEAM -> {
                     spawnPhotonBurst(level, pkt.origin(), 0.35f, 14, 0xFF9EE8FF);
@@ -118,15 +126,24 @@ public final class BlackBoltVfx {
 
             switch (w.kind) {
                 case WHISPER_CONE, CHAT_WHISPER -> {
-                    int rings = w.kind == BlackBoltFx.WaveKind.CHAT_WHISPER ? 3 : 7;
+                    float scale = Mth.clamp((w.range - 9.0f) / 19.0f, 0f, 1f);
+                    int rings = w.kind == BlackBoltFx.WaveKind.CHAT_WHISPER
+                        ? Math.round(Mth.lerp(scale, 4f, 10f))
+                        : 7;
+                    float spacing = Math.min(0.11f, 0.72f / Math.max(1, rings));
                     for (int i = 0; i < rings; i++) {
-                        float p = Mth.clamp((prog * 1.40f) - i * 0.10f, 0f, 1f);
+                        float p = Mth.clamp((prog * 1.45f) - i * spacing, 0f, 1f);
                         if (p <= 0.01f) continue;
                         Vec3 c = w.origin.add(w.dir.scale(0.8 + p * w.range));
-                        float r = Mth.lerp(p, 0.42f, w.radius);
-                        float ringAlpha = (1f - p * 0.65f) * fade;
-                        drawRing(mat, vc, c, w.dir, r, 0.14f + p * 0.10f, 0.56f, 0.72f, 1.0f, 0.78f * ringAlpha);
-                        drawRing(mat, vc, c, w.dir, r * 0.90f, 0.06f, 0.96f, 0.98f, 1.0f, 0.94f * ringAlpha);
+                        float r = Mth.lerp(p, 0.42f + scale * 0.25f, w.radius);
+                        float ringAlpha = (1f - p * 0.62f) * fade;
+                        float thick = Mth.lerp(p, 0.12f + scale * 0.04f, 0.20f + scale * 0.10f);
+                        drawRing(mat, vc, c, w.dir, r, thick, 0.52f, 0.68f, 1.0f, 0.80f * ringAlpha);
+                        drawRing(mat, vc, c, w.dir, r * 0.89f, thick * 0.42f, 0.96f, 0.98f, 1.0f, 0.94f * ringAlpha);
+                    }
+                    if (w.kind == BlackBoltFx.WaveKind.CHAT_WHISPER && scale >= 0.50f) {
+                        drawConeRibs(mat, vc, w.origin.add(w.dir.scale(0.8)), w.dir, w.range,
+                            0.55f, w.radius * 0.90f, 0.68f, 0.82f, 1.0f, 0.36f * scale * fade);
                     }
                 }
                 case ROAR_INHALE -> {

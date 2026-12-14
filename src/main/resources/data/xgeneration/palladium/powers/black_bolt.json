@@ -113,6 +113,18 @@
           }
         ]
       }
+    },
+    "chat_voice": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.black_bolt_chat_voice"
+      },
+      "description": {
+        "translate": "ability.xgeneration.black_bolt_chat_voice.desc"
+      },
+      "icon": "minecraft:sculk_shrieker",
+      "hidden_in_bar": true,
+      "list_index": 5
     }
   }
 }
