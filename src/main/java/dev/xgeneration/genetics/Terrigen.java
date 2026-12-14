@@ -41,6 +41,10 @@ public final class Terrigen {
     public static final RegistryObject<Block> ORE=BLOCKS.register("terrigen_ore",
         ()->new DropExperienceBlock(BlockBehaviour.Properties.of().strength(4,4).sound(SoundType.DEEPSLATE).requiresCorrectToolForDrops(),
             net.minecraft.util.valueproviders.UniformInt.of(1,3)));
+    public static final RegistryObject<Block> FRAME=BLOCKS.register("kree_frame",
+        ()->new Block(BlockBehaviour.Properties.of().strength(4,10).sound(SoundType.METAL)));
+    public static final RegistryObject<Block> CHAMBER=BLOCKS.register("terrigen_chamber",
+        ()->new Block(BlockBehaviour.Properties.of().strength(5,12).sound(SoundType.AMETHYST).lightLevel(s->13)));
     public static final RegistryObject<Sublimator> MACHINE=BLOCKS.register("terrigen_sublimator",Sublimator::new);
     public static final RegistryObject<BlockEntityType<SublimationCore>> CORE=TILES.register("terrigen_core",
         ()->BlockEntityType.Builder.of(SublimationCore::new,MACHINE.get()).build(null));
@@ -51,13 +55,90 @@ public final class Terrigen {
         ()->EntityType.Builder.<Mist>of(Mist::new,MobCategory.MISC).sized(6,2.4f).clientTrackingRange(8).updateInterval(10).build(XGeneration.id("terrigen_mist").toString()));
 
     public static void register(IEventBus bus){BLOCKS.register(bus);ITEMS.register(bus);ENTITIES.register(bus);TILES.register(bus);}
-    public static void fillTab(CreativeModeTab.Output out){out.accept(ORE_ITEM.get());out.accept(CRYSTAL.get());out.accept(MACHINE_ITEM.get());}
+    public static void fillTab(CreativeModeTab.Output out){out.accept(ORE_ITEM.get());out.accept(CRYSTAL.get());}
     static final class Crystal extends Item{
         Crystal(Properties p){super(p);}
+
+        @Override public InteractionResult useOn(net.minecraft.world.item.context.UseOnContext context){
+            Level level = context.getLevel();
+            Player player = context.getPlayer();
+            if (player instanceof ServerPlayer user && level.getBlockState(context.getClickedPos()).is(CHAMBER.get())
+                    && !player.isSpectator()) {
+                return startChamber(user,context.getClickedPos(),context.getHand());
+            }
+            if (level.isClientSide && level.getBlockState(context.getClickedPos()).is(CHAMBER.get()))
+                return InteractionResult.SUCCESS;
+            if (player == null || player.isSpectator()
+                    || !level.getBlockState(context.getClickedPos()).is(Blocks.AMETHYST_BLOCK))
+                return InteractionResult.PASS;
+            if (level instanceof ServerLevel server && !player.getCooldowns().isOnCooldown(this)) {
+                player.getCooldowns().addCooldown(this, 100);
+                BlockPos lab = locateLab(server, context.getClickedPos());
+                player.displayClientMessage(lab == null
+                    ? Component.translatable("message.xgeneration.kree_silent")
+                    : Component.translatable("message.xgeneration.kree_echo",lab.getX(),lab.getY(),lab.getZ()), false);
+                server.playSound(null,context.getClickedPos(),SoundEvents.AMETHYST_BLOCK_CHIME,
+                    SoundSource.BLOCKS,1f,lab == null ? .6f : 1.3f);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+
+        static BlockPos locateLab(ServerLevel level, BlockPos origin){
+            if (!level.dimension().equals(Level.OVERWORLD)) return null;
+            var registry=level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE);
+            var entry=registry.getHolder(net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.STRUCTURE,XGeneration.id("kree_lab")));
+            if (entry.isEmpty()) return null;
+            var result=level.getChunkSource().getGenerator().findNearestMapStructure(level,
+                net.minecraft.core.HolderSet.direct(entry.get()),origin,3,false);
+            if (result==null) return null;
+            var start=level.getChunk(result.getFirst().getX() >> 4,result.getFirst().getZ() >> 4,
+                net.minecraft.world.level.chunk.ChunkStatus.STRUCTURE_STARTS).getStartForStructure(entry.get().value());
+            return start==null || !start.isValid() ? null : start.getBoundingBox().getCenter();
+        }
         @Override public void appendHoverText(ItemStack item,Level level,List<Component> tooltip,TooltipFlag flag){
             tooltip.add(Component.translatable("tooltip.xgeneration.terrigen_crystal").withStyle(net.minecraft.ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("tooltip.xgeneration.kree_echo").withStyle(net.minecraft.ChatFormatting.AQUA));
         }
     }
+    static boolean intact(Level level,BlockPos floor){
+        if (!level.getBlockState(floor).is(CHAMBER.get()) || !level.getBlockState(floor.above(4)).is(Blocks.SEA_LANTERN)) return false;
+        for (int y=1;y<=3;y++) {
+            if (!level.isEmptyBlock(floor.above(y))) return false;
+            for (int x : new int[]{-1,1}) for (int z : new int[]{-1,1})
+            {
+                var pillar=level.getBlockState(floor.offset(x,y,z));
+                if (!pillar.is(FRAME.get()) && !pillar.is(Blocks.IRON_BLOCK)) return false;
+            }
+        }
+        return true;
+    }
+
+    static InteractionResult startChamber(ServerPlayer user,BlockPos floor,InteractionHand hand){
+        ServerLevel level=user.serverLevel();
+        String error=null;
+        if (!intact(level,floor)) error="damaged";
+        else if (!user.blockPosition().equals(floor.above())) error="enter";
+        else if (Genetics.active(user)!=null) error="immune";
+        else if (!level.getEntitiesOfClass(Mist.class,new AABB(floor).inflate(3),
+                m->m.chamber() && floor.equals(m.floor)).isEmpty()) error="busy";
+        if (error!=null) {
+            user.displayClientMessage(Component.translatable("message.xgeneration.chamber."+error),true);
+            return InteractionResult.CONSUME;
+        }
+        Mist cloud=MIST.get().create(level);
+        if (cloud!=null){
+            cloud.floor=floor.immutable();
+            cloud.subject=user.getUUID();
+            cloud.hand=hand;
+            cloud.getEntityData().set(Mist.CONFINED,true);
+            cloud.setPos(floor.getX()+.5,floor.getY()+2.25,floor.getZ()+.5);
+            if(level.addFreshEntity(cloud))
+                level.playSound(null,floor,SoundEvents.BEACON_ACTIVATE,SoundSource.BLOCKS,.65f,1.4f);
+        }
+        return InteractionResult.CONSUME;
+    }
+
     public static final class SublimationCore extends BlockEntity{
         private long began=-1;
         SublimationCore(BlockPos p,BlockState s){super(CORE.get(),p,s);}
@@ -158,11 +239,16 @@ public final class Terrigen {
     public static final class Mist extends Entity{
         public static final int LIFETIME=160,EXPOSURE=16;
         private static final EntityDataAccessor<Integer> CLOCK=SynchedEntityData.defineId(Mist.class,EntityDataSerializers.INT);
+        private static final EntityDataAccessor<Boolean> CONFINED=SynchedEntityData.defineId(Mist.class,EntityDataSerializers.BOOLEAN);
+        private UUID subject;
+        private BlockPos floor;
+        private InteractionHand hand;
+        public boolean chamber(){return entityData.get(CONFINED);}
         private int elapsed;
         private final Set<UUID> processed=new HashSet<>();
         private final Map<UUID,Integer> exposure=new HashMap<>();
         public Mist(EntityType<?> type,Level level){super(type,level);noPhysics=true;setNoGravity(true);}
-        @Override protected void defineSynchedData(){entityData.define(CLOCK,0);}
+        @Override protected void defineSynchedData(){entityData.define(CLOCK,0);entityData.define(CONFINED,false);}
         public float clock(float partial){return Math.max(tickCount+partial,entityData.get(CLOCK)+partial);}
         public static float spread(float age){return Math.min(1, .18f+age*.029f);}
         @Override public void tick(){
@@ -170,6 +256,7 @@ public final class Terrigen {
             if(!(level() instanceof ServerLevel server))return;
             if(++elapsed>=LIFETIME){discard();return;}
             if((elapsed&15)==0)entityData.set(CLOCK,elapsed);
+            if (chamber()){tickChamber(server);return;}
             float radius=2.85f*spread(elapsed);
             var center=position();
             var bounds=new AABB(center.x-radius,center.y-1.18,center.z-radius,center.x+radius,center.y+1.6,center.z+radius);
@@ -193,6 +280,24 @@ public final class Terrigen {
             }
             exposure.keySet().removeIf(uuid->!inside.contains(uuid));
         }
+        // No crystal is reserved. Recheck the same hand and consume only after successful activation.
+        private void tickChamber(ServerLevel level){
+            if (!(level.getPlayerByUUID(subject) instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator()
+                    || !p.blockPosition().equals(floor.above()) || !p.getItemInHand(hand).is(CRYSTAL.get())
+                    || Genetics.active(p)!=null || !intact(level,floor)){
+                discard();
+                return;
+            }
+            if(elapsed%10==0) p.displayClientMessage(Component.translatable("message.xgeneration.chamber.progress",elapsed),true);
+            if(elapsed<100)return;
+            var profile=Genetics.PROFILES.get(random.nextInt(Genetics.PROFILES.size()));
+            if(Genetics.activate(p,profile)){
+                if(!p.getAbilities().instabuild)p.getItemInHand(hand).shrink(1);
+                p.displayClientMessage(Component.translatable("message.xgeneration.terrigen.awakened",Genetics.name(profile)),true);
+                level.playSound(null,floor,SoundEvents.BEACON_POWER_SELECT,SoundSource.BLOCKS,1f,1.25f);
+            }else p.displayClientMessage(Component.translatable("message.xgeneration.terrigen.no_slot"),true);
+            discard();
+        }
         private boolean blockedView(ServerLevel server,Vec3 from,Vec3 to){
             BlockPos source=BlockPos.containing(from.x,from.y-1,from.z);
             var trace=new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,this){
@@ -204,11 +309,22 @@ public final class Terrigen {
             return server.clip(trace).getType()!=HitResult.Type.MISS;
         }
         @Override protected void readAdditionalSaveData(CompoundTag tag){
+            if(tag.hasUUID("Subject")){
+                subject=tag.getUUID("Subject");
+                floor=BlockPos.of(tag.getLong("Floor"));
+                hand=tag.getBoolean("Offhand")?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND;
+                entityData.set(CONFINED,true);
+            }
             elapsed=tag.getInt("Elapsed");
             entityData.set(CLOCK,elapsed);
             for(Tag t:tag.getList("Processed",Tag.TAG_INT_ARRAY))processed.add(NbtUtils.loadUUID(t));
         }
         @Override protected void addAdditionalSaveData(CompoundTag tag){
+            if(chamber()){
+                tag.putUUID("Subject",subject);
+                tag.putLong("Floor",floor.asLong());
+                tag.putBoolean("Offhand",hand==InteractionHand.OFF_HAND);
+            }
             tag.putInt("Elapsed",elapsed);ListTag list=new ListTag();
             for(var id:processed)list.add(NbtUtils.createUUID(id));tag.put("Processed",list);
         }

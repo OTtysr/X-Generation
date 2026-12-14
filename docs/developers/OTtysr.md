@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-14 · 克里实验室和泰瑞根蜕变舱
+
+- @OTtysr / ChatGPT / codex/OTtysr/kree-lab / 基线 c4f8b5a。
+- [克里实验室](../克里实验室.md) 涉及 Terrigen、TerrigenVisuals、KreeSmoke、TerrigenSmoke、生成器、世界生成、战利品、贴图、语言、使用说明和开发构建配置。删除升华器配方和创造栏入口，保留旧设备兼容。
+- JDK 17 执行 `.\gradlew.bat --offline build runClient -PkreeQA`，Forge 单人种子 1541，12 项通过。检查共鸣、定位、三本档案、矿石、封存奖励、无升华器、舱体、舱外拒绝、中断、觉醒、扣费、免疫。实机检查舱内粉雾。原版 large_dripstone 生成时有远区块写入日志。
+- 测试包 SHA-256 为 `090daec36131e81574d2650ad63de20a2fe4f65812223441fbec7abe5213af86`。未测多人、旧档和其他种子。待评审，未合并，无 PR。
+
 ## 2026-12-14 · 新角色：电影版快银（Quicksilver）与子弹时间系统
 
 - @OTtysr / Gemini / `codex/OTtysr/quicksilver` / 基线 `94e36ed`（`1.0.0-alpha.20`），导入 `codex/OTtysr/mystique-quicksilver`（`a3ac71f`）中 `@OTtysr` 制作的快银双层模型与贴图素材 `art/characters/quicksilver/*`。
