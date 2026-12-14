@@ -30,7 +30,8 @@ public final class GeneSurvey {
         XAVIER("xavier",Items.AMETHYST_SHARD,Items.QUARTZ,false),
         CYCLOPS("cyclops",Items.REDSTONE,Items.AMETHYST_SHARD,false),
         QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER,false),
-        BLACK_BOLT("black_bolt",Items.IRON_INGOT,Items.AMETHYST_SHARD,true);
+        BLACK_BOLT("black_bolt",Items.IRON_INGOT,Items.AMETHYST_SHARD,true),
+        SCARLET_WITCH("scarlet_witch",Items.REDSTONE,Items.GLOWSTONE_DUST,false);
         public final String id;
         public final ResourceLocation power;
         public final Item primary,secondary;

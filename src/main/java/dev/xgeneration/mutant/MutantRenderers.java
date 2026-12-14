@@ -30,6 +30,8 @@ public final class MutantRenderers {
     private static final ModelLayerLocation QUICKSILVER_GOGGLES_LAYER = new ModelLayerLocation(XGeneration.id("quicksilver_goggles_npc"), "main");
     private static final ModelLayerLocation BLACK_BOLT_LAYER = new ModelLayerLocation(XGeneration.id("black_bolt_npc"), "main");
     private static final ModelLayerLocation BLACK_BOLT_FLIGHT_LAYER = new ModelLayerLocation(XGeneration.id("black_bolt_flight_npc"), "main");
+    private static final ModelLayerLocation SCARLET_WITCH_LAYER = new ModelLayerLocation(XGeneration.id("scarlet_witch_npc"), "main");
+    private static final ModelLayerLocation SCARLET_WITCH_CHAOS_LAYER = new ModelLayerLocation(XGeneration.id("scarlet_witch_chaos_npc"), "main");
 
     private static final ResourceLocation MAGNETO_TEX = XGeneration.id("textures/armor/magneto.png");
     private static final ResourceLocation XAVIER_TEX = XGeneration.id("textures/entity/xavier_film.png");
@@ -38,6 +40,8 @@ public final class MutantRenderers {
     private static final ResourceLocation CYCLOPS_TEX = XGeneration.id("textures/armor/cyclops.png");
     private static final ResourceLocation QUICKSILVER_TEX = XGeneration.id("textures/armor/quicksilver.png");
     private static final ResourceLocation BLACK_BOLT_TEX = XGeneration.id("textures/armor/black_bolt.png");
+    private static final ResourceLocation SCARLET_WITCH_TEX = XGeneration.id("textures/armor/scarlet_witch.png");
+    private static final ResourceLocation SCARLET_WITCH_CHAOS_TEX = XGeneration.id("textures/armor/scarlet_witch_chaos.png");
 
     private MutantRenderers() {}
 
@@ -52,6 +56,8 @@ public final class MutantRenderers {
         e.registerLayerDefinition(QUICKSILVER_GOGGLES_LAYER, () -> SuitRig.bake(XGeneration.ID, "quicksilver_goggles"));
         e.registerLayerDefinition(BLACK_BOLT_LAYER, () -> SuitRig.bake(XGeneration.ID, "black_bolt"));
         e.registerLayerDefinition(BLACK_BOLT_FLIGHT_LAYER, () -> SuitRig.bake(XGeneration.ID, "black_bolt_flight"));
+        e.registerLayerDefinition(SCARLET_WITCH_LAYER, () -> SuitRig.bake(XGeneration.ID, "scarlet_witch"));
+        e.registerLayerDefinition(SCARLET_WITCH_CHAOS_LAYER, () -> SuitRig.bake(XGeneration.ID, "scarlet_witch_chaos"));
     }
 
     @SubscribeEvent
@@ -65,6 +71,7 @@ public final class MutantRenderers {
             ctx -> new SimpleMutantRenderer<>(ctx, new RigModel<>(ctx.bakeLayer(CYCLOPS_LAYER)), CYCLOPS_TEX, 0.35f));
         e.registerEntityRenderer(MutantMobs.QUICKSILVER.get(), QuicksilverRenderer::new);
         e.registerEntityRenderer(MutantMobs.BLACK_BOLT.get(), BlackBoltRenderer::new);
+        e.registerEntityRenderer(MutantMobs.SCARLET_WITCH.get(), ScarletWitchRenderer::new);
     }
 
     private static void applyCastPose(HumanoidModel<? extends MutantMob> model, MutantMob e, float age) {
@@ -201,6 +208,49 @@ public final class MutantRenderers {
         @Override
         public ResourceLocation getTextureLocation(MutantMob.BlackBoltMob mob) {
             return BLACK_BOLT_TEX;
+        }
+    }
+
+    private static final class ScarletWitchChaosModel extends RigModel<MutantMob.ScarletWitchMob> {
+        ScarletWitchChaosModel(ModelPart root) { super(root); }
+
+        @Override
+        public void setupAnim(MutantMob.ScarletWitchMob e, float swing, float amount, float age, float yaw, float pitch) {
+            super.setupAnim(e, swing, amount, age, yaw, pitch);
+            if (e.getCastKind() == 0) {
+                float wave = Mth.sin(age * 0.16f) * 0.08f;
+                this.rightArm.xRot = -1.36f + wave;
+                this.rightArm.zRot = 0.61f;
+                this.leftArm.xRot = -0.73f - wave;
+                this.leftArm.zRot = -1.01f;
+            }
+        }
+    }
+
+    private static final class ScarletWitchRenderer extends MobRenderer<MutantMob.ScarletWitchMob, RigModel<MutantMob.ScarletWitchMob>> {
+        private final RigModel<MutantMob.ScarletWitchMob> normalModel;
+        private final RigModel<MutantMob.ScarletWitchMob> chaosModel;
+
+        ScarletWitchRenderer(EntityRendererProvider.Context ctx) {
+            super(ctx, new RigModel<>(ctx.bakeLayer(SCARLET_WITCH_LAYER)), 0.35f);
+            this.normalModel = this.model;
+            this.chaosModel = new ScarletWitchChaosModel(ctx.bakeLayer(SCARLET_WITCH_CHAOS_LAYER));
+        }
+
+        private boolean isChaos(MutantMob.ScarletWitchMob mob) {
+            return mob.isAlternate() || mob.isNoGravity() || mob.getTarget() != null;
+        }
+
+        @Override
+        public void render(MutantMob.ScarletWitchMob mob, float yaw, float partialTick, PoseStack pose,
+                           MultiBufferSource buffers, int light) {
+            this.model = isChaos(mob) ? chaosModel : normalModel;
+            super.render(mob, yaw, partialTick, pose, buffers, light);
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(MutantMob.ScarletWitchMob mob) {
+            return isChaos(mob) ? SCARLET_WITCH_CHAOS_TEX : SCARLET_WITCH_TEX;
         }
     }
 }

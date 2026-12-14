@@ -335,5 +335,41 @@
   "message.xgeneration.black_bolt.cd": "Ability recharging · %s s remaining",
   "message.xgeneration.black_bolt.roar_charge": "Black Bolt draws a deep breath...",
   "message.xgeneration.black_bolt.roar_unleash": "\"ENOUGH.\" — Quasi-sonic torrent unleashed!",
-  "message.xgeneration.black_bolt.vow_whisper": "Vow of Silence broken: an accidental whisper shakes the air!"
+  "message.xgeneration.black_bolt.vow_whisper": "Vow of Silence broken: an accidental whisper shakes the air!",
+
+  "suit.xgeneration.scarlet_witch": "Scarlet Witch",
+  "entity.xgeneration.scarlet_witch": "Scarlet Witch",
+  "item.xgeneration.scarlet_witch_spawn_egg": "Scarlet Witch Spawn Egg",
+  "entity.xgeneration.scarlet_witch.greeting": "Scarlet Witch: You break the rules and become a hero. I do it and I become the enemy.",
+  "entity.xgeneration.scarlet_witch.warning": "Scarlet Witch: Don't make me rewrite your reality.",
+  "gui.xgeneration.form.chaos": "Chaos Form",
+  "death.attack.xgeneration.chaos_magic": "%1$s was erased from reality by Chaos Magic",
+  "death.attack.xgeneration.chaos_magic.player": "%1$s's reality was unmade by %2$s",
+
+  "ability.xgeneration.scarlet_witch_barrage": "Hex Barrage · Chaos Weaving",
+  "ability.xgeneration.scarlet_witch_barrage.desc": "Tap to launch homing crimson Chaos Bolts that inflict Chaos Mark (+25% damage from all Wanda skills); hold for rapid alternating bolts with every 3rd shot firing a piercing 34-block Double-Helix Crimson Beam.",
+  "ability.xgeneration.scarlet_witch_crush": "Telekinetic Hex Crush",
+  "ability.xgeneration.scarlet_witch_crush.desc": "Lift and lock up to 5 enemies within 24 blocks; press again to hurl them at your reticle, or sneak+press for \"What mouth?\" Reality Crush dealing massive Chaos damage and staggering Heavy Sentinels.",
+  "ability.xgeneration.scarlet_witch_levitation": "Scarlet Levitation",
+  "ability.xgeneration.scarlet_witch_levitation.desc": "Toggle anti-gravity hover and boosted flight with a rotating 3D crimson floor rune circle, zero fall damage, and automatic airborne projectile deflection.",
+  "ability.xgeneration.scarlet_witch_ward": "Runic Ward · Hex Barrier",
+  "ability.xgeneration.scarlet_witch_ward.desc": "Tap to emit a 10-block counter ring that hijacks and reflects all nearby hostile projectiles while cleansing debuffs; hold to raise a 3D rotating Hex Shield blocking 85% damage and blasting absorbed force back.",
+  "ability.xgeneration.scarlet_witch_erasure": "Reality Erasure · Space Rift",
+  "ability.xgeneration.scarlet_witch_erasure.desc": "Tear open a 3D black-crimson Reality Rift that pulls enemies within 12 blocks, blocks teleportation & movement, and executes Chaos-Marked or <35% HP targets upon collapse.",
+  "ability.xgeneration.scarlet_witch_hex": "The Hex · Chaos Ascension",
+  "ability.xgeneration.scarlet_witch_hex.desc": "18s Chaos Ascension + 22-block 3D Crimson Hex Dome: -45% cooldowns, +35% damage, auto-levitation & resistance; dissolves enemy projectiles, slows/corrodes foes, and turns mobs against each other; press again for the \"No More...\" Finale detonation (no block damage).",
+
+  "hud.xgeneration.scarlet_witch.hex": "THE HEX · CHAOS ASCENSION  %ss (Press again to detonate)",
+  "hud.xgeneration.scarlet_witch.held": "HEX CRUSH · %s HELD (Press to Slam / Sneak+Press to Crush)",
+
+  "message.xgeneration.scarlet_witch.cd": "Chaos Magic recharging · %s s remaining",
+  "message.xgeneration.scarlet_witch.no_target": "No valid enemy within 24 blocks",
+  "message.xgeneration.scarlet_witch.grabbed": "Hex Crush: Holding %s targets (Press to Slam / Sneak+Press to Crush)",
+  "message.xgeneration.scarlet_witch.slammed": "Telekinetic Slam hurled %s targets!",
+  "message.xgeneration.scarlet_witch.crushed": "\"What mouth?\" — Reality Crushed %s targets!",
+  "message.xgeneration.scarlet_witch.reflected": "Runic Ward hijacked and reflected %s projectiles!",
+  "message.xgeneration.scarlet_witch.erased": "Reality Erasure unmade %s targets!",
+  "message.xgeneration.scarlet_witch.hex_on": "THE HEX UNLEASHED · Chaos Ascension (-45% CD · +35% DMG)!",
+  "message.xgeneration.scarlet_witch.hex_end": "The Hex has faded",
+  "message.xgeneration.scarlet_witch.hex_finale": "\"No More...\" — The Hex detonated!"
 }

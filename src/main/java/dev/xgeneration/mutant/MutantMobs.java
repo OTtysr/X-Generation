@@ -45,6 +45,10 @@ public final class MutantMobs {
         () -> EntityType.Builder.<MutantMob.BlackBoltMob>of(MutantMob.BlackBoltMob::new, MobCategory.CREATURE)
             .sized(0.60f, 1.85f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("black_bolt").toString()));
 
+    public static final RegistryObject<EntityType<MutantMob.ScarletWitchMob>> SCARLET_WITCH = ENTITIES.register("scarlet_witch",
+        () -> EntityType.Builder.<MutantMob.ScarletWitchMob>of(MutantMob.ScarletWitchMob::new, MobCategory.CREATURE)
+            .sized(0.60f, 1.85f).clientTrackingRange(10).updateInterval(2).build(XGeneration.id("scarlet_witch").toString()));
+
     public static final RegistryObject<Item> MAGNETO_EGG = ITEMS.register("magneto_spawn_egg",
         () -> new ForgeSpawnEggItem(MAGNETO, 0x8E1B3B, 0x6A3F9B, new Item.Properties()));
     public static final RegistryObject<Item> XAVIER_EGG = ITEMS.register("xavier_spawn_egg",
@@ -57,6 +61,8 @@ public final class MutantMobs {
         () -> new ForgeSpawnEggItem(QUICKSILVER, 0xB8C7D9, 0x38A6E8, new Item.Properties()));
     public static final RegistryObject<Item> BLACK_BOLT_EGG = ITEMS.register("black_bolt_spawn_egg",
         () -> new ForgeSpawnEggItem(BLACK_BOLT, 0x161B2A, 0x8EC8E8, new Item.Properties()));
+    public static final RegistryObject<Item> SCARLET_WITCH_EGG = ITEMS.register("scarlet_witch_spawn_egg",
+        () -> new ForgeSpawnEggItem(SCARLET_WITCH, 0x6A0F24, 0xFF2A54, new Item.Properties()));
 
     private MutantMobs() {}
 
@@ -70,6 +76,7 @@ public final class MutantMobs {
             e.put(CYCLOPS.get(), MutantMob.CyclopsMob.attributes().build());
             e.put(QUICKSILVER.get(), MutantMob.QuicksilverMob.attributes().build());
             e.put(BLACK_BOLT.get(), MutantMob.BlackBoltMob.attributes().build());
+            e.put(SCARLET_WITCH.get(), MutantMob.ScarletWitchMob.attributes().build());
         });
         bus.addListener((SpawnPlacementRegisterEvent e) -> {
             e.register(MAGNETO.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
@@ -84,6 +91,8 @@ public final class MutantMobs {
                 MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
             e.register(BLACK_BOLT.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
+            e.register(SCARLET_WITCH.get(), SpawnPlacements.Type.ON_GROUND, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                MutantMob::canSpawn, SpawnPlacementRegisterEvent.Operation.REPLACE);
         });
     }
 
@@ -94,5 +103,6 @@ public final class MutantMobs {
         out.accept(CYCLOPS_EGG.get());
         out.accept(QUICKSILVER_EGG.get());
         out.accept(BLACK_BOLT_EGG.get());
+        out.accept(SCARLET_WITCH_EGG.get());
     }
 }

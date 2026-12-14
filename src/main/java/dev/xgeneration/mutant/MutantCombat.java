@@ -196,6 +196,7 @@ final class MutantCombat extends Goal {
             case CYCLOPS -> resolveCyclops(level, kind, away);
             case QUICKSILVER -> resolveQuicksilver(level, kind, away);
             case BLACK_BOLT -> resolveBlackBolt(level, kind, away);
+            case SCARLET_WITCH -> resolveScarletWitch(level, kind, away);
             default -> hit(3.0f, false);
         }
     }
@@ -279,6 +280,39 @@ final class MutantCombat extends Goal {
                     actor.getId(), eye.add(0, 0.12, 0), dir, reach, 0.36f, 12);
                 actor.playSound(SoundEvents.BEACON_ACTIVATE, 0.75f, 1.75f);
                 hit(4.5f, false);
+            }
+        }
+    }
+
+    private void resolveScarletWitch(ServerLevel level, int kind, Vec3 away) {
+        actor.setAlternate(true);
+        Vec3 eye = actor.getEyePosition();
+        Vec3 target = foe.getBoundingBox().getCenter();
+        switch (kind) {
+            case CLOSE -> {
+                nextClose = age + 48;
+                dev.xgeneration.scarletwitch.ScarletWitchFx.broadcastVfx(
+                    level, dev.xgeneration.scarletwitch.ScarletWitchFx.VfxKind.REALITY_CRUSH,
+                    actor.getId(), target, target, 2.8f, 14);
+                actor.playSound(SoundEvents.WITHER_BREAK_BLOCK, 0.8f, 0.75f);
+                if (hit(6.0f, false)) push(away.scale(1.35), 0.45);
+            }
+            case CONTROL -> {
+                nextControl = age + 90;
+                dev.xgeneration.scarletwitch.ScarletWitchFx.broadcastVfx(
+                    level, dev.xgeneration.scarletwitch.ScarletWitchFx.VfxKind.SPIRAL_BEAM,
+                    actor.getId(), eye, target, 0.50f, 14);
+                actor.playSound(SoundEvents.BEACON_POWER_SELECT, 0.85f, 1.45f);
+                if (hit(6.5f, false)) {
+                    foe.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 26, 1, false, false));
+                }
+            }
+            default -> {
+                dev.xgeneration.scarletwitch.ScarletWitchFx.broadcastVfx(
+                    level, dev.xgeneration.scarletwitch.ScarletWitchFx.VfxKind.CHAOS_BOLT,
+                    actor.getId(), eye, target, 1.5f, 11);
+                actor.playSound(SoundEvents.EVOKER_CAST_SPELL, 0.75f, 1.25f);
+                hit(5.0f, false);
             }
         }
     }

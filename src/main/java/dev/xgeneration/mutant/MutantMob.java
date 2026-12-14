@@ -336,4 +336,22 @@ public abstract class MutantMob extends PathfinderMob implements NeutralMob, Mut
                 .add(Attributes.ATTACK_DAMAGE, 7);
         }
     }
+
+    public static final class ScarletWitchMob extends MutantMob {
+        public ScarletWitchMob(EntityType<? extends ScarletWitchMob> type, Level level) { super(type, level); }
+        @Override public GeneSurvey.Lineage geneLineage() { return GeneSurvey.Lineage.SCARLET_WITCH; }
+        @Override public String profileKey() { return "scarlet_witch"; }
+        @Override public boolean supportsAlternateForm() { return true; }
+        @Override protected int calculateFallDamage(float distance, float multiplier) { return 0; }
+
+        public static AttributeSupplier.Builder attributes() {
+            return Mob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, 150)
+                .add(Attributes.MOVEMENT_SPEED, 0.30)
+                .add(Attributes.FOLLOW_RANGE, 44)
+                .add(Attributes.ARMOR, 6)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.45)
+                .add(Attributes.ATTACK_DAMAGE, 7);
+        }
+    }
 }

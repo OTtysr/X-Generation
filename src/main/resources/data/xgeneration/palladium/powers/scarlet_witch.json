@@ -1,0 +1,139 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.scarlet_witch"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/item/scarlet_witch_icon.png"
+  },
+  "primary_color": "#7a1028",
+  "secondary_color": "#ff2854",
+  "abilities": {
+    "hex_barrage": {
+      "type": "xgeneration:scarlet_witch_power",
+      "slot": 0,
+      "title": {
+        "translate": "ability.xgeneration.scarlet_witch_barrage"
+      },
+      "description": {
+        "translate": "ability.xgeneration.scarlet_witch_barrage.desc"
+      },
+      "icon": "minecraft:redstone",
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "telekinetic_crush": {
+      "type": "xgeneration:scarlet_witch_power",
+      "slot": 1,
+      "title": {
+        "translate": "ability.xgeneration.scarlet_witch_crush"
+      },
+      "description": {
+        "translate": "ability.xgeneration.scarlet_witch_crush.desc"
+      },
+      "icon": "minecraft:crimson_fungus",
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "scarlet_levitation": {
+      "type": "xgeneration:scarlet_witch_power",
+      "slot": 2,
+      "title": {
+        "translate": "ability.xgeneration.scarlet_witch_levitation"
+      },
+      "description": {
+        "translate": "ability.xgeneration.scarlet_witch_levitation.desc"
+      },
+      "icon": "minecraft:blaze_powder",
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:toggle",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "runic_ward": {
+      "type": "xgeneration:scarlet_witch_power",
+      "slot": 3,
+      "title": {
+        "translate": "ability.xgeneration.scarlet_witch_ward"
+      },
+      "description": {
+        "translate": "ability.xgeneration.scarlet_witch_ward.desc"
+      },
+      "icon": "minecraft:shield",
+      "list_index": 3,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "reality_erasure": {
+      "type": "xgeneration:scarlet_witch_power",
+      "slot": 4,
+      "title": {
+        "translate": "ability.xgeneration.scarlet_witch_erasure"
+      },
+      "description": {
+        "translate": "ability.xgeneration.scarlet_witch_erasure.desc"
+      },
+      "icon": "minecraft:ender_eye",
+      "list_index": 4,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "the_hex": {
+      "type": "xgeneration:scarlet_witch_power",
+      "slot": 5,
+      "title": {
+        "translate": "ability.xgeneration.scarlet_witch_hex"
+      },
+      "description": {
+        "translate": "ability.xgeneration.scarlet_witch_hex.desc"
+      },
+      "icon": "minecraft:nether_star",
+      "list_index": 5,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
+}
