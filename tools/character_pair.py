@@ -51,9 +51,9 @@ def paint(w,h,c,style):
                 if face=='north':
                     lengths=([9,4,3,2,2,3,4,9] if myst else [6,4,4,3,3,2,2,6])
                     visible=y<lengths[x]
-                elif face=='down':visible=False
+                elif face=='down':visible=(myst and x in (0,7)) or (y==0 and (myst or 2<=x<=5))
                 elif face=='up':visible=True
-                elif face=='south':visible=myst or y<7+(x%3!=1)
+                elif face=='south':visible=myst or y<7+(2<=x<=5)
                 else:visible=myst or y<6+(x%3!=0)
                 k=[-16,0,12,4,-8,10,-3,-15][x]+[0,10,14,7,0,-3,-9,-14][y]
                 im.putpixel((x,y),rgb(c,k+random.randrange(-5,6)) if visible else (0,0,0,0))
