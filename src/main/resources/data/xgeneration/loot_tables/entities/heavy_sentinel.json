@@ -6,6 +6,20 @@
       "entries": [
         {
           "type": "minecraft:item",
+          "name": "xgeneration:sentinel_core"
+        }
+      ],
+      "conditions": [
+        {
+          "condition": "minecraft:killed_by_player"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:item",
           "name": "xgeneration:gene_storage"
         }
       ],

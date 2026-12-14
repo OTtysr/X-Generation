@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " C ",
+    "GSG",
+    " C "
+  ],
+  "key": {
+    "C": { "item": "minecraft:copper_ingot" },
+    "G": { "item": "minecraft:glass_pane" },
+    "S": { "item": "xgeneration:sentinel_core" }
+  },
+  "result": {
+    "item": "xgeneration:gene_storage",
+    "count": 2
+  }
+}

@@ -228,6 +228,9 @@ public final class FactoryControls {
         if (intruder != null) {
             intruder.displayClientMessage(Component.translatable(
                 mutant ? "message.xgeneration.factory.alarm_mutant" : "message.xgeneration.factory.alarm"), true);
+            if (mutant && intruder instanceof net.minecraft.server.level.ServerPlayer sp) {
+                MutantAlert.addExposure(sp, 40.0f, true);
+            }
         }
     }
 

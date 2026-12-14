@@ -28,6 +28,11 @@ minecraft {
                 property 'xgeneration.sentinelQA', 'true'
                 args '--width', '960', '--height', '640'
             }
+            if (providers.gradleProperty('alertQA').isPresent()) {
+                workingDirectory project.file('build/alert-qa')
+                property 'xgeneration.alertQA', 'true'
+                args '--width', '1040', '--height', '660'
+            }
             if (providers.gradleProperty('clientSmokeTest').isPresent()) {
                 property 'xgeneration.clientSmokeTest', 'true'
                 property 'xgeneration.recordVenom', providers.gradleProperty('recordVenom').isPresent().toString()

@@ -1,5 +1,15 @@
 # @OTtysr
 
+## 2026-12-14 · 变种人暴露警报与哨兵轨道空投系统
+
+- @OTtysr / Gemini / `codex/OTtysr/mutant-exposure-alert` / 基线 `19810c1`。
+- 涉及文件：`MutantAlert.java`（新增）、`SentinelFx.java`、`HeavySentinel.java`、`FactoryControls.java`、`SentinelSmoke.java`、`XGeneration.java`、`build.gradle`、`loot_tables/{entities/heavy_sentinel,chests/factory_core}.json`、`recipes/{signal_jammer,gene_storage_from_core}.json`、`models/item/{sentinel_core,signal_jammer}.json`、`textures/item/{sentinel_core,signal_jammer}.png`、`lang/{zh_cn,en_us}.json`、`docs/哨兵工厂.md`。
+- 核心功能：
+  1. **0~100 X 基因暴露值追踪**：仅对主世界生存/冒险态的变种人玩家生效；启用 X 基因技能、触发哨兵工厂警报（+40）或击杀重型哨兵（+25）会积累暴露值；躲入地下/室内衰减提速 3.3 倍，睡觉直降 40；右上角极简磨砂 HUD 平时自动隐藏，仅在警戒/屏蔽/空投时显示。
+  2. **双反制与成长道具**：新增 **「磁屏信号干扰器（`xgeneration:signal_jammer`）」**（铁/铜/红石/紫水晶合成，右键立降 60 暴露并屏蔽卫星追踪 5 分钟）与 **「哨兵核心（`xgeneration:sentinel_core`）」**（击杀重型哨兵与工厂核心箱产出，1 核可高效合成 2 个基因存储器）。
+  3. **卫星轨道标定 + 重型哨兵高空空投**：满 100 暴露后进入 3 秒红光轨道激光柱与收缩锁定环预警，随后高空拖焰空投重型哨兵（不毁方块震荡波着陆、5 分钟空投冷却防刷屏、脱战自动撤离），击败空投猎手额外奖励哨兵核心；附 `/xgen alert <set|add|clear|jam|drop>` 调试指令。
+- 验证：JDK 17 离线执行 `.\gradlew.bat --offline build runClient -PalertQA`（**7/7 PASS**，覆盖非变种人免疫、暴露增长、合成配方、干扰器削减与屏蔽、轨道标定空投着陆、空投猎手掉落哨兵核心，实机截图核对 HUD 与激光柱）与 `.\gradlew.bat --offline runClient -PfactoryQA`（**15/15 PASS** 零回归）。未测多人与光影；未推送，待审阅合并。
+
 ## 2026-12-14 · 哨兵工厂与重型哨兵全面完善
 
 - @OTtysr / Gemini / `codex/OTtysr/sentinel-factory-polish` / 基线 `24d82a6`。

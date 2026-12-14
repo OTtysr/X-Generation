@@ -91,6 +91,9 @@ public final class HeavySentinel extends PathfinderMob {
 
     private boolean awakened;
     private boolean permanentlyDisabled;
+    private boolean orbitalHunter;
+    private boolean orbitalDescending;
+    private int hunterLifetime;
     private UUID retaliateUuid;
     private long retaliateUntil;
     private UUID announcedMutantUuid;
@@ -208,6 +211,25 @@ public final class HeavySentinel extends PathfinderMob {
         }
     }
 
+    /** Marks this Sentinel as an orbital sky-drop hunter (zero landing fall damage, shockwave slam, timed retreat). */
+    public void markOrbitalHunter(UUID targetUuid, int maxLifetimeTicks) {
+        this.orbitalHunter = true;
+        this.orbitalDescending = true;
+        this.hunterLifetime = Math.max(400, maxLifetimeTicks);
+        this.retaliateUuid = targetUuid;
+        this.retaliateUntil = level().getGameTime() + hunterLifetime;
+        this.entityData.set(WAKE, -1000L); // Instant combat readiness upon touchdown!
+        this.entityData.set(MUTANT_ALERT, true);
+    }
+
+    public boolean isOrbitalHunter() { return orbitalHunter; }
+
+    @Override
+    public boolean causeFallDamage(float fallDistance, float multiplier, DamageSource source) {
+        if (orbitalHunter || orbitalDescending) return false;
+        return super.causeFallDamage(fallDistance, multiplier, source);
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean damaged = super.hurt(source, amount);
@@ -237,6 +259,13 @@ public final class HeavySentinel extends PathfinderMob {
             GeneSurvey.Lineage[] all = GeneSurvey.Lineage.values();
             GeneSurvey.Lineage pick = all[srv.random.nextInt(all.length)];
             spawnAtLocation(GeneSurvey.sample(pick));
+            if (orbitalHunter) {
+                // Extra bonus Sentinel Core for defeating an orbital hunter unit!
+                spawnAtLocation(new net.minecraft.world.item.ItemStack(MutantAlert.SENTINEL_CORE.get()));
+            }
+            if (source.getEntity() instanceof ServerPlayer killer && !orbitalHunter) {
+                MutantAlert.addExposure(killer, 25.0f, false);
+            }
             srv.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 0.85f, 0.72f);
             srv.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 2.8, getZ(), 1, 0, 0, 0, 0);
         }
@@ -274,6 +303,42 @@ public final class HeavySentinel extends PathfinderMob {
     protected void customServerAiStep() {
         super.customServerAiStep();
         if (station == null) guard(blockPosition(), radius, dormant());
+
+        // Handle dramatic orbital descent thrusters & non-destructive landing shockwave
+        if (orbitalDescending && level() instanceof ServerLevel srv) {
+            resetFallDistance();
+            srv.sendParticles(ParticleTypes.FLAME, getX(), getY() + 0.8, getZ(), 8, 1.1, 0.4, 1.1, 0.06);
+            srv.sendParticles(ParticleTypes.LARGE_SMOKE, getX(), getY() + 1.5, getZ(), 6, 1.0, 0.6, 1.0, 0.04);
+            if (onGround() || getDeltaMovement().y > -0.08) {
+                orbitalDescending = false;
+                station = blockPosition();
+                srv.playSound(null, blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 1.3f, 0.7f);
+                srv.playSound(null, blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 1.2f, 0.55f);
+                srv.sendParticles(ParticleTypes.EXPLOSION_EMITTER, getX(), getY() + 0.5, getZ(), 1, 0, 0, 0, 0);
+                srv.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 0.6, getZ(), 24, 2.8, 0.4, 2.8, 0.08);
+                for (Player nearby : srv.getEntitiesOfClass(Player.class, getBoundingBox().inflate(5.5),
+                    pl -> pl.isAlive() && !pl.isCreative() && !pl.isSpectator())) {
+                    Vec3 away = nearby.position().subtract(position());
+                    Vec3 push = away.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : away.normalize();
+                    nearby.push(push.x * 1.15, 0.42, push.z * 1.15);
+                    nearby.hurtMarked = true;
+                    nearby.displayClientMessage(Component.translatable("message.xgeneration.alert.drop_landed"), true);
+                }
+            }
+            return;
+        }
+        if (orbitalHunter) {
+            if (--hunterLifetime <= 0) {
+                Player nearest = level().getNearestPlayer(this, 42.0);
+                if (nearest == null || nearest.isCreative() || nearest.isSpectator()) {
+                    if (level() instanceof ServerLevel srv) {
+                        srv.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 3.0, getZ(), 20, 1.4, 1.5, 1.4, 0.05);
+                    }
+                    discard();
+                    return;
+                }
+            }
+        }
         if (permanentlyDisabled || dormant() || wakeAge() < 32) {
             entityData.set(CHARGING, false);
             return;
@@ -454,6 +519,8 @@ public final class HeavySentinel extends PathfinderMob {
         tag.putBoolean("Dormant", dormant());
         tag.putBoolean("Awakened", awakened);
         tag.putBoolean("Disabled", permanentlyDisabled);
+        tag.putBoolean("OrbitalHunter", orbitalHunter);
+        tag.putInt("HunterLife", hunterLifetime);
     }
 
     @Override
@@ -464,6 +531,8 @@ public final class HeavySentinel extends PathfinderMob {
         boolean dorm = tag.getBoolean("Dormant");
         permanentlyDisabled = tag.getBoolean("Disabled");
         awakened = tag.contains("Awakened") ? tag.getBoolean("Awakened") : !dorm;
+        orbitalHunter = tag.getBoolean("OrbitalHunter");
+        hunterLifetime = tag.contains("HunterLife") ? tag.getInt("HunterLife") : 1800;
 
         entityData.set(ASLEEP, dorm || permanentlyDisabled);
         // Never replay wake animation on reload if Sentinel was already awake!

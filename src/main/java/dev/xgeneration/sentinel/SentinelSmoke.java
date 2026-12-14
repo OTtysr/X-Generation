@@ -24,7 +24,8 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class SentinelSmoke {
     private static final boolean FACTORY = Boolean.getBoolean("xgeneration.factoryQA");
-    private static final boolean ENABLED = FACTORY || Boolean.getBoolean("xgeneration.sentinelQA");
+    private static final boolean ALERT = Boolean.getBoolean("xgeneration.alertQA");
+    private static final boolean ENABLED = FACTORY || ALERT || Boolean.getBoolean("xgeneration.sentinelQA");
     private static String world;
     private static HeavySentinel mob;
     private static int ticks;
@@ -39,7 +40,7 @@ public final class SentinelSmoke {
         if (world == null && mc.screen instanceof TitleScreen) {
             world = "SentinelQA-"+UUID.randomUUID();
             mc.options.pauseOnLostFocus = false;
-            mc.options.hideGui = true;
+            mc.options.hideGui = !ALERT;
             mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialSteps.NONE;
             mc.createWorldOpenFlows().createFreshLevel(world,
                 new LevelSettings(world,GameType.SURVIVAL,false,Difficulty.NORMAL,true,new GameRules(),WorldDataConfiguration.DEFAULT),
@@ -63,6 +64,10 @@ public final class SentinelSmoke {
         int t = ++ticks;
         if (FACTORY) {
             factory(level,p,t);
+            return;
+        }
+        if (ALERT) {
+            alert(level,p,t);
             return;
         }
         if (t == 40) {
@@ -235,6 +240,70 @@ public final class SentinelSmoke {
         }
         if (t == 450) photo=1450;
         if (t == 490) done=true;
+    }
+
+    private static void alert(net.minecraft.server.level.ServerLevel level, ServerPlayer p, int t) {
+        if (t == 30) {
+            level.setDayTime(6000);
+            level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, level.getServer());
+            p.connection.teleport(.5, -60, .5, 180, -10);
+            // 1. Non-mutant player should NOT gain exposure
+            MutantAlert.addExposure(p, 50.0f, true);
+            check("non_mutant_ignored", MutantAlert.getExposure(p) == 0.0f);
+            // 2. Grant Cyclops X-Gene and verify exposure buildup & Stage 2 HUD
+            net.threetag.palladium.power.SuperpowerUtil.addSuperpower(p, XGeneration.id("cyclops"));
+            MutantAlert.addExposure(p, 82.0f, false);
+            check("mutant_exposure_gain", MutantAlert.getExposure(p) >= 81.0f);
+            // 3. Verify recipes exist for Signal Jammer and Sentinel Core -> Gene Storage
+            check("recipes_loaded",
+                level.getRecipeManager().byKey(XGeneration.id("signal_jammer")).isPresent()
+                    && level.getRecipeManager().byKey(XGeneration.id("gene_storage_from_core")).isPresent());
+        }
+        if (t == 45) photo = 2045; // Capture Stage 2 red satellite-lock HUD pill!
+        if (t == 55) {
+            // 4. Signal Jammer slashes 60 exposure and blocks further gains while active
+            MutantAlert.activateJammer(p);
+            float afterJam = MutantAlert.getExposure(p);
+            MutantAlert.addExposure(p, 40.0f, false);
+            check("jammer_slash_and_block", MutantAlert.isJammed(p) && afterJam <= 25.0f && MutantAlert.getExposure(p) <= afterJam);
+        }
+        if (t == 65) photo = 2065; // Capture cyan JAMMED HUD pill!
+        if (t == 75) {
+            // 5. Force 100 exposure orbital drop sequence (60 ticks telegraph -> sky-drop Heavy Sentinel)
+            p.getPersistentData().putLong("XGenJamUntil", 0L);
+            p.getPersistentData().putLong("XGenNextDrop", 0L);
+            boolean launched = MutantAlert.tryScheduleDrop(p, true);
+            check("orbital_drop_scheduled", launched && MutantAlert.getExposure(p) == 0.0f);
+        }
+        if (t == 90) {
+            // Aim player directly at the orbital targeting beacon for clear screenshot
+            BlockPos lp = MutantAlert.pendingLandingFor(p.getUUID());
+            if (lp != null) {
+                p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    net.minecraft.world.phys.Vec3.atCenterOf(lp).add(0, 4.0, 0));
+            }
+        }
+        if (t == 98) photo = 2098; // Capture vertical crimson orbital targeting laser & converging reticle rings!
+        if (t == 155) {
+            var hunters = level.getEntitiesOfClass(HeavySentinel.class, p.getBoundingBox().inflate(40));
+            check("orbital_sentinel_landed", hunters.size() == 1 && hunters.get(0).isOrbitalHunter() && hunters.get(0).onGround());
+            if (!hunters.isEmpty()) {
+                mob = hunters.get(0);
+                p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, mob.getEyePosition());
+            }
+        }
+        if (t == 165) photo = 2165; // Capture landed orbital Heavy Sentinel hunter!
+        if (t == 175 && mob != null) {
+            mob.hurt(level.damageSources().playerAttack(p), 1000.0f);
+        }
+        if (t == 205) {
+            var drops = mob != null ? level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                mob.getBoundingBox().inflate(8)) : java.util.List.<net.minecraft.world.entity.item.ItemEntity>of();
+            long cores = drops.stream().filter(it -> it.getItem().is(MutantAlert.SENTINEL_CORE.get())).count();
+            check("hunter_drops_sentinel_core", cores >= 1);
+            System.out.println("SentinelQA ALERT DONE");
+            done = true;
+        }
     }
 
     private static void check(String name,boolean pass) {
