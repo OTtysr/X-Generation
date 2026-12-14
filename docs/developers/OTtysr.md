@@ -1,5 +1,15 @@
 # @OTtysr
 
+## 2026-12-14 · 哨兵工厂与重型哨兵全面完善
+
+- @OTtysr / Gemini / `codex/OTtysr/sentinel-factory-polish` / 基线 `24d82a6`。
+- 涉及文件：`HeavySentinel.java`、`SentinelFx.java`（新增）、`SentinelRenderer.java`、`FactoryControls.java`、`FactoryStructure.java`、`SentinelSmoke.java`、`tools/sentinel_factory.py`、`structures/sentinel_factory.nbt`、`worldgen/structure/sentinel_factory.json`、`loot_tables/{entities/heavy_sentinel,chests/factory_core,chests/factory_parts}.json`、8 张工业方块贴图与 6 份三态模型、`lang/{zh_cn,en_us}.json`、`docs/哨兵工厂.md`。
+- 核心完善：
+  1. 装配台默认预置休眠态重型哨兵（朝向主入口、熄灯低头），走近触发警报苏醒、按检修终端永久锁定停机；装配台与终端升级为防爆高硬度三态方块（`standby/active/disabled`）配专属像素贴图与音效粒子。
+  2. 重型哨兵新增 X 基因变种人扫描（12 格提前警报 + 绯红反应堆脉冲）、圈外受击反击与 22 刻可躲避的**胸口反应堆等离子光束**（解决 12 格外白嫖放风筝）、修复重进存档重播苏醒动画 Bug、补齐金属音效与击杀掉落（基因存储器 + 随机 X 基因样本 + 泰瑞根水晶/材料）。
+  3. 工厂双烟囱改为干草块+信号营火冒烟、检修通道补导引灯带、`FactoryStructure` 改为按真实旋转包围盒采样并开启 `beard_thin` 护坡与室内禁刷原版敌对怪，核心箱与补给箱战利品分层重构，`tools/sentinel_factory.py` 内置纯 Python 标准库 NBT 回退写入器。
+- 验证：JDK 17 执行 `.\gradlew.bat --offline build runClient -PfactoryQA`（**15/15 PASS**）与 `.\gradlew.bat --offline runClient -PsentinelQA`（**10/10 PASS**），并逐张查看实机截图确认休眠预置、唤醒亮灯、胸口蓄能光束、双烟囱冒烟与自然生成贴地效果。未测多人与光影；未推送，待审阅合并。
+
 ## 2026-12-14 · 哨兵工厂文档同步
 
 - @OTtysr / ChatGPT / codex/OTtysr/sentinel-factory / 基线 ac9ac88。

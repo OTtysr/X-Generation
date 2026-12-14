@@ -8,9 +8,11 @@ import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.AccessibilityOnboardingScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraftforge.api.distmarker.Dist;
@@ -28,7 +30,7 @@ public final class SentinelSmoke {
     private static int ticks;
     private static volatile int photo;
     private static volatile boolean done;
-    private static boolean moved, hit, sawDeath;
+    private static boolean moved, hit, sawDeath, sawBeamCharge;
 
     @SubscribeEvent public static void client(TickEvent.ClientTickEvent event) {
         if (!ENABLED || event.phase != TickEvent.Phase.END) return;
@@ -82,25 +84,42 @@ public final class SentinelSmoke {
         if (t == 115 || t == 160 || t == 205 || t == 235 || t == 282) photo=t;
         if (t > 115 && t < 258) {
             if (t % 10 == 0) System.out.println("SentinelQA t="+t+" distance="+mob.distanceTo(p)
-                +" strike="+mob.strikeAge()+" health="+p.getHealth()+" navDone="+mob.getNavigation().isDone());
+                +" strike="+mob.strikeAge()+" health="+p.getHealth()+" charging="+mob.chargingBeam());
             moved |= mob.getZ()<11 && mob.getTarget()==p;
             hit |= p.getHealth()<20;
+            sawBeamCharge |= mob.chargingBeam();
         }
         if (t == 258) {
             check("path",moved);
-            check("melee",hit);
-            p.connection.teleport(.5,-60,-10.5,0,-8);
+            check("melee_or_beam",hit);
+            // Verify NBT reload does NOT replay wake animation when already awake
+            CompoundTag saved = new CompoundTag();
+            mob.addAdditionalSaveData(saved);
+            mob.readAdditionalSaveData(saved);
+            check("reload_no_rewake", !mob.dormant() && mob.wakeAge() >= 32);
+            // Move outside 16-block guard zone and verify de-aggro when not retaliating
+            p.connection.teleport(.5,-60,-14.5,0,-8);
         }
         if (t == 288) {
             check("boundary",mob.getTarget()==null);
-            mob.hurt(level.damageSources().generic(),5);
-            check("hurt",mob.hurtTime>0);
+            // Attack from outside patrol ring (24 blocks away) -> must retaliate and charge ranged beam!
+            mob.hurt(level.damageSources().playerAttack(p), 5);
+            check("hurt_retaliate", mob.hurtTime > 0 && mob.getTarget() == p);
         }
-        if (t == 305) mob.hurt(level.damageSources().generic(),1000);
-        if (t > 305 && t < 325) sawDeath |= mob.deathTime>0;
-        if (t == 320) photo=t;
-        if (t == 340) {
-            check("death",sawDeath && mob.isRemoved());
+        if (t > 288 && t < 335) {
+            sawBeamCharge |= mob.chargingBeam();
+        }
+        if (t == 335) {
+            check("anti_kite_beam", sawBeamCharge);
+            mob.hurt(level.damageSources().playerAttack(p), 1000);
+        }
+        if (t > 335 && t < 355) sawDeath |= mob.deathTime>0;
+        if (t == 348) photo=t;
+        if (t == 370) {
+            var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                mob.getBoundingBox().inflate(6));
+            boolean hasSampleDrop = drops.stream().anyMatch(it -> it.getItem().is(dev.xgeneration.genetics.GeneSurvey.SAMPLE_ITEM.get()));
+            check("death_and_sample_drop", sawDeath && mob.isRemoved() && hasSampleDrop);
             System.out.println("SentinelQA DONE");
             done=true;
         }
@@ -120,37 +139,57 @@ public final class SentinelSmoke {
             var structure = level.getStructureManager().getOrCreate(XGeneration.id("sentinel_factory"));
             check("template",structure.placeInWorld(level,start,start,
                 new net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings(),level.random,2));
-            check("dock",level.getBlockState(dock).is(FactoryControls.PAD.get()));
-            check("console",level.getBlockState(panel).is(FactoryControls.PANEL.get()));
+            check("dock",level.getBlockState(dock).is(FactoryControls.PAD.get())
+                && level.getBlockState(dock).getValue(FactoryControls.STATUS)==FactoryControls.Status.STANDBY);
+            check("console",level.getBlockState(panel).is(FactoryControls.PANEL.get())
+                && level.getBlockState(panel).getValue(FactoryControls.STATUS)==FactoryControls.Status.STANDBY);
+            check("smoking_chimneys",
+                level.getBlockState(start.offset(3,32,32)).is(Blocks.CAMPFIRE)
+                    && level.getBlockState(start.offset(29,32,32)).is(Blocks.CAMPFIRE));
             var loot = level.getBlockEntity(start.offset(16,2,36));
-            check("loot",loot instanceof net.minecraft.world.Container box && box.countItem(
-                dev.xgeneration.genetics.Genetics.STORAGE.get())==1);
+            check("core_loot",loot instanceof net.minecraft.world.Container box
+                && box.countItem(dev.xgeneration.genetics.Genetics.STORAGE.get())==1
+                && box.countItem(dev.xgeneration.genetics.Terrigen.CRYSTAL.get())==1
+                && box.countItem(dev.xgeneration.genetics.GeneSurvey.SAMPLE_ITEM.get())==1);
         }
-        if (t == 220 || t == 110 || t == 190) photo=1000+t;
-        if (t == 80) p.connection.teleport(16.5,141,15.5,0,-10);
+        if (t == 110 || t == 190 || t == 220) photo=1000+t;
+        if (t == 80) p.connection.teleport(16.5,142,15.5,0,-6);
         if (t == 120) {
-            check("idle", level.getBlockState(dock).is(FactoryControls.PAD.get()));
+            // Pre-placed dormant Sentinel should already be standing ominously on the standby dock!
+            var guards = level.getEntitiesOfClass(HeavySentinel.class, new net.minecraft.world.phys.AABB(dock).inflate(6));
+            check("dormant_preplaced", guards.size()==1 && guards.get(0).dormant() && !guards.get(0).permanentlyDisabled());
             level.getBlockState(panel).use(level,p,net.minecraft.world.InteractionHand.MAIN_HAND,
                 new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(panel),
                     net.minecraft.core.Direction.NORTH,panel,false));
-            check("shutdown",level.getBlockState(dock).is(net.minecraft.world.level.block.Blocks.LIGHT_BLUE_STAINED_GLASS));
+            check("shutdown",
+                level.getBlockState(dock).is(FactoryControls.PAD.get())
+                    && level.getBlockState(dock).getValue(FactoryControls.STATUS)==FactoryControls.Status.DISABLED
+                    && level.getBlockState(panel).getValue(FactoryControls.STATUS)==FactoryControls.Status.DISABLED
+                    && guards.get(0).permanentlyDisabled());
             p.setGameMode(GameType.SURVIVAL);
             p.setNoGravity(false);
-            p.connection.teleport(16.5,141,18.5,0,-12);
+            p.connection.teleport(16.5,141,19.0,0,-10);
         }
-        if (t == 140) {
-            check("bypass",level.getEntitiesOfClass(HeavySentinel.class,p.getBoundingBox().inflate(15)).isEmpty());
-            level.setBlockAndUpdate(dock,FactoryControls.PAD.get().defaultBlockState());
+        if (t == 145) {
+            var guards = level.getEntitiesOfClass(HeavySentinel.class, p.getBoundingBox().inflate(15));
+            check("bypass_stays_disabled", guards.size()==1 && guards.get(0).dormant() && guards.get(0).permanentlyDisabled());
+            // Reset dock + console to STANDBY and remove disabled sentinel to verify live awakening alarm
+            guards.forEach(net.minecraft.world.entity.Entity::discard);
+            level.setBlockAndUpdate(dock, FactoryControls.PAD.get().defaultBlockState());
+            level.setBlockAndUpdate(panel, FactoryControls.PANEL.get().defaultBlockState());
         }
         if (t == 175) {
-            check("one guard",level.getEntitiesOfClass(HeavySentinel.class,p.getBoundingBox().inflate(15)).size()==1);
-            check("consumed",level.getBlockState(dock).is(net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK));
+            var guards = level.getEntitiesOfClass(HeavySentinel.class, p.getBoundingBox().inflate(15));
+            check("one_awake_guard", guards.size()==1 && !guards.get(0).dormant());
+            check("active_status",
+                level.getBlockState(dock).getValue(FactoryControls.STATUS)==FactoryControls.Status.ACTIVE
+                    && level.getBlockState(panel).getValue(FactoryControls.STATUS)==FactoryControls.Status.ACTIVE);
         }
         if (t == 205) {
             p.setNoGravity(true);
             p.getAbilities().flying=true;
             p.onUpdateAbilities();
-            p.connection.teleport(-5,165,-24,-26,14);
+            p.connection.teleport(-5,168,-24,-26,18);
         }
         if (t == 265) photo=1265;
         if (t == 275) {
@@ -164,7 +203,6 @@ public final class SentinelSmoke {
             if (found!=null) {
                 var pos = found.getFirst();
                 System.out.println("SentinelQA natural "+pos);
-                // Locate returns the start chunk corner at Y=0, not a point inside the building.
                 var generated = level.getChunkAt(pos).getStartForStructure(entry.value());
                 check("worldgen",generated != null && generated.isValid());
                 if (generated != null && generated.isValid()) {
@@ -187,9 +225,9 @@ public final class SentinelSmoke {
                         clear &= !level.isEmptyBlock(floor) && level.isEmptyBlock(floor.above()) && level.isEmptyBlock(floor.above(2));
                     }
                     check("walkways",clear);
-                    var view = origin.offset(new BlockPos(-5,25,-24).rotate(rotation));
+                    var view = origin.offset(new BlockPos(-5,26,-24).rotate(rotation));
                     p.connection.teleport(view.getX()+.5,view.getY(),view.getZ()+.5,
-                        -26+rotation.ordinal()*90,14);
+                        -26+rotation.ordinal()*90,18);
                     return;
                 }
             }

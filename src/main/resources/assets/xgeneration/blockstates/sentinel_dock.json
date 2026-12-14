@@ -1,7 +1,7 @@
 {
   "variants": {
-    "": {
-      "model": "xgeneration:block/sentinel_dock"
-    }
+    "status=standby": { "model": "xgeneration:block/sentinel_dock_standby" },
+    "status=active": { "model": "xgeneration:block/sentinel_dock_active" },
+    "status=disabled": { "model": "xgeneration:block/sentinel_dock_disabled" }
   }
 }

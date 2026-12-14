@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "xgeneration:block/sentinel_dock_active",
+    "side": "xgeneration:block/sentinel_dock_side",
+    "bottom": "minecraft:block/polished_deepslate"
+  }
+}

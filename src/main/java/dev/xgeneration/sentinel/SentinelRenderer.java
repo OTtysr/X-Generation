@@ -39,11 +39,18 @@ public final class SentinelRenderer extends MobRenderer<HeavySentinel, SentinelR
             @Override public void render(PoseStack pose, MultiBufferSource buffers, int light, HeavySentinel e,
                     float swing, float speed, float partial, float age, float yaw, float pitch) {
                 if (e.isInvisible() || e.dormant()) return;
-                float intensity = (.84f + .16f * Mth.sin(age * .14f))
+                float pulseSpeed = e.chargingBeam() ? 0.65f : (e.mutantAlert() ? 0.34f : 0.14f);
+                float intensity = (.84f + .16f * Mth.sin(age * pulseSpeed))
                     * Mth.clamp((e.wakeAge() + partial) / 16, 0, 1)
                     * Mth.clamp(1 - e.deathTime / 14f, 0, 1);
-                if (intensity > 0) getParentModel().renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(GLOW)),
-                    LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, intensity, intensity, intensity, 1);
+                if (intensity > 0) {
+                    // Tint glow crimson when hunting a mutant or blazing amber-red while charging chest beam
+                    float r = e.chargingBeam() ? 1.0f : (e.mutantAlert() ? 1.0f : intensity);
+                    float g = e.chargingBeam() ? 0.45f * intensity : (e.mutantAlert() ? 0.25f * intensity : intensity);
+                    float b = e.chargingBeam() ? 0.22f * intensity : (e.mutantAlert() ? 0.38f * intensity : intensity);
+                    getParentModel().renderToBuffer(pose, buffers.getBuffer(RenderType.eyes(GLOW)),
+                        LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, r, g, b, 1);
+                }
             }
         });
     }

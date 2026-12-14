@@ -1,7 +1,7 @@
 {
   "variants": {
-    "": {
-      "model": "xgeneration:block/factory_console"
-    }
+    "status=standby": { "model": "xgeneration:block/factory_console_standby" },
+    "status=active": { "model": "xgeneration:block/factory_console_active" },
+    "status=disabled": { "model": "xgeneration:block/factory_console_disabled" }
   }
 }

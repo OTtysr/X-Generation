@@ -1,9 +1,60 @@
-"""Rebuild the 1.20.1 factory template with Python 3 + nbtlib 2.0.4."""
+"""Rebuild the 1.20.1 factory template with Python 3 (uses nbtlib if installed, else built-in stdlib NBT writer)."""
 import gzip
 import io
 import json
+import struct
 from pathlib import Path
-from nbtlib import Compound, File, String, Int, List
+
+try:
+    from nbtlib import Compound, File, String, Int, List
+    HAS_NBTLIB = True
+except ImportError:
+    HAS_NBTLIB = False
+    class Int(int): pass
+    class String(str): pass
+    class Compound(dict): pass
+    class _ListMeta(type):
+        def __getitem__(cls, item):
+            return lambda seq=(): _TagList(item, seq)
+    class _TagList(list):
+        def __init__(self, elem_type, seq=()):
+            super().__init__(elem_type(x) if not isinstance(x, elem_type) else x for x in seq)
+            self.elem_type = elem_type
+    class List(metaclass=_ListMeta): pass
+    def _tag_id(tp):
+        if tp is Int: return 3
+        if tp is String: return 8
+        if tp is Compound: return 10
+        return 9
+    def _write_str(buf, s):
+        b = s.encode('utf-8')
+        buf.write(struct.pack('>H', len(b)))
+        buf.write(b)
+    def _write_payload(buf, val):
+        if isinstance(val, Int):
+            buf.write(struct.pack('>i', int(val)))
+        elif isinstance(val, String):
+            _write_str(buf, str(val))
+        elif isinstance(val, Compound):
+            for k, v in val.items():
+                tid = 9 if isinstance(v, _TagList) else _tag_id(type(v))
+                buf.write(struct.pack('>B', tid))
+                _write_str(buf, k)
+                _write_payload(buf, v)
+            buf.write(b'\x00')
+        elif isinstance(val, _TagList):
+            et = _tag_id(val.elem_type) if val else 0
+            buf.write(struct.pack('>Bi', et, len(val)))
+            for item in val:
+                _write_payload(buf, item)
+        else:
+            raise TypeError(f'Unsupported NBT value: {type(val)}')
+    class File:
+        def __init__(self, root):
+            self.root = Compound(root)
+        def write(self, buf):
+            buf.write(b'\x0a\x00\x00')
+            _write_payload(buf, self.root)
 
 data = Path('src/main/resources/data/xgeneration')
 out = Path('build/factory')
@@ -76,9 +127,14 @@ fill(23,1,24,23,5,27,glass)
 fill(27,1,15,29,5,25,'air')
 fill(27,0,14,29,0,26,'cyan_concrete')
 fill(27,1,25,27,3,25,frame)
-put(27,2,25,'xgeneration:factory_console')
+put(27,2,25,'xgeneration:factory_console[status=standby]')
 for z in (17,21,25):
     put(30,3,z,light)
+# Cyan directional floor beacons and warning lamp above service console
+for z in (16,20,24):
+    put(28,0,z,light)
+put(27,4,25,'redstone_lamp[lit=true]')
+put(27,5,25,'redstone_block')
 fill(24,1,14,26,5,16,'air')
 fill(23,1,4,23,8,16,wall)
 for x in (4,8):
@@ -93,7 +149,7 @@ for x in range(10,23):
             put(x,0,z,orange if r>=24 else frame if r>=11 else black)
 for x,z in [(16,21),(16,29),(12,25),(20,25)]:
     put(x,0,z,light)
-put(16,0,25,'xgeneration:sentinel_dock')
+put(16,0,25,'xgeneration:sentinel_dock[status=standby]')
 tiles[16,0,25]={'id':'xgeneration:sentinel_dock'}
 fill(2,1,33,30,8,33,frame)
 fill(13,1,33,19,6,33,orange)
@@ -149,7 +205,12 @@ for x in (3,29):
     for y in range(24,33):
         fill(x-1,y,31,x+1,y,33,trim if y in (28,31) else red)
         put(x,y,32,'air')
-    put(x,33,32,'redstone_block')
+    # Industrial smoking twin chimneys: hay bale + lit signal campfire inside open vent flue
+    put(x,31,32,'hay_block[axis=y]')
+    put(x,32,32,'campfire[facing=north,lit=true,signal_fire=true,waterlogged=false]')
+    for dx,dz in ((-1,0),(1,0),(0,-1),(0,1)):
+        put(x+dx,33,32+dz,'polished_deepslate_slab[type=bottom,waterlogged=false]')
+    put(x,33,32,'air')
 # Receiving bays, inspection booths and rear production line.
 for x in (3,22):
     fill(x,12,19,x+7,15,26,wall)
