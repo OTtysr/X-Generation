@@ -15,7 +15,9 @@ ramps = {
  'black':'080b11 0e141d 18202a 29353d 45525a 697984 97a8b1',
  'silver':'202233 3d4258 666a7a 9295a0 c5c6c9 e8e6dc fffff4',
  'lens':'3c1222 702028 c3431d e87b15 ffb92d ffe978 fffada',
- 'eye':'460916 870e28 dc122b ff2934 ff1a27 ff5254 ffffff'
+ 'bronze':'201923 413237 68504a 987765 c29e7c e2c19d ffe4bf',
+ 'helm':'1b1124 331d37 502847 713d5c 945674 c4849f efbbcf',
+ 'eye':'062922 09472a 00a550 00dc66 31ff87 a5ffcf ffffff'
 }
 def color(key):
     return tuple(bytes.fromhex(key))+(255,)
@@ -35,6 +37,8 @@ def box(b, mat, x,y,z, w,h,d):
     W,H,D = (max(1,ceil(v*.88)) for v in (w,h,d))
     if mat == 'lens':
         W,H = round(2*w),round(2*h)
+    if mat in ('helm','bronze','eye') and d<6:
+        W,H,D = [ceil(n*1.5) for n in (w,h,d)]
     key = (mat,W,H,D)
     c = [0,0,x-px-W/2,py-y-H/2,z-pz-D/2,W,H,D,(w-W)/2,(h-H)/2,(d-D)/2]
     c = [round(i,4) for i in c]
@@ -45,16 +49,25 @@ root=bone('root',0,47,0)
 body=bone('torso',0,49,0,root)
 head=bone('head',0,85,0,body)
 box(body,'black',0,84,0,10,7,9)
-box(head,'steel',0,90,0,12,10,11)
-box(head,'plum',0,94,0,13,3,11.6)
-box(head,'plum',0,95.6,0,10,1,9)
-box(head,'silver',0,89.65,-5.7,10.8,7.5,1.4)
-box(head,'black',0,91,-6.48,10.6,2.3,.5)
-box(head,'silver',0,90.2,-6.82,1.8,3.5,1.4)
-box(head,'black',0,87.55,-6.6,5.6,.85,.55)
-box(head,'plum',0,85.95,-5.5,7,1.45,2.9)
+# Domed shell and a recessed face. 85..100.5 in design coordinates.
+box(head,'helm',0,92.7,.45,10.8,11.2,10.5)
+box(head,'helm',0,97.5,.28,10.4,2.6,10.4)
+box(head,'helm',0,99,.25,8.8,1.6,8.95)
+box(head,'helm',0,100,.2,6.2,1,6.6)
+box(head,'black',0,91.4,-4.85,10,7.5,1.6)
+box(head,'bronze',0,89.5,-5.34,8.7,4.9,1.46)
+box(head,'bronze',0,87.6,-5.5,6.6,2.75,1.7)
+box(head,'helm',0,85.92,-3.2,6.9,1.55,6.6)
+box(head,'helm',0,95.48,-5.28,10.85,3.55,1.52)
 for x in range(-2,3):
-    box(head,'plum',x*2.45,93.75,-6.1,2.18,2.9,.86)
+    box(head,'helm',x*2.12,95.3+.21*abs(x),-6.13+.08*abs(x),1.82,3.68,1.32)
+box(head,'bronze',0,92,-6,1.8,3.85,1.72)
+box(head,'bronze',0,90.55,-6.7,1.38,1.16,1.24)
+box(head,'black',0,87.98,-6.49,4.35,1.09,.55)
+for x in range(-2,3):
+    box(head,'steel',x*.71,88,-6.8,.39,.62,.17)
+box(head,'bronze',0,86.95,-6.37,4.6,.77,.68)
+
 # Continuous armored barrel around the central drive.
 box(body,'black',0,61,0,21,21,14)
 for i in range(3):
@@ -84,10 +97,14 @@ for s,n in [(-1,'right'),(1,'left')]:
         p=bone(n+'_'+label,s*x,y,z,parent,(0,0,s*angle))
         box(p,mat,s*x,y,z,w,h,d)
         return p
-    box(head,'plum',s*5.8,90,0,1.9,7.7,10)
-    panel(head,'optic',2.9,91,-6.82,-9,'eye',2.1,1.4,.53)
-    panel(head,'jaw',4.2,88.4,-6.45,-27,'silver',1.85,4.25,1)
-    box(head,'plum',s*5.5,87.2,-4,1.55,4,4.4)
+    box(head,'helm',s*5.27,93.4,-.52,1.17,8.3,7.4)
+    box(head,'black',s*5.72,92,-.84,.8,4.7,4.18)
+    box(head,'helm',s*6.14,92,-.84,.47,3.27,3.3)
+    panel(head,'dome',4.03,98.14,.1,45,'helm',1.7,2.56,8.2)
+    panel(head,'optic',2.52,92.66,-5.9,-13,'eye',1.68,1.06,.61)
+    panel(head,'cheek',3.43,90.75,-5.8,-26,'bronze',2.8,1.94,.86)
+    panel(head,'jaw',4.33,88.5,-3.95,20,'helm',1.23,5.92,4.9)
+    panel(head,'brow',2.72,93.66,-6.11,-13,'black',3.83,.49,.53)
     panel(body,'collar',11,81,-1,24,'blue',7,4.8,15.6)
     panel(body,'wing',13.6,74,-6.2,-9,'blue',4.5,12.5,6.6)
     panel(body,'seam',10.8,75,-10.39,-12,'steel',.7,11,.38)
@@ -148,6 +165,22 @@ for s,n in [(-1,'right'),(1,'left')]:
 for mat,size,z in [('black',11,-10.54),('silver',10,-11),('lens',8,-11.55)]:
     for i,ratio in enumerate((.4,.68,.84,.94,1)):
         box(body,mat,0,74.5,z-i*.03,size*ratio,size*(1,.94,.84,.68,.4)[i],.85)
+# Uniform conversion keeps the crown at 6 blocks and the sole on the ground.
+unit = 96 / 100.5
+def to_game(part):
+    pivot = part['pivot']
+    for axis in range(3):
+        base = 24 if part['name']=='root' and axis==1 else 0
+        pivot[axis] = round(base+(pivot[axis]-base)*unit,5)
+    for c in part['cubes']:
+        for i in range(3):
+            half=c[5+i]/2
+            for k in (2+i,8+i):
+                c[k]=round((c[k]+half)*unit-half,5)
+    for child in part['children']:
+        to_game(child)
+to_game(parts[0])
+
 u=v=row=0
 windows={}
 for key in sorted({k for k,c in pending},key=lambda k:(-k[2]-k[3],k)):
@@ -166,12 +199,12 @@ for key in sorted({k for k,c in pending},key=lambda k:(-k[2]-k[3],k)):
                     if i==W-1: level-=1
                     if j==0: level+=1
                     if j==H-1: level-=2
-                    if W>5 and H>5 and i in (1,W-2) and j in (1,H-2):level=1
-                    if W>6 and i+j in (4,5):level+=1
+                    if mat not in ("helm","bronze") and W>5 and H>5 and i in (1,W-2) and j in (1,H-2):level=1
+                    if mat not in ("helm","bronze") and W>6 and i+j in (4,5):level+=1
                 pos=(u+x+i,v+y+j)
                 if mat in ('lens','eye'):
                     r=((i-(W-1)/2)**2+(j-(H-1)/2)**2)**.5
-                    glow.putpixel(pos,color(ramps[mat].split()[max(3,6-int(r*.44)) if mat=='lens' else 4]))
+                    glow.putpixel(pos,color(ramps[mat].split()[max(3,6-int(r*.44)) if mat=='lens' else (6 if r<.6 else 4)]))
                     level=1
                 atlas.putpixel(pos,color(ramps[mat].split()[max(0,min(6,level))]))
     u+=2*(w+d)
@@ -191,6 +224,8 @@ def clip(name,length,**tracks):
     for key,values in tracks.items():
         result[key]=[[round(i*length/(len(values)-1),3),*(list(v) if isinstance(v,tuple) else [v,0,0])]
                      for i,v in enumerate(values)]
+    for key in result.get('lift',[]):
+        key[1]=round(key[1]*unit,5)
     motion[name]=dict(duration=length,tracks=result)
 clip('idle',88,head=[(2,-9,0),(0,0,0),(3,11,0),(1,0,0),(2,-9,0)],
      torso=[0,1.6,0],right_elbow=[-8,-11,-8],left_elbow=[-8,-11,-8])

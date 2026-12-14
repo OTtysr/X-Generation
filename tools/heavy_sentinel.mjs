@@ -64,3 +64,11 @@ if(process.argv.includes('--frames')){
   console.log(name,'ground min/max',low.toFixed(2),high.toFixed(2))
  }
 }
+const full=buildScene(m,new Map())
+const faceSheet=new Canvas(960,354,[51,51,75,255])
+;['back','iso-back','left'].forEach((view,i)=>{
+ const frame={min:[-9,80,-10],max:[9,97,9]}
+ faceSheet.blit(projectScene(full,viewBasis(view),{width:316,height:350,scale:17.4,frame,
+  ambient:.93,background:[25,22,40,255]}),320*i+2,2)
+})
+fs.writeFileSync(dir+'head.png',faceSheet.toPng())

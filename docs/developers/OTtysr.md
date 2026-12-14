@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-14 · 重型哨兵 v4
+
+- @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 0eada3b。
+- 加高头盔、分段额甲、绿眼和铜色面板，中心反应堆及六格高度保留。更新骨骼、贴图、预览和生成器。
+- bb-atelier、UV、构建与包校验通过。首次单人近战未命中，未改 AI，独立复测八项通过，仍需关注偶发寻路停滞。未测多人和光影。测试包在 artifacts/OTtysr/heavy-sentinel/ 下，未合入主线。
+
 ## 2026-12-14 · 重型哨兵 v3
 
 - @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 b353d2f。
