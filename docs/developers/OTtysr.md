@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-14 · 重型哨兵 v3
+
+- @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 b353d2f。
+- 按两张新参考调整包覆装甲、腰围、紫色四肢和机械脸，反应堆移至正中。更新生成器、Forge 资源、Blockbench 工程与预览。
+- 173 个立方体、41 个组。检查所有反应堆发光层 X=0，UV、骨骼与 bb-atelier 结构校验通过。JDK 17 离线 build runClient -PsentinelQA 八项通过，核对实机图及 JAR 内容。未测多人、光影或逐帧穿模。
+- 本机 artifacts/OTtysr/heavy-sentinel/X-Generation-1.0.0-alpha.20-dev-v3.jar，内部版本仍为 alpha.20-dev。未合并，待审阅。
+
 ## 2026-12-14 · 重型哨兵机械外观修订
 
 - @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 5a2d449。
