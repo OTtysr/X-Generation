@@ -1,5 +1,13 @@
 # @OTtysr
 
+## 2026-12-15 · 整合 alpha.23：绯红女巫 + 金刚狼（PR #2）+ 黑蝠王聊天音波
+
+- @OTtysr / Gemini / 整合分支 `integration/2026-12-15-alpha23`（基于 `413cd69`），合入：
+  1. `@twelverusuo-liang` 远端分支 `origin/codex/twelverusuo-liang/feral-abilities`（PR #2：`f7b7158`、`edc7487`、`8ed9ae8`）—— 金刚狼野性再生能力、5 套战衣、外星金属矿/合成熔炉/合金注入舱与 X 基因标签（`XGene`）；
+  2. `@OTtysr` / Gemini `codex/OTtysr/black-bolt-chat-wave`（`73a8e4a`）—— 黑蝠王「言出法随 · 聊天音波」（有效字数递增射程 9~28 格、伤害 6~24、40 字封顶，被动词条不占快捷键栏）；
+  3. `@OTtysr` / Gemini `codex/OTtysr/scarlet-witch-ability`（`23ed1bf`，采用 `codex/OTtysr/scarlet-witch` 双形态模型）—— 旗舰角色 **绯红女巫（Scarlet Witch）**（六大零破坏混沌魔法、全套 MCU 织法与悬空动作、3D 猩红王冠与双手旋转魔球叠层、脚下 3D 六芒星符文阵、3D 现实撕裂裂隙与 22 格 3D 猩红魔域穹顶 The Hex，接入变种人基因池、X 基因标签、双形态 NPC 与基因编辑器双形态预览）。
+- 验证：JDK 17 离线执行 `.\gradlew.bat --offline build` 通过；在合并后的 `alpha.23` 包体上实机回归验证 `-PscarletWitchQA`（**8/8 PASS**）与 `-PblackBoltQA`（**9/9 PASS**），确认 Mixin 配置、金刚狼、绯红女巫、黑蝠王聊天音波与泰瑞根异人池共存无冲突；`X-Generation-1.0.0-alpha.23.jar` SHA-256 为 `134265df8482265f3bb43618af36f445c96ba68350524cedfd3dba1c3e58acae`。未测金刚狼单人/多人/光影实机与旧存档迁移；已推送 `origin/main` 并同步本地 `main`。
+
 ## 2026-12-14 · 新角色：黑蝠王（异人族）、泰瑞根仅觉醒异人族 & 快银去动量条（alpha.22 发布）
 
 - @OTtysr / Gemini / `codex/OTtysr/black-bolt-ability` / 基线 `86e4bf7`（含克里实验室与泰瑞根蜕变舱），导入 `codex/OTtysr/black-bolt`（`60d5b52`）中 `@OTtysr` 制作的黑蝠王双形态模型与贴图素材 `art/characters/black-bolt/*`。

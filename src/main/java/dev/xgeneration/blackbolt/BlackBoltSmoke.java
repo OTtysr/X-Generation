@@ -222,12 +222,12 @@ public final class BlackBoltSmoke {
             check("chat_wave_cap_math", mathOk);
 
             p.connection.teleport(64.5, -60.0, 0.5, 0.0f, 2.0f);
-            chatShortTarget = EntityType.ZOMBIE.create(level);
+            chatShortTarget = EntityType.HUSK.create(level);
             chatShortTarget.moveTo(64.5, -60.0, 5.5, 180.0f, 0.0f);
             chatShortTarget.setNoAi(true);
             level.addFreshEntity(chatShortTarget);
 
-            chatFarTarget = EntityType.ZOMBIE.create(level);
+            chatFarTarget = EntityType.HUSK.create(level);
             chatFarTarget.moveTo(64.5, -60.0, 22.5, 180.0f, 0.0f);
             chatFarTarget.setNoAi(true);
             level.addFreshEntity(chatFarTarget);

@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-14 · 1.0.0-alpha.22 · 已发布并同步至 origin/main**
+**2026-12-15 · 1.0.0-alpha.23 · 已发布并同步至 origin/main**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -11,12 +11,18 @@
 
 ## 当前基线
 
-- 七种角色能力（6 位变种人：天启、万磁王、琴·葛蕾、X 教授、镭射眼、快银；1 位异人族：黑蝠王）、双槽人工基因编辑器、克里实验室与仅觉醒异人族的泰瑞根蜕变舱及 NPC 取样见[玩家说明](使用说明.md)。基因切换与旧档约束见[项目架构](docs/项目架构.md)。
+- 九种角色能力（8 位变种人：天启、万磁王、琴·葛蕾、X 教授、镭射眼、快银、金刚狼、绯红女巫；1 位异人族：黑蝠王）、双槽人工基因编辑器、合金熔炉/注入舱、克里实验室与仅觉醒异人族的泰瑞根蜕变舱、X 基因筛选标签及 NPC 取样见[玩家说明](使用说明.md)。基因切换与旧档约束见[项目架构](docs/项目架构.md)。
 - 万磁王 NPC、编辑器头像与全身预览已共用资源。待在 Forge 单人世界复核面部、动作和预览，未报告实测通过。
 - 本机已有的 dev/chatgpt 和 dev/gemini 工作区及未批准的审阅稿由原维护者保留。不要整条合入旧分支。旧目录与本地存档不会随克隆同步。
 - 保留原本机交付约定。@OTtysr 的本地归档根目录为 `D:\Chatgpt_Gemini`。开发产物放 artifacts 下按人员与任务分开，发布 JAR 放 releases，Git 仅保留校验清单。其他成员使用自己的克隆路径。
 
 ## 近期整合
+
+- 2026-12-15 · alpha.23（@OTtysr · Gemini 整合 `@twelverusuo-liang` PR #2 `codex/twelverusuo-liang/feral-abilities`、`@OTtysr` `codex/OTtysr/black-bolt-chat-wave` 与 `codex/OTtysr/scarlet-witch-ability`）。合入：
+  - **金刚狼（@twelverusuo-liang）**：野性再生能力、5 套可裁缝战衣、末地外星金属矿/合成熔炉/合金注入舱与 `XGene` 服务端 X 基因筛选标签（详见[开发记录](docs/developers/twelverusuo-liang.md)与[X 基因说明](docs/developers/x-gene.md)）；
+  - **旗舰角色绯红女巫（@OTtysr · Gemini）**：常态/混沌双形态模型、玩家 3D 猩红王冠与掌心悬浮魔球叠层、六大零破坏混沌魔法技能（混沌箭矢与双螺旋束、现实碎握/捏爆、猩红悬浮与脚下 3D 六芒星符文阵、符文反制魔盾、现实撕裂裂隙、22 格 3D 猩红魔域 The Hex 终极技）、全套 MCU 织法动作与 Photon 泛光，并同步接入变种人池、`x_gene` 标签、双形态 NPC 与基因编辑器预览；
+  - **黑蝠王聊天音波升级（@OTtysr · Gemini）**：聊天框打字发言按有效字数递增释放 9~28 格、6~24 伤准声波攻击（40 字封顶、零破坏、被动词条不占快捷键栏）。
+  - 合并后 JDK 17 离线构建通过，`-PscarletWitchQA`（8/8 PASS）与 `-PblackBoltQA`（9/9 PASS）实机回归通过；发布包 `X-Generation-1.0.0-alpha.23.jar` SHA-256 为 `134265df8482265f3bb43618af36f445c96ba68350524cedfd3dba1c3e58acae`。金刚狼实机、多人与光影待测。
 
 - 2026-12-14 · alpha.22（@OTtysr · 整合 ChatGPT `codex/OTtysr/kree-lab` `309cfc2`/`a9e7eaf` 与 Gemini `codex/OTtysr/black-bolt-ability`，采用 `@OTtysr` 在 `codex/OTtysr/black-bolt` 制作的黑蝠王双形态模型与贴图）。合入[克里实验室与泰瑞根蜕变舱](docs/克里实验室.md)并将泰瑞根觉醒池收口为**仅异人族**（`Genetics.INHUMAN_PROFILES`，首发黑蝠王，地表变种人化石保持仅变种人）；新增可玩异人族角色 **黑蝠王（Black Bolt）**（无 0~100 条、无多余专属头盔、自动 3D 额前音叉与飞行展翼膜、低语准声波/王之拳/反重力展翼飞行/音叉电子射线/毁灭咆哮与聊天沉默誓言彩蛋、黑蝠王 NPC 与 7 角色双形态编辑器预览），并同步移除快银 0~100 动量条、收敛为单行 4 挡 HUD。JDK 17 离线构建与 Forge 单人三套自动化测试全通过（`-PblackBoltQA` 6/6、`-PkreeQA` 14/14、`-PquicksilverQA` 9/9）且经真机试玩核对；发布包 `X-Generation-1.0.0-alpha.22.jar` SHA-256 为 `97d463a7ea5eece071550868651aa94927a2f5216287c3b179d964de91d1f888`。未测多人与光影。详见[个人记录](docs/developers/OTtysr.md)与[版本记录](CHANGELOG.md)。
 
