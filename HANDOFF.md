@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-14 · 1.0.0-alpha.20 · 游戏代码基线 c016117**
+**2026-12-14 · 1.0.0-alpha.21 · 游戏代码基线 6a02139**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -11,13 +11,14 @@
 
 ## 当前基线
 
-- 五种基因、双槽编辑器、泰瑞根及 NPC 取样见[玩家说明](使用说明.md)。基因切换与旧档约束见[项目架构](docs/项目架构.md)。
+- 六种基因（天启、万磁王、琴·葛蕾、X 教授、镭射眼、快银）、双槽编辑器、泰瑞根及 NPC 取样见[玩家说明](使用说明.md)。基因切换与旧档约束见[项目架构](docs/项目架构.md)。
 - 万磁王 NPC、编辑器头像与全身预览已共用资源。待在 Forge 单人世界复核面部、动作和预览，未报告实测通过。
 - 本机已有的 dev/chatgpt 和 dev/gemini 工作区及未批准的审阅稿由原维护者保留。不要整条合入旧分支。旧目录与本地存档不会随克隆同步。
 - 保留原本机交付约定。@OTtysr 的本地归档根目录为 `D:\Chatgpt_Gemini`。开发产物放 artifacts 下按人员与任务分开，发布 JAR 放 releases，Git 仅保留校验清单。其他成员使用自己的克隆路径。
 
 ## 近期整合
 
+- 2026-12-14 · alpha.21 · `6a02139`（@OTtysr · Gemini `codex/OTtysr/quicksilver`，采用 `@OTtysr` 在 `codex/OTtysr/mystique-quicksilver` 制作的电影版快银模型与双层皮肤）。新增可玩角色 **快银（Quicksilver）**、可选 3D 自动上下护目镜与耳机、4 档音速调速与 0~100 动量、平贴水面疾跑与贴墙跑酷、3 倍速进食、子弹时间（95% 慢放、空中弹幕悬停手拨反弹、延迟伤害同步炸开结算、高速抱人救场）、残影百裂拳/贯穿闪击、音速龙卷、相位穿墙、马赫冲击、1:1 等身 3D 残影与 Photon 银蓝光效，以及快银 NPC 与人工基因编辑器 6 角色双形态预览。JDK 17 离线构建与 Forge 单人实机自动化测试通过（`-PquicksilverQA` 9/9 PASS）并经多轮真机试玩确认；多人与光影未测。详见[个人记录](docs/developers/OTtysr.md)与[版本记录](CHANGELOG.md)。
 - 2026-12-14 · alpha.20 · `c016117`（@OTtysr · 整合 ChatGPT `codex/OTtysr/heavy-sentinel` + `codex/OTtysr/sentinel-factory` 与 Gemini `codex/OTtysr/sentinel-factory-polish` + `codex/OTtysr/mutant-exposure-alert`）。合入重型哨兵、可探索哨兵工厂、预置休眠守卫与胸口等离子光束反风筝、三态工业方块贴图、冒烟双烟囱、分层战利品，以及变种人暴露警报、磁屏信号干扰器、哨兵核心与重型哨兵轨道空投系统。JDK 17 离线构建与 Forge 单人实机测试通过（`-PalertQA` 7/7、`-PfactoryQA` 15/15、`-PsentinelQA` 10/10）；多人与光影未测。详见[个人记录](docs/developers/OTtysr.md)与[版本记录](CHANGELOG.md)。
 - 2026-12-14 · @OTtysr · ChatGPT · 文档基线 `658405e`。补全协作流程，拆分账号记录，旧手册归档。基线新克隆离线构建成功，无自动测试源码。未改游戏逻辑。详见[个人记录](docs/developers/OTtysr.md)。
 - 2026-12-14 · alpha.19 · `c7ed413`。万磁王模型与预览统一，打包与资源核对通过。相关验证范围见[版本记录](CHANGELOG.md)。
