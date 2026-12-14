@@ -1,4 +1,6 @@
 {
+  "entity.xgeneration.heavy_sentinel": "Heavy Sentinel",
+  "item.xgeneration.heavy_sentinel_spawn_egg": "Heavy Sentinel Spawn Egg",
   "suit.xgeneration.magneto": "Magneto",
   "suit.xgeneration.magneto.lore": "Wear all four pieces to control enemy movement and momentum. Plates regenerate without consuming materials.",
   "entity.xgeneration.magneto_pillar": "Magnetic Pillar",

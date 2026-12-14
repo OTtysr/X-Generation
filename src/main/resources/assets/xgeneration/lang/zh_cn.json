@@ -1,4 +1,6 @@
 {
+  "entity.xgeneration.heavy_sentinel": "重型哨兵",
+  "item.xgeneration.heavy_sentinel_spawn_egg": "重型哨兵刷怪蛋",
   "suit.xgeneration.magneto": "万磁王",
   "suit.xgeneration.magneto.lore": "穿齐四件套，操控战场上敌人的位置与动量。铁板自动补充，无需消耗背包材料。",
   "entity.xgeneration.magneto_pillar": "禁区铁柱",

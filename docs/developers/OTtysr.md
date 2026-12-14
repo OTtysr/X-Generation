@@ -1,5 +1,13 @@
 # @OTtysr
 
+## 2026-12-14 · 哨兵计划第一阶段 · alpha.20-dev
+
+- @OTtysr / ChatGPT / codex/OTtysr/heavy-sentinel / 基线 ae97231。
+- 新增 sentinel 实体与渲染器、创造栏刷怪蛋、中英文文本、发光贴图和六段动作。模型、生成器及测试方式见[工程说明](../../art/characters/heavy-sentinel/README.md)。普通世界不自然生成。工厂、奖励和世界生成后续单独设计。
+- 运行 bb-atelier validate 零错误零警告。140 个立方体、51 个组，UV 与关键帧引用检查通过。离线抽样最低点相对地面偏差行走约 -0.23 至 +0.18 模型像素，倒地约 -0.16 至 +1.04 像素，未逐帧排除所有装甲互穿。
+- JDK 17 离线 runClient -PsentinelQA 在独立平坦世界测试。首次近战未命中，补齐寻路末段并延长观察窗口。最终刷怪蛋类型、碰撞、休眠、寻路、近战、离区脱战、受击和死亡八项通过。实机截图保留在本地 artifacts/OTtysr/heavy-sentinel。未测多人、光影、Blockbench 桌面端、复杂地形或手动执行召唤命令。
+- 离线 Gradle build 成功。开发包 X-Generation-1.0.0-alpha.20-dev.jar 已检查 CRC、版本、资源一致性和测试类排除，SHA-256 为 3fc028e46e629455428a2294a385e6881dcb91a5ea95b6a664ab9fdc6ce92e94。仅供本地审阅，未推送、未发 PR、未合入主线。
+
 ## 2026-12-14 · 多人协作与开发文档
 
 - 工具为 ChatGPT，分支为 `codex/OTtysr/docs-onboarding`，基线为 `658405e`。

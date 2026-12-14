@@ -31,6 +31,7 @@ public final class XGeneration {
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.jean.JeanNpc.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
+                    output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                 })
                 .build());
     }
@@ -42,6 +43,7 @@ public final class XGeneration {
         dev.xgeneration.genetics.Terrigen.register(bus);
         dev.xgeneration.jean.JeanNpc.register(bus);
         dev.xgeneration.mutant.MutantMobs.register(bus);
+        dev.xgeneration.sentinel.HeavySentinel.register(bus);
         Magneto.init(bus);
         Apocalypse.init(bus);
         Phoenix.init(bus);
