@@ -1,5 +1,21 @@
 # @OTtysr
 
+## 2026-12-14 · 新角色：电影版快银（Quicksilver）与子弹时间系统
+
+- @OTtysr / Gemini / `codex/OTtysr/quicksilver` / 基线 `94e36ed`（`1.0.0-alpha.20`），导入 `codex/OTtysr/mystique-quicksilver`（`a3ac71f`）中 `@OTtysr` 制作的快银双层模型与贴图素材 `art/characters/quicksilver/*`。
+- 涉及文件：`dev.xgeneration.quicksilver.{Quicksilver,QuicksilverAbility,QuicksilverAnimation,QuicksilverClient,QuicksilverFx,QuicksilverVfx,QuicksilverSmoke}`（新增）、`tools/quicksilver_rig.py`（新增）、`XGeneration.java`、`Genetics.java`、`GeneSurvey.java`、`GeneGuiCatalog.java`、`MutantMob.java`、`MutantMobs.java`、`MutantRenderers.java`、`MutantCombat.java`、`build.gradle`、`rig/{quicksilver,quicksilver_goggles,quicksilver_headgear}.json`、`textures/armor/quicksilver.png`、`textures/item/quicksilver_goggles.png`、`models/item/{quicksilver_goggles,quicksilver_spawn_egg}.json`、`data/xgeneration/{palladium/powers/quicksilver,damage_type/sonic_impact,loot_tables/entities/quicksilver,recipes/quicksilver_goggles}.json`、`lang/{zh_cn,en_us}.json`。
+- 核心功能：
+  1. **4 档音速调速与 0~100 动量系统**：常态 / 疾影 / 音速 / 超音四档切换，2/3 档支持**客户端+服务端同步平贴水面疾跑**、贴墙垂直跑酷、冲刺撞飞小怪与 3 倍速进食被动；左下角磨砂 HUD 清晰标注档位与「动量」条，高速移动自动积累动量并增幅技能威力。
+  2. **可选 3D 快银护目镜（`xgeneration:quicksilver_goggles`）**：头盔槽可选佩戴（不强制套皮肤），平时护目镜挂在额头 + 耳机贴合双耳，进入 2/3 档或子弹时间时自动拉下遮眼，并使子弹时间延长 2 秒。
+  3. **五大标志性主动技能（全技能零毁方块）**：
+     - **子弹时间 · 瓶中时光**：6 秒（戴护目镜 8 秒）24 格极速感知领域，敌人与空中弹幕 95% 慢放近乎静止；子弹时间内打出的所有攻击累计挂标并在恢复瞬间同步炸开结算；右键/潜行靠近静止弹幕可手拨反弹射回原主人；潜行右键生物可高速抱走救场。
+     - **残影百裂拳 / 贯穿闪击**：短按瞬移绕目标连打 5 拳留 3D 残影；潜行+按直线贯穿 18 格并 0.4 秒后集体音爆击飞。
+     - **音速龙卷 · 真空涡流**：按住卷起 8 格银白气旋，卷怪切割、甩飞弹幕、吹灭周围火焰。
+     - **相位振动 · 穿墙闪避**：2.5 秒物理与弹幕穿透免疫，贴近 1~2 格厚实心墙前冲可安全穿墙。
+     - **马赫冲击 · 音爆急停**：消耗动量轰出 5.5~11 格银白马赫锥音爆环，粉碎弹幕并可震停重型哨兵。
+  4. **1:1 等身 3D 残影、Photon 光效与自定义动作**：修复成人比例与宽/细手臂适配、全身 `-14°` 真正前倾短跑动作（零关节错位）、第一人称残影防贴脸与水上残影高度对齐；接入快银生物（脱战护目镜上抬、战斗自动拉下）、刷怪蛋、基因样本提取与人工基因编辑器 6 角色双形态 3D 预览。
+- 验证：JDK 17 离线执行 `.\gradlew.bat --offline build runClient -PquicksilverQA`（**9/9 PASS**）与多轮真机试玩复核，已合入 `1.0.0-alpha.21` 整合分支；未测多人与光影。
+
 ## 2026-12-14 · 变种人暴露警报与哨兵轨道空投系统
 
 - @OTtysr / Gemini / `codex/OTtysr/mutant-exposure-alert` / 基线 `19810c1`。

@@ -194,6 +194,7 @@ final class MutantCombat extends Goal {
             case XAVIER -> resolveXavier(level, kind, away);
             case APOCALYPSE -> resolveApocalypse(level, kind, away);
             case CYCLOPS -> resolveCyclops(level, kind, away);
+            case QUICKSILVER -> resolveQuicksilver(level, kind, away);
             default -> hit(3.0f, false);
         }
     }
@@ -218,6 +219,33 @@ final class MutantCombat extends Goal {
                 dev.xgeneration.cyclops.CyclopsFx.broadcastMobBeam(actor, eye, targetPos, 0.28f, 7);
                 actor.playSound(SoundEvents.BLAZE_SHOOT, 0.65f, 1.2f);
                 hit(3.5f, false);
+            }
+        }
+    }
+
+    private void resolveQuicksilver(ServerLevel level, int kind, Vec3 away) {
+        actor.setAlternate(true);
+        switch (kind) {
+            case CLOSE -> {
+                nextClose = age + 34;
+                ring(level, actor.position().add(0, 0.9, 0), 2.4, XAVIER_CYAN, 20);
+                actor.playSound(SoundEvents.GENERIC_EXPLODE, 0.55f, 1.55f);
+                if (hit(4.5f, false)) push(away.scale(1.15), 0.36);
+            }
+            case CONTROL -> {
+                nextControl = age + 70;
+                Vec3 dash = foe.position().subtract(away.scale(1.4));
+                beam(level, actor.position().add(0, 1.0, 0), foe.position().add(0, 1.0, 0), XAVIER_CYAN, 16);
+                if (level.isEmptyBlock(net.minecraft.core.BlockPos.containing(dash.x, dash.y + 0.5, dash.z))) {
+                    actor.teleportTo(dash.x, dash.y, dash.z);
+                }
+                actor.playSound(SoundEvents.ENDERMAN_TELEPORT, 0.75f, 1.85f);
+                if (hit(5.5f, false)) push(away.scale(0.95), 0.28);
+            }
+            default -> {
+                beam(level, actor.position().add(0, 1.0, 0), foe.position().add(0, 1.0, 0), XAVIER_CYAN, 12);
+                actor.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.75f, 1.65f);
+                hit(3.8f, false);
             }
         }
     }

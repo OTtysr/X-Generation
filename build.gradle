@@ -33,6 +33,11 @@ minecraft {
                 property 'xgeneration.alertQA', 'true'
                 args '--width', '1040', '--height', '660'
             }
+            if (providers.gradleProperty('quicksilverQA').isPresent()) {
+                workingDirectory project.file('build/quicksilver-qa')
+                property 'xgeneration.quicksilverQA', 'true'
+                args '--width', '1080', '--height', '680'
+            }
             if (providers.gradleProperty('clientSmokeTest').isPresent()) {
                 property 'xgeneration.clientSmokeTest', 'true'
                 property 'xgeneration.recordVenom', providers.gradleProperty('recordVenom').isPresent().toString()
@@ -83,7 +88,7 @@ dependencies {
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('jar') {
     manifest.attributes('Implementation-Title': 'X世代', 'Implementation-Version': project.version)
-    exclude '**/SentinelSmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
+    exclude '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
             '**/VenomTests*.class', '**/VenomClientTest*.class', '**/VenomDevourClientTest*.class',
             '**/DoomTests*.class', '**/DoomClientTest*.class',
             '**/UltronTests*.class', '**/UltronClientTest*.class',

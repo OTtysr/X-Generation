@@ -28,7 +28,8 @@ public final class GeneSurvey {
         MAGNETO("magneto",Items.IRON_INGOT,Items.REDSTONE),
         PHOENIX("phoenix",Items.EMERALD,Items.AMETHYST_SHARD),
         XAVIER("xavier",Items.AMETHYST_SHARD,Items.QUARTZ),
-        CYCLOPS("cyclops",Items.REDSTONE,Items.AMETHYST_SHARD);
+        CYCLOPS("cyclops",Items.REDSTONE,Items.AMETHYST_SHARD),
+        QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER);
         public final String id;
         public final ResourceLocation power;
         public final Item primary,secondary;
