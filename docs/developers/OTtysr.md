@@ -1,5 +1,18 @@
 # @OTtysr
 
+## 2026-12-14 · 魔形女和快银双层发型
+
+- @OTtysr / ChatGPT / codex/OTtysr/mystique-quicksilver / 基线 5be4084。
+- 更新 tools/character_pair.py 和 .mjs，重绘内层发根与透明外层。两角色目录新增 hair.png 分层对照及 [Slim](../../art/characters/mystique/Slim.png)、[Classic](../../art/characters/quicksilver/Classic.png) 玩家皮肤。
+- 运行生成器和 bb-atelier validate，三份工程零错误零警告。Pillow 校验 64×64 RGBA、基础面不透明和六处外层均有像素。离线预览已看，未在游戏内试穿，未接入模组，待确认，无 PR。
+
+## 2026-12-14 · 魔形女和快银模型初稿
+
+- @OTtysr / ChatGPT / codex/OTtysr/mystique-quicksilver / 基线 94e36ed。
+- [魔形女](../../art/characters/mystique) 与[快银](../../art/characters/quicksilver) 含可编辑工程、256×256 图集和四视图。快银另有护目镜下移版。背面依照参考图可见部分推定。按反馈重做为 8×8 脸和透明方块发层，参考凤凰女头部结构与 X 教授五官密度。
+- 依次运行 `python tools/character_pair.py` 和 `node tools/character_pair.mjs` 重建。需要 Pillow 和 Blockbench-Models-Toolkit，环境变量 MODEL_TOOLKIT 指向 dist 目录。
+- bb-atelier validate 三份工程均无错误或警告。检查嵌入贴图、UV 范围和离线四视图。未在 Blockbench 窗口或游戏内测试。待外观确认，暂未接入模组，无 PR。
+
 ## 2026-12-14 · 变种人暴露警报与哨兵轨道空投系统
 
 - @OTtysr / Gemini / `codex/OTtysr/mutant-exposure-alert` / 基线 `19810c1`。
