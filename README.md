@@ -4,6 +4,10 @@ Minecraft Java 1.20.1 的 Forge 超能力模组。玩家通过化石、变种人
 
 **当前版本 1.0.0-alpha.19** · Forge 47.4.28 · JDK 17 · [版本记录](CHANGELOG.md)
 
+**开发分支 1.0.0-alpha.20-dev · 哨兵计划**
+
+[哨兵工厂](docs/哨兵工厂.md)会在主世界新区块生成。可以从正门迎战重型哨兵，也可以沿检修通道提前关闭装配台。主线 alpha.19 尚未包含工厂。
+
 ![万磁王模型四视图，离线渲染](art/characters/magneto-review/preview.png)
 
 | 你想做什么 | 从这里开始 |

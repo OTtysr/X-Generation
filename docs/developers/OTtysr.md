@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-14 · 哨兵工厂文档同步
+
+- @OTtysr / ChatGPT / codex/OTtysr/sentinel-factory / 基线 ac9ac88。
+- 更新 README、使用说明、项目架构和[工厂验证记录](../哨兵工厂.md)，区分主线 alpha.19 与开发版 alpha.20-dev。
+- Python 检查新增相对链接，执行 `git diff --cached --check`。仅改文档，未重跑游戏。其他种子和多人待测，暂缓合并，无 PR。
+
 ## 2026-12-14 · 哨兵工厂
 
 - @OTtysr / ChatGPT / codex/OTtysr/sentinel-factory / 基线 b5c4b2f。
