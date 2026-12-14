@@ -1,0 +1,15 @@
+# @twelverusuo-liang
+
+## 2026-12-15 · X 基因标签与战衣图标（北京时间）
+
+- @twelverusuo-liang 使用 Codex 整理并上传本地改动。分支 `codex/twelverusuo-liang/feral-abilities`，基线 `edc7487`，关联 [PR #2](https://github.com/OTtysr/X-Generation/pull/2)。
+- 新增 XGene 服务端筛选接口、能力与实体类型标签及 [开发说明](x-gene.md)，更新 19 张装备图标和面罩贴图。
+- JDK 17 执行 `gradlew.bat --offline build` 成功，已核对 JAR 中的 XGene.class 和 22 份资源。test 为 NO-SOURCE，游戏内标签重载、筛选与图标显示尚待验证。
+
+## 2026-12-15 · 金刚狼能力与战衣整合（北京时间）
+
+- 分支 `codex/twelverusuo-liang/feral-abilities`，工具 ChatGPT、Codex 和 dot。
+- 本地功能提交 `f7b7158` 基于 `94e36ed`，已合并主线 alpha.22 的 `413cd69`。
+- 涉及 feral 能力、合金炉和注入舱、编辑器、战衣及模型原稿、配方、语言资源、Mixin 配置与使用说明。
+- JDK 17 执行 `gradlew.bat --offline build` 成功。核对 JAR 内能力、战衣、快银、黑蝠王与 Mixin 配置，检查两侧中英文语言键均已保留。Gradle test 显示 NO-SOURCE。
+- 等待评审。合并后尚未实测单人、多人及光影，需复核编辑器回收、战衣显示和泰瑞根觉醒。

@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "xgeneration:mental_damage"
+    "xgeneration:mental_damage",
+    "xgeneration:vibranium_backlash"
   ]
 }

@@ -27,6 +27,10 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.BLOCK_ITEM.get());
                     output.accept(dev.xgeneration.genetics.Genetics.STORAGE.get());
                     dev.xgeneration.genetics.GeneSurvey.fillTab(output);
+                    dev.xgeneration.feral.ImplantChamber.fillTab(output);
+                    dev.xgeneration.feral.AlloyFurnace.fillTab(output);
+                    dev.xgeneration.feral.WolverineSuits.fillTab(output);
+                    output.accept(dev.xgeneration.genetics.Genetics.freshFeralSample());
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
@@ -53,6 +57,10 @@ public final class XGeneration {
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);
         dev.xgeneration.cyclops.Cyclops.init(bus);
+        dev.xgeneration.feral.FeralAbility.init(bus);
+        dev.xgeneration.feral.ImplantChamber.register(bus);
+        dev.xgeneration.feral.AlloyFurnace.register(bus);
+        dev.xgeneration.feral.WolverineSuits.register(bus);
         dev.xgeneration.quicksilver.Quicksilver.init(bus);
         dev.xgeneration.blackbolt.BlackBolt.init(bus);
     }

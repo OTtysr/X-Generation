@@ -1,0 +1,12 @@
+{
+  "replace": false,
+  "values": [
+    "xgeneration:apocalypse",
+    "xgeneration:cyclops",
+    "xgeneration:feral",
+    "xgeneration:magneto",
+    "xgeneration:phoenix",
+    "xgeneration:quicksilver",
+    "xgeneration:xavier"
+  ]
+}
