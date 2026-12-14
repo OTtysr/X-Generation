@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-14 · 魔形女和快银模型初稿
+
+- @OTtysr / ChatGPT / codex/OTtysr/mystique-quicksilver / 基线 94e36ed。
+- [魔形女](../../art/characters/mystique) 与[快银](../../art/characters/quicksilver) 含可编辑工程、256×256 图集和四视图。快银另有护目镜下移版。背面依照参考图可见部分推定。按反馈重做为 8×8 脸和透明方块发层，参考凤凰女头部结构与 X 教授五官密度。
+- 依次运行 `python tools/character_pair.py` 和 `node tools/character_pair.mjs` 重建。需要 Pillow 和 Blockbench-Models-Toolkit，环境变量 MODEL_TOOLKIT 指向 dist 目录。
+- bb-atelier validate 三份工程均无错误或警告。检查嵌入贴图、UV 范围和离线四视图。未在 Blockbench 窗口或游戏内测试。待外观确认，暂未接入模组，无 PR。
+
 ## 2026-12-14 · 变种人暴露警报与哨兵轨道空投系统
 
 - @OTtysr / Gemini / `codex/OTtysr/mutant-exposure-alert` / 基线 `19810c1`。
