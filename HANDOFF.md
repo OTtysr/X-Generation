@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-14 · 1.0.0-alpha.19 · 游戏代码基线 c7ed413**
+**2026-12-14 · 1.0.0-alpha.20 · 游戏代码基线 c016117**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -18,5 +18,6 @@
 
 ## 近期整合
 
+- 2026-12-14 · alpha.20 · `c016117`（@OTtysr · 整合 ChatGPT `codex/OTtysr/heavy-sentinel` + `codex/OTtysr/sentinel-factory` 与 Gemini `codex/OTtysr/sentinel-factory-polish` + `codex/OTtysr/mutant-exposure-alert`）。合入重型哨兵、可探索哨兵工厂、预置休眠守卫与胸口等离子光束反风筝、三态工业方块贴图、冒烟双烟囱、分层战利品，以及变种人暴露警报、磁屏信号干扰器、哨兵核心与重型哨兵轨道空投系统。JDK 17 离线构建与 Forge 单人实机测试通过（`-PalertQA` 7/7、`-PfactoryQA` 15/15、`-PsentinelQA` 10/10）；多人与光影未测。详见[个人记录](docs/developers/OTtysr.md)与[版本记录](CHANGELOG.md)。
 - 2026-12-14 · @OTtysr · ChatGPT · 文档基线 `658405e`。补全协作流程，拆分账号记录，旧手册归档。基线新克隆离线构建成功，无自动测试源码。未改游戏逻辑。详见[个人记录](docs/developers/OTtysr.md)。
 - 2026-12-14 · alpha.19 · `c7ed413`。万磁王模型与预览统一，打包与资源核对通过。相关验证范围见[版本记录](CHANGELOG.md)。
