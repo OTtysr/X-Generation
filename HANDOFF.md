@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-14 · 1.0.0-alpha.21 · 游戏代码基线 6a02139**
+**2026-12-14 · 1.0.0-alpha.22-dev · 本地主线游戏代码基线 a9e7eaf · 未发布**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -17,6 +17,9 @@
 - 保留原本机交付约定。@OTtysr 的本地归档根目录为 `D:\Chatgpt_Gemini`。开发产物放 artifacts 下按人员与任务分开，发布 JAR 放 releases，Git 仅保留校验清单。其他成员使用自己的克隆路径。
 
 ## 近期整合
+
+- 2026-12-14 · @OTtysr · ChatGPT 将 `codex/OTtysr/kree-lab` 的 `309cfc2` 和 `a9e7eaf` 快进合入本地 main，原基线 `c4f8b5a`。新增[克里实验室、共鸣定位与蜕变舱](docs/克里实验室.md)，保留六种能力的随机池和旧设备兼容。独立模型草稿未合入。
+- 合并后 JDK 17 离线构建成功，产物与合并前通过 Forge 单人 14 项检查的测试包 SHA-256 一致。未复测多人、旧存档和其他种子。未推送远程。
 
 - 2026-12-14 · alpha.21 · `6a02139`（@OTtysr · Gemini `codex/OTtysr/quicksilver`，采用 `@OTtysr` 在 `codex/OTtysr/mystique-quicksilver` 制作的电影版快银模型与双层皮肤）。新增可玩角色 **快银（Quicksilver）**、可选 3D 自动上下护目镜与耳机、4 档音速调速与 0~100 动量、平贴水面疾跑与贴墙跑酷、3 倍速进食、子弹时间（95% 慢放、空中弹幕悬停手拨反弹、延迟伤害同步炸开结算、高速抱人救场）、残影百裂拳/贯穿闪击、音速龙卷、相位穿墙、马赫冲击、1:1 等身 3D 残影与 Photon 银蓝光效，以及快银 NPC 与人工基因编辑器 6 角色双形态预览。JDK 17 离线构建与 Forge 单人实机自动化测试通过（`-PquicksilverQA` 9/9 PASS）并经多轮真机试玩确认；多人与光影未测。详见[个人记录](docs/developers/OTtysr.md)与[版本记录](CHANGELOG.md)。
 - 2026-12-14 · alpha.20 · `c016117`（@OTtysr · 整合 ChatGPT `codex/OTtysr/heavy-sentinel` + `codex/OTtysr/sentinel-factory` 与 Gemini `codex/OTtysr/sentinel-factory-polish` + `codex/OTtysr/mutant-exposure-alert`）。合入重型哨兵、可探索哨兵工厂、预置休眠守卫与胸口等离子光束反风筝、三态工业方块贴图、冒烟双烟囱、分层战利品，以及变种人暴露警报、磁屏信号干扰器、哨兵核心与重型哨兵轨道空投系统。JDK 17 离线构建与 Forge 单人实机测试通过（`-PalertQA` 7/7、`-PfactoryQA` 15/15、`-PsentinelQA` 10/10）；多人与光影未测。详见[个人记录](docs/developers/OTtysr.md)与[版本记录](CHANGELOG.md)。

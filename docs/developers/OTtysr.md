@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-14 · 本地整合克里实验室
+
+- @OTtysr / ChatGPT / main 从 c4f8b5a 快进到 codex/OTtysr/kree-lab 的 a9e7eaf。更新 README、使用说明、项目架构、版本记录和主线交接。
+- JDK 17 执行 `.\gradlew.bat --offline build` 成功。逐项比对 JAR 内容与 SHA-256，和上次 14 项单人检查通过的蜕变舱测试包一致。本轮未重跑客户端。多人、旧档和其他种子待测。
+- 仅本地合入，保留 alpha.22-dev，未推送、未发布、无 PR。
+
 ## 2026-12-14 · 泰瑞根蜕变舱独立模型
 
 - @OTtysr / ChatGPT / codex/OTtysr/kree-lab / 基线 309cfc2。
