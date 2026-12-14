@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-14 · 魔形女和快银双层发型
+
+- @OTtysr / ChatGPT / codex/OTtysr/mystique-quicksilver / 基线 5be4084。
+- 更新 tools/character_pair.py 和 .mjs，重绘内层发根与透明外层。两角色目录新增 hair.png 分层对照及 [Slim](../../art/characters/mystique/Slim.png)、[Classic](../../art/characters/quicksilver/Classic.png) 玩家皮肤。
+- 运行生成器和 bb-atelier validate，三份工程零错误零警告。Pillow 校验 64×64 RGBA、基础面不透明和六处外层均有像素。离线预览已看，未在游戏内试穿，未接入模组，待确认，无 PR。
+
 ## 2026-12-14 · 魔形女和快银模型初稿
 
 - @OTtysr / ChatGPT / codex/OTtysr/mystique-quicksilver / 基线 94e36ed。
