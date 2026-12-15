@@ -33,7 +33,7 @@ import java.util.List;
 public final class PhoenixFiveVfx {
     private static final ResourceLocation TEX_BEAM = XGeneration.id("textures/vfx/energy_beam.png");
     private static final ResourceLocation TEX_RING = XGeneration.id("textures/vfx/shock_ring.png");
-    private static final ResourceLocation TEX_WING = XGeneration.id("textures/vfx/phoenix_feather.png");
+    private static final ResourceLocation TEX_WING = XGeneration.id("textures/vfx/phoenix_wildfire.png");
 
     // BufferSource's fallback is shared; holding references across type switches corrupts batches.
     private static final RenderType BEAM = RenderType.entityTranslucent(TEX_BEAM, false);
@@ -682,7 +682,8 @@ public final class PhoenixFiveVfx {
         int ig = Mth.clamp((int) (g * tint * 255f), 0, 255);
         int ib = Mth.clamp((int) (b * tint * 255f), 0, 255);
         // Real emission only on low-area features; ordinary transmittance and a hard ceiling keep the scene visible.
-        float boundedAlpha = glowing ? Math.min(a * .84f, softComposite ? .66f : .72f)
+        float boundedAlpha = vc == glowWingVertices ? Math.min(a * .985f, .95f)
+            : glowing ? Math.min(a * .84f, softComposite ? .66f : .72f)
             : a * (softComposite ? .68f : .86f);
         int ia = Mth.clamp((int)(boundedAlpha * 255f), 0, 255);
         if (ia <= 1) return;
@@ -693,5 +694,29 @@ public final class PhoenixFiveVfx {
         vc.vertex(mat, (float)p1.x, (float)p1.y, (float)p1.z).color(ir, ig, ib, ia).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, nx, ny, nz).endVertex();
         vc.vertex(mat, (float)p2.x, (float)p2.y, (float)p2.z).color(ir, ig, ib, ia).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, nx, ny, nz).endVertex();
         vc.vertex(mat, (float)p3.x, (float)p3.y, (float)p3.z).color(ir, ig, ib, ia).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, nx, ny, nz).endVertex();
+    }
+    /** Triangulated flame silhouettes share the standard, non-additive glow state. */
+    static void triTex(VertexConsumer vc, Matrix4f mat, Matrix3f norm, Vec3 a, Vec3 b, Vec3 c,
+                       float u0,float v0,float u1,float v1,float u2,float v2,
+                       float r,float g,float bl,float alpha) {
+        boolean glow = vc == glowWingVertices;
+        float tint = glow ? 1f : (softComposite ? .87f : 1f);
+        int ir=(int)(r*tint*255), ig=(int)(g*tint*255), ib=(int)(bl*tint*255);
+        int ia=(int)((glow ? Math.min(alpha*.985f,.95f) : alpha*(softComposite?.68f:.86f))*255);
+        if(ia<=1)return;
+        Vec3 n=b.subtract(a).cross(c.subtract(a)).normalize();
+        if(n.lengthSqr()<1e-5)return;
+        int light=glow?LightTexture.FULL_BRIGHT:EFFECT_LIGHT;
+        triVertex(vc,mat,norm,a,n,u0,v0,ir,ig,ib,ia,light);
+        triVertex(vc,mat,norm,b,n,u1,v1,ir,ig,ib,ia,light);
+        triVertex(vc,mat,norm,c,n,u2,v2,ir,ig,ib,ia,light);
+        triVertex(vc,mat,norm,c,n,u2,v2,ir,ig,ib,ia,light);
+    }
+
+    private static void triVertex(VertexConsumer vc,Matrix4f mat,Matrix3f norm,Vec3 p,Vec3 n,
+                                  float u,float v,int r,int g,int b,int a,int light) {
+        vc.vertex(mat,(float)p.x,(float)p.y,(float)p.z).color(r,g,b,a).uv(u,v)
+            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+            .normal(norm,(float)n.x,(float)n.y,(float)n.z).endVertex();
     }
 }

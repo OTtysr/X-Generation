@@ -384,10 +384,10 @@ public final class PhoenixFiveSmoke {
             SuperpowerUtil.removeSuperpower(p, PhoenixFive.POWER_ID);
         }
         if (t == 138) {
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, ItemStack.EMPTY);
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, ItemStack.EMPTY);
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, ItemStack.EMPTY);
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(PhoenixCyclopsSuits.PHOENIX_HELMET.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(PhoenixCyclopsSuits.PHOENIX_CHESTPLATE.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(PhoenixCyclopsSuits.PHOENIX_LEGGINGS.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(PhoenixCyclopsSuits.PHOENIX_BOOTS.get()));
             SuperpowerUtil.addSuperpower(p, PhoenixFive.POWER_ID);
             p.connection.teleport(76.5, -60.0, 0.5, 0.0f, 0.0f);
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
@@ -397,8 +397,9 @@ public final class PhoenixFiveSmoke {
             check("normal_gold_wing_state", PhoenixCyclopsAbility.getWrathTicks(p) > 100
                 && !PhoenixCyclopsAbility.isDarkPhoenix(p));
         }
+        if (t == 159) pendingClientAction = () -> Minecraft.getInstance().options.hideGui = true;
         if (t == 161) {
-            pendingShot = "phoenix-new-gold-wings-front.png";
+            pendingShot = "phoenix-golden-wildfire-day.png";
         }
         if (t == 166) {
             pendingClientAction = () -> {
@@ -420,7 +421,15 @@ public final class PhoenixFiveSmoke {
         if (t == 170) {
             pendingShot = "phoenix-live-aim-after-turn.png";
         }
-        if (t == 178) {
+        if (t == 175) {
+            lvl.setDayTime(16900);
+            p.connection.teleport(p.getX(), p.getY(), p.getZ(), 0f, -5f);
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        }
+        if (t == 202) {
+            pendingShot = "phoenix-golden-wildfire-night.png";
+        }
+        if (t == 210) {
             System.out.println("PHOENIX_FIVE_V2_QA_DONE");
             done = true;
         }
