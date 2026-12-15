@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -33,6 +34,7 @@ import java.util.List;
  * Core Cyclops registry, Ruby Quartz Visor equipment, 4-gear aperture tuning, and 0-100 heat cooldown formula.
  */
 public final class Cyclops {
+    public static final ResourceLocation POWER_ID = XGeneration.id("cyclops");
     public static final ResourceKey<DamageType> OPTIC_DAMAGE =
         ResourceKey.create(Registries.DAMAGE_TYPE, XGeneration.id("optic_force"));
 

@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["GBG", "BNB", "GBG"],
+  "key": {
+    "G": { "item": "minecraft:gold_block" },
+    "B": { "item": "minecraft:blaze_rod" },
+    "N": { "item": "minecraft:nether_star" }
+  },
+  "result": { "item": "xgeneration:cosmic_energy_core", "count": 2 }
+}

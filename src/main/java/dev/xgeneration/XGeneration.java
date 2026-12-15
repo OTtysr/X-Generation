@@ -35,6 +35,7 @@ public final class XGeneration {
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
+                    dev.xgeneration.phoenixfive.PhoenixFive.fillTab(output);
                 })
                 .build());
     }
@@ -46,6 +47,7 @@ public final class XGeneration {
                 .displayItems((params, output) -> {
                     dev.xgeneration.feral.WolverineSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
+                    dev.xgeneration.cyclops.CyclopsSuits.fillTab(output);
                     dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
                 }).build());
     }
@@ -65,6 +67,7 @@ public final class XGeneration {
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);
         dev.xgeneration.cyclops.Cyclops.init(bus);
+        dev.xgeneration.cyclops.CyclopsSuits.register(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);
         dev.xgeneration.feral.ImplantChamber.register(bus);
         dev.xgeneration.feral.AlloyFurnace.register(bus);
@@ -72,6 +75,7 @@ public final class XGeneration {
         dev.xgeneration.quicksilver.Quicksilver.init(bus);
         dev.xgeneration.blackbolt.BlackBolt.init(bus);
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
+        dev.xgeneration.phoenixfive.PhoenixFive.init(bus);
     }
 
     public static ResourceLocation id(String path) {

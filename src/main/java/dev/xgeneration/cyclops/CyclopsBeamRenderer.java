@@ -150,10 +150,10 @@ public final class CyclopsBeamRenderer {
             float pulse = 0.55f + 0.25f * Mth.sin(time * 0.5f);
             for (int i = 0; i < preview.size() - 1; i++) {
                 Vec3 a = preview.get(i), c = preview.get(i + 1);
-                drawRibbon(mat, vc, cam, a, c, 0.055f, 1.0f, 0.20f, 0.30f, 0.65f * pulse);
-                drawRibbon(mat, vc, cam, a, c, 0.022f, 1.0f, 0.88f, 0.92f, 0.92f * pulse);
+                drawRibbon(mat, vc, cam, a, c, 0.055f, 1.0f, 0.24f, 0.72f, 0.65f * pulse);
+                drawRibbon(mat, vc, cam, a, c, 0.022f, 1.0f, 0.90f, 0.97f, 0.92f * pulse);
                 if (i < preview.size() - 2) {
-                    drawRing(mat, vc, c, c.subtract(a).normalize(), 0.36f, 0.07f, 1.0f, 0.35f, 0.44f, 0.88f * pulse);
+                    drawRing(mat, vc, c, c.subtract(a).normalize(), 0.36f, 0.07f, 1.0f, 0.34f, 0.78f, 0.88f * pulse);
                 }
             }
         }
@@ -163,8 +163,8 @@ public final class CyclopsBeamRenderer {
             Vec3 center = liv.getPosition(pt).add(0, liv.getBbHeight() * 0.55, 0);
             float r = Math.max(0.65f, liv.getBbWidth() * 0.85f);
             float bob = Mth.sin(time * 0.24f) * 0.08f;
-            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r, 0.08f, 1.0f, 0.16f, 0.26f, 0.85f);
-            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r * 0.88f, 0.035f, 1.0f, 0.80f, 0.84f, 0.92f);
+            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r, 0.08f, 1.0f, 0.20f, 0.68f, 0.85f);
+            drawRing(mat, vc, center.add(0, bob, 0), new Vec3(0, 1, 0), r * 0.88f, 0.035f, 1.0f, 0.84f, 0.95f, 0.92f);
         }
 
         pose.popPose();
@@ -194,15 +194,15 @@ public final class CyclopsBeamRenderer {
         float endW = Math.max(startW * 1.15f, radius * (ult ? 1.55f : (lance ? 0.70f : 1.25f)) * scale) * flicker;
         float endH = Math.max(startH * 1.15f, radius * (ult ? 0.36f : (lance ? 0.14f : 0.24f)) * scale) * flicker;
 
-        // Layer 1: Soft outer crimson aura blade
+        // Layer 1: Soft outer magenta-pink aura blade
         drawSlitPrism(mat, vc, from, to, startW * 1.26f, startH * 1.75f, endW * 1.32f, endH * 1.70f,
-            0.94f, 0.06f, 0.16f, 0.30f * fade);
-        // Layer 2: Vivid ruby-quartz horizontal beam sheet
+            1.00f, 0.10f, 0.58f, 0.34f * fade);
+        // Layer 2: Vivid neon hot-pink horizontal beam sheet
         drawSlitPrism(mat, vc, from, to, startW, startH, endW, endH,
-            1.00f, 0.16f, 0.26f, 0.68f * fade);
+            1.00f, 0.34f, 0.76f, 0.72f * fade);
         // Layer 3: Incandescent white-pink razor core slit
         drawSlitPrism(mat, vc, from, to, startW * 0.76f, startH * 0.44f, endW * 0.74f, endH * 0.42f,
-            1.00f, 0.90f, 0.94f, 0.95f * fade);
+            1.00f, 0.91f, 0.98f, 0.96f * fade);
     }
 
     /** Draws a tapered 3D flat rectangular visor-slit beam prism (wide along right, thin along up). */
@@ -256,7 +256,7 @@ public final class CyclopsBeamRenderer {
             float halfH = radius * (0.24f + (float) phase * 0.22f);
             float thick = Math.max(0.05f, radius * 0.14f);
             float alpha = (float) Math.sin(phase * Math.PI) * 0.62f * fade;
-            drawSlitFrame(mat, vc, pos, right, up, halfW, halfH, thick, 1.0f, 0.28f, 0.38f, alpha);
+            drawSlitFrame(mat, vc, pos, right, up, halfW, halfH, thick, 1.0f, 0.34f, 0.76f, alpha);
         }
     }
 
@@ -304,8 +304,8 @@ public final class CyclopsBeamRenderer {
         double headRad = Math.toRadians(headDeg);
         Vec3 headDir = forward.scale(Math.cos(headRad)).add(right.scale(Math.sin(headRad))).normalize();
         Vec3 headTip = from.add(headDir.scale(maxLen));
-        drawSlitPrism(mat, vc, from, headTip, 0.24f, 0.055f, 0.85f, 0.16f, 0.96f, 0.12f, 0.24f, 0.55f * fade);
-        drawSlitPrism(mat, vc, from, headTip, 0.18f, 0.025f, 0.52f, 0.07f, 1.00f, 0.90f, 0.94f, 0.92f * fade);
+        drawSlitPrism(mat, vc, from, headTip, 0.24f, 0.055f, 0.85f, 0.16f, 1.00f, 0.18f, 0.68f, 0.58f * fade);
+        drawSlitPrism(mat, vc, from, headTip, 0.18f, 0.025f, 0.52f, 0.07f, 1.00f, 0.91f, 0.98f, 0.94f * fade);
 
         // 2. Seamless continuous glowing ruby-quartz light-sheet wake trailing behind the sweeping beam
         if (headDeg > tailDeg + 1.0) {
@@ -325,11 +325,11 @@ public final class CyclopsBeamRenderer {
                 Vec3 far0 = from.add(d0.scale(maxLen));
                 Vec3 far1 = from.add(d1.scale(maxLen));
 
-                drawDoubleSidedQuad(mat, vc, near0, far0, far1, near1, 1.0f, 0.16f, 0.28f, wakeA);
+                drawDoubleSidedQuad(mat, vc, near0, far0, far1, near1, 1.0f, 0.20f, 0.68f, wakeA);
                 // Soft vertical glow curtain along the outer sweeping arc
                 Vec3 top0 = far0.add(up.scale(0.28)), bot0 = far0.subtract(up.scale(0.28));
                 Vec3 top1 = far1.add(up.scale(0.28)), bot1 = far1.subtract(up.scale(0.28));
-                drawDoubleSidedQuad(mat, vc, bot0, top0, top1, bot1, 1.0f, 0.24f, 0.36f, wakeA * 1.1f);
+                drawDoubleSidedQuad(mat, vc, bot0, top0, top1, bot1, 1.0f, 0.34f, 0.78f, wakeA * 1.1f);
             }
         }
     }
@@ -341,8 +341,8 @@ public final class CyclopsBeamRenderer {
     private static void drawThermalDome(Matrix4f mat, VertexConsumer vc, Vec3 baseCenter, float radius, float fade) {
         if (radius <= 0.1f || fade <= 0.01f) return;
         // Outer warm-crimson pressurized heat dome + inner incandescent soft white-pink shell
-        drawDomeShell(mat, vc, baseCenter, radius, 1.00f, 0.18f, 0.26f, 0.32f * fade);
-        drawDomeShell(mat, vc, baseCenter, radius * 0.88f, 1.00f, 0.72f, 0.76f, 0.22f * fade);
+        drawDomeShell(mat, vc, baseCenter, radius, 1.00f, 0.22f, 0.68f, 0.32f * fade);
+        drawDomeShell(mat, vc, baseCenter, radius * 0.88f, 1.00f, 0.78f, 0.92f, 0.22f * fade);
     }
 
     private static void drawDomeShell(Matrix4f mat, VertexConsumer vc, Vec3 center, float radius,
