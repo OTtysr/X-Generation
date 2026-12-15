@@ -1,7 +1,100 @@
 {
   "variants": {
-    "": {
-      "model": "xgeneration:block/implant_chamber"
+    "facing=north,open=false,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 0
+    },
+    "facing=north,open=true,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 0
+    },
+    "facing=north,open=false,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 0
+    },
+    "facing=north,open=true,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 0
+    },
+    "facing=north,open=false,section=2": {
+      "model": "xgeneration:block/implant_chamber_closed",
+      "y": 0
+    },
+    "facing=north,open=true,section=2": {
+      "model": "xgeneration:block/implant_chamber_open",
+      "y": 0
+    },
+    "facing=east,open=false,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 90
+    },
+    "facing=east,open=true,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 90
+    },
+    "facing=east,open=false,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 90
+    },
+    "facing=east,open=true,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 90
+    },
+    "facing=east,open=false,section=2": {
+      "model": "xgeneration:block/implant_chamber_closed",
+      "y": 90
+    },
+    "facing=east,open=true,section=2": {
+      "model": "xgeneration:block/implant_chamber_open",
+      "y": 90
+    },
+    "facing=south,open=false,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 180
+    },
+    "facing=south,open=true,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 180
+    },
+    "facing=south,open=false,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 180
+    },
+    "facing=south,open=true,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 180
+    },
+    "facing=south,open=false,section=2": {
+      "model": "xgeneration:block/implant_chamber_closed",
+      "y": 180
+    },
+    "facing=south,open=true,section=2": {
+      "model": "xgeneration:block/implant_chamber_open",
+      "y": 180
+    },
+    "facing=west,open=false,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 270
+    },
+    "facing=west,open=true,section=0": {
+      "model": "xgeneration:block/implant_chamber_base",
+      "y": 270
+    },
+    "facing=west,open=false,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 270
+    },
+    "facing=west,open=true,section=1": {
+      "model": "xgeneration:block/implant_chamber_middle",
+      "y": 270
+    },
+    "facing=west,open=false,section=2": {
+      "model": "xgeneration:block/implant_chamber_closed",
+      "y": 270
+    },
+    "facing=west,open=true,section=2": {
+      "model": "xgeneration:block/implant_chamber_open",
+      "y": 270
     }
   }
 }

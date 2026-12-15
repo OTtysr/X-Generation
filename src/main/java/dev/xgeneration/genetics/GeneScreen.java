@@ -45,6 +45,8 @@ import java.util.Random;
 
 @Mod.EventBusSubscriber(modid = XGeneration.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu> {
+    private final dev.xgeneration.EnergyGaugeMotion energyGauge=new dev.xgeneration.EnergyGaugeMotion();
+    private float displayedEnergy;
     // Frosted Acrylic Glass (translucent panels) + 100% opaque foreground controls/icons/text/models
     private static final int GLASS_OUTER_BORDER = 0x8A9AA8B8;
     private static final int GLASS_INNER_HIGHLIGHT = 0xCCFFFFFF;
@@ -110,26 +112,240 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     private static TextureTarget blurStep2;
     private static ResourceLocation acrylicNoiseTex;
 
-    private int selectedBay;
-    private int previewIndex;
-    private int formIndex;
-    private float scrollOffset;
-    private float previewYaw = DEFAULT_YAW;
-    private float previewPitch = DEFAULT_PITCH;
-    private boolean draggingPreview;
-    private long lastStageClickMs;
+    private static final int PANEL=0xFF182835, EDGE=0xFF355062, LIGHT=0xFFC8DBE5, FAINT=0xFF849DAE;
+    private static final int GREEN=0xFF91FBB2, AMBER=0xFFFFAD68, INK=0xFF132C3F;
 
-    public GeneScreen(Genetics.GeneMenu menu, Inventory inv, Component title) {
-        super(menu, inv, title);
-        imageWidth = 376;
-        imageHeight = 236;
-        titleLabelX = 12;
-        titleLabelY = 6;
+    public GeneScreen(Genetics.GeneMenu menu,Inventory inv,Component title){
+        super(menu,inv,title);
+        imageWidth=330;imageHeight=208;titleLabelX=12;titleLabelY=6;
+    }
+    @SubscribeEvent public static void setup(FMLClientSetupEvent e){
+        e.enqueueWork(()->MenuScreens.register(Genetics.MENU.get(),GeneScreen::new));
     }
 
-    @SubscribeEvent
-    public static void setup(FMLClientSetupEvent e) {
-        e.enqueueWork(() -> MenuScreens.register(Genetics.MENU.get(), GeneScreen::new));
+    private ItemStack cell(int slot){return menu.getSlot(slot).getItem();}
+    private GeneAnalysis analysis(){return GeneAnalysis.read(cell(Genetics.LAB_BAY));}
+    private boolean raw(){return !menu.storageMode()&&GeneSurvey.canAnalyse(cell(Genetics.LAB_BAY));}
+    private ResourceLocation current(){return minecraft==null||minecraft.player==null?null:Genetics.active(minecraft.player);}
+    private boolean emptyStorage(ItemStack stack){return stack.is(Genetics.STORAGE.get())&&Genetics.Storage.sample(stack)==null;}
+    private boolean canApply(){
+        var id=Genetics.Storage.sample(cell(0));var own=current();
+        return menu.powered()&&menu.energyAvailable()>=Genetics.STORAGE_COST&&menu.storageMode()&&id!=null&&!id.equals(own)&&(own==null||emptyStorage(cell(1)));
+    }
+    private boolean canExtract(){return menu.powered()&&menu.energyAvailable()>=Genetics.STORAGE_COST&&menu.storageMode()&&current()!=null&&(emptyStorage(cell(0))||emptyStorage(cell(1)));}
+    private boolean has(net.minecraft.world.item.Item item){
+        return minecraft!=null&&minecraft.player!=null&&(minecraft.player.getAbilities().instabuild
+            ||minecraft.player.getInventory().items.stream().anyMatch(st->st.is(item)));
+    }
+    private boolean canBottle(GeneAnalysis a){
+        return menu.powered()&&!menu.brewing()&&menu.energyAvailable()>=Genetics.BREW_ENERGY&&menu.waterMb()>=Genetics.BREW_WATER&&raw()&&a.ready()&&cell(Genetics.BOTTLE_BAY).is(net.minecraft.world.item.Items.GLASS_BOTTLE)
+            &&(a.perfect()||has(net.minecraft.world.item.Items.AMETHYST_SHARD));
+    }
+    private boolean canScan(GeneAnalysis a){return raw()&&!a.scanned()&&!menu.brewing()&&menu.powered()&&menu.energyAvailable()>=Genetics.SCAN_COST;}
+    private boolean canRescan(GeneAnalysis a){return raw()&&a.scanned()&&!menu.brewing()&&menu.powered()&&menu.energyAvailable()>=Genetics.RESCAN_COST;}
+    private static Component msg(String key,Object...args){return Component.translatable("gui.xgeneration.lab."+key,args);}
+    private static boolean hit(double x,double y,int bx,int by,int w,int h){return x>=bx&&x<bx+w&&y>=by&&y<by+h;}
+    private int px(GeneAnalysis a,int id){return 20+(a.pointX(id)-16)*136/174;}
+    private int py(GeneAnalysis a,int id){return 68+(a.pointY(id)-103)*99/82;}
+    private int edgeX(GeneAnalysis a,int i){var e=a.edge(i);return (px(a,e[0])+px(a,e[1]))/2;}
+    private int edgeY(GeneAnalysis a,int i){var e=a.edge(i);return (py(a,e[0])+py(a,e[1]))/2;}
+    private static double distance(double x,double y,int ax,int ay){return (x-ax)*(x-ax)+(y-ay)*(y-ay);}
+    private int hovered(GeneAnalysis a,double x,double y){
+        double nearest=Double.POSITIVE_INFINITY;int selected=-1;
+        for(int i=0;i<GeneAnalysis.LINKS;i++)if(a.canEdit(i)){
+            double d=distance(x,y,edgeX(a,i),edgeY(a,i));
+            if(d<=28&&d<nearest){nearest=d;selected=GeneAnalysis.CUT_BASE+i;}
+        }
+        for(int i=1;i<GeneAnalysis.NODES;i++)if(a.alive(i)){
+            double d=distance(x,y,px(a,i),py(a,i));
+            if(d<=49&&d<nearest){nearest=d;selected=GeneAnalysis.REMOVE_BASE+i;}
+        }
+        return selected;
+    }
+    private void click(int n){if(minecraft!=null&&minecraft.gameMode!=null)minecraft.gameMode.handleInventoryButtonClick(menu.containerId,n);}
+    @Override public boolean mouseClicked(double mx,double my,int button){
+        double x=mx-leftPos,y=my-topPos;
+        if(button!=0)return super.mouseClicked(mx,my,button);
+        if(hit(x,y,imageWidth-22,0,22,20)){onClose();return true;}
+        var a=analysis();
+        if(hit(x,y,39,30,63,22)&&canScan(a)){click(GeneAnalysis.SCAN);return true;}
+        if(hit(x,y,106,30,58,22)&&canRescan(a)){click(GeneAnalysis.RESCAN);return true;}
+        if(hit(x,y,176,88,116,20)&&canBottle(a)){click(GeneAnalysis.BOTTLE);return true;}
+        if(hit(x,y,10,183,74,18)&&canApply()){click(Genetics.ACTION_APPLY*2);return true;}
+        if(hit(x,y,88,183,76,18)&&canExtract()){
+            click(Genetics.ACTION_EXTRACT*2+(emptyStorage(cell(1))?1:0));return true;
+        }
+        if(raw()&&a.scanned()&&!menu.brewing()&&menu.powered()&&menu.energyAvailable()>=Genetics.EDIT_COST&&menu.getCarried().isEmpty()){
+            int action=hovered(a,x,y);
+            if(action>=0){click(action);return true;}
+        }
+        return super.mouseClicked(mx,my,button);
+    }
+
+    @Override protected void renderBg(GuiGraphics g,float partial,int mx,int my){
+        drawGlassWindow(g,leftPos,topPos,imageWidth,imageHeight,mx,my);
+        g.pose().pushPose();g.pose().translate(leftPos,topPos,0);
+        drawRoundedPanel(g,171,28,151,85,0xDDEFF7FB,0xFFB5C9DA);
+        drawRoundedPanel(g,171,117,151,85,0x99ECF4F9,0xFFA9BED0);
+        if(menu.storageMode()){
+            for(int i=0;i<2;i++)drawRoundedPanel(g,10+i*78,29,75,29,0xDCF6FBFF,0xFFB3C8D8);
+            drawOutline(g,14,35,18,18,0xFFA0BDCF);
+            drawOutline(g,92,35,18,18,0xFFA0BDCF);
+            drawRoundedPanel(g,10,65,154,109,0xBFF1F7FC,0xFFB5C9DA);
+        }else{
+            drawRoundedPanel(g,10,29,24,24,0xE5F1F7FC,0xFFB2C7D8);
+            drawOutline(g,14,33,18,18,0xFFA0BDCF);
+            drawRoundedPanel(g,10,57,154,120,0xDDE6F1FA,0xFF9AB7CF);
+            g.fill(11,58,163,60,0x88B7D8EC);
+            for(int y=65;y<174;y+=8)for(int x=16;x<161;x+=8)g.fill(x,y,x+1,y+1,0x508DAFC6);
+            drawRoundedPanel(g,298,88,21,20,0xDDE0EDF8,0xFF91AEC4);
+            if(cell(Genetics.BOTTLE_BAY).isEmpty()){
+                g.hLine(305,311,92,0xFF7999AD);g.vLine(306,92,97,0xFF7999AD);
+                g.vLine(310,92,97,0xFF7999AD);drawOutline(g,304,97,9,7,0xFF7999AD);
+            }
+            drawRoundedPanel(g,98,181,65,21,0xCFEAF3F8,0xFFA8BDCD);
+            drawOutline(g,145,183,18,18,0xFF89A7BD);
+            if(cell(Genetics.WATER_BAY).isEmpty()){
+                drawOutline(g,150,189,8,7,0xFF7999AD);
+                g.hLine(150,157,187,0xFF7999AD);
+            }
+            g.fill(102,196,142,198,0xFFB4C9D9);
+            int waterWidth=40*menu.waterMb()/Genetics.WATER_CAPACITY;
+            if(waterWidth>0)g.fill(102,196,102+waterWidth,198,0xFF3C91C7);
+            var a=analysis();
+            if(raw()&&a.scanned())graph(g,a,mx-leftPos,my-topPos);
+        }
+        for(int r=0;r<3;r++)for(int c=0;c<9;c++)drawOutline(g,175+c*16,131+r*17,18,18,0xFFA8BDCD);
+        for(int c=0;c<9;c++)drawOutline(g,175+c*16,185,18,18,0xFFA8BDCD);
+        drawRoundedPanel(g,322,29,7,173,0xE5E5EFF6,0xFF89A7BD);
+        int height=Math.round(169*displayedEnergy/Genetics.ENERGY_CAPACITY);
+        if(height>0){
+            g.fillGradient(324,200-height,327,200,0xFF79E0F2,0xFF287FB7);
+            g.fill(324,200-height,325,200,0x80D6FAFF);
+        }
+        g.pose().popPose();
+    }
+    private void graph(GuiGraphics g,GeneAnalysis a,int mx,int my){
+        int selected=hovered(a,mx,my);
+        for(var e:a.spine())if(a.alive(e[0])&&a.alive(e[1]))
+            line(g,px(a,e[0]),py(a,e[0]),px(a,e[1]),py(a,e[1]),e[0]<8?0xFF579082:0xFFAC7A5A);
+        for(int i=0;i<GeneAnalysis.LINKS;i++){
+            var e=a.edge(i);boolean enabled=a.canEdit(i),linked=a.linked(i),repair=a.bypass(i);
+            if(!enabled&&!linked)continue;
+            int x=edgeX(a,i),y=edgeY(a,i);
+            if(linked)line(g,px(a,e[0]),py(a,e[0]),px(a,e[1]),py(a,e[1]),repair?0xFF609FC7:0xFFC0774F);
+            if(enabled){
+                if(selected==GeneAnalysis.CUT_BASE+i)drawOutline(g,x-5,y-5,11,11,0xFF426F95);
+                g.fill(x-3,y-3,x+4,y+4,repair?0xFF74BCE5:0xFFF0A273);
+                g.hLine(x-2,x+2,y,INK);if(repair)g.vLine(x,y-3,y+3,INK);
+            }
+        }
+        for(int i=0;i<GeneAnalysis.NODES;i++)if(a.alive(i)){
+            int x=px(a,i),y=py(a,i);
+            if(selected==GeneAnalysis.REMOVE_BASE+i)drawOutline(g,x-8,y-8,17,17,0xFF426F95);
+            boolean green=i<8;
+            int tint=green?0xFF91D5AF:0xFFF0A273;
+            for(int dy=-6;dy<=6;dy++){
+                int r=green?(int)Math.sqrt(36-dy*dy):6-Math.abs(dy);
+                g.fill(x-r,y+dy,x+r+1,y+dy+1,dy<0?tint:green?0xFF4C967B:0xFFCF7C54);
+            }
+            if(i==0)drawOutline(g,x-3,y-3,7,7,INK);
+            else if(green)g.fill(x-2,y-2,x+1,y,0xFFDDFFED);
+            else g.fill(x,y-2,x+1,y+3,0xFF854530);
+        }
+    }
+    private static void line(GuiGraphics g,int x,int y,int x2,int y2,int color){
+        int n=Math.max(Math.abs(x2-x),Math.abs(y2-y));
+        for(int k=0;k<=n;k++){
+            int px=x+(x2-x)*k/Math.max(1,n),py=y+(y2-y)*k/Math.max(1,n);
+            g.fill(px,py,px+1,py+1,color);
+        }
+    }
+    private void button(GuiGraphics g,int x,int y,int w,int h,Component label,boolean enabled){
+        drawRoundedPanel(g,x,y,w,h,enabled?0xFF167098:0xFFE0E8EC,enabled?0xFF0C5E83:0xFFBACAD3);
+        centered(g,label,x,y+(h-8)/2,w,enabled?0xFFFFFFFF:0xFF627788);
+    }
+    private void centered(GuiGraphics g,Component c,int x,int y,int w,int color){
+        String trimmed=font.plainSubstrByWidth(c.getString(),w-5);
+        g.drawString(font,trimmed,x+(w-font.width(trimmed))/2,y,color,false);
+    }
+    private void lineOf(GuiGraphics g,Component label,int x,int y,int w,int color){
+        g.drawString(font,font.plainSubstrByWidth(label.getString(),w),x,y,color,false);
+    }
+    private void gauge(GuiGraphics g,int y,Component label,int percent,int color){
+        lineOf(g,label,216,y,144,TEXT_PRIMARY);
+        g.fill(216,y+10,360,y+15,0xFFA4B6C2);
+        g.fill(216,y+10,216+144*percent/100,y+15,color);
+    }
+    @Override protected void renderLabels(GuiGraphics g,int mx,int my){
+        g.drawString(font,title,12,6,TEXT_PRIMARY,false);
+        g.drawString(font,Component.translatable("container.inventory"),176,120,TEXT_MUTED,false);
+        if(menu.storageMode()){
+            for(int i=0;i<2;i++){
+                int x=35+i*78;
+                var id=Genetics.Storage.sample(cell(i));
+                lineOf(g,msg(i==0?"load":"return"),x,33,48,TEXT_PRIMARY);
+                lineOf(g,id==null?msg(cell(i).isEmpty()?"empty":"blank"):Genetics.name(id),x,44,48,TEXT_MUTED);
+            }
+            var own=current();
+            var target=Genetics.Storage.sample(cell(0));
+            lineOf(g,msg("rack_title"),178,35,137,TEXT_PRIMARY);
+            lineOf(g,own==null?msg("dormant"):msg("active",Genetics.name(own)),178,51,137,TEXT_PRIMARY);
+            lineOf(g,target==null?msg("rack_empty"):msg("rack_target",Genetics.name(target)),178,67,137,TEXT_MUTED);
+            g.drawWordWrap(font,msg("rack_description"),17,74,140,TEXT_PRIMARY);
+            g.drawWordWrap(font,msg("rack_description_2"),17,103,140,TEXT_MUTED);
+            button(g,10,183,74,18,msg(own==null?"apply":"swap"),canApply());
+            button(g,88,183,76,18,msg("extract"),canExtract());
+            return;
+        }
+        var a=analysis();
+        boolean scanned=raw()&&a.scanned();
+        button(g,39,30,63,22,msg("scan"),canScan(a));
+        button(g,106,30,58,22,msg("reset"),canRescan(a));
+        if(!scanned)centered(g,msg(raw()?"start":"insert"),10,115,154,TEXT_MUTED);
+        if(scanned){
+            String specimen=String.format(java.util.Locale.ROOT,"%02X-%02X",a.morphology()+1,a.pattern()+1);
+            lineOf(g,msg("specimen_id",specimen),12,183,95,TEXT_MUTED);
+            lineOf(g,msg("segments",a.survivingNodes()),12,193,83,TEXT_PRIMARY);
+        }else lineOf(g,msg("awaiting"),12,183,150,TEXT_MUTED);
+        lineOf(g,msg("water_short",menu.waterMb()*100/Genetics.WATER_CAPACITY),102,185,42,TEXT_MUTED);
+        lineOf(g,msg("readout"),178,34,135,TEXT_PRIMARY);
+        terminalMeter(g,46,msg("purity_short"),scanned?a.purity():0,0xFF4FAD93);
+        terminalMeter(g,60,msg("integrity_short"),scanned?a.integrity():0,0xFF568FBD);
+        if(a.ready()&&scanned){
+            int chance=GeneAnalysis.successBasis(a.purity());
+            lineOf(g,msg("success_short",GeneAnalysis.percent(chance)),178,76,69,0xFF21744E);
+            lineOf(g,msg("death_short",GeneAnalysis.percent(10000-chance)),248,76,69,0xFFAA533A);
+        }else lineOf(g,msg(scanned?"invalid":"awaiting"),178,76,138,TEXT_MUTED);
+        if(menu.brewing()){
+            int p=100*menu.brewProgress()/Genetics.BREW_TICKS;
+            drawRoundedPanel(g,176,88,116,20,0xFFE7EFF6,0xFF96ADC0);
+            if(p>0)g.fillGradient(178,90,178+112*p/100,106,0xFF97D8DE,0xFF59B6C8);
+            centered(g,msg(!menu.powered()||menu.energyAvailable()<Genetics.BREW_DRAW?"brew_paused":"brew_progress",p),176,94,116,TEXT_PRIMARY);
+        }else if(cell(Genetics.BOTTLE_BAY).is(Genetics.ACTIVATOR.get())){
+            button(g,176,88,116,20,msg("brew_ready"),false);
+        }else button(g,176,88,116,20,msg("bottle"),canBottle(a));
+    }
+    private void terminalMeter(GuiGraphics g,int y,Component label,int p,int tint){
+        g.drawString(font,label,178,y,TEXT_MUTED,false);
+        String v=p+"%";
+        g.drawString(font,v,315-font.width(v),y,TEXT_PRIMARY,false);
+        g.fill(178,y+9,315,y+12,0xFFBACDDB);
+        if(p>0)g.fill(178,y+9,178+137*p/100,y+12,tint);
+    }
+    @Override public void render(GuiGraphics g,int x,int y,float partial){
+        displayedEnergy=energyGauge.sample(menu.energyStored(),System.nanoTime());
+        super.render(g,x,y,partial);
+        renderTooltip(g,x,y);
+        if(!menu.storageMode()&&hit(x-leftPos,y-topPos,98,181,65,21)
+            &&(cell(Genetics.WATER_BAY).isEmpty()||!hit(x-leftPos,y-topPos,146,184,16,16)))
+            g.renderTooltip(font,msg("water_amount",menu.waterMb(),Genetics.WATER_CAPACITY),x,y);
+        if(!menu.storageMode()&&hit(x-leftPos,y-topPos,176,88,116,20)&&raw()&&analysis().ready()&&!menu.brewing()
+            &&cell(Genetics.BOTTLE_BAY).is(net.minecraft.world.item.Items.GLASS_BOTTLE)){
+            if(menu.waterMb()<Genetics.BREW_WATER)g.renderTooltip(font,msg("need_water",Genetics.BREW_WATER),x,y);
+            else if(menu.energyAvailable()<Genetics.BREW_ENERGY)g.renderTooltip(font,msg("need_power",Genetics.BREW_ENERGY),x,y);
+        }
+        if(hit(x-leftPos,y-topPos,322,29,8,173))g.renderTooltip(font,msg("energy_amount",Math.round(displayedEnergy),Genetics.ENERGY_CAPACITY),x,y);
     }
 
     private static ResourceLocation noiseTexture() {
@@ -235,673 +451,6 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         buf.vertex(mat, x0, y0, 0).uv(u0, v0).color(1f, 1f, 1f, alpha).endVertex();
         BufferUploader.drawWithShader(buf.end());
     }
-
-    private ItemStack cell(int i) {
-        return menu.getSlot(i).getItem();
-    }
-
-    private void send(int action, int bayIndex) {
-        if (minecraft != null && minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, 2 * action + bayIndex);
-        }
-    }
-
-    private void clickSound() {
-        if (minecraft != null) {
-            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
-        }
-    }
-
-    private int maxScroll() {
-        int contentH = Math.max(0, Genetics.PROFILES.size() * CARD_STEP - (CARD_STEP - CARD_H));
-        return Math.max(0, contentH - LIST_H);
-    }
-
-    private boolean isRotated() {
-        return Math.abs(previewYaw - DEFAULT_YAW) > 0.5f || Math.abs(previewPitch - DEFAULT_PITCH) > 0.5f;
-    }
-
-    private void resetPreviewAngle() {
-        previewYaw = DEFAULT_YAW;
-        previewPitch = DEFAULT_PITCH;
-    }
-
-    private void selectProfile(int index) {
-        if (index < 0 || index >= Genetics.PROFILES.size()) return;
-        if (previewIndex != index) {
-            previewIndex = index;
-            formIndex = 0;
-            resetPreviewAngle();
-        }
-    }
-
-    private List<GeneGuiCatalog.FormVariant> currentForms() {
-        return GeneGuiCatalog.forms(Genetics.PROFILES.get(previewIndex));
-    }
-
-    private GeneGuiCatalog.FormVariant activeForm() {
-        var forms = currentForms();
-        return forms.get(Math.floorMod(formIndex, forms.size()));
-    }
-
-    @Override
-    protected void init() {
-        super.init();
-        selectedBay = Genetics.LEFT_BAY;
-        var stored = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
-        int idx = stored != null ? Genetics.PROFILES.indexOf(stored) : -1;
-        if (idx < 0 && minecraft != null && minecraft.player != null) {
-            var active = Genetics.active(minecraft.player);
-            if (active != null) idx = Genetics.PROFILES.indexOf(active);
-        }
-        previewIndex = idx >= 0 ? idx : Math.min(2, Genetics.PROFILES.size() - 1);
-        formIndex = 0;
-        scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll());
-        resetPreviewAngle();
-    }
-
-    private boolean isBlankStorage(int bayIndex) {
-        var st = cell(bayIndex);
-        return st.is(Genetics.STORAGE.get()) && Genetics.Storage.sample(st) == null;
-    }
-
-    private boolean needsReturnBay() {
-        if (minecraft == null || minecraft.player == null) return false;
-        var leftId = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
-        var active = Genetics.active(minecraft.player);
-        return leftId != null && active != null && !leftId.equals(active) && !isBlankStorage(Genetics.RIGHT_BAY);
-    }
-
-    private boolean canApply() {
-        if (minecraft == null || minecraft.player == null) return false;
-        var leftId = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
-        var active = Genetics.active(minecraft.player);
-        if (leftId == null || leftId.equals(active)) return false;
-        return active == null || isBlankStorage(Genetics.RIGHT_BAY);
-    }
-
-    private boolean canExtract() {
-        if (minecraft == null || minecraft.player == null) return false;
-        return isBlankStorage(Genetics.RIGHT_BAY) && Genetics.active(minecraft.player) != null;
-    }
-
-    private GeneSurvey.Lineage lineageOf(int index) {
-        return GeneSurvey.Lineage.of(Genetics.PROFILES.get(index));
-    }
-
-    private boolean canEncode(int i) {
-        if (minecraft == null || minecraft.player == null) return false;
-        var lineage = lineageOf(i);
-        return lineage != null && Genetics.canCraft(minecraft.player, lineage, cell(Genetics.LEFT_BAY));
-    }
-
-    private static boolean hit(double mx, double my, int x, int y, int w, int h) {
-        return mx >= x && mx < x + w && my >= y && my < y + h;
-    }
-
-    private int formToggleWidth() {
-        var forms = currentForms();
-        if (forms.size() <= 1) return 0;
-        var label = Component.translatable(activeForm().labelKey());
-        return Math.max(30, font.width(label) + 12);
-    }
-
-    @Override
-    public boolean mouseScrolled(double mx, double my, double delta) {
-        if (maxScroll() > 0 && hit(mx, my, leftPos + LEFT_X, topPos + LIST_Y, LEFT_W, LIST_H)) {
-            scrollOffset = Mth.clamp(scrollOffset - (float) delta * 18.0f, 0.0f, maxScroll());
-            return true;
-        }
-        return super.mouseScrolled(mx, my, delta);
-    }
-
-    @Override
-    public boolean mouseClicked(double mx, double my, int button) {
-        if (button == 0) {
-            // Top-right Windows close button
-            if (hit(mx, my, leftPos + imageWidth - 22, topPos + 1, 21, 18)) {
-                clickSound();
-                onClose();
-                return true;
-            }
-            // Two storage bay slot cards
-            for (int i = 0; i < 2; i++) {
-                int sx = leftPos + LEFT_X + i * (SLOT_W + SLOT_GAP);
-                int sy = topPos + SLOT_Y;
-                if (hit(mx, my, sx, sy, SLOT_W, SLOT_H)) {
-                    selectedBay = i;
-                    if (hit(mx, my, leftPos + Genetics.GeneMenu.BAY_X + i * Genetics.GeneMenu.BAY_GAP,
-                            topPos + Genetics.GeneMenu.BAY_Y, 16, 16)) {
-                        return super.mouseClicked(mx, my, button);
-                    }
-                    var id = Genetics.Storage.sample(cell(i));
-                    if (id != null) {
-                        int idx = Genetics.PROFILES.indexOf(id);
-                        if (idx >= 0) selectProfile(idx);
-                    }
-                    clickSound();
-                    return true;
-                }
-            }
-            // Scrollable X-Gene character cards
-            int listW = maxScroll() > 0 ? LEFT_W - 5 : LEFT_W;
-            if (hit(mx, my, leftPos + LEFT_X, topPos + LIST_Y, listW, LIST_H)) {
-                for (int i = 0; i < Genetics.PROFILES.size(); i++) {
-                    int cx = leftPos + LEFT_X;
-                    int cy = topPos + LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
-                    if (hit(mx, my, cx, cy, listW, CARD_H)) {
-                        int pillW = Math.max(30, font.width(Component.translatable("gui.xgeneration.storage.encode")) + 10);
-                        boolean encodeBtn = canEncode(i) && hit(mx, my, cx + listW - pillW - 5, cy + 6, pillW, 16);
-                        boolean alreadySelected = previewIndex == i;
-                        selectProfile(i);
-                        if (encodeBtn || (alreadySelected && canEncode(i))) {
-                            send(i, Genetics.LEFT_BAY);
-                        }
-                        clickSound();
-                        return true;
-                    }
-                }
-            }
-            // Bottom action buttons: Apply/Swap Gene (from Left Bay, returning current to Right Bay) / Store Active Gene (into Right Bay)
-            if (hit(mx, my, leftPos + LEFT_X, topPos + BTN_Y, SLOT_W, BTN_H) && canApply()) {
-                send(Genetics.ACTION_APPLY, Genetics.LEFT_BAY);
-                clickSound();
-                return true;
-            }
-            if (hit(mx, my, leftPos + LEFT_X + SLOT_W + SLOT_GAP, topPos + BTN_Y, SLOT_W, BTN_H) && canExtract()) {
-                send(Genetics.ACTION_EXTRACT, Genetics.RIGHT_BAY);
-                clickSound();
-                return true;
-            }
-            // Right stage overlay buttons: reset angle & alternate form toggle
-            int rx = leftPos + RIGHT_X;
-            int ry = topPos + PREVIEW_Y;
-            if (isRotated() && hit(mx, my, rx + 5, ry + 5, 16, 14)) {
-                resetPreviewAngle();
-                clickSound();
-                return true;
-            }
-            int fw = formToggleWidth();
-            if (fw > 0 && hit(mx, my, rx + RIGHT_W - fw - 5, ry + 5, fw, 14)) {
-                formIndex = (formIndex + 1) % currentForms().size();
-                clickSound();
-                return true;
-            }
-            // Drag-to-rotate inside right character showcase stage (double-click resets to 45 deg)
-            if (hit(mx, my, rx + 1, ry + 1, RIGHT_W - 2, PREVIEW_STAGE_H - 1)) {
-                long now = System.currentTimeMillis();
-                if (now - lastStageClickMs < 280L) {
-                    resetPreviewAngle();
-                    draggingPreview = false;
-                    lastStageClickMs = 0L;
-                    clickSound();
-                } else {
-                    draggingPreview = true;
-                    lastStageClickMs = now;
-                }
-                return true;
-            }
-        }
-        return super.mouseClicked(mx, my, button);
-    }
-
-    @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (button == 0 && draggingPreview) {
-            previewYaw = (previewYaw + (float) dx * 1.45f) % 360.0f;
-            previewPitch = Mth.clamp(previewPitch - (float) dy * 0.65f, -48.0f, 15.0f);
-            return true;
-        }
-        return super.mouseDragged(mx, my, button, dx, dy);
-    }
-
-    @Override
-    public boolean mouseReleased(double mx, double my, int button) {
-        if (button == 0 && draggingPreview) {
-            draggingPreview = false;
-            return true;
-        }
-        return super.mouseReleased(mx, my, button);
-    }
-
-    private int skillRowStartX(int count) {
-        int totalW = count * SKILL_SIZE + Math.max(0, count - 1) * SKILL_GAP;
-        return RIGHT_X + (RIGHT_W - totalW) / 2;
-    }
-
-    @Override
-    protected void renderBg(GuiGraphics g, float partialTick, int mx, int my) {
-        int x = leftPos;
-        int y = topPos;
-
-        drawGlassWindow(g, x, y, imageWidth, imageHeight, mx, my);
-
-        // Left: two translucent frosted storage bay cards (Left = Target/Apply, Right = Return)
-        boolean warnRight = needsReturnBay();
-        for (int i = 0; i < 2; i++) {
-            int sx = x + LEFT_X + i * (SLOT_W + SLOT_GAP);
-            int sy = y + SLOT_Y;
-            boolean sel = i == selectedBay;
-            boolean hov = hit(mx, my, sx, sy, SLOT_W, SLOT_H);
-            int bg = sel ? CARD_SELECTED : (hov ? CARD_HOVER : CARD_BG);
-            int bd = (i == Genetics.RIGHT_BAY && warnRight) ? 0xFFD97706 : (sel ? ACCENT_BLUE : CARD_BORDER);
-            drawRoundedPanel(g, sx, sy, SLOT_W, SLOT_H, bg, bd);
-
-            var st = cell(i);
-            g.fill(sx + 5, sy + 5, sx + 21, sy + 21, 0x406F8394);
-            if (st.isEmpty()) {
-                drawDashedBox(g, sx + 5, sy + 5, 16, 16, (i == Genetics.RIGHT_BAY && warnRight) ? 0xFFD97706 : 0xFFAEB9C5);
-            }
-        }
-
-        // Left: scrollable translucent frosted X-Gene character cards (3D heads, item icons & pills are 100% opaque)
-        var storedGene = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
-        int maxScr = maxScroll();
-        int listW = maxScr > 0 ? LEFT_W - 5 : LEFT_W;
-
-        g.flush();
-        g.enableScissor(x + LEFT_X, y + LIST_Y, x + LEFT_X + listW, y + LIST_Y + LIST_H);
-        for (int i = 0; i < Genetics.PROFILES.size(); i++) {
-            int cx = x + LEFT_X;
-            int cy = y + LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
-            if (cy + CARD_H < y + LIST_Y || cy > y + LIST_Y + LIST_H) continue;
-
-            boolean sel = i == previewIndex;
-            boolean hov = hit(mx, my, x + LEFT_X, y + LIST_Y, listW, LIST_H) && hit(mx, my, cx, cy, listW, CARD_H);
-            int bg = sel ? CARD_SELECTED : (hov ? CARD_HOVER : CARD_BG);
-            int bd = sel ? ACCENT_BLUE : CARD_BORDER;
-            drawRoundedPanel(g, cx, cy, listW, CARD_H, bg, bd);
-
-            if (sel) {
-                g.fill(cx + 2, cy + 6, cx + 4, cy + CARD_H - 6, ACCENT_BLUE);
-            }
-
-            // Opaque 45-degree isometric top-down 3D head-only icon
-            renderIsometricHead(g, Genetics.PROFILES.get(i), cx + 19, cy + 14, 18.5f);
-
-            // Opaque sample + primary + secondary material icons with live counts
-            var lineage = lineageOf(i);
-            if (lineage != null) {
-                var status = GeneGuiCatalog.materials(minecraft != null ? minecraft.player : null, lineage);
-                int ix = cx + 35;
-                ix = renderMaterialBadge(g, GeneSurvey.sample(lineage), ix, cy + 15, status.sampleHave(), 1);
-                ix = renderMaterialBadge(g, new ItemStack(lineage.primary), ix, cy + 15, status.primaryHave(), 2);
-                renderMaterialBadge(g, new ItemStack(lineage.secondary), ix, cy + 15, status.secondaryHave(), 1);
-            }
-
-            // Opaque right-side encode / loaded pill buttons
-            boolean craftable = canEncode(i);
-            boolean isStored = Genetics.PROFILES.get(i).equals(storedGene);
-            if (craftable) {
-                int pillW = Math.max(30, font.width(Component.translatable("gui.xgeneration.storage.encode")) + 10);
-                int bx = cx + listW - pillW - 5;
-                int by = cy + 6;
-                boolean bhov = hit(mx, my, x + LEFT_X, y + LIST_Y, listW, LIST_H) && hit(mx, my, bx, by, pillW, 16);
-                int pillColor = bhov ? ACCENT_BLUE_HOVER : ACCENT_BLUE;
-                drawRoundedPanel(g, bx, by, pillW, 16, pillColor, pillColor);
-            } else if (isStored) {
-                int pillW = Math.max(34, font.width(Component.translatable("gui.xgeneration.storage.encoded")) + 10);
-                drawRoundedPanel(g, cx + listW - pillW - 5, cy + 7, pillW, 14, PILL_LOADED_BG, PILL_LOADED_BORDER);
-            }
-        }
-        g.flush();
-        g.disableScissor();
-
-        // Minimal Windows 2px floating scrollbar pill (shown only when > 4 profiles exist)
-        if (maxScr > 0) {
-            int trackX = x + LEFT_X + LEFT_W - 2;
-            int contentH = Genetics.PROFILES.size() * CARD_STEP - (CARD_STEP - CARD_H);
-            int thumbH = Math.max(18, Math.round((float) LIST_H * LIST_H / contentH));
-            int thumbY = y + LIST_Y + Math.round((LIST_H - thumbH) * (scrollOffset / maxScr));
-            g.fill(trackX, y + LIST_Y, trackX + 2, y + LIST_Y + LIST_H, 0x26000000);
-            g.fill(trackX, thumbY, trackX + 2, thumbY + thumbH, 0x995B6775);
-        }
-
-        // Left bottom buttons: 100% OPAQUE Apply Gene & Store Active Gene
-        boolean applyOk = canApply();
-        boolean applyHov = applyOk && hit(mx, my, x + LEFT_X, y + BTN_Y, SLOT_W, BTN_H);
-        drawRoundedPanel(g, x + LEFT_X, y + BTN_Y, SLOT_W, BTN_H,
-            applyOk ? (applyHov ? ACCENT_BLUE_HOVER : ACCENT_BLUE) : BTN_DISABLED_BG,
-            applyOk ? (applyHov ? ACCENT_BLUE_HOVER : ACCENT_BLUE) : BTN_DISABLED_BORDER);
-
-        boolean extractOk = canExtract();
-        int ex = x + LEFT_X + SLOT_W + SLOT_GAP;
-        boolean extractHov = extractOk && hit(mx, my, ex, y + BTN_Y, SLOT_W, BTN_H);
-        drawRoundedPanel(g, ex, y + BTN_Y, SLOT_W, BTN_H,
-            extractOk ? (extractHov ? BTN_WHITE_HOVER : BTN_WHITE) : BTN_DISABLED_BG,
-            extractOk ? BTN_WHITE_BORDER : BTN_DISABLED_BORDER);
-
-        // Right: translucent frosted glass showcase card + 100% OPAQUE 45-degree (or dragged) character model
-        int rx = x + RIGHT_X;
-        int ry = y + PREVIEW_Y;
-        drawRoundedPanel(g, rx, ry, RIGHT_W, PREVIEW_H, PREVIEW_CARD_BG, CARD_BORDER);
-        g.fill(rx + 1, ry + 1, rx + RIGHT_W - 1, ry + PREVIEW_STAGE_H, PREVIEW_STAGE_BG);
-        g.fill(rx + 1, ry + PREVIEW_STAGE_H, rx + RIGHT_W - 1, ry + PREVIEW_STAGE_H + 1, GLASS_DIVIDER);
-
-        // Subtle neutral floor shadow under character feet
-        int scx = rx + RIGHT_W / 2;
-        int scy = ry + PREVIEW_STAGE_H - 7;
-        g.fill(scx - 18, scy - 2, scx + 18, scy + 3, 0x16000000);
-        g.fill(scx - 12, scy - 4, scx + 12, scy + 5, 0x12000000);
-
-        // 100% opaque full-body 3D character model
-        renderIsometricCharacter(g, activeForm(), scx, ry + 29);
-
-        // Minimal opaque reset-angle button (appears only when user rotated away from default 45 deg)
-        if (isRotated()) {
-            boolean rhov = hit(mx, my, rx + 5, ry + 5, 16, 14);
-            drawRoundedPanel(g, rx + 5, ry + 5, 16, 14, rhov ? BTN_WHITE_HOVER : BTN_WHITE, rhov ? ACCENT_BLUE : BTN_WHITE_BORDER);
-        }
-        // Minimal opaque alternate-form toggle pill (only for multi-form profiles like Phoenix / Apocalypse)
-        int fw = formToggleWidth();
-        if (fw > 0) {
-            int fx = rx + RIGHT_W - fw - 5;
-            int fy = ry + 5;
-            boolean fhov = hit(mx, my, fx, fy, fw, 14);
-            drawRoundedPanel(g, fx, fy, fw, 14, fhov ? SKILL_TILE_HOVER : BTN_WHITE, fhov ? ACCENT_BLUE : BTN_WHITE_BORDER);
-        }
-
-        // Backing squares for the real backpack and hotbar slots.
-        for (int i = 2; i < menu.slots.size(); i++) {
-            var slot = menu.getSlot(i);
-            int sx = x + slot.x, sy = y + slot.y;
-            g.fill(sx, sy, sx + 16, sy + 16, 0x9699ADBC);
-            g.fill(sx + 1, sy + 1, sx + 15, sy + 15, 0xDDEDF4FA);
-        }
-
-        // Right footer: 100% OPAQUE ability icon tiles dynamically read from Palladium PowerManager
-        var abilities = GeneGuiCatalog.abilities(minecraft != null ? minecraft.level : null, Genetics.PROFILES.get(previewIndex));
-        if (!abilities.isEmpty()) {
-            int visible = Math.min(abilities.size(), 8);
-            int startX = x + skillRowStartX(visible);
-            int sy = y + SKILL_Y;
-            DataContext ctx = minecraft != null && minecraft.player != null
-                ? DataContext.forEntity(minecraft.player)
-                : DataContext.create();
-            for (int i = 0; i < visible; i++) {
-                int tx = startX + i * (SKILL_SIZE + SKILL_GAP);
-                boolean hov = hit(mx, my, tx, sy, SKILL_SIZE, SKILL_SIZE);
-                drawRoundedPanel(g, tx, sy, SKILL_SIZE, SKILL_SIZE,
-                    hov ? SKILL_TILE_HOVER : SKILL_TILE_BG,
-                    hov ? ACCENT_BLUE : SKILL_TILE_BORDER);
-                var icon = abilities.get(i).icon();
-                if (icon != null && minecraft != null) {
-                    RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-                    icon.draw(minecraft, g, ctx, tx + 2, sy + 2, 12, 12);
-                }
-            }
-        }
-    }
-
-    @Override
-    protected void renderLabels(GuiGraphics g, int mx, int my) {
-        // All text is 100% opaque (0xFF...)
-        g.drawString(font, title, titleLabelX, titleLabelY, TEXT_PRIMARY, false);
-        g.drawString(font, Component.translatable("gui.xgeneration.panel.select"), LEFT_X, 24, TEXT_PRIMARY, false);
-        g.drawString(font, Component.translatable("gui.xgeneration.panel.preview"), RIGHT_X, 24, TEXT_PRIMARY, false);
-
-        for (int i = 0; i < 2; i++) {
-            int sx = LEFT_X + i * (SLOT_W + SLOT_GAP);
-            var st = cell(i);
-            var id = Genetics.Storage.sample(st);
-            String titleKey = i == Genetics.LEFT_BAY ? "gui.xgeneration.storage.left_bay" : "gui.xgeneration.storage.right_bay";
-            drawClipped(g, Component.translatable(titleKey), sx + 26, SLOT_Y + 4, SLOT_W - 30, TEXT_PRIMARY);
-            Component status = id != null
-                ? Genetics.name(id)
-                : Component.translatable(st.isEmpty() ? "gui.xgeneration.storage.vacant" : "gui.xgeneration.storage.blank");
-            drawClipped(g, status, sx + 26, SLOT_Y + 14, SLOT_W - 30,
-                (i == Genetics.RIGHT_BAY && needsReturnBay()) ? COUNT_MISSING : TEXT_MUTED);
-        }
-
-        // Scrollable character card text labels (clipped inside list viewport)
-        var storedGene = Genetics.Storage.sample(cell(Genetics.LEFT_BAY));
-        int listW = maxScroll() > 0 ? LEFT_W - 5 : LEFT_W;
-
-        g.flush();
-        g.enableScissor(leftPos + LEFT_X, topPos + LIST_Y, leftPos + LEFT_X + listW, topPos + LIST_Y + LIST_H);
-        for (int i = 0; i < Genetics.PROFILES.size(); i++) {
-            int cy = LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
-            if (cy + CARD_H < LIST_Y || cy > LIST_Y + LIST_H) continue;
-
-            var name = Genetics.name(Genetics.PROFILES.get(i));
-            boolean craftable = canEncode(i);
-            boolean isStored = Genetics.PROFILES.get(i).equals(storedGene);
-            int rightReserve = 6;
-            if (craftable) {
-                var enc = Component.translatable("gui.xgeneration.storage.encode");
-                int pillW = Math.max(30, font.width(enc) + 10);
-                rightReserve = pillW + 9;
-                g.drawString(font, enc, LEFT_X + listW - 5 - pillW + (pillW - font.width(enc)) / 2, cy + 10, 0xFFFFFFFF, false);
-            } else if (isStored) {
-                var loaded = Component.translatable("gui.xgeneration.storage.encoded");
-                int pillW = Math.max(34, font.width(loaded) + 10);
-                rightReserve = pillW + 9;
-                g.drawString(font, loaded, LEFT_X + listW - 5 - pillW + (pillW - font.width(loaded)) / 2, cy + 10, ACCENT_BLUE, false);
-            }
-            drawClipped(g, name, LEFT_X + 35, cy + 4, listW - 35 - rightReserve, TEXT_PRIMARY);
-
-            // Live sample & material count text beside the 3 mini item icons
-            var lineage = lineageOf(i);
-            if (lineage != null) {
-                var status = GeneGuiCatalog.materials(minecraft != null ? minecraft.player : null, lineage);
-                int tx = LEFT_X + 35;
-                tx = drawMaterialCount(g, tx, cy + 16, status.sampleHave(), 1);
-                tx = drawMaterialCount(g, tx, cy + 16, status.primaryHave(), 2);
-                drawMaterialCount(g, tx, cy + 16, status.secondaryHave(), 1);
-            }
-        }
-        g.flush();
-        g.disableScissor();
-
-        g.drawString(font, Component.translatable("container.inventory"), RIGHT_X + 4, 141, TEXT_PRIMARY, false);
-        drawClipped(g, Component.translatable("gui.xgeneration.storage.place_hint"), LEFT_X, 193, LEFT_W, TEXT_MUTED);
-
-        // Bottom button labels
-        boolean swapMode = minecraft != null && minecraft.player != null && Genetics.active(minecraft.player) != null;
-        var applyTxt = Component.translatable(swapMode ? "gui.xgeneration.storage.swap" : "gui.xgeneration.storage.apply");
-        drawFitCentered(g, applyTxt, LEFT_X + SLOT_W / 2, BTN_Y + 6, SLOT_W - 6,
-            canApply() ? 0xFFFFFFFF : BTN_DISABLED_TEXT);
-
-        var extractTxt = Component.translatable("gui.xgeneration.storage.extract");
-        drawFitCentered(g, extractTxt, LEFT_X + SLOT_W + SLOT_GAP + SLOT_W / 2, BTN_Y + 6, SLOT_W - 6,
-            canExtract() ? TEXT_PRIMARY : BTN_DISABLED_TEXT);
-
-        // Right stage overlay button labels
-        if (isRotated()) {
-            g.drawString(font, "↺", RIGHT_X + 10, PREVIEW_Y + 8, TEXT_PRIMARY, false);
-        }
-        int fw = formToggleWidth();
-        if (fw > 0) {
-            var formLabel = Component.translatable(activeForm().labelKey());
-            int fx = RIGHT_X + RIGHT_W - fw - 5;
-            g.drawString(font, formLabel, fx + (fw - font.width(formLabel)) / 2, PREVIEW_Y + 8, ACCENT_BLUE, false);
-        }
-
-        // Right footer: character name + clean status text (above ability icon row)
-        var previewId = Genetics.PROFILES.get(previewIndex);
-        var previewName = Genetics.name(previewId);
-        drawFitCentered(g, previewName, RIGHT_X + RIGHT_W / 2, PREVIEW_Y + PREVIEW_STAGE_H + 5, RIGHT_W - 10, TEXT_PRIMARY);
-
-        Component sub;
-        if (minecraft != null && minecraft.player != null && previewId.equals(Genetics.active(minecraft.player))) {
-            sub = Component.translatable("gui.xgeneration.status.active");
-        } else if (previewId.equals(storedGene)) {
-            sub = Component.translatable("gui.xgeneration.status.in_slot");
-        } else if (canEncode(previewIndex)) {
-            sub = Component.translatable("gui.xgeneration.status.ready");
-        } else {
-            sub = Component.translatable("gui.xgeneration.status.need_sample");
-        }
-        drawFitCentered(g, sub, RIGHT_X + RIGHT_W / 2, PREVIEW_Y + PREVIEW_STAGE_H + 17, RIGHT_W - 10, TEXT_MUTED);
-    }
-
-    @Override
-    public void render(GuiGraphics g, int mx, int my, float partialTick) {
-        super.render(g, mx, my, partialTick);
-        if (draggingPreview) return;
-        renderTooltip(g, mx, my);
-
-        // 0. Helpful hint when hovering disabled Apply/Swap button that requires an empty return storage in Right Bay
-        if (needsReturnBay() && hit(mx, my, leftPos + LEFT_X, topPos + BTN_Y, SLOT_W, BTN_H)) {
-            g.renderTooltip(font, font.split(Component.translatable("message.xgeneration.genetics.need_return_bay")
-                .withStyle(ChatFormatting.GOLD), 175), mx, my);
-            return;
-        }
-
-        // 1. Tooltip for right-stage reset button
-        int rx = leftPos + RIGHT_X;
-        int ry = topPos + PREVIEW_Y;
-        if (isRotated() && hit(mx, my, rx + 5, ry + 5, 16, 14)) {
-            g.renderTooltip(font, Component.translatable("gui.xgeneration.preview.reset"), mx, my);
-            return;
-        }
-
-        // 2. Tooltip for right-footer ability icon tiles (wrapped full description)
-        var abilities = GeneGuiCatalog.abilities(minecraft != null ? minecraft.level : null, Genetics.PROFILES.get(previewIndex));
-        if (!abilities.isEmpty()) {
-            int visible = Math.min(abilities.size(), 8);
-            int startX = leftPos + skillRowStartX(visible);
-            int sy = topPos + SKILL_Y;
-            for (int i = 0; i < visible; i++) {
-                int tx = startX + i * (SKILL_SIZE + SKILL_GAP);
-                if (hit(mx, my, tx, sy, SKILL_SIZE, SKILL_SIZE)) {
-                    var ab = abilities.get(i);
-                    List<FormattedCharSequence> lines = new ArrayList<>();
-                    lines.add(ab.title().copy().withStyle(ChatFormatting.AQUA).getVisualOrderText());
-                    if (!ab.description().getString().isEmpty()) {
-                        lines.addAll(font.split(ab.description().copy().withStyle(ChatFormatting.GRAY), 175));
-                    }
-                    g.renderTooltip(font, lines, mx, my);
-                    return;
-                }
-            }
-        }
-
-        // 3. Detailed sample + material tooltip for hovered character card
-        int listW = maxScroll() > 0 ? LEFT_W - 5 : LEFT_W;
-        if (hit(mx, my, leftPos + LEFT_X, topPos + LIST_Y, listW, LIST_H)) {
-            for (int i = 0; i < Genetics.PROFILES.size(); i++) {
-                int cx = leftPos + LEFT_X;
-                int cy = topPos + LIST_Y + i * CARD_STEP - Math.round(scrollOffset);
-                if (hit(mx, my, cx, cy, listW, CARD_H)) {
-                    var gene = lineageOf(i);
-                    if (gene != null) {
-                        var status = GeneGuiCatalog.materials(minecraft != null ? minecraft.player : null, gene);
-                        g.renderComponentTooltip(font, List.of(
-                            Genetics.name(gene.power).copy().withStyle(ChatFormatting.WHITE),
-                            Component.translatable("gui.xgeneration.tooltip.sample", status.sampleHave(), 1)
-                                .withStyle(status.hasSample() ? ChatFormatting.GREEN : ChatFormatting.RED),
-                            Component.translatable("gui.xgeneration.tooltip.material", gene.primary.getDescription(), status.primaryHave(), 2)
-                                .withStyle(status.hasPrimary() ? ChatFormatting.GREEN : ChatFormatting.RED),
-                            Component.translatable("gui.xgeneration.tooltip.material", gene.secondary.getDescription(), status.secondaryHave(), 1)
-                                .withStyle(status.hasSecondary() ? ChatFormatting.GREEN : ChatFormatting.RED)
-                        ), mx, my);
-                    }
-                    return;
-                }
-            }
-        }
-    }
-
-    private int renderMaterialBadge(GuiGraphics g, ItemStack stack, int x, int y, int have, int need) {
-        renderMiniItem(g, stack, x, y, 0.56f);
-        String txt = formatCount(have, need);
-        return x + 10 + Math.round(font.width(txt) * 0.78f) + 5;
-    }
-
-    private int drawMaterialCount(GuiGraphics g, int x, int y, int have, int need) {
-        String txt = formatCount(have, need);
-        int color = have >= need ? COUNT_OK : COUNT_MISSING;
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(x + 10, y + 1.0f, 0.0f);
-        pose.scale(0.78f, 0.78f, 1.0f);
-        g.drawString(font, txt, 0, 0, color, false);
-        pose.popPose();
-        return x + 10 + Math.round(font.width(txt) * 0.78f) + 5;
-    }
-
-    private static String formatCount(int have, int need) {
-        return (have > 99 ? "99+" : Integer.toString(have)) + "/" + need;
-    }
-
-    private void renderIsometricHead(GuiGraphics g, ResourceLocation profile, int cx, int cy, float scale) {
-        var variant = GeneGuiCatalog.headVariant(profile);
-        var root = variant.model();
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(cx, cy, 160.0f);
-        pose.scale(scale, scale, scale);
-        pose.mulPose(Axis.XP.rotationDegrees(-32.0f));
-        pose.mulPose(Axis.YP.rotationDegrees(142.0f));
-        pose.translate(0.0f, 0.25f, 0.0f);
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        Lighting.setupForEntityInInventory();
-        var consumer = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(variant.skin()));
-        if (root.hasChild("head")) {
-            root.getChild("head").render(pose, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
-        }
-        if (root.hasChild("hat")) {
-            root.getChild("hat").render(pose, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
-        }
-        g.flush();
-        Lighting.setupFor3DItems();
-        pose.popPose();
-    }
-
-    private void renderIsometricCharacter(GuiGraphics g, GeneGuiCatalog.FormVariant variant, int cx, int cy) {
-        var root = variant.model();
-        float scale = variant.previewScale() * .45f;
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(cx, cy, 180.0f);
-        pose.scale(scale, scale, scale);
-        pose.mulPose(Axis.XP.rotationDegrees(previewPitch));
-        pose.mulPose(Axis.YP.rotationDegrees(previewYaw));
-        pose.translate(0.0f, -variant.centerY(), 0.0f);
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        Lighting.setupForEntityInInventory();
-        var consumer = g.bufferSource().getBuffer(RenderType.entityCutoutNoCull(variant.skin()));
-        root.render(pose, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 1f, 1f, 1f, 1f);
-        g.flush();
-        Lighting.setupFor3DItems();
-        pose.popPose();
-    }
-
-    private void renderMiniItem(GuiGraphics g, ItemStack stack, int x, int y, float scale) {
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(x, y, 0);
-        pose.scale(scale, scale, 1.0f);
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        g.renderItem(stack, 0, 0);
-        pose.popPose();
-    }
-
-    private void drawClipped(GuiGraphics g, Component text, int x, int y, int maxWidth, int color) {
-        var trimmed = font.plainSubstrByWidth(text.getString(), Math.max(0, maxWidth));
-        g.drawString(font, trimmed, x, y, color, false);
-    }
-
-    private void drawFitCentered(GuiGraphics g, Component text, int centerX, int y, int maxWidth, int color) {
-        int w = font.width(text);
-        if (w <= maxWidth) {
-            g.drawString(font, text, centerX - w / 2, y, color, false);
-            return;
-        }
-        float scale = (float) maxWidth / (float) w;
-        var pose = g.pose();
-        pose.pushPose();
-        pose.translate(centerX, y + 4.0f, 0.0f);
-        pose.scale(scale, scale, 1.0f);
-        g.drawString(font, text, -w / 2, -4, color, false);
-        pose.popPose();
-    }
-
     public static void drawGlassWindow(GuiGraphics g,int x,int y,int w,int h,int mx,int my){
         // 1. Real-time frosted glass blur of the world behind the window
         renderFrostedBackdrop(g, x, y, w, h);

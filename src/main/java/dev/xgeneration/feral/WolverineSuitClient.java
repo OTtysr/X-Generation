@@ -28,7 +28,8 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class WolverineSuitClient {
-    private static final ModelLayerLocation UNDER = new ModelLayerLocation(XGeneration.id("wolverine_underlayer"), "legs");
+
+    private static final ModelLayerLocation FITTED_LEGS = new ModelLayerLocation(XGeneration.id("wolverine_classic"), "pants");
     private static final Map<ModelLayerLocation, HumanoidModel<?>> MODELS = new HashMap<>();
     private static final Map<ModelLayerLocation, HumanoidModel<?>> FIRST_PERSON = new HashMap<>();
 
@@ -44,7 +45,8 @@ public final class WolverineSuitClient {
 
     @SubscribeEvent
     public static void layers(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(UNDER, () -> LayerDefinition.create(HumanoidModel.createMesh(new CubeDeformation(.085f), 0), 64, 64));
+
+        event.registerLayerDefinition(FITTED_LEGS, WolverineSuitClient::fittedLegs);
         for (var style : WolverineSuits.Style.values()) {
             event.registerLayerDefinition(layer(style, false), () -> tailor(style, false));
             event.registerLayerDefinition(layer(style, true), () -> tailor(style, true));
@@ -59,7 +61,7 @@ public final class WolverineSuitClient {
         root.addOrReplaceChild("hat", CubeListBuilder.create(), PartPose.ZERO);
         // The classic cloth cowl has an independent raised eye/temple wrap.
         // Transparent atlas pixels leave the forehead and lower face uncovered by the wrap.
-        if (style == WolverineSuits.Style.CLASSIC) {
+        if (style != WolverineSuits.Style.ULTIMATE) {
             head.addOrReplaceChild("temple_wrap",
                 CubeListBuilder.create().texOffs(32, 0).addBox(-4, -8, -4, 8, 8, 8,
                     new CubeDeformation(.43f)), PartPose.ZERO);
@@ -81,25 +83,57 @@ public final class WolverineSuitClient {
                     CubeListBuilder.create().texOffs(59, 59).addBox(portX, FeralClient.wristEnd(slim) - 1.36f,
                             FeralClient.clawDepth(i) - .36f, .17f, .82f, .72f), PartPose.ZERO);
             }
-            // Only the outer texture paints shin guards. The inner leggings atlas leaves these UVs transparent.
-            var leg = root.getChild(right ? "right_leg" : "left_leg");
-            if (style == WolverineSuits.Style.CLASSIC) leg.addOrReplaceChild("boot_shin",
-                CubeListBuilder.create().texOffs(32,33).addBox(-1.2f,-1.3f,-.5f,2,3,1),
-                PartPose.offsetAndRotation(.15f*side,8.55f,-2.21f,.09f,0,.08f*side));
+            {
+                int atlas = slim ? 16 : 0;
+                arm.addOrReplaceChild("skin_shoulder", CubeListBuilder.create().texOffs(atlas, 48)
+                    .addBox(armX, -2f, -2f, width, 2f, 4f, new CubeDeformation(shoulderDepth(style))), PartPose.ZERO);
+                // Raised glove edge stops above the first claw opening.
+                arm.addOrReplaceChild("skin_gauntlet", CubeListBuilder.create().texOffs(atlas, 56)
+                    .addBox(armX, 4.85f, -2f, width, 2.2f, 4f, new CubeDeformation(gauntletDepth(style))), PartPose.ZERO);
+                var leg = root.getChild(right ? "right_leg" : "left_leg");
+                leg.addOrReplaceChild("skin_boot_cuff", CubeListBuilder.create().texOffs(16, 40)
+                    .addBox(-2f, 7.65f, -2f, 4f, 1.35f, 4f, new CubeDeformation(bootDepth(style))), PartPose.ZERO);
+            }
         }
-        if (style == WolverineSuits.Style.CLASSIC) root.getChild("body").addOrReplaceChild("belt_buckle",
-            CubeListBuilder.create().texOffs(40,34).addBox(-1.1f,-.72f,-.68f,2,2,1),
-            PartPose.offset(.1f,10.5f,-2.11f));
+        {
+            root.getChild("body").addOrReplaceChild("skin_chest", CubeListBuilder.create().texOffs(48, 32)
+                .addBox(-3f, 1f, -2.39f, 6f, 4f, 1f), PartPose.ZERO);
+        }
         return LayerDefinition.create(mesh, 64, 64);
     }
 
+
+    private static float shoulderDepth(WolverineSuits.Style style) {
+        return switch (style) {
+            case BROWN -> .22f;
+            case ULTIMATE -> .34f;
+            case ASTONISHING -> .29f;
+            case XFORCE -> .24f;
+            default -> .32f;
+        };
+    }
+
+    private static float gauntletDepth(WolverineSuits.Style style) {
+        return style == WolverineSuits.Style.XFORCE ? .21f : style == WolverineSuits.Style.ASTONISHING ? .29f : .26f;
+    }
+
+    private static float bootDepth(WolverineSuits.Style style) {
+        return style == WolverineSuits.Style.BROWN ? .23f : style == WolverineSuits.Style.XFORCE ? .25f : .3f;
+    }
+
+    private static LayerDefinition fittedLegs() {
+        var mesh = HumanoidModel.createMesh(new CubeDeformation(.115f), 0);
+        mesh.getRoot().getChild("body").addOrReplaceChild("skin_x_buckle", CubeListBuilder.create().texOffs(42, 40)
+            .addBox(-2f, 9f, -2.42f, 4f, 3f, 1f), PartPose.ZERO);
+        return LayerDefinition.create(mesh, 64, 64);
+    }
 
     static IClientItemExtensions armor(WolverineSuits.Piece piece) {
         return new IClientItemExtensions() {
             @Override
             public HumanoidModel<?> getHumanoidArmorModel(LivingEntity entity, ItemStack stack, EquipmentSlot slot,
                                                          HumanoidModel<?> original) {
-                return load(MODELS, slot == EquipmentSlot.LEGS ? UNDER : layer(piece.style(), slim(entity)));
+                return load(MODELS, slot == EquipmentSlot.LEGS ? FITTED_LEGS : layer(piece.style(), slim(entity)));
             }
         };
     }

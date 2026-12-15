@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "xgeneration:item/gene_sample"
+    "layer0": "xgeneration:item/raw_mutant_sample"
   }
 }

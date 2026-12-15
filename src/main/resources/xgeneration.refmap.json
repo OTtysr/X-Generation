@@ -6,6 +6,13 @@
     },
     "dev/xgeneration/mixin/WolverineHandMixin": {
       "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
+    },
+    "dev/xgeneration/mixin/VanillaHandInvoker": {
+      "renderPlayerArm": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_109346_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V"
+    },
+    "dev/xgeneration/mixin/FeralAttackPoseMixin": {
+      "setupAttackAnimation": "Lnet/minecraft/client/model/HumanoidModel;m_7884_(Lnet/minecraft/world/entity/LivingEntity;F)V",
+      "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     }
   },
   "data": {
@@ -16,6 +23,13 @@
       },
       "dev/xgeneration/mixin/WolverineHandMixin": {
         "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
+      },
+      "dev/xgeneration/mixin/VanillaHandInvoker": {
+        "renderPlayerArm": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_109346_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V"
+      },
+      "dev/xgeneration/mixin/FeralAttackPoseMixin": {
+        "setupAttackAnimation": "Lnet/minecraft/client/model/HumanoidModel;m_7884_(Lnet/minecraft/world/entity/LivingEntity;F)V",
+        "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       }
     }
   }

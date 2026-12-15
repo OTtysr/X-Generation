@@ -1,5 +1,11 @@
 # @twelverusuo-liang
 
+## 2026-12-15 · 战斗动画、基因分析与机器能量（北京时间）
+
+- @twelverusuo-liang 使用 Codex 整理上传，分支 `codex/twelverusuo-liang/feral-gene-machines`，基线 `c95ced6`。
+- 涉及挥爪动画、战衣模型、基因样本与分析界面、注入舱和合金炉能量、资源及配套工具。
+- JDK 17 执行 `gradlew.bat --offline build`、单独运行 `dev.xgeneration.feral.ChamberEnergyChecks` 和 `git diff --cached --check` 均通过。待评审，尚未在游戏中复测视角切换、旧存档及多人兼容性。
+
 ## 2026-12-15 · X 基因标签与战衣图标（北京时间）
 
 - @twelverusuo-liang 使用 Codex 整理并上传本地改动。分支 `codex/twelverusuo-liang/feral-abilities`，基线 `edc7487`，关联 [PR #2](https://github.com/OTtysr/X-Generation/pull/2)。

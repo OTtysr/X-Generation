@@ -24,15 +24,6 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "xgeneration:sample_extractor"
-        }
-      ]
-    },
-    {
-      "rolls": 1,
-      "entries": [
-        {
-          "type": "minecraft:item",
           "name": "xgeneration:terrigen_crystal"
         }
       ]
@@ -42,28 +33,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "xgeneration:gene_sample",
-          "functions": [{ "function": "minecraft:set_nbt", "tag": "{XGeneSample:\"xgeneration:apocalypse\"}" }]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "xgeneration:gene_sample",
-          "functions": [{ "function": "minecraft:set_nbt", "tag": "{XGeneSample:\"xgeneration:magneto\"}" }]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "xgeneration:gene_sample",
-          "functions": [{ "function": "minecraft:set_nbt", "tag": "{XGeneSample:\"xgeneration:phoenix\"}" }]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "xgeneration:gene_sample",
-          "functions": [{ "function": "minecraft:set_nbt", "tag": "{XGeneSample:\"xgeneration:xavier\"}" }]
-        },
-        {
-          "type": "minecraft:item",
-          "name": "xgeneration:gene_sample",
-          "functions": [{ "function": "minecraft:set_nbt", "tag": "{XGeneSample:\"xgeneration:cyclops\"}" }]
+          "name": "xgeneration:raw_mutant_sample"
         }
       ]
     },
@@ -73,22 +43,51 @@
         {
           "type": "minecraft:item",
           "name": "minecraft:diamond",
-          "functions": [{ "function": "minecraft:set_count", "count": { "min": 2, "max": 3 } }]
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 2,
+                "max": 3
+              }
+            }
+          ]
         },
         {
           "type": "minecraft:item",
           "name": "minecraft:golden_apple",
-          "functions": [{ "function": "minecraft:set_count", "count": 1 }]
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": 1
+            }
+          ]
         },
         {
           "type": "minecraft:item",
           "name": "minecraft:amethyst_shard",
-          "functions": [{ "function": "minecraft:set_count", "count": { "min": 3, "max": 5 } }]
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 3,
+                "max": 5
+              }
+            }
+          ]
         },
         {
           "type": "minecraft:item",
           "name": "minecraft:redstone",
-          "functions": [{ "function": "minecraft:set_count", "count": { "min": 6, "max": 10 } }]
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "min": 6,
+                "max": 10
+              }
+            }
+          ]
         }
       ]
     }

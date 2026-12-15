@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "III",
+    "III",
+    "III"
+  ],
+  "key": {
+    "I": {
+      "item": "xgeneration:adamantium_ingot"
+    }
+  },
+  "result": {
+    "item": "xgeneration:adamantium_block"
+  }
+}

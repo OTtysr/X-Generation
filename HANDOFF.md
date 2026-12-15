@@ -18,6 +18,10 @@
 
 ## 近期整合
 
+- 2026-12-15 · alpha.23 后续开发，尚未发版。@OTtysr 使用 ChatGPT 整合 @twelverusuo-liang 的 [PR #3](https://github.com/OTtysr/X-Generation/pull/3)（`f5526c9`）。更新金刚狼战斗动画和战衣、基因样本与分析界面、注入舱及合金炉供能。
+  - JDK 17 离线构建和两组能量检查通过。Forge 单人哨兵工厂 15 项通过，含核心战利品中的新样本。
+  - 旧 `gene_sample` 映射到 `raw_mutant_sample`，旧 `sample_extractor` 注册被忽略。加载旧存档前建议备份。旧档迁移、金刚狼视角切换和多人同步未实测。
+
 - 2026-12-15 · alpha.23（@OTtysr · Gemini 整合 `@twelverusuo-liang` PR #2 `codex/twelverusuo-liang/feral-abilities`、`@OTtysr` `codex/OTtysr/black-bolt-chat-wave` 与 `codex/OTtysr/scarlet-witch-ability`）。合入：
   - **金刚狼（@twelverusuo-liang）**：野性再生能力、5 套可裁缝战衣、末地外星金属矿/合成熔炉/合金注入舱与 `XGene` 服务端 X 基因筛选标签（详见[开发记录](docs/developers/twelverusuo-liang.md)与[X 基因说明](docs/developers/x-gene.md)）；
   - **旗舰角色绯红女巫（@OTtysr · Gemini）**：常态/混沌双形态模型、玩家 3D 猩红王冠与掌心悬浮魔球叠层、六大零破坏混沌魔法技能（混沌箭矢与双螺旋束、现实碎握/捏爆、猩红悬浮与脚下 3D 六芒星符文阵、符文反制魔盾、现实撕裂裂隙、22 格 3D 猩红魔域 The Hex 终极技）、全套 MCU 织法动作与 Photon 泛光，并同步接入变种人池、`x_gene` 标签、双形态 NPC 与基因编辑器预览；

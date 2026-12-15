@@ -14,7 +14,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 
 final class FeralRecovery {
     // Four quanta per displayed point; a burst costs half of the full bar.
-    static final int CAP=48;
+    static final int UNITS_PER_POINT=4, CAP=12*UNITS_PER_POINT;
     private static final int KILL_GAIN=12, BURST_COST=CAP / 2, BURST_HEALS=8, BURST_STEP=3, PASSIVE_STEP=20, RECHARGE_STEP=80;
     private static final String ENERGY="XGenerationFeralRecovery";
     private static final Map<ServerPlayer, State> STATES=new WeakHashMap<>();
@@ -35,6 +35,7 @@ final class FeralRecovery {
         int current=energy(p);
         if(amount<=0 || current<amount)return false;
         charge(p,current-amount);
+        p.displayClientMessage(Component.translatable("message.xgeneration.feral.energy.spent",amount/UNITS_PER_POINT),true);
         postponeRecharge(p);
         return true;
     }

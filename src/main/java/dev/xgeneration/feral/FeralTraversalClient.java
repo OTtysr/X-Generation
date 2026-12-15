@@ -20,10 +20,10 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid=XGeneration.ID, value=Dist.CLIENT)
-final class FeralTraversalClient {
+public final class FeralTraversalClient {
     private static boolean localGrip;
     private static int localMode;
-    private static int hangSide=1, faceDelay;
+    private static int faceDelay;
     private static double climbSpeed, sideSpeed;
     private static net.minecraft.core.Direction heldWall;
     private static final java.util.Map<net.minecraft.world.entity.LivingEntity, ClimbPose> CLIMB_POSES = new java.util.WeakHashMap<>();
@@ -37,7 +37,9 @@ final class FeralTraversalClient {
             float a=1-(float)Math.pow(.62,dt);
             attach=Mth.lerp(a,attach,mode==0?0:1);
             boolean hanging=mode==1 || mode==6;
-            if(hanging)gripHand=mode==1?1:-1;
+            // Positive Minecraft yaw turns toward the player's right, putting the wall at
+            // their left shoulder. The render-stack correction uses the opposite yaw sign.
+            if(hanging)gripHand=mode==1?-1:1;
             hang=Mth.lerp(a,hang,hanging?1:0);
             turn=Mth.lerp(a,turn,hanging?gripHand:0);
             climb=Mth.lerp(a,climb,mode==2?1:0);
@@ -51,8 +53,16 @@ final class FeralTraversalClient {
         }
     }
 
+    static int idleWallMode(net.minecraft.core.Direction wall,float lookYaw){
+        if(wall==null)return FeralClimb.FRONT_HANG;
+        float turn=Mth.wrapDegrees(lookYaw-wall.toYRot());
+        // Strafing history is not a stance. When looking into the wall both claws remain planted.
+        if(Math.abs(turn)<50f)return FeralClimb.FRONT_HANG;
+        return turn>0?1:6;
+    }
+
     private static void clearGrip(){
-        localGrip=false;localMode=0;mantle=null;heldWall=null;climbSpeed=sideSpeed=0;retriedMantle=false;hangSide=1;faceDelay=0;
+        localGrip=false;localMode=0;mantle=null;heldWall=null;climbSpeed=sideSpeed=0;retriedMantle=false;faceDelay=0;
     }
     private static FeralWallMotion.Ledge mantle;
     private static int mantleTicks;
@@ -90,18 +100,44 @@ final class FeralTraversalClient {
             arm.xRot=Mth.lerp(pose.attach,arm.xRot,Mth.lerp(pose.pull,Mth.lerp(pose.hang,Mth.lerp(moving,-1.95f,movingArm),hanging),mantleArm));
             arm.yRot=Mth.lerp(pose.attach,arm.yRot,Mth.lerp(pose.hang,sign*(.11f+moving*transfer*.13f)+pose.side*.30f,anchored?sign*.29f:0));
             arm.zRot=Mth.lerp(pose.attach,arm.zRot,Mth.lerp(pose.hang,sign*(.23f+moving*(.13f+transfer*.12f))+pose.side*.22f,sign*(anchored?.48f:.09f)));
-            var leg=hand==HumanoidArm.RIGHT?model.rightLeg:model.leftLeg;
-            float foot=Mth.lerp(pose.hang,-.48f+sign*.14f-moving*(reach*.50f+transfer*.15f),anchored?-.40f:.15f);
-            float vaultFoot=sign>0?Mth.lerp(push,-.54f,-1.36f):Mth.lerp(push,-.63f,-.40f);
-            leg.xRot=Mth.lerp(pose.attach,leg.xRot,Mth.lerp(pose.pull,foot,vaultFoot));
-            leg.zRot=Mth.lerp(pose.attach,leg.zRot,Mth.lerp(pose.hang,sign*.18f+pose.side*.22f+moving*transfer*.12f,sign*(anchored?.40f:.12f)));
-            if(hand==HumanoidArm.RIGHT){
-                float twist=Mth.sin(pose.phase)*moving;
-                model.body.xRot=pose.attach*(.13f*(1-pose.hang)+pose.pull*(.22f+push*.45f));
-                model.body.yRot=pose.attach*(twist*.17f+pose.side*.17f)*(1-pose.pull);
-                model.body.zRot=pose.attach*(pose.side*.15f+twist*.13f+pose.turn*.16f)*(1-pose.pull);
-            }
         });
+    public static FeralCombatClient.UpperBodyOffsets poseClimbBody(HumanoidModel<?> model,
+            net.minecraft.world.entity.LivingEntity entity){
+        var pose=CLIMB_POSES.get(entity);
+        if(pose==null || pose.attach<=.02f || (model.rightArmPose!=CLIMB && model.leftArmPose!=CLIMB))return null;
+        float activity=Math.min(1,pose.pace*1.8f)*(1-pose.hang)*(1-pose.pull);
+        float upward=activity*pose.climb;
+        float sideways=activity*Math.abs(pose.side);
+        poseClimbFoot(model.rightLeg,pose,1,upward,sideways);
+        poseClimbFoot(model.leftLeg,pose,-1,upward,sideways);
+
+        float push=Mth.clamp((pose.pullTime-.32f)/.58f,0,1);
+        float pitch=pose.attach*(Mth.lerp(pose.hang,.11f,.035f)+pose.pull*(.16f+push*.22f));
+        float yaw=pose.attach*(Mth.sin(pose.phase)*upward*.055f+pose.side*.075f*sideways);
+        float roll=pose.attach*(pose.side*.06f*sideways+Mth.sin(pose.phase)*upward*.036f+pose.turn*.065f);
+        // Balance above the hips, never drag the legs away from the pelvis.
+        return FeralCombatClient.pivotTorso(model,pitch,yaw,roll);
+    }
+
+    private static void poseClimbFoot(net.minecraft.client.model.geom.ModelPart leg,ClimbPose pose,
+            int side,float upward,float sideways){
+        float step=pose.phase+(side>0?0:Mth.PI);
+        float cycle=(step/Mth.TWO_PI)%1f;
+        // Hold the support side through most of its step, then recover without throwing the heel out.
+        float lift=cycle<=.57f?0:Mth.sin((cycle-.57f)/.43f*Mth.PI);
+        float transfer=Mth.sin(step);
+        float pitch=-.24f-upward*(.07f+.28f*lift)-sideways*.11f*(.5f+.5f*transfer);
+        float spread=.055f+upward*.027f*lift+sideways*(.031f+.06f*Math.max(0,transfer*pose.side));
+        boolean support=side==pose.gripHand;
+        pitch=Mth.lerp(pose.hang,pitch,support?-.27f:-.09f);
+        spread=Mth.lerp(pose.hang,spread,support?.11f:.058f);
+        float rise=Mth.clamp((pose.pullTime-.26f)/.54f,0,1);
+        pitch=Mth.lerp(pose.pull,pitch,side>0?Mth.lerp(rise,-.52f,-1.04f):Mth.lerp(rise,-.43f,-.29f));
+        leg.xRot=Mth.lerp(pose.attach,leg.xRot,pitch);
+        leg.yRot=Mth.lerp(pose.attach,leg.yRot,side*.035f);
+        leg.zRot=Mth.lerp(pose.attach,leg.zRot,side*spread);
+    }
+
     private static final HumanoidModel.ArmPose DOWN=HumanoidModel.ArmPose.create("XGENERATION_DOWNED",false,
         (model, entity, hand) -> {
             var arm=hand==HumanoidArm.RIGHT?model.rightArm:model.leftArm;
@@ -133,9 +169,7 @@ final class FeralTraversalClient {
         if(!pulling)mantle=null;
         int sideways=(mc.options.keyRight.isDown()?1:0)-(mc.options.keyLeft.isDown()?1:0);
         boolean grip=pulling || canAttach;
-        if(grip && sideways!=0)hangSide=sideways;
-        if(!grip)hangSide=1;
-        int mode=!grip?0:pulling?5:jump?2:sideways<0?3:sideways>0?4:hangSide>0?1:6;
+        int mode=!grip?0:pulling?5:jump?2:sideways<0?3:sideways>0?4:idleWallMode(wall,p.getYRot());
         if(mode!=localMode || (grip && p.tickCount%4==0))FeralClimb.sendIntent(mode);
         localGrip=grip;
         localMode=mode;
@@ -239,6 +273,7 @@ final class FeralTraversalClient {
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void post(RenderPlayerEvent.Post e) {
+        FeralCombatClient.endThirdPerson(e);
         var id=e.getEntity().getUUID();
         if(ALIGNED.remove(id))e.getPoseStack().popPose();
         if (COLLAPSED.remove(id)) e.getPoseStack().popPose();

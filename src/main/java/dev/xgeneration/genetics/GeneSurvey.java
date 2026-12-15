@@ -42,8 +42,7 @@ public final class GeneSurvey {
     }
 
     public static final RegistryObject<Item> COLLECTOR=ITEMS.register("gene_collector",()->new Item(new Item.Properties().stacksTo(1)));
-    public static final RegistryObject<Item> EXTRACTOR=ITEMS.register("sample_extractor",()->new SampleExtractor(new Item.Properties().stacksTo(1)));
-    public static final RegistryObject<Item> SAMPLE_ITEM=ITEMS.register("gene_sample",()->new Sample(new Item.Properties().stacksTo(16)));
+    public static final RegistryObject<Item> RAW_SAMPLE=ITEMS.register("raw_mutant_sample",()->new Item(new Item.Properties().stacksTo(16)));
     public static final RegistryObject<Fossil> FOSSIL=BLOCKS.register("mutant_fossil",Fossil::new);
     public static final RegistryObject<Item> FOSSIL_ITEM=ITEMS.register("mutant_fossil",()->new BlockItem(FOSSIL.get(),new Item.Properties()));
 
@@ -52,6 +51,10 @@ public final class GeneSurvey {
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(GeneSurvey::remapSurveyEntries);
     }
     private static void remapSurveyEntries(MissingMappingsEvent event){
+        for(var m:event.getMappings(net.minecraft.core.registries.Registries.ITEM,XGeneration.ID)){
+            if(m.getKey().equals(XGeneration.id("gene_sample")))m.remap(RAW_SAMPLE.get());
+            if(m.getKey().equals(XGeneration.id("sample_extractor")))m.ignore();
+        }
         for(var gene:Lineage.values()){
             var oldId=XGeneration.id("fossil_"+gene.id);
             for(var mapping:event.getMappings(net.minecraft.core.registries.Registries.BLOCK,XGeneration.ID))
@@ -69,50 +72,27 @@ public final class GeneSurvey {
         }
     }
     public static ItemStack sample(Lineage gene){
-        var stack=new ItemStack(SAMPLE_ITEM.get());stack.getOrCreateTag().putString(SAMPLE,gene.power.toString());return stack;
+        var stack=new ItemStack(RAW_SAMPLE.get());stack.getOrCreateTag().putString(SAMPLE,gene.power.toString());return stack;
     }
     public static Lineage sampleType(ItemStack item){
-        if(!item.is(SAMPLE_ITEM.get())||item.getTag()==null)return null;
+        if(!item.is(RAW_SAMPLE.get())||item.getTag()==null)return null;
         return Lineage.of(ResourceLocation.tryParse(item.getTag().getString(SAMPLE)));
     }
-    private static void deliver(ServerPlayer p,Lineage gene){
-        var sample=sample(gene);
+    static boolean canAnalyse(ItemStack stack){
+        return stack.is(RAW_SAMPLE.get());
+    }
+    private static void deliverRaw(ServerPlayer p){
+        var sample=new ItemStack(RAW_SAMPLE.get());
         if(!p.getInventory().add(sample))p.drop(sample,false);
         p.getCooldowns().addCooldown(COLLECTOR.get(),12);
         p.playSound(SoundEvents.AMETHYST_BLOCK_CHIME,.85f,1.25f);
-        p.displayClientMessage(Component.translatable("message.xgeneration.genetics.surveyed",Genetics.name(gene.power)),true);
+        p.displayClientMessage(Component.translatable("item.xgeneration.raw_mutant_sample"),true);
     }
     public static void fillTab(CreativeModeTab.Output out){
         out.accept(COLLECTOR.get());
-        out.accept(EXTRACTOR.get());
         out.accept(FOSSIL_ITEM.get());
-    }
-    private static final class SampleExtractor extends Item {
-        SampleExtractor(Properties prop){super(prop);}
-        @Override public InteractionResult interactLivingEntity(ItemStack stack,Player player,net.minecraft.world.entity.LivingEntity target,InteractionHand hand){
-            if(!(target instanceof dev.xgeneration.mutant.MutantNpc mutant)||player.isSpectator()||!target.isAlive())return InteractionResult.PASS;
-            if(player instanceof ServerPlayer server&&!player.getCooldowns().isOnCooldown(this)){
-                var gene=mutant.geneLineage();
-                var sample=sample(gene);
-                if(!server.getInventory().add(sample))server.drop(sample,false);
-                server.getCooldowns().addCooldown(this,16);
-                server.playSound(SoundEvents.AMETHYST_BLOCK_CHIME,.85f,1.35f);
-                server.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
-                    target.getX(),target.getY()+target.getBbHeight()*0.6,target.getZ(),8,0.28,0.32,0.28,0.02);
-                server.displayClientMessage(Component.translatable("message.xgeneration.genetics.surveyed",Genetics.name(gene.power)),true);
-            }
-            return InteractionResult.sidedSuccess(player.level().isClientSide);
-        }
-        @Override public void appendHoverText(ItemStack stack,Level level,java.util.List<Component> tip,TooltipFlag flag){
-            tip.add(Component.translatable("tooltip.xgeneration.sample_extractor").withStyle(net.minecraft.ChatFormatting.GRAY));
-        }
-    }
-    private static final class Sample extends Item {
-        Sample(Properties prop){super(prop);}
-        @Override public Component getName(ItemStack stack){
-            var gene=sampleType(stack);
-            return gene==null?super.getName(stack):Component.translatable("item.xgeneration.gene_sample.profile",Genetics.name(gene.power));
-        }
+        out.accept(RAW_SAMPLE.get());
+        out.accept(Genetics.ACTIVATOR.get());
     }
     public static final class Fossil extends Block {
         Fossil(){super(Properties.of().strength(1.4f).sound(SoundType.STONE).noOcclusion());}
@@ -125,8 +105,7 @@ public final class GeneSurvey {
         @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
             if(!p.getItemInHand(hand).is(COLLECTOR.get())||p.isSpectator())return InteractionResult.PASS;
             if(p instanceof ServerPlayer server&&!p.getCooldowns().isOnCooldown(COLLECTOR.get())&&level.removeBlock(pos,false)){
-                var pool=Lineage.mutantPool();
-                deliver(server,pool[level.getRandom().nextInt(pool.length)]);
+                deliverRaw(server);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

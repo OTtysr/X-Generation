@@ -2,6 +2,7 @@
   "replace": false,
   "values": [
     "xgeneration:mental_damage",
-    "xgeneration:vibranium_backlash"
+    "xgeneration:vibranium_backlash",
+    "xgeneration:gene_rejection"
   ]
 }

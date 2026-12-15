@@ -11,6 +11,13 @@
       ],
       "conditions": [
         {
+          "condition": "minecraft:block_state_property",
+          "block": "xgeneration:implant_chamber",
+          "properties": {
+            "section": "0"
+          }
+        },
+        {
           "condition": "minecraft:survives_explosion"
         }
       ]

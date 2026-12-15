@@ -55,6 +55,11 @@ public final class XGene {
         return taggedPowers.contains(powerId);
     }
 
+    public static List<ResourceLocation> availablePowers(ServerLevel level){
+        var manager=PowerManager.getInstance(level);
+        return taggedPowers.stream().filter(id->manager.getPower(id)!=null).sorted().toList();
+    }
+
     public static boolean hasXGene(LivingEntity entity) {
         return entity.getType().is(ENTITY_TYPES) || !copyablePowers(entity).isEmpty();
     }

@@ -19,11 +19,12 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 
 final class FeralClimb {
+    static final int FRONT_HANG = 7;
     private record Grip(int until, byte mode, int pullUntil) {}
     private static final Map<ServerPlayer, Grip> GRIPS = new WeakHashMap<>();
     private static final Map<UUID, Byte> REMOTE = new HashMap<>();
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        XGeneration.id("feral_climb"), () -> "3", "3"::equals, "3"::equals);
+        XGeneration.id("feral_climb"), () -> "4", "4"::equals, "4"::equals);
 
     static void register() {
         CHANNEL.registerMessage(0, Intent.class, Intent::encode, Intent::decode, Intent::handle,
@@ -74,7 +75,7 @@ final class FeralClimb {
             if (p!=null) ctx.enqueueWork(() -> {
                 var prior=GRIPS.get(p);
                 boolean finishing=message.mode==5 && prior!=null && (prior.mode!=5 || p.tickCount<prior.pullUntil) && FeralWallMotion.eligible(p) && !FeralDowned.isDown(p);
-                if (message.mode<1 || message.mode>6 || !canGrip(p) && !finishing) { stop(p); return; }
+                if (message.mode<1 || message.mode>FRONT_HANG || !canGrip(p) && !finishing) { stop(p); return; }
                 int pullUntil=message.mode!=5?0:prior!=null && prior.mode==5?prior.pullUntil:p.tickCount+18;
                 GRIPS.put(p,new Grip(p.tickCount+10,message.mode,pullUntil));
                 p.resetFallDistance();

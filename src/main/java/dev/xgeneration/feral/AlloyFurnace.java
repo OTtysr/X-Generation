@@ -19,7 +19,9 @@ import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.extensions.IForgeMenuType;
+import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.*;
@@ -32,9 +34,26 @@ public final class AlloyFurnace {
     public static final RegistryObject<Block> BLOCK = BLOCKS.register("alloy_furnace", FurnaceBlock::new);
     public static final RegistryObject<Block> ORE = BLOCKS.register("alien_metal_ore", () -> new Block(
         BlockBehaviour.Properties.of().strength(4f,6f).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> ADAMANTIUM_BLOCK = BLOCKS.register("adamantium_block", () -> new Block(
+        BlockBehaviour.Properties.of().strength(8f, 30f).sound(net.minecraft.world.level.block.SoundType.METAL)
+            .requiresCorrectToolForDrops()));
+    public static final RegistryObject<Item> ADAMANTIUM_BLOCK_ITEM = ITEMS.register("adamantium_block",
+        () -> new BlockItem(ADAMANTIUM_BLOCK.get(), new Item.Properties()));
     public static final RegistryObject<Item> FURNACE_ITEM = ITEMS.register("alloy_furnace", () -> new BlockItem(BLOCK.get(),new Item.Properties()));
-    public static final RegistryObject<Item> ORE_ITEM = ITEMS.register("alien_metal_ore", () -> new BlockItem(ORE.get(),new Item.Properties()));
-    public static final RegistryObject<Item> ALIEN = ITEMS.register("alien_metal", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> ORE_ITEM = ITEMS.register("alien_metal_ore", () -> new BlockItem(ORE.get(), new Item.Properties()) {
+        @Override public void appendHoverText(ItemStack stack, Level level,
+                java.util.List<Component> lines, net.minecraft.world.item.TooltipFlag flag) {
+            lines.add(Component.translatable("tooltip.xgeneration.alien_ore.origin").withStyle(net.minecraft.ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.xgeneration.alien_ore.find").withStyle(net.minecraft.ChatFormatting.DARK_AQUA));
+        }
+    });
+    public static final RegistryObject<Item> ALIEN = ITEMS.register("alien_metal", () -> new Item(new Item.Properties()) {
+        @Override public void appendHoverText(ItemStack stack, Level level,
+                java.util.List<Component> lines, net.minecraft.world.item.TooltipFlag flag) {
+            lines.add(Component.translatable("tooltip.xgeneration.alien_metal.origin").withStyle(net.minecraft.ChatFormatting.GRAY));
+            lines.add(Component.translatable("tooltip.xgeneration.alien_metal.use").withStyle(net.minecraft.ChatFormatting.DARK_AQUA));
+        }
+    });
     public static final RegistryObject<BlockEntityType<Furnace>> FURNACE = ENTITIES.register("alloy_furnace",
         () -> BlockEntityType.Builder.of(Furnace::new,BLOCK.get()).build(null));
     public static final RegistryObject<MenuType<Menu>> MENU = MENUS.register("alloy_furnace", () -> IForgeMenuType.create(Menu::new));
@@ -43,7 +62,7 @@ public final class AlloyFurnace {
     private static final net.minecraft.resources.ResourceLocation VIBRANIUM = new net.minecraft.resources.ResourceLocation("palladium","vibranium_ingot");
     private AlloyFurnace(){}
     public static void register(IEventBus bus){ BLOCKS.register(bus); ITEMS.register(bus); ENTITIES.register(bus); MENUS.register(bus); }
-    public static void fillTab(CreativeModeTab.Output out){out.accept(FURNACE_ITEM.get());out.accept(ORE_ITEM.get());out.accept(ALIEN.get());}
+    public static void fillTab(CreativeModeTab.Output out){out.accept(FURNACE_ITEM.get());out.accept(ORE_ITEM.get());out.accept(ALIEN.get());out.accept(ADAMANTIUM_BLOCK_ITEM.get());}
 
     private static boolean matches(int slot,ItemStack item){
         return switch(slot){
@@ -95,7 +114,11 @@ public final class AlloyFurnace {
 
     public static final class Furnace extends BlockEntity {
         final SimpleContainer items = new SimpleContainer(SIZE);
-        int remaining, lava;
+        // Recover a limited amount of FE from heat while an alloy batch is running.
+        static final int HEAT_FE_PER_TICK = 120;
+        private static final Direction[] OUTPUT_FACES = Direction.values();
+        static final int FE_PER_LAVA_BUCKET=12000;
+        int remaining, lava, generatorFe, exported;
         Furnace(BlockPos pos,BlockState state){
             super(FURNACE.get(),pos,state);
             items.addListener(c -> setChanged());
@@ -109,29 +132,75 @@ public final class AlloyFurnace {
             return true;
         }
         private static void tick(Level level,BlockPos pos,BlockState state,Furnace f){
+            final int previousExport=f.exported;
+            f.exported=0;
+            boolean changed=false;
             if(f.remaining==0){
                 if(f.lava<=LAVA_CAPACITY-LAVA_BUCKET_MB&&matches(FUEL,f.items.getItem(FUEL))){
                     f.lava+=LAVA_BUCKET_MB;
                     f.items.setItem(FUEL,new ItemStack(Items.BUCKET));
+                    changed=true;
                 }
-                if(!f.hasInputs()||f.lava<LAVA_CAPACITY||!f.fits())return;
-                f.lava-=LAVA_CAPACITY;
-                f.remaining=TIME;
+                if(f.hasInputs()){
+                    if(f.lava>=LAVA_CAPACITY&&f.fits()){
+                        f.lava-=LAVA_CAPACITY;
+                        f.remaining=TIME;
+                        changed=true;
+                    }
+                }else if(f.generatorFe>0||f.lava>=LAVA_BUCKET_MB){
+                    int available=f.generatorFe==0?FE_PER_LAVA_BUCKET:f.generatorFe;
+                    f.exported=distributeHeatPower(level,pos,Math.min(HEAT_FE_PER_TICK,available));
+                    if(f.exported>0){
+                        if(f.generatorFe==0)f.lava-=LAVA_BUCKET_MB;
+                        f.generatorFe=available-f.exported;
+                        changed=true;
+                    }
+                }
             }else if(f.hasInputs()&&f.fits()){
+                f.exported=distributeHeatPower(level,pos,HEAT_FE_PER_TICK);
+                changed=true;
                 if(--f.remaining==0){
                     for(int i=ALIEN_IN;i<=VIB_IN;i++)f.items.removeItem(i,1);
                     var stack=f.items.getItem(OUT);
                     f.items.setItem(OUT,new ItemStack(ImplantChamber.ADAMANTIUM.get(),stack.getCount()+YIELD));
                 }
-            }else{f.remaining=0;}
-            boolean lit=f.remaining>0;
+            }else{f.remaining=0;changed=true;}
+            boolean lit=f.remaining>0||f.exported>0;
             if(state.getValue(BlockStateProperties.LIT)!=lit)level.setBlock(pos,state.setValue(BlockStateProperties.LIT,lit),Block.UPDATE_CLIENTS);
-            f.setChanged();
+            if(changed||f.exported!=previousExport)f.setChanged();
+        }
+        private static int distributeHeatPower(Level level, BlockPos pos, int maximum) {
+            int budget = maximum;
+            int first = (int) Math.floorMod(level.getGameTime(), OUTPUT_FACES.length);
+            for (int i = 0; i < OUTPUT_FACES.length && budget > 0; i++) {
+                Direction face = OUTPUT_FACES[(first + i) % OUTPUT_FACES.length];
+                BlockPos neighborPos = pos.relative(face);
+                if (!level.hasChunkAt(neighborPos)) continue;
+                BlockEntity neighbor = level.getBlockEntity(neighborPos);
+                if(neighbor==null){
+                    var contact=level.getBlockState(neighborPos);
+                    if(contact.is(dev.xgeneration.genetics.Genetics.EDITOR.get()))
+                        neighbor=dev.xgeneration.genetics.Genetics.Editor.powerTarget(level,neighborPos,contact);
+                    else if(contact.is(ImplantChamber.BLOCK.get())){
+                        var anchor=neighborPos.below(contact.getValue(ImplantChamber.ChamberBlock.SECTION));
+                        if(level.hasChunkAt(anchor)&&level.getBlockEntity(anchor) instanceof ImplantChamber.Tank tank
+                            &&tank.getBlockState().getValue(ImplantChamber.ChamberBlock.FACING)==contact.getValue(ImplantChamber.ChamberBlock.FACING))
+                            neighbor=tank;
+                    }
+                }
+                if (neighbor == null) continue;
+                IEnergyStorage input = neighbor.getCapability(ForgeCapabilities.ENERGY, face.getOpposite()).orElse(null);
+                if (input != null && input.canReceive()) {
+                    budget -= Math.max(0, Math.min(budget, input.receiveEnergy(budget, false)));
+                }
+            }
+            return maximum-budget;
         }
         @Override public void load(CompoundTag tag){
             super.load(tag);
             remaining=Math.max(0,Math.min(TIME,tag.getInt("Remaining")));
             lava=Math.max(0,Math.min(LAVA_CAPACITY,tag.getInt("LavaMb")));
+            generatorFe=Math.max(0,Math.min(FE_PER_LAVA_BUCKET,tag.getInt("GeneratorFe")));
             var content=net.minecraft.core.NonNullList.withSize(SIZE,ItemStack.EMPTY);
             ContainerHelper.loadAllItems(tag,content);
             for(int i=0;i<SIZE;i++)items.setItem(i,content.get(i));
@@ -140,6 +209,7 @@ public final class AlloyFurnace {
             super.saveAdditional(tag);
             tag.putInt("Remaining",remaining);
             tag.putInt("LavaMb",lava);
+            tag.putInt("GeneratorFe",generatorFe);
             var content=net.minecraft.core.NonNullList.withSize(SIZE,ItemStack.EMPTY);
             for(int i=0;i<SIZE;i++)content.set(i,items.getItem(i));
             ContainerHelper.saveAllItems(tag,content);
@@ -149,7 +219,7 @@ public final class AlloyFurnace {
     public static final class Menu extends AbstractContainerMenu {
         private final BlockPos pos;
         private final Furnace furnace;
-        private int remaining, lava;
+        private int remaining, lava, exported;
         public Menu(int id,Inventory inv,FriendlyByteBuf buf){this(id,inv,buf.readBlockPos(),null);}
         Menu(int id,Inventory inv,BlockPos pos,Furnace furnace){
             super(MENU.get(),id);
@@ -173,8 +243,13 @@ public final class AlloyFurnace {
                 @Override public int get(){return lava();}
                 @Override public void set(int amount){lava=amount;}
             });
+            addDataSlot(new DataSlot(){
+                @Override public int get(){return exported();}
+                @Override public void set(int rate){exported=rate;}
+            });
         }
         int time(){return furnace==null?remaining:furnace.remaining;}
+        int exported(){return furnace==null?exported:furnace.exported;}
         int lava(){return furnace==null?lava:furnace.lava;}
         boolean busy(){return time()>0;}
         @Override public boolean stillValid(Player p){

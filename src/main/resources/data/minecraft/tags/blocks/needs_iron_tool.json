@@ -1,7 +1,6 @@
 {
   "replace": false,
   "values": [
-    "xgeneration:terrigen_ore",
-    "xgeneration:alien_metal_ore"
+    "xgeneration:terrigen_ore"
   ]
 }

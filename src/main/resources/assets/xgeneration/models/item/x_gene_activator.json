@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "xgeneration:item/sample_extractor"
+    "layer0": "xgeneration:item/x_gene_activator"
   }
 }

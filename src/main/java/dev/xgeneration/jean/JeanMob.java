@@ -160,7 +160,7 @@ public final class JeanMob extends PathfinderMob implements NeutralMob, MutantNp
 
     @Override protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (held.is(GeneSurvey.EXTRACTOR.get())) return InteractionResult.PASS;
+
         boolean feed = held.is(Items.APPLE) && getHealth() < getMaxHealth();
         if (!held.isEmpty() && !feed) return super.mobInteract(player, hand);
         if (!level().isClientSide) {

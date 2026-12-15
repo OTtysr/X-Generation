@@ -35,8 +35,9 @@ public final class AlloyScreen extends MachineGlassScreen<AlloyFurnace.Menu>{
         g.drawCenteredString(font,label("inputs"),71,31,INK);
         g.drawCenteredString(font,label("fuel"),129,31,MUTED);
         g.drawCenteredString(font,label("output"),158,31,INK);
-        var status=menu.busy()?label("running",(menu.time()+19)/20):label("idle");
-        g.drawCenteredString(font,status,99,70,menu.busy()?BLUE:MUTED);
+        var status=menu.busy()?label("running",(menu.time()+19)/20)
+            :menu.exported()>0?label("generating",menu.exported()):label("idle");
+        g.drawString(font,status,99-font.width(status)/2,70,menu.busy()||menu.exported()>0?BLUE:MUTED,false);
         g.drawString(font,playerInventoryTitle,8,inventoryLabelY,INK,false);
     }
     @Override protected void renderBg(GuiGraphics g,float partial,int mx,int my){

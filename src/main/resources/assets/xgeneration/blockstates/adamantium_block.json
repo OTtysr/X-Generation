@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "xgeneration:block/adamantium_block"
+    }
+  }
+}

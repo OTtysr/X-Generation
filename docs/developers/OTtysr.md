@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-15 · 整合战斗动画、基因分析和机器供能
+
+- @OTtysr / ChatGPT / `codex/OTtysr/merge-pr3` / 基线 `c95ced6`。整合 @twelverusuo-liang 的 [PR #3](https://github.com/OTtysr/X-Generation/pull/3)（`f5526c9`），保留原提交及作者，更新主线交接。
+- `git diff --cached --check`、JDK 17 下 `gradlew.bat --offline build`、`ChamberEnergyChecks` 通过。另用临时断言验证实际供能类 `LinearMachineEnergy` 的同刻限流、预扣、结算、存储恢复和停用状态。检查 137 个资源及模型文件，新增和修改的运行时资源已入包。
+- `gradlew.bat --offline runClient -PfactoryQA` 在独立新世界通过 15 项。未测旧档迁移、战斗视角切换与多人同步。可合并，本次不发布新版本。
+
 ## 2026-12-15 · 整合 alpha.23：绯红女巫 + 金刚狼（PR #2）+ 黑蝠王聊天音波
 
 - @OTtysr / Gemini / 整合分支 `integration/2026-12-15-alpha23`（基于 `413cd69`），合入：
