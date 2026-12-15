@@ -33,7 +33,7 @@ import java.util.List;
 public final class PhoenixFiveVfx {
     private static final ResourceLocation TEX_BEAM = XGeneration.id("textures/vfx/energy_beam.png");
     private static final ResourceLocation TEX_RING = XGeneration.id("textures/vfx/shock_ring.png");
-    private static final ResourceLocation TEX_WING = XGeneration.id("textures/vfx/phoenix_wildfire.png");
+    private static final ResourceLocation TEX_WING = XGeneration.id("textures/vfx/phoenix_trace_flame.png");
 
     // BufferSource's fallback is shared; holding references across type switches corrupts batches.
     private static final RenderType BEAM = RenderType.entityTranslucent(TEX_BEAM, false);
