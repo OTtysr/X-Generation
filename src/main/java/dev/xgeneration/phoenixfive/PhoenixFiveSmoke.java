@@ -80,6 +80,10 @@ public final class PhoenixFiveSmoke {
             if (pendingShot != null && mc.player != null) {
                 String f = pendingShot;
                 pendingShot = null;
+                String expected = System.getProperty("xgeneration.qaShaderExpected");
+                if (expected != null && f.startsWith("phoenix-shader-first-person")) {
+                    check("shader_pack_state_" + expected, PhoenixShaderCompat.shaderPackActive() == Boolean.parseBoolean(expected));
+                }
                 try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
                     File out = new File(mc.gameDirectory, "screenshots/" + f);
                     out.getParentFile().mkdirs();
@@ -285,6 +289,13 @@ public final class PhoenixFiveSmoke {
             check("phoenix_wrath_triggers_dark_phoenix",
                 PhoenixCyclopsAbility.isDarkPhoenix(p) && PhoenixCyclopsAbility.getWrathTicks(p) > 100 && p.getAbilities().mayfly);
 
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        }
+
+        if (t == 76) {
+            pendingShot = "phoenix-shader-first-person-burst.png";
+        }
+        if (t == 78) {
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
         }
 
@@ -308,6 +319,15 @@ public final class PhoenixFiveSmoke {
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
 
+        if (t == 103) {
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        }
+        if (t == 108) {
+            pendingShot = "phoenix-shader-first-person-embrace.png";
+        }
+        if (t == 112) {
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        }
         if (t == 116) {
             // Verify both player and embraced target lifted high into the sky!
             check("phoenix_embrace_sky_lift", p.getY() > -56.0 && embraceTarget != null && embraceTarget.getY() > -56.0);

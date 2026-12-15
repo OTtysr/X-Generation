@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-16 · 凤凰镭射眼开光影半屏过曝（任务分支）
+
+- @OTtysr / ChatGPT / `codex/OTtysr/phoenix-shader-fix` / 基线 `c82a8f7`（alpha.25 裁缝衣柜测试版，保留衣柜）。
+- 修复缓存了共用备用 BufferBuilder 的多种顶点消费者的问题：光束、环和翼各用独立的固定缓冲；移除叠加的加法核心、重复双面与固定假法线。启用 Oculus/Iris 光影时停用第二重 Photon 泛光，保留模型自身的有色透明效果。第一人称火茧保留低环、火翼不穿过自身镜头，贴脸粒子移低。未改伤害、目标、距离、冷却或能力数据。
+- 隔离开发世界使用同款 Oculus 1.8.0、Embeddium 0.3.31、Complementary Unbound r5.10；对比开关光影，测试通过着色器 API 确认实际状态，并截图核对第一人称爆发/升空、第三人称的火翼与蓄力炮。通过 `-PphoenixFiveQA -PphoenixFiveQADir=<隔离目录>` 可重跑；测试实例需要同款渲染依赖与光影资源。本次没有替换正式整合包、写入正式配置或进入原存档。
+
 ## 2026-12-15 · 裁缝桌与沉浸式衣柜（任务分支，未发布）
 
 - @OTtysr / ChatGPT / `codex/OTtysr/tailoring-wardrobe` / 基线 `c0d19d1`（alpha.25）。

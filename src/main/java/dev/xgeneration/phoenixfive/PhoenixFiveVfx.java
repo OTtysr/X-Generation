@@ -1,5 +1,6 @@
 package dev.xgeneration.phoenixfive;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
@@ -23,23 +24,33 @@ import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 
-/**
- * Shader-Safe True 3D Textured Volumetric VFX + Photon Engine for Phoenix Cyclops v2:
- *  - Uses official MultiBufferSource RenderType.entityTranslucentEmissive() & RenderType.eyes() with custom
- *    scrolling plasma streaks (energy_beam.png), feathered Mach shockwave rings (shock_ring.png), and sculpted
- *    arched Phoenix flame wings (phoenix_wing.png) — 100% compatible with Oculus/Iris shaders, ZERO white-out, ZERO flat plastic polygons!
- *  - Continuous Laser: Twin-eye 3D scrolling pink plasma cylinders (Left Eye + Right Eye!)
- *  - Phoenix's Wrath & Charged Laser Cannon: Two-stage flared nozzle -> colossal 3D scrolling pink plasma column
- *    (3-5+ blocks wide!) + double crackling 3D helical ribbons + feathered 3D shockwave rings + impact plasma sphere!
- *  - Graceful sculpted curved 3D Phoenix Flame Wings during Embrace / Wrath (replaces stiff cylinders!)
- */
+/** Textured 3D effects, with isolated buffers and bounded first-person compositing. */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class PhoenixFiveVfx {
     private static final ResourceLocation TEX_BEAM = XGeneration.id("textures/vfx/energy_beam.png");
     private static final ResourceLocation TEX_RING = XGeneration.id("textures/vfx/shock_ring.png");
     private static final ResourceLocation TEX_WING = XGeneration.id("textures/vfx/phoenix_wing.png");
+
+    // BufferSource's fallback is shared; holding references across type switches corrupts batches.
+    private static final RenderType BEAM = RenderType.entityTranslucent(TEX_BEAM, false);
+    private static final RenderType RING = RenderType.entityTranslucent(TEX_RING, false);
+    private static final RenderType WING = RenderType.entityTranslucent(TEX_WING, false);
+    private static final MultiBufferSource.BufferSource FX_BUFFERS = createBuffers();
+    private static final int EFFECT_LIGHT = LightTexture.pack(12, 13);
+    private static boolean softComposite;
+
+    private static MultiBufferSource.BufferSource createBuffers() {
+        Map<RenderType, BufferBuilder> layers = new LinkedHashMap<>();
+        layers.put(BEAM, new BufferBuilder(32768));
+        layers.put(RING, new BufferBuilder(16384));
+        layers.put(WING, new BufferBuilder(16384));
+        return MultiBufferSource.immediateWithBuffers(layers, new BufferBuilder(256));
+    }
+
 
     private static final class ActiveBeam {
         final PhoenixFiveFx.BeamType type;
@@ -73,7 +84,7 @@ public final class PhoenixFiveVfx {
 
     static void onBeam(PhoenixFiveFx.BeamPacket pkt) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level != null) {
+        if (level != null && !PhoenixShaderCompat.shaderPackActive()) {
             PhoenixFivePhotonFx.onBeam(level, pkt);
         }
 
@@ -116,7 +127,9 @@ public final class PhoenixFiveVfx {
             if (b.age >= b.maxAge) it.remove();
         }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null && (mc.level.getGameTime() % 3) == 0) {
+        if (PhoenixShaderCompat.shaderPackActive()) {
+            PhoenixFivePhotonFx.clear();
+        } else if (mc.level != null && (mc.level.getGameTime() % 3) == 0) {
             for (Player pl : mc.level.players()) {
                 PhoenixFiveClient.ClientStatus st = PhoenixFiveClient.activeStatuses().get(pl.getId());
                 if (st != null && st.chargeRatio > 0.04f && PhoenixFive.worn(pl)) {
@@ -129,7 +142,8 @@ public final class PhoenixFiveVfx {
 
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES
+            || PhoenixShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -147,22 +161,19 @@ public final class PhoenixFiveVfx {
         float pt = e.getPartialTick();
         float time = level.getGameTime() + pt;
         PoseStack pose = e.getPoseStack();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = FX_BUFFERS;
+        softComposite = PhoenixShaderCompat.shaderPackActive();
 
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f mat = pose.last().pose();
         Matrix3f norm = pose.last().normal();
 
-        // Shader-safe RenderTypes: translucent emissive for rich pink volumetric plasma + additive eyes for blazing cores & wings!
-        RenderType rtBeamBody = RenderType.entityTranslucentEmissive(TEX_BEAM, false);
-        RenderType rtBeamCore = RenderType.eyes(TEX_BEAM);
-        RenderType rtRing = RenderType.entityTranslucentEmissive(TEX_RING, false);
-        RenderType rtWing = RenderType.entityTranslucentEmissive(TEX_WING, false);
-
-        VertexConsumer vcBody = buffers.getBuffer(rtBeamBody);
-        VertexConsumer vcCore = buffers.getBuffer(rtBeamCore);
-        VertexConsumer vcRing = buffers.getBuffer(rtRing);
+        // The core uses the same alpha-composited material, not the additive eyes pipeline.
+        VertexConsumer vcBody = buffers.getBuffer(BEAM);
+        VertexConsumer vcCore = vcBody;
+        VertexConsumer vcRing = buffers.getBuffer(RING);
+        VertexConsumer vcWing = buffers.getBuffer(WING);
 
         // 1. Render True 3D Textured Pink Beams, Mega Cannons, Sweeps, Ricochets & Pillars
         for (ActiveBeam b : BEAMS) {
@@ -179,9 +190,9 @@ public final class PhoenixFiveVfx {
             float gMid   = b.dark ? 0.30f : 0.30f;
             float bMid   = b.dark ? 0.86f : 0.74f;
 
-            float rCore  = 1.00f;
-            float gCore  = b.dark ? 0.86f : 0.84f;
-            float bCore  = b.dark ? 0.98f : 0.95f;
+            float rCore = 1.0f;
+            float gCore = b.dark ? 0.59f : 0.56f;
+            float bCore = b.dark ? 0.91f : 0.80f;
 
             switch (b.type) {
                 case CONTINUOUS_LASER -> {
@@ -293,18 +304,26 @@ public final class PhoenixFiveVfx {
 
                 case FIRE_FINISHER, COCOON_BURST -> {
                     float r = b.scale * (0.40f + 0.85f * t);
-                    drawTexturedRingQuad(vcRing, mat, norm, b.to.add(0, 0.15, 0), new Vec3(0, 1, 0), r * 2.2f, rOuter, gOuter, bOuter, 0.78f * alpha);
-                    drawTexturedRingQuad(vcRing, mat, norm, b.to.add(0, 0.55, 0), new Vec3(0, 1, 0), r * 1.5f, rCore, gCore, bCore, 0.85f * alpha);
+                    drawTexturedRingQuad(vcRing, mat, norm, b.to.add(0, 0.15, 0), new Vec3(0, 1, 0), r * 2.2f, rOuter, gOuter, bOuter, (fpOwner ? 0.27f : 0.48f) * alpha);
+                    if (!fpOwner) {
+                        drawTexturedRingQuad(vcRing, mat, norm, b.to.add(0, 0.55, 0), new Vec3(0, 1, 0), r * 1.5f, rCore, gCore, bCore, 0.37f * alpha);
+                    }
                 }
 
                 case EMBRACE_LIFT, WRATH_ASCEND, DARK_TRANSFORM -> {
                     float rad = 1.05f * b.scale;
-                    drawTexturedCylinder(vcBody, mat, norm, b.from, b.to, rad * 0.85f, rad * 0.85f, 12,
-                        time * 0.15f, 0.25f, rOuter, gOuter, bOuter, 0.18f * alpha);
+                    // Do not place a translucent tube around the local first-person camera.
+                    if (!fpOwner && cam.distanceToSqr(b.from) > 2.25) {
+                        drawTexturedCylinder(vcBody, mat, norm, b.from, b.to, rad * 0.85f, rad * 0.85f, 12,
+                            time * 0.15f, 0.25f, rOuter, gOuter, bOuter, 0.20f * alpha);
+                    }
                     for (int k = 0; k < 4; k++) {
                         double yOff = ((t * 10.0 + k * 2.8) % Math.max(4.0, b.to.y - b.from.y));
-                        drawTexturedRingQuad(vcRing, mat, norm, b.from.add(0, yOff, 0), new Vec3(0, 1, 0),
-                            rad * (2.2f + k * 0.45f), rMid, gMid, bMid, 0.68f * alpha);
+                        Vec3 ring = b.from.add(0, yOff, 0);
+                        if (cam.distanceToSqr(ring) > (fpOwner ? 5.0 : 1.4)) {
+                            drawTexturedRingQuad(vcRing, mat, norm, ring, new Vec3(0, 1, 0),
+                                rad * (2.2f + k * 0.45f), rMid, gMid, bMid, (fpOwner ? 0.27f : 0.52f) * alpha);
+                        }
                     }
                 }
 
@@ -324,11 +343,11 @@ public final class PhoenixFiveVfx {
         }
 
         // 2. Live 3D Skill Geometry: Charge Orb, Flame Cocoon, & Sculpted Curved 3D Phoenix Flame Wings!
-        VertexConsumer vcWing = buffers.getBuffer(rtWing);
         for (Player pl : level.players()) {
             PhoenixFiveClient.ClientStatus st = PhoenixFiveClient.activeStatuses().get(pl.getId());
             if (st == null || !PhoenixFive.worn(pl)) continue;
             Vec3 pos = pl.getPosition(pt);
+            boolean localFirstPerson = pl == mc.player && mc.options.getCameraType().isFirstPerson();
             float pTime = pl.tickCount + pt;
             float r = st.darkPhoenix ? 1.00f : 1.00f;
             float g = st.darkPhoenix ? 0.28f : 0.22f;
@@ -351,15 +370,22 @@ public final class PhoenixFiveVfx {
                 float cr = st.darkPhoenix ? 0.96f : 1.0f;
                 float cg = st.darkPhoenix ? 0.30f : 0.48f;
                 float cb = st.darkPhoenix ? 0.86f : 0.14f;
-                drawTexturedSphere(vcBody, mat, norm, pos.add(0, 1.05, 0), 1.15f, 10, 14, pTime * 0.08f, cr, cg, cb, 0.36f);
-                for (int k = 0; k < 3; k++) {
-                    double y = 0.35 + k * 0.58 + Math.sin(pTime * 0.2 + k) * 0.08;
-                    drawTexturedRingQuad(vcRing, mat, norm, pos.add(0, y, 0), new Vec3(0, 1, 0), 2.5f - k * 0.2f, cr, cg, cb, 0.70f);
+                // Keep the world readable from inside the cocoon: draw only the low boundary there.
+                if (localFirstPerson || cam.distanceToSqr(pos.add(0, 1.05, 0)) < 2.9) {
+                    drawTexturedRingQuad(vcRing, mat, norm, pos.add(0, 0.18, 0), new Vec3(0, 1, 0),
+                        2.5f, cr, cg, cb, 0.38f);
+                } else {
+                    drawTexturedSphere(vcBody, mat, norm, pos.add(0, 1.05, 0), 1.15f, 10, 14, pTime * 0.08f, cr, cg, cb, 0.30f);
+                    for (int k = 0; k < 3; k++) {
+                        double y = 0.35 + k * 0.58 + Math.sin(pTime * 0.2 + k) * 0.08;
+                        drawTexturedRingQuad(vcRing, mat, norm, pos.add(0, y, 0), new Vec3(0, 1, 0),
+                            2.5f - k * 0.2f, cr, cg, cb, 0.46f);
+                    }
                 }
             }
 
             // Skill 3+Sneak (Embrace) & Skill 3+Jump (Wrath): Sculpted Curved 3D Feathered Phoenix Wings!
-            if (st.embraceTicks > 0 || st.wrathTicks > 0) {
+            if ((st.embraceTicks > 0 || st.wrathTicks > 0) && !localFirstPerson) {
                 boolean localBack = pl == mc.player && mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_BACK;
                 float wingAlpha = localBack ? 0.62f : 0.92f;
                 // Preserve phoenix_wing.png's gold-orange-crimson palette normally; tint cosmic cyan-pink in Dark Phoenix!
@@ -388,10 +414,8 @@ public final class PhoenixFiveVfx {
         }
 
         pose.popPose();
-        buffers.endBatch(rtBeamBody);
-        buffers.endBatch(rtBeamCore);
-        buffers.endBatch(rtRing);
-        buffers.endBatch(rtWing);
+        buffers.endBatch();
+        softComposite = false;
     }
 
     /**
@@ -597,26 +621,23 @@ public final class PhoenixFiveVfx {
             0f, 0f, 1f, 1f, r, g, bl, alpha);
     }
 
-    /** Double-sided NEW_ENTITY textured glowing quad (100% Oculus/Iris shader-compatible!). */
+    /** The no-cull alpha layer draws both sides of one quad; do not blend it twice. */
     private static void quadTex(VertexConsumer vc, Matrix4f mat, Matrix3f norm,
                                 Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3,
                                 float u0, float v0, float u1, float v1,
                                 float r, float g, float b, float a) {
-        int ir = Mth.clamp((int) (r * 255f), 0, 255);
-        int ig = Mth.clamp((int) (g * 255f), 0, 255);
-        int ib = Mth.clamp((int) (b * 255f), 0, 255);
-        int ia = Mth.clamp((int) (a * 255f), 0, 255);
+        float tint = softComposite ? 0.87f : 1.0f;
+        int ir = Mth.clamp((int) (r * tint * 255f), 0, 255);
+        int ig = Mth.clamp((int) (g * tint * 255f), 0, 255);
+        int ib = Mth.clamp((int) (b * tint * 255f), 0, 255);
+        int ia = Mth.clamp((int) (a * (softComposite ? 0.68f : 0.86f) * 255f), 0, 255);
         if (ia <= 1) return;
-
-        vc.vertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).color(ir, ig, ib, ia).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
-        vc.vertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).color(ir, ig, ib, ia).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
-        vc.vertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).color(ir, ig, ib, ia).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
-        vc.vertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).color(ir, ig, ib, ia).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
-
-        // Back face so 3D volumes & arched wings never disappear from any camera angle
-        vc.vertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).color(ir, ig, ib, ia).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, -1f, 0f).endVertex();
-        vc.vertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).color(ir, ig, ib, ia).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, -1f, 0f).endVertex();
-        vc.vertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).color(ir, ig, ib, ia).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, -1f, 0f).endVertex();
-        vc.vertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).color(ir, ig, ib, ia).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, -1f, 0f).endVertex();
+        Vec3 n = p1.subtract(p0).cross(p3.subtract(p0)).normalize();
+        if (n.lengthSqr() < 1e-4) return;
+        float nx = (float)n.x, ny = (float)n.y, nz = (float)n.z;
+        vc.vertex(mat, (float)p0.x, (float)p0.y, (float)p0.z).color(ir, ig, ib, ia).uv(u0, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(EFFECT_LIGHT).normal(norm, nx, ny, nz).endVertex();
+        vc.vertex(mat, (float)p1.x, (float)p1.y, (float)p1.z).color(ir, ig, ib, ia).uv(u1, v0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(EFFECT_LIGHT).normal(norm, nx, ny, nz).endVertex();
+        vc.vertex(mat, (float)p2.x, (float)p2.y, (float)p2.z).color(ir, ig, ib, ia).uv(u1, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(EFFECT_LIGHT).normal(norm, nx, ny, nz).endVertex();
+        vc.vertex(mat, (float)p3.x, (float)p3.y, (float)p3.z).color(ir, ig, ib, ia).uv(u0, v1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(EFFECT_LIGHT).normal(norm, nx, ny, nz).endVertex();
     }
 }

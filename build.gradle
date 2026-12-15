@@ -55,7 +55,7 @@ minecraft {
                 args '--width', '1080', '--height', '680'
             }
             if (providers.gradleProperty('phoenixFiveQA').isPresent()) {
-                workingDirectory project.file('build/phoenix-five-qa')
+                workingDirectory project.file(providers.gradleProperty('phoenixFiveQADir').getOrElse('build/phoenix-five-qa'))
                 property 'xgeneration.phoenixFiveQA', 'true'
                 args '--width', '1080', '--height', '680'
             }
