@@ -124,9 +124,13 @@ public final class PhoenixFivePhotonFx {
         return eye.add(fwd.scale(0.42)).add(0, -0.04, 0);
     }
 
-    private static boolean isLocalFirstPerson(int ownerId) {
+    private static boolean isLocalOwner(int ownerId) {
         Minecraft mc = Minecraft.getInstance();
-        return mc.player != null && mc.player.getId() == ownerId && mc.options.getCameraType().isFirstPerson();
+        return mc.player != null && mc.player.getId() == ownerId;
+    }
+
+    private static boolean isLocalFirstPerson(int ownerId) {
+        return isLocalOwner(ownerId) && Minecraft.getInstance().options.getCameraType().isFirstPerson();
     }
 
     static void onBeam(ClientLevel level, PhoenixFiveFx.BeamPacket pkt) {
@@ -158,6 +162,14 @@ public final class PhoenixFivePhotonFx {
         WrathCoreSustained oldWrath = WRATH_SUSTAINED.remove(ownerId);
         if (oldWrath != null) oldWrath.destroy();
 
+        // The local geometric beam is frame-predicted. Keeping a second packet-aimed beam
+        // leaves a conspicuous trailing line on every mouse turn.
+        if (isLocalOwner(ownerId)) {
+            TwinEyeSustained old = TWIN_SUSTAINED.remove(ownerId);
+            if (old != null) old.destroy();
+            return;
+        }
+
         TwinEyeSustained existing = TWIN_SUSTAINED.get(ownerId);
         if (existing != null && existing.isAlive() && existing.dark == dark) {
             existing.refresh(to, scale, expire);
@@ -177,6 +189,12 @@ public final class PhoenixFivePhotonFx {
         long expire = level.getGameTime() + 6;
         TwinEyeSustained oldTwin = TWIN_SUSTAINED.remove(ownerId);
         if (oldTwin != null) oldTwin.destroy();
+
+        if (isLocalOwner(ownerId)) {
+            WrathCoreSustained old = WRATH_SUSTAINED.remove(ownerId);
+            if (old != null) old.destroy();
+            return;
+        }
 
         WrathCoreSustained existing = WRATH_SUSTAINED.get(ownerId);
         if (existing != null && existing.isAlive() && existing.dark == dark) {
@@ -602,14 +620,15 @@ public final class PhoenixFivePhotonFx {
         @Override
         public void updateFXObjectFrame(IFXObject obj, float pt) {
             if (destroyed) return;
-            Vec3[] eyes = computeEyeOrigins(level, ownerId, fallbackFrom, target, pt);
-            Vec3 dir = target.subtract(eyes[0].add(eyes[1]).scale(0.5));
+            Vec3 renderTarget = PhoenixFiveVfx.sustainedTarget(ownerId, target, pt, false);
+            Vec3[] eyes = computeEyeOrigins(level, ownerId, fallbackFrom, renderTarget, pt);
+            Vec3 dir = renderTarget.subtract(eyes[0].add(eyes[1]).scale(0.5));
             Vec3 fwd = dir.lengthSqr() > 1e-5 ? dir.normalize() : new Vec3(0, 0, 1);
             Vec3 worldUp = Math.abs(fwd.y) > 0.96 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
             Vec3 right = fwd.cross(worldUp).normalize();
             boolean isLeft = (obj == leftCore);
             Vec3 start = isLeft ? eyes[0] : eyes[1];
-            Vec3 end = isLeft ? target.subtract(right.scale(0.055)) : target.add(right.scale(0.055));
+            Vec3 end = isLeft ? renderTarget.subtract(right.scale(0.055)) : renderTarget.add(right.scale(0.055));
             obj.updatePos(toVec3f(start));
             if (obj instanceof BeamEmitter be) {
                 be.getConfig().getEnd().set(
@@ -685,10 +704,11 @@ public final class PhoenixFivePhotonFx {
         public void updateFXObjectFrame(IFXObject obj, float pt) {
             if (destroyed) return;
             Vec3 from = computeCenterOrigin(level, ownerId, fallbackFrom, pt);
+            Vec3 renderTarget = PhoenixFiveVfx.sustainedTarget(ownerId, target, pt, true);
             obj.updatePos(toVec3f(from));
             if (obj instanceof BeamEmitter be) {
                 be.getConfig().getEnd().set(
-                    (float) (target.x - from.x), (float) (target.y - from.y), (float) (target.z - from.z));
+                    (float) (renderTarget.x - from.x), (float) (renderTarget.y - from.y), (float) (renderTarget.z - from.z));
             }
         }
     }
