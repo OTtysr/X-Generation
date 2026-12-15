@@ -1,5 +1,13 @@
 # @OTtysr
 
+## 2026-12-15 · 裁缝桌与沉浸式衣柜（任务分支，未发布）
+
+- @OTtysr / ChatGPT / `codex/OTtysr/tailoring-wardrobe` / 基线 `c0d19d1`（alpha.25）。
+- 按委托加入独立裁缝桌及用户提供的 18 部件模型。右键打开深木衣柜：中间显示真实 3D 战衣，前后两套在左右裁切为半幅。滚轮、方向键或点两侧可切换，衣架沿横杆移动并以弹簧阻尼回摆。默认收起背包，可点按钮展开。
+- 现有 18 套（合计 63 部件）从新桌制作；每件消耗 8 布料与 1 颜料，点击一次制作整套。羊毛和原版染料各加工为 2 个对应材料。背包满不扣料，关闭退回未使用的材料；独立配件配方不变。37 个旧战衣配方原样归档至 `docs/archive/legacy-suit-recipes`，不进入运行时。
+- 模型与 UV 在 `art/tailoring` 和资源目录；保留原几何、PNG 与可编辑工程，不误带外部参考图。桌体外观较宽，右键中央为注册锚点。
+- 验证：通过 JDK 17 离线构建。Forge 1.20.1 新建生存世界实测 17/17：右键打开、滚轮从一套滑到下一套并回切、缺料拒绝、背包满不扣材料、通过客户端按钮封包制作整套、精准扣料与关闭退回剩料。对两份实机截图分别检查中央和两侧的真实装备显示。未测多人、光影或正式存档。离线开发客户端命令：`gradlew.bat --offline runClient -PtailoringQA -x downloadAssets`（本机已有资源缓存）。
+
 ## 2026-12-15 · 整合 PR #4 与退役六名角色至 main
 
 - @OTtysr / Gemini / `main` / 基于 `a1e9fac` 合入本地分支 `codex/OTtysr/retire-six-characters`（`fe8627d`），使 `main` 同时包含 `@twelverusuo-liang` 的 [PR #4](https://github.com/OTtysr/X-Generation/pull/4)（野兽 / 钢力士 / 夜行者、镭射眼三套战衣与右侧竖排 UI、机器界面）、凤凰镭射眼 v2（3D 粉色光子激光 + 装饰套装）以及六名旧角色退役清理。

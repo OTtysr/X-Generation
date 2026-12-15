@@ -26,6 +26,9 @@ public final class XGeneration {
                 .displayItems((params, output) -> {
                     output.accept(dev.xgeneration.genetics.Genetics.BLOCK_ITEM.get());
                     output.accept(dev.xgeneration.genetics.Genetics.STORAGE.get());
+                    output.accept(dev.xgeneration.tailoring.TailoringTable.BLOCK_ITEM.get());
+                    output.accept(dev.xgeneration.tailoring.TailoringTable.CLOTH.get());
+                    output.accept(dev.xgeneration.tailoring.TailoringTable.PIGMENT.get());
                     dev.xgeneration.genetics.GeneSurvey.fillTab(output);
                     dev.xgeneration.feral.ImplantChamber.fillTab(output);
                     dev.xgeneration.feral.AlloyFurnace.fillTab(output);
@@ -58,6 +61,7 @@ public final class XGeneration {
     public XGeneration() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         TABS.register(bus);
+        dev.xgeneration.tailoring.TailoringTable.register(bus);
         dev.xgeneration.genetics.Genetics.register(bus);
         dev.xgeneration.genetics.Terrigen.register(bus);
         dev.xgeneration.jean.JeanNpc.register(bus);

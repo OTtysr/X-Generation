@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "xgeneration:block/tailoring_table"
+    },
+    "facing=east": {
+      "model": "xgeneration:block/tailoring_table",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "xgeneration:block/tailoring_table",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "xgeneration:block/tailoring_table",
+      "y": 270
+    }
+  }
+}

@@ -59,6 +59,11 @@ minecraft {
                 property 'xgeneration.phoenixFiveQA', 'true'
                 args '--width', '1080', '--height', '680'
             }
+            if (providers.gradleProperty('tailoringQA').isPresent()) {
+                workingDirectory project.file('build/tailoring-qa')
+                property 'xgeneration.tailoringQA', 'true'
+                args '--width', '960', '--height', '640'
+            }
             if (providers.gradleProperty('clientSmokeTest').isPresent()) {
                 property 'xgeneration.clientSmokeTest', 'true'
                 property 'xgeneration.recordVenom', providers.gradleProperty('recordVenom').isPresent().toString()
@@ -115,6 +120,7 @@ tasks.named('jar') {
             '**/UltronTests*.class', '**/UltronClientTest*.class',
             '**/LokiTests*.class', '**/LokiClientTest*.class',
             '**/SupervillainsTests*.class', '**/SupervillainsClientTest*.class',
+            '**/TailoringSmoke*.class',
             'data/*/structures/blank_test.nbt'
     finalizedBy 'reobfJar'
 }
