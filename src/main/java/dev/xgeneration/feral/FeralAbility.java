@@ -2,7 +2,6 @@ package dev.xgeneration.feral;
 
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.sentinel.HeavySentinel;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,6 +46,8 @@ public final class FeralAbility extends Ability {
         FeralJump.register();
         FeralRecovery.register();
         FeralPounce.register();
+        FeralSpin.register();
+        FeralClawVfx.register();
     }
 
     static boolean clawsOut(LivingEntity player) {
@@ -60,8 +61,6 @@ public final class FeralAbility extends Ability {
                 || !clawsOut(player) || event.getAmount() <= 0) return;
         var target = event.getEntity();
         event.setAmount(event.getAmount() + 5 + FeralImplants.meleeBonus(player) + FeralImplants.rageHit(player,target));
-        player.serverLevel().sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY(.55),
-            target.getZ(), 1, 0, 0, 0, 0);
     }
 
     @Override
@@ -81,6 +80,7 @@ public final class FeralAbility extends Ability {
             }
             case 2 -> sense(player);
             case 3 -> FeralRecovery.burst(player);
+            case 4 -> FeralSpin.start(player);
         }
     }
 

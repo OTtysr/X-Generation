@@ -35,7 +35,7 @@
         "translate": "ability.xgeneration.feral_sense.desc"
       },
       "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/sense.png"},
-      "list_index": 1,
+      "list_index": 3,
       "conditions": {
         "enabling": [
           {
@@ -67,13 +67,22 @@
         ]
       }
     },
+    "spin": {
+      "type": "xgeneration:feral_power",
+      "slot": 4,
+      "title": {"translate":"ability.xgeneration.feral_spin"},
+      "description": {"translate":"ability.xgeneration.feral_spin.desc"},
+      "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/spin.png"},
+      "list_index": 1,
+      "conditions":{"enabling":[{"type":"palladium:action","cooldown":100,"key_type":"key_bind"}]}
+    },
     "pounce": {
       "type": "xgeneration:feral_power",
       "slot": 1,
       "title": {"translate":"ability.xgeneration.feral_pounce"},
       "description": {"translate":"ability.xgeneration.feral_pounce.desc"},
       "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/feral/pounce.png"},
-      "list_index": 3
+      "list_index": 4
     }
   }
 }

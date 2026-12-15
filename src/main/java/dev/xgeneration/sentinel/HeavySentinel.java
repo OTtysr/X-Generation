@@ -255,10 +255,8 @@ public final class HeavySentinel extends PathfinderMob {
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
         if (recentlyHit && level() instanceof ServerLevel srv) {
-            // Reward direct combat with a guaranteed random X-Gene sample
-            GeneSurvey.Lineage[] all = GeneSurvey.Lineage.values();
-            GeneSurvey.Lineage pick = all[srv.random.nextInt(all.length)];
-            spawnAtLocation(GeneSurvey.sample(pick));
+            // Recover a raw, unidentified sample rather than a preassigned gene.
+            spawnAtLocation(GeneSurvey.RAW_SAMPLE.get());
             if (orbitalHunter) {
                 // Extra bonus Sentinel Core for defeating an orbital hunter unit!
                 spawnAtLocation(new net.minecraft.world.item.ItemStack(MutantAlert.SENTINEL_CORE.get()));

@@ -1,6 +1,6 @@
 {
   "type": "forge:add_features",
-  "biomes": "#minecraft:is_end",
+  "biomes": "#xgeneration:alien_metal_outer_islands",
   "features": "xgeneration:alien_metal_ore",
   "step": "underground_ores"
 }

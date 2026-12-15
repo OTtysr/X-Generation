@@ -29,6 +29,8 @@ public final class GeneStorageRenderer implements BlockEntityRenderer<Genetics.S
         pose.pushPose();
         pose.translate(.5,0,.5);
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
+        GeneMonitorRenderer.render(bay,partialTick,pose,buffers);
+        GeneSpecimenRenderer.render(bay,partialTick,pose,buffers);
         for(int i=0;i<2;i++){
             var stack=bay.get(i);
             if(stack.isEmpty())continue;

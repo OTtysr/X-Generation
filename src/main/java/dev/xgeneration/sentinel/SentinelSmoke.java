@@ -123,7 +123,7 @@ public final class SentinelSmoke {
         if (t == 370) {
             var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                 mob.getBoundingBox().inflate(6));
-            boolean hasSampleDrop = drops.stream().anyMatch(it -> it.getItem().is(dev.xgeneration.genetics.GeneSurvey.SAMPLE_ITEM.get()));
+            boolean hasSampleDrop = drops.stream().anyMatch(it -> it.getItem().is(dev.xgeneration.genetics.GeneSurvey.RAW_SAMPLE.get()));
             check("death_and_sample_drop", sawDeath && mob.isRemoved() && hasSampleDrop);
             System.out.println("SentinelQA DONE");
             done=true;
@@ -155,7 +155,7 @@ public final class SentinelSmoke {
             check("core_loot",loot instanceof net.minecraft.world.Container box
                 && box.countItem(dev.xgeneration.genetics.Genetics.STORAGE.get())==1
                 && box.countItem(dev.xgeneration.genetics.Terrigen.CRYSTAL.get())==1
-                && box.countItem(dev.xgeneration.genetics.GeneSurvey.SAMPLE_ITEM.get())==1);
+                && box.countItem(dev.xgeneration.genetics.GeneSurvey.RAW_SAMPLE.get())==1);
         }
         if (t == 110 || t == 190 || t == 220) photo=1000+t;
         if (t == 80) p.connection.teleport(16.5,142,15.5,0,-6);

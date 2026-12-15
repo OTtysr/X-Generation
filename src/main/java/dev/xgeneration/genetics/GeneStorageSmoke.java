@@ -117,18 +117,7 @@ final class GeneStorageSmoke {
                     lvl.addFreshEntity(mag); lvl.addFreshEntity(cyc); lvl.addFreshEntity(xav); lvl.addFreshEntity(apo); lvl.addFreshEntity(jean);
 
                     p.getInventory().clearContent();
-                    var extractor = new ItemStack(GeneSurvey.EXTRACTOR.get());
-                    p.getInventory().setItem(0, extractor);
-                    p.getInventory().selected = 0;
-
-                    for (var mob : java.util.List.of(mag, cyc, xav, apo, jean)) {
-                        p.getCooldowns().removeCooldown(GeneSurvey.EXTRACTOR.get());
-                        extractor.interactLivingEntity(p, mob, InteractionHand.MAIN_HAND);
-                    }
-                    boolean allExtracted = java.util.Arrays.stream(GeneSurvey.Lineage.values())
-                        .allMatch(g -> p.getInventory().items.stream().anyMatch(st -> GeneSurvey.sampleType(st) == g));
-                    check("sample extractor right-click yields exact gene sample from Magneto, Cyclops, Xavier, Apocalypse, and Jean",
-                        allExtracted && lvl.getRecipeManager().byKey(XGeneration.id("sample_extractor")).isPresent());
+                    check("obsolete extractor and recipe are absent", !net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(XGeneration.id("sample_extractor"))&&lvl.getRecipeManager().byKey(XGeneration.id("sample_extractor")).isEmpty());
                     check("spawn eggs exist for Magneto, Xavier, Apocalypse, and Cyclops",
                         MutantMobs.MAGNETO_EGG.isPresent() && MutantMobs.XAVIER_EGG.isPresent()
                             && MutantMobs.APOCALYPSE_EGG.isPresent() && MutantMobs.CYCLOPS_EGG.isPresent());

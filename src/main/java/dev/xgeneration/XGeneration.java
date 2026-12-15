@@ -29,17 +29,25 @@ public final class XGeneration {
                     dev.xgeneration.genetics.GeneSurvey.fillTab(output);
                     dev.xgeneration.feral.ImplantChamber.fillTab(output);
                     dev.xgeneration.feral.AlloyFurnace.fillTab(output);
-                    dev.xgeneration.feral.WolverineSuits.fillTab(output);
                     output.accept(dev.xgeneration.genetics.Genetics.freshFeralSample());
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
-                    dev.xgeneration.cyclops.Cyclops.fillTab(output);
-                    dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
                     dev.xgeneration.jean.JeanNpc.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
                 })
                 .build());
+    }
+
+    static {
+        TABS.register("equipment", () -> CreativeModeTab.builder()
+                .title(Component.translatable("itemGroup.xgeneration.equipment"))
+                .icon(() -> new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.Cyclops.VISOR.get()))
+                .displayItems((params, output) -> {
+                    dev.xgeneration.feral.WolverineSuits.fillTab(output);
+                    dev.xgeneration.cyclops.Cyclops.fillTab(output);
+                    dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
+                }).build());
     }
 
     public XGeneration() {

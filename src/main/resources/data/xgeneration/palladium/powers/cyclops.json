@@ -15,7 +15,10 @@
       "description": {
         "translate": "ability.xgeneration.cyclops_optic_blast.desc"
       },
-      "icon": "minecraft:redstone",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/cyclops/optic_blast.png"
+      },
       "list_index": 0,
       "conditions": {
         "enabling": [
@@ -36,7 +39,10 @@
       "description": {
         "translate": "ability.xgeneration.cyclops_aperture_gear.desc"
       },
-      "icon": "minecraft:comparator",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/cyclops/aperture_gear.png"
+      },
       "list_index": 1,
       "conditions": {
         "enabling": [
@@ -57,7 +63,10 @@
       "description": {
         "translate": "ability.xgeneration.cyclops_kinetic_recoil.desc"
       },
-      "icon": "minecraft:feather",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/cyclops/kinetic_recoil.png"
+      },
       "list_index": 2,
       "conditions": {
         "enabling": [
@@ -78,7 +87,10 @@
       "description": {
         "translate": "ability.xgeneration.cyclops_ricochet_lance.desc"
       },
-      "icon": "minecraft:amethyst_shard",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/cyclops/ricochet_lance.png"
+      },
       "list_index": 3,
       "conditions": {
         "enabling": [
@@ -99,7 +111,10 @@
       "description": {
         "translate": "ability.xgeneration.cyclops_wide_sweep.desc"
       },
-      "icon": "minecraft:blaze_powder",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/cyclops/wide_sweep.png"
+      },
       "list_index": 4,
       "conditions": {
         "enabling": [
@@ -120,7 +135,10 @@
       "description": {
         "translate": "ability.xgeneration.cyclops_tactical_vent.desc"
       },
-      "icon": "minecraft:spyglass",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/cyclops/tactical_vent.png"
+      },
       "list_index": 5,
       "conditions": {
         "enabling": [
@@ -141,7 +159,10 @@
       "description": {
         "translate": "ability.xgeneration.cyclops_visor_off.desc"
       },
-      "icon": "minecraft:nether_star",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/cyclops/visor_off.png"
+      },
       "list_index": 6,
       "conditions": {
         "enabling": [

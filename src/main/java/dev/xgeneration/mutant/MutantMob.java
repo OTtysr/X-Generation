@@ -187,9 +187,7 @@ public abstract class MutantMob extends PathfinderMob implements NeutralMob, Mut
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (held.is(GeneSurvey.EXTRACTOR.get())) {
-            return InteractionResult.PASS;
-        }
+
         if (!held.isEmpty()) {
             return super.mobInteract(player, hand);
         }
