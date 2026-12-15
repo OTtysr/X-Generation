@@ -1,176 +1,120 @@
 package dev.xgeneration.cyclops;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import dev.xgeneration.SuitRig;
 import dev.xgeneration.XGeneration;
-import dev.xgeneration.phoenixfive.PhoenixFiveClient;
+import java.util.HashMap;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/**
- * 3D SuitRig armor renderer for Cyclops & Phoenix Cyclops cosmetic suits.
- * Automatically switches Phoenix Cyclops suit pieces between PhoenixPixel (red-gold)
- * and DarkPhoenixCyclops (emissive cyan-white) whenever the wearer enters Dark Phoenix Form!
- */
-@Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class CyclopsSuitClient {
-    private static final ModelLayerLocation CYCLOPS_LAYER = new ModelLayerLocation(XGeneration.id("cyclops_cosmetic_suit"), "main");
-    private static final ModelLayerLocation PHOENIX_FULL_LAYER = new ModelLayerLocation(XGeneration.id("phoenix_cyclops_full_suit"), "main");
-    private static final ModelLayerLocation DARK_PHOENIX_LAYER = new ModelLayerLocation(XGeneration.id("dark_phoenix_full_suit"), "main");
-    private static final ModelLayerLocation DUMMY_HUMANOID = new ModelLayerLocation(XGeneration.id("cyclops_suit_dummy"), "main");
-
-    private static SuitArmorModel cyclopsModel;
-    private static SuitArmorModel phoenixModel;
-    private static SuitArmorModel darkPhoenixModel;
-
-    private CyclopsSuitClient() {}
-
-    @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
-    public static final class SkinLayerHider {
-        @SubscribeEvent
-        public static void onRenderPlayerPre(RenderPlayerEvent.Pre e) {
-            var player = e.getEntity();
-            PlayerModel<?> model = e.getRenderer().getModel();
-            if (player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof CyclopsSuits.Piece) {
-                model.hat.visible = false;
-            }
-            if (player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof CyclopsSuits.Piece) {
-                model.jacket.visible = false;
-                model.rightSleeve.visible = false;
-                model.leftSleeve.visible = false;
-            }
-            if (player.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof CyclopsSuits.Piece
-                || player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof CyclopsSuits.Piece) {
-                model.rightPants.visible = false;
-                model.leftPants.visible = false;
-            }
+    private static final Map<ModelLayerLocation,CyclopsSuitContour> ARMOR=new HashMap<>(),HAND=new HashMap<>();
+    private static final EquipmentSlot[] SLOTS={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
+    static final float VISOR_SEATED_Z=-4.13f;
+    private CyclopsSuitClient(){}
+    private static ModelLayerLocation layer(CyclopsSuits.Style s,EquipmentSlot slot,boolean slim){
+        return new ModelLayerLocation(XGeneration.id("cyclops_suit_"+s.key),slot.getName()+(slim?"_slim":""));
+    }
+    private static boolean slim(LivingEntity e){return e instanceof AbstractClientPlayer p&&"slim".equals(p.getModelName());}
+    @SubscribeEvent public static void layers(EntityRenderersEvent.RegisterLayerDefinitions e){
+        for(var s:CyclopsSuits.Style.values())for(var slot:SLOTS)for(boolean slim:new boolean[]{false,true})
+            e.registerLayerDefinition(layer(s,slot,slim),()->mesh(s,slot,slim));
+    }
+    private static CyclopsSuitContour model(Map<ModelLayerLocation,CyclopsSuitContour> cache,
+                                                    CyclopsSuits.Style style,EquipmentSlot slot,boolean slim){
+        var key=layer(style,slot,slim);
+        return cache.computeIfAbsent(key,k->new CyclopsSuitContour(Minecraft.getInstance().getEntityModels().bakeLayer(k),slot,slim,style));
+    }
+    private static LayerDefinition mesh(CyclopsSuits.Style style,EquipmentSlot slot,boolean slim){
+        var mesh=HumanoidModel.createMesh(CubeDeformation.NONE,0);
+        var root=mesh.getRoot();
+        var hood=CubeListBuilder.create();
+        if(slot==EquipmentSlot.HEAD)hood.texOffs(0,0).addBox(-4,-8,-4,8,8,8,new CubeDeformation(style==CyclopsSuits.Style.CLASSIC?.12f:.08f));
+        var head=root.addOrReplaceChild("head",hood,PartPose.ZERO);
+        root.addOrReplaceChild("hat",CubeListBuilder.create(),PartPose.ZERO);
+        if(slot==EquipmentSlot.HEAD){
+            var lens=CubeListBuilder.create().texOffs(80,0)
+                .addBox(-4,-1.0f,-1,8,2,1,new CubeDeformation(.14f,.09f,.15f))
+                .texOffs(100,0).addBox(-4.64f,-.95f,-.31f,1,2,2,new CubeDeformation(.07f,.10f,.12f))
+                .texOffs(110,0).addBox(3.64f,-.95f,-.31f,1,2,2,new CubeDeformation(.07f,.10f,.12f));
+            head.addOrReplaceChild("integrated_visor",lens,PartPose.offset(0,-4.08f,VISOR_SEATED_Z));
         }
+        var torso=CubeListBuilder.create();
+        if(slot==EquipmentSlot.CHEST)
+            torso.texOffs(16,16).addBox(-4,0,-2,8,12,4,new CubeDeformation(.30f,.14f,.30f));
+        if(slot==EquipmentSlot.LEGS)
+            torso.texOffs(72,84).addBox(-4,10,-2,8,2,4,new CubeDeformation(.24f,.065f,.235f));
+        root.addOrReplaceChild("body",torso,PartPose.ZERO);
+        for(boolean right:new boolean[]{true,false}){
+            var sleeve=CubeListBuilder.create();
+            if(slot==EquipmentSlot.CHEST){
+                int width=slim?3:4;
+                int u=slim?(right?64:88):(right?40:32),v=slim?24:(right?16:48);
+                sleeve.texOffs(u,v).addBox(right?1-width:-1,-2,-2,width,12,4,new CubeDeformation(.31f,.24f,.31f));
+            }
+            root.addOrReplaceChild(right?"right_arm":"left_arm",sleeve,PartPose.offset(right?-5:5,slim?2.5f:2,0));
+            var leg=CubeListBuilder.create();
+            if(slot==EquipmentSlot.LEGS)
+                leg.texOffs(right?0:24,73).addBox(-2,0,-2,4,8,4,new CubeDeformation(.31f,.08f,.31f));
+            else if(slot==EquipmentSlot.FEET)
+                leg.texOffs(right?0:24,96).addBox(-2,8,-2,4,4,4,new CubeDeformation(.38f,.13f,.50f));
+            root.addOrReplaceChild(right?"right_leg":"left_leg",leg,PartPose.offset(right?-1.9f:1.9f,12,0));
+        }
+        return LayerDefinition.create(mesh,128,128);
     }
-
-    @SubscribeEvent
-    public static void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions e) {
-        e.registerLayerDefinition(DUMMY_HUMANOID, () -> LayerDefinition.create(HumanoidModel.createMesh(CubeDeformation.NONE, 0f), 64, 64));
-        e.registerLayerDefinition(CYCLOPS_LAYER, () -> SuitRig.bake(XGeneration.ID, "cyclops_suit"));
-        e.registerLayerDefinition(PHOENIX_FULL_LAYER, () -> SuitRig.bake(XGeneration.ID, "phoenix_cyclops_full"));
-        e.registerLayerDefinition(DARK_PHOENIX_LAYER, () -> SuitRig.bake(XGeneration.ID, "dark_phoenix_cyclops"));
-    }
-
-    static IClientItemExtensions extensions(CyclopsSuits.Piece piece) {
-        return new IClientItemExtensions() {
-            @Override
-            public HumanoidModel<?> getHumanoidArmorModel(LivingEntity wearer, ItemStack stack,
-                                                          EquipmentSlot slot, HumanoidModel<?> original) {
-                ensureModels();
-                SuitArmorModel m;
-                if (piece.kind() == CyclopsSuits.SetKind.CYCLOPS) {
-                    m = cyclopsModel;
-                } else {
-                    m = PhoenixFiveClient.isDarkPhoenix(wearer) ? darkPhoenixModel : phoenixModel;
+    public static IClientItemExtensions extension(CyclopsSuits.Piece p){
+        return new IClientItemExtensions(){
+            @Override public HumanoidModel<?> getHumanoidArmorModel(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> original){
+                var fitted=model(ARMOR,p.style,slot,slim(wearer));
+                fitted.vanillaContour(wearer instanceof AbstractClientPlayer player&&dev.xgeneration.colossus.Colossus.form(player,Minecraft.getInstance().getFrameTime())>.20f);
+                if(slot==EquipmentSlot.HEAD){
+                    var visor=fitted.head.getChild("integrated_visor");
+                    float lift=wearer instanceof AbstractClientPlayer who?CyclopsClient.visorLift(who,Minecraft.getInstance().getFrameTime()):0f;
+                    poseVisor(visor,lift);
                 }
-                m.prepare(slot);
-                return m;
+                return fitted;
             }
         };
     }
-
-    private static void ensureModels() {
-        if (cyclopsModel != null) return;
-        var set = Minecraft.getInstance().getEntityModels();
-        ModelPart dummy = set.bakeLayer(DUMMY_HUMANOID);
-        cyclopsModel = new SuitArmorModel(dummy, set.bakeLayer(CYCLOPS_LAYER), true, false);
-        phoenixModel = new SuitArmorModel(set.bakeLayer(DUMMY_HUMANOID), set.bakeLayer(PHOENIX_FULL_LAYER), true, false);
-        darkPhoenixModel = new SuitArmorModel(set.bakeLayer(DUMMY_HUMANOID), set.bakeLayer(DARK_PHOENIX_LAYER), true, true);
+    static void poseVisor(ModelPart visor,float lift){
+        visor.y=-4.08f-1.60f*lift;
+        visor.z=VISOR_SEATED_Z-.40f*lift;
+        visor.xRot=-.49f*lift;
+        visor.xScale=.94f;visor.yScale=.76f;visor.zScale=.89f;
     }
-
-    private static final class SuitArmorModel extends HumanoidModel<LivingEntity> {
-        private final ModelPart rigHead, rigBody, rigRightArm, rigLeftArm;
-        private final ModelPart rigRightLeg, rigLeftLeg, rigRightBoot, rigLeftBoot;
-        private final boolean splitBoots;
-        private final boolean emissive;
-        private EquipmentSlot activeSlot = EquipmentSlot.CHEST;
-
-        SuitArmorModel(ModelPart dummyRoot, ModelPart rigRoot, boolean splitBoots, boolean emissive) {
-            super(dummyRoot);
-            this.splitBoots = splitBoots;
-            this.emissive = emissive;
-            this.rigHead = child(rigRoot, "head");
-            this.rigBody = child(rigRoot, "body");
-            this.rigRightArm = child(rigRoot, "right_arm");
-            this.rigLeftArm = child(rigRoot, "left_arm");
-            this.rigRightLeg = child(rigRoot, "right_leg");
-            this.rigLeftLeg = child(rigRoot, "left_leg");
-            this.rigRightBoot = rigRoot.hasChild("right_boot") ? rigRoot.getChild("right_boot") : rigRightLeg;
-            this.rigLeftBoot = rigRoot.hasChild("left_boot") ? rigRoot.getChild("left_boot") : rigLeftLeg;
-        }
-
-        private static ModelPart child(ModelPart root, String name) {
-            return root.hasChild(name) ? root.getChild(name) : root;
-        }
-
-        void prepare(EquipmentSlot slot) {
-            this.activeSlot = slot;
-        }
-
-        @Override
-        public void renderToBuffer(PoseStack pose, VertexConsumer vc, int light, int overlay,
-                                   float r, float g, float b, float a) {
-            int renderLight = emissive ? LightTexture.FULL_BRIGHT : light;
-            switch (activeSlot) {
-                case HEAD -> renderOn(pose, this.head, rigHead, vc, renderLight, overlay, r, g, b, a, 1.06f);
-                case CHEST -> {
-                    renderOn(pose, this.body, rigBody, vc, renderLight, overlay, r, g, b, a, 1.058f);
-                    renderOn(pose, this.rightArm, rigRightArm, vc, renderLight, overlay, r, g, b, a, 1.08f);
-                    renderOn(pose, this.leftArm, rigLeftArm, vc, renderLight, overlay, r, g, b, a, 1.08f);
-                }
-                case LEGS -> {
-                    renderOn(pose, this.rightLeg, rigRightLeg, vc, renderLight, overlay, r, g, b, a, 1.055f);
-                    renderOn(pose, this.leftLeg, rigLeftLeg, vc, renderLight, overlay, r, g, b, a, 1.055f);
-                }
-                case FEET -> {
-                    if (splitBoots) {
-                        renderOn(pose, this.rightLeg, rigRightBoot, vc, renderLight, overlay, r, g, b, a, 1.065f);
-                        renderOn(pose, this.leftLeg, rigLeftBoot, vc, renderLight, overlay, r, g, b, a, 1.065f);
-                    } else {
-                        renderOn(pose, this.rightLeg, rigRightBoot, vc, renderLight, overlay, r, g, b, a, 1.068f);
-                        renderOn(pose, this.leftLeg, rigLeftBoot, vc, renderLight, overlay, r, g, b, a, 1.068f);
-                    }
-                }
-                default -> {}
-            }
-        }
-
-        private static void renderOn(PoseStack pose, ModelPart anchor, ModelPart rigPart,
-                                     VertexConsumer vc, int light, int overlay,
-                                     float r, float g, float b, float a, float scale) {
-            pose.pushPose();
-            anchor.translateAndRotate(pose);
-            // Reset rigPart's own pivot offset because anchor.translateAndRotate ALREADY moved to the limb pivot!
-            PartPose saved = rigPart.storePose();
-            rigPart.setPos(0f, 0f, 0f);
-            rigPart.xRot = 0f;
-            rigPart.yRot = 0f;
-            rigPart.zRot = 0f;
-            pose.scale(scale, scale, scale);
-            rigPart.render(pose, vc, light, overlay, r, g, b, a);
-            rigPart.loadPose(saved);
-            pose.popPose();
-        }
+    static void integratedVisorTransform(PoseStack pose,float lift){
+        pose.translate(0,(-4.08f-1.60f*lift)/16f,(VISOR_SEATED_Z-.40f*lift)/16f);
+        pose.mulPose(com.mojang.math.Axis.XP.rotation(-.49f*lift));
+        pose.scale(.94f,.76f,.89f);
+    }
+    public static void hand(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,ModelPart anchor,boolean right){
+        var stack=player.getItemBySlot(EquipmentSlot.CHEST);
+        if(player.isInvisible()||!(stack.getItem() instanceof CyclopsSuits.Piece p))return;
+        var fitted=model(HAND,p.style,EquipmentSlot.CHEST,slim(player));
+        var arm=right?fitted.rightArm:fitted.leftArm;
+        arm.copyFrom(anchor);
+        arm.visible=true;
+        var atlas=ResourceLocation.parse(p.getArmorTexture(stack,player,EquipmentSlot.CHEST,null));
+        fitted.sleeve(right,pose,buffers.getBuffer(RenderType.entityCutoutNoCull(atlas)),light,OverlayTexture.NO_OVERLAY,1,1,1,1);
     }
 }

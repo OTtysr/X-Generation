@@ -30,7 +30,7 @@ public final class WolverineSuitStand {
         InteractionHand hand = event.getHand();
         ItemStack held = player.getItemInHand(hand);
         boolean server = !player.level().isClientSide;
-        if (held.getItem() instanceof WolverineSuits.Piece piece) {
+        if (isOurSuit(held) && held.getItem() instanceof net.minecraft.world.item.ArmorItem piece) {
             EquipmentSlot slot = piece.getType().getSlot();
             if (!stand.canTakeItem(held)) {
                 // Leave ordinary right click to the built-in occupied-slot swap. A
@@ -50,7 +50,7 @@ public final class WolverineSuitStand {
         boolean moved = false;
         for (EquipmentSlot slot : ARMOR) {
             ItemStack worn = player.getItemBySlot(slot);
-            if (!(worn.getItem() instanceof WolverineSuits.Piece) || !stand.canTakeItem(worn)) continue;
+            if (!isOurSuit(worn) || !stand.canTakeItem(worn)) continue;
             if (server) {
                 stand.setItemSlot(slot, worn.copyWithCount(1));
                 if (!player.isCreative()) player.setItemSlot(slot, ItemStack.EMPTY);
@@ -61,6 +61,12 @@ public final class WolverineSuitStand {
         if (moved) cancel(event, InteractionResult.sidedSuccess(!server));
     }
 
+    private static boolean isOurSuit(ItemStack stack){
+        return stack.getItem() instanceof WolverineSuits.Piece
+            || stack.getItem() instanceof dev.xgeneration.colossus.ColossusSuits.Piece
+            || stack.getItem() instanceof dev.xgeneration.nightcrawler.NightcrawlerSuits.Piece
+            || stack.getItem() instanceof dev.xgeneration.cyclops.CyclopsSuits.Piece;
+    }
     private static void cancel(PlayerInteractEvent.EntityInteractSpecific event, InteractionResult result) {
         event.setCancellationResult(result);
         event.setCanceled(true);

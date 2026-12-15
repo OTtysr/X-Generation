@@ -6,7 +6,13 @@
   "refmap": "xgeneration.refmap.json",
   "mixins": [
     "FeralItemPickupMixin",
-    "FeralInventoryAddMixin"
+    "FeralInventoryAddMixin",
+    "ColossusFoodMixin",
+    "ColossusPeacefulMixin",
+    "NightcrawlerPinnedMobMixin",
+    "NightcrawlerPinnedMoveMixin",
+    "NightcrawlerPinnedPacketMixin",
+    "BeastClimbMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -14,6 +20,12 @@
   "client": [
     "WolverineHandMixin",
     "FeralAttackPoseMixin",
-    "VanillaHandInvoker"
+    "VanillaHandInvoker",
+    "ColossusSkinMixin",
+    "ColossusScaleMixin",
+    "ColossusProportionsMixin",
+    "ColossusArmorContourMixin",
+    "ColossusAutoArmorPartMixin",
+    "CyclopsHoodMixin"
   ]
 }

@@ -30,6 +30,8 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.threetag.palladium.PalladiumConfig;
+import net.threetag.palladium.client.screen.AbilityBarRenderer;
 import org.joml.Matrix4f;
 
 /**
@@ -168,73 +170,82 @@ public final class CyclopsClient {
             g.fill(sw - 8, 0, sw, sh, (Math.round(90 * pulse) << 24) | 0xDC1428);
         }
 
-        // 3. Sleek Gear (25/50/75/100%) + 0-100 Heat & CD HUD (bottom-left)
-        if (Cyclops.worn(mc.player) && mc.screen == null) {
-            renderGearHeatHud(mc, g, 12, sh - 46, e.getPartialTick());
+        // Read the same anchor as the ability bar, so the visor display moves with it.
+        if (Cyclops.worn(mc.player) && mc.screen == null && !mc.player.isSpectator()) {
+            renderGearHeatHud(mc, g, sw, sh);
         }
     }
 
-    private static void renderGearHeatHud(Minecraft mc, GuiGraphics g, int x, int y, float pt) {
-        int w = 138, h = 36;
-        // Translucent frosted panel + 100% opaque text/bars/chips
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 1, 0xB8141820);
-        int border = overheated ? 0xFFE53935 : 0xAA8898AA;
-        g.fill(x + 1, y, x + w - 1, y + 1, border);
-        g.fill(x + 1, y + h - 1, x + w - 1, y + h, border);
-        g.fill(x, y + 1, x + 1, y + h - 1, border);
-        g.fill(x + w - 1, y + 1, x + w, y + h - 1, border);
+    private static void renderGearHeatHud(Minecraft mc, GuiGraphics g, int sw, int sh) {
+        var pos = PalladiumConfig.Client.ABILITY_BAR_POSITION.get();
+        if (pos == AbilityBarRenderer.Position.HIDDEN) return;
+        boolean left = pos == AbilityBarRenderer.Position.BOTTOM_LEFT || pos == AbilityBarRenderer.Position.TOP_LEFT;
+        boolean top = pos == AbilityBarRenderer.Position.TOP_LEFT || pos == AbilityBarRenderer.Position.TOP_RIGHT;
+        int h = Math.min(110, sh - 43), w = 5;
+        if (h < 48) return;
+        int x = left ? 27 : sw - 33;
+        int y = top ? 29 : sh - 27 - h;
+        int bottom = y + h;
 
-        // Row 1: 4 Aperture Gear chips [25%] [50%] [75%] [100%]
-        Cyclops.Gear[] gears = Cyclops.Gear.values();
-        int chipW = 30, gap = 3, gx = x + 5, gy = y + 4;
-        for (int i = 0; i < gears.length; i++) {
-            boolean active = gears[i] == gear && !Cyclops.eyesClosed(mc.player);
-            int bg = active ? 0xFFD92338 : 0xFF262D3A;
-            int bd = active ? 0xFFFF6B7A : 0xFF3E4859;
-            g.fill(gx, gy, gx + chipW, gy + 12, bg);
-            g.fill(gx, gy, gx + chipW, gy + 1, bd);
-            g.fill(gx, gy + 11, gx + chipW, gy + 12, bd);
-            String label = gears[i].percent + "%";
-            int tw = mc.font.width(label);
-            g.drawString(mc.font, label, gx + (chipW - tw) / 2, gy + 2, active ? 0xFFFFFFFF : 0xFFB0BAC8, false);
-            gx += chipW + gap;
-        }
-
-        // Row 2: 0-100 Heat progress bar + status readout
-        int bx = x + 5, by = y + 20, bw = 82, bh = 10;
-        g.fill(bx, by, bx + bw, by + bh, 0xFF1F2530);
-        g.fill(bx, by, bx + bw, by + 1, 0xFF3B4657);
-        g.fill(bx, by + bh - 1, bx + bw, by + bh, 0xFF3B4657);
+        // A narrow thermometer next to the ability icons, filling upward with visor heat.
+        int frame = overheated ? 0xFFE53935 : 0xD5774855;
+        g.fill(x - 1, y - 1, x + w + 1, bottom + 1, frame);
+        g.fill(x, y, x + w, bottom, 0xE028202A);
         float ratio = Mth.clamp(heat / Cyclops.MAX_HEAT, 0.0f, 1.0f);
-        int fillW = Math.round((bw - 2) * ratio);
-        if (fillW > 0) {
-            int barColor;
+        int filled = Math.round(h * ratio);
+        if (filled > 0) {
+            int surface = bottom - filled;
+            int tip, base;
             if (overheated) {
                 boolean flash = ((mc.player.tickCount / 4) & 1) == 0;
-                barColor = flash ? 0xFFFF2A3C : 0xFFB71C1C;
+                tip = flash ? 0xFFFFA0AA : 0xFFFF4D5D;
+                base = 0xFF9C192B;
             } else if (ratio < 0.45f) {
-                barColor = 0xFF38BDF8;
+                tip = 0xFF8FE5FF;
+                base = 0xFF287DA5;
             } else if (ratio < 0.78f) {
-                barColor = 0xFFF59E0B;
+                tip = 0xFFFFD384;
+                base = 0xFFAB6118;
             } else {
-                barColor = 0xFFEF4444;
+                tip = 0xFFFF8491;
+                base = 0xFFB7273D;
             }
-            g.fill(bx + 1, by + 1, bx + 1 + fillW, by + bh - 1, barColor);
+            g.fillGradient(x, surface, x + w, bottom, tip, base);
+            g.fill(x, surface, x + w, surface + 1, tip);
         }
 
-        String rightTxt;
-        int rightCol;
-        if (overheated && cdTicks > 0) {
-            rightTxt = String.format(java.util.Locale.ROOT, "%.1fs!", cdTicks / 20.0);
-            rightCol = 0xFFFF5252;
-        } else if (cdTicks > 6) {
-            rightTxt = String.format(java.util.Locale.ROOT, "%.1fs", cdTicks / 20.0);
-            rightCol = 0xFFFFC107;
-        } else {
-            rightTxt = Math.round(heat) + "/100";
-            rightCol = ratio >= 0.8f ? 0xFFFF6B7A : 0xFFE5ECF4;
+        // Stack power settings beside the heat bar, highest at the top. The active step
+        // retains the ruby highlight without confusing the gear selector with heat.
+        int labelW = 28;
+        int lx = left ? x + w + 4 : x - labelW - 4;
+        boolean closed = Cyclops.eyesClosed(mc.player);
+        Cyclops.Gear[] gears = Cyclops.Gear.values();
+        for (int i = 0; i < gears.length; i++) {
+            Cyclops.Gear step = gears[gears.length - 1 - i];
+            int cy = y + i * (h - 13) / (gears.length - 1);
+            boolean active = step == gear && !closed;
+            g.fill(lx, cy, lx + labelW, cy + 12, active ? 0xE0B82841 : 0xB8232934);
+            int notchX = left ? lx : lx + labelW - 1;
+            g.fill(notchX, cy, notchX + 1, cy + 12, active ? 0xFFFF8994 : 0xD54B485A);
+            String label = step.percent + "%";
+            g.drawString(mc.font, label, lx + (labelW - mc.font.width(label)) / 2, cy + 2,
+                active ? 0xFFFFFFFF : 0xFFBCC5D2, false);
         }
-        g.drawString(mc.font, rightTxt, bx + bw + 5, by + 1, rightCol, false);
+
+        String readout;
+        int color;
+        if (overheated && cdTicks > 0) {
+            readout = String.format(java.util.Locale.ROOT, "%.1fs!", cdTicks / 20.0);
+            color = 0xFFFF737F;
+        } else if (cdTicks > 6) {
+            readout = String.format(java.util.Locale.ROOT, "%.1fs", cdTicks / 20.0);
+            color = 0xFFFFC76A;
+        } else {
+            readout = Math.round(heat) + "/" + Math.round(Cyclops.MAX_HEAT);
+            color = ratio >= 0.8f ? 0xFFFF8793 : 0xFFE5ECF4;
+        }
+        int rx = left ? x - 1 : x + w + 1 - mc.font.width(readout);
+        g.drawString(mc.font, readout, rx, top ? bottom + 4 : y - 12, color, true);
     }
 
     @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -260,6 +271,12 @@ public final class CyclopsClient {
         }
     }
 
+    static float visorLift(AbstractClientPlayer player,float partialTick){
+        CyclopsFx.Pose active=CyclopsAnimation.activePoseOf(player.getId());
+        if(active==CyclopsFx.Pose.VISOR_OFF_CHARGE)return CyclopsAnimation.activeProgressOf(player.getId(),partialTick);
+        return active==CyclopsFx.Pose.VISOR_OFF_TORRENT||(player==Minecraft.getInstance().player&&visorOpenTicks>0)?1f:0f;
+    }
+
     /** Renders ONLY the fitted 3D Ruby Quartz Visor + glowing ruby slit on the player's own head. */
     private static final class VisorRenderLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
         private final ModelPart visor;
@@ -269,11 +286,41 @@ public final class CyclopsClient {
             this.visor = root.hasChild("visor") ? root.getChild("visor") : root;
         }
 
+        // Lens-local model pixels, centered on the second row of the two-pixel visor face.
+        private static void rubyStrip(VertexConsumer light, Matrix4f matrix, float halfWidth,
+                                      float halfHeight, float green, float alpha) {
+            float x=halfWidth/16f, y0=(.545f-halfHeight)/16f, y1=(.545f+halfHeight)/16f, z=-1.158f/16f;
+            light.vertex(matrix,-x,y1,z).color(1f,green,.009f,alpha).endVertex();
+            light.vertex(matrix, x,y1,z).color(1f,green,.009f,alpha).endVertex();
+            light.vertex(matrix, x,y0,z).color(1f,green,.009f,alpha).endVertex();
+            light.vertex(matrix,-x,y0,z).color(1f,green,.009f,alpha).endVertex();
+        }
         @Override
         public void render(PoseStack pose, MultiBufferSource buffers, int packedLight, AbstractClientPlayer player,
                            float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
                            float netHeadYaw, float headPitch) {
-            if (player.isInvisible() || !Cyclops.hasVisor(player)) return;
+            if(player.isInvisible()||!Cyclops.hasVisor(player))return;
+            if(CyclopsSuits.integratedVisor(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD))){
+                // The armor model draws the physical visor; only render its aligned red light here.
+                if(!Cyclops.worn(player))return;
+                float lift=visorLift(player,partialTick);
+                var active=CyclopsAnimation.activePoseOf(player.getId());
+                boolean bright=active==CyclopsFx.Pose.OPTIC_BLAST||active==CyclopsFx.Pose.PIERCING_LANCE
+                    ||active==CyclopsFx.Pose.RICOCHET_FIRE||active==CyclopsFx.Pose.WIDE_SWEEP
+                    ||(player==Minecraft.getInstance().player&&firing);
+                pose.pushPose();
+                try{
+                    getParentModel().head.translateAndRotate(pose);
+                    CyclopsSuitClient.integratedVisorTransform(pose,lift);
+                    var m=pose.last().pose();
+                    var light=buffers.getBuffer(RenderType.lightning());
+                    // Leave dark ruby glass at both edges. Only a firing beam heats the inner line.
+                    float intensity=1f-Mth.clamp(lift,0f,1f);
+                    rubyStrip(light,m,2.98f,.17f,.022f,(bright?.72f:.36f)*intensity);
+                    if(bright)rubyStrip(light,m,2.52f,.075f,.32f,.86f*intensity);
+                }finally{pose.popPose();}
+                return;
+            }
             pose.pushPose();
             getParentModel().head.translateAndRotate(pose);
 

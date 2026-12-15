@@ -1,0 +1,28 @@
+package dev.xgeneration.mixin;
+
+import dev.xgeneration.colossus.Colossus;
+import dev.xgeneration.colossus.ColossusAutoArmor;
+import dev.xgeneration.colossus.ColossusSuits;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(HumanoidArmorLayer.class)
+abstract class ColossusArmorContourMixin {
+    @Inject(method="getArmorModelHook",at=@At("RETURN"),cancellable=true,remap=false)
+    private void xgeneration$contourChestplate(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> fallback,CallbackInfoReturnable<Model> ci){
+        if(slot!=EquipmentSlot.CHEST||!(wearer instanceof Player p)||stack.getItem() instanceof ColossusSuits.Piece
+                ||!(ci.getReturnValue() instanceof HumanoidModel<?> model))return;
+        float blend=Colossus.form(p,Minecraft.getInstance().getFrameTime());
+        if(blend>.20f)ci.setReturnValue(new ColossusAutoArmor(model,(blend-.20f)/.80f,p,stack.getItem()));
+    }
+}

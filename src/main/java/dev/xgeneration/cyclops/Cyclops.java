@@ -101,11 +101,13 @@ public final class Cyclops {
 
     public static void init(IEventBus bus) {
         ITEMS.register(bus);
+        CyclopsSuits.init(bus);
         CyclopsAbility.init(bus);
     }
 
     public static void fillTab(CreativeModeTab.Output out) {
         out.accept(VISOR.get());
+        CyclopsSuits.fillTab(out);
     }
 
     public static boolean worn(LivingEntity entity) {
@@ -115,7 +117,9 @@ public final class Cyclops {
     }
 
     public static boolean hasVisor(LivingEntity entity) {
-        return entity != null && entity.getItemBySlot(EquipmentSlot.HEAD).is(VISOR.get());
+        if(entity==null)return false;
+        var head=entity.getItemBySlot(EquipmentSlot.HEAD);
+        return head.is(VISOR.get())||CyclopsSuits.integratedVisor(head);
     }
 
     /** When Cyclops gene is active without the Ruby Quartz Visor equipped, eyes stay forced shut. */

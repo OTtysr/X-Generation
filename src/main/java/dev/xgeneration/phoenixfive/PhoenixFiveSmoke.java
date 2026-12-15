@@ -112,10 +112,10 @@ public final class PhoenixFiveSmoke {
                 && !Genetics.INHUMAN_PROFILES.contains(PhoenixFive.POWER_ID)
                 && Arrays.stream(GeneSurvey.Lineage.values()).noneMatch(l -> l.power.equals(PhoenixFive.POWER_ID))
                 && XGene.isXGenePower(PhoenixFive.POWER_ID);
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.PHOENIX_HELMET.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.PHOENIX_CHESTPLATE.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.PHOENIX_LEGGINGS.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.PHOENIX_BOOTS.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.PHOENIX_HELMET.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.PHOENIX_CHESTPLATE.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.PHOENIX_LEGGINGS.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.PHOENIX_BOOTS.get()));
             boolean suitGrantsNoPower = !Cyclops.worn(p) && !PhoenixFive.worn(p);
             check("exclusive_gene_and_cosmetic_suit_no_power", exclusive && suitGrantsNoPower && power != null && power.getAbilities().size() == 5);
 
@@ -278,10 +278,10 @@ public final class PhoenixFiveSmoke {
 
         if (t == 120) {
             // Equip Classic Cyclops cosmetic suit for final visual verification shot!
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.CYCLOPS_HELMET.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.CYCLOPS_CHESTPLATE.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.CYCLOPS_LEGGINGS.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.CYCLOPS_BOOTS.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_HELMET.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_CHESTPLATE.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_LEGGINGS.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_BOOTS.get()));
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
         }
 

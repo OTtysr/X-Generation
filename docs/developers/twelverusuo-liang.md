@@ -1,5 +1,15 @@
 # @twelverusuo-liang
 
+- 2026-12-15 · @twelverusuo-liang 使用 Codex 在 `codex/twelverusuo-liang/mutants-suits` 分支修复正式包的 Mixin 映射，基线 `0964607`。alpha.25 离线构建通过，开发者确认 Forge 47.4.29 客户端可启动。
+
+- 2026-12-15 · @twelverusuo-liang 委托 Codex 从 `codex/twelverusuo-liang/mutants-suits` 的 `df8ad0f` 构建 alpha.24 预发布包。Forge 测试服启动并正常退出，发现 0 项测试，未验证客户端。
+
+## 2026-12-15 · 变种人与战衣（北京时间）
+
+- @twelverusuo-liang 使用 Codex 整理上传，分支 `codex/twelverusuo-liang/mutants-suits`，基线 `0ffb771`。
+- 新增野兽、钢力士和夜行者，更新镭射眼战衣及机器界面，同步物品贴图和中英文翻译。
+- Gradle 离线 build 通过，尚未进游戏实测。
+
 ## 2026-12-15 · 战斗动画、基因分析与机器能量（北京时间）
 
 - @twelverusuo-liang 使用 Codex 整理上传，分支 `codex/twelverusuo-liang/feral-gene-machines`，基线 `c95ced6`。

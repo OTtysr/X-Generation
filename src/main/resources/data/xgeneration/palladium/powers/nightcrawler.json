@@ -1,0 +1,83 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.nightcrawler"
+  },
+  "primary_color": "#462867",
+  "secondary_color": "#ba73e6",
+  "abilities": {
+    "blink": {
+      "type": "xgeneration:nightcrawler_blink",
+      "title": {
+        "translate": "ability.xgeneration.nightcrawler.blink"
+      },
+      "description": {
+        "translate": "ability.xgeneration.nightcrawler.blink.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/nightcrawler/blink.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 9,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "rescue": {
+      "type": "xgeneration:nightcrawler_rescue",
+      "title": {
+        "translate": "ability.xgeneration.nightcrawler.rescue"
+      },
+      "description": {
+        "translate": "ability.xgeneration.nightcrawler.rescue.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/nightcrawler/rescue.png"
+      },
+      "list_index": 1,
+      "conditions": {
+        "unlocking": [{ "type": "xgeneration:nightcrawler_team_unlocked" }],
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "sting": {
+      "type": "xgeneration:nightcrawler_sting",
+      "title": {
+        "translate": "ability.xgeneration.nightcrawler.sting"
+      },
+      "description": {
+        "translate": "ability.xgeneration.nightcrawler.sting.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/nightcrawler/sting.png"
+      },
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/nightcrawler/blink.png"
+  }
+}

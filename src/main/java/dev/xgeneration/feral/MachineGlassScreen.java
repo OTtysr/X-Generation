@@ -41,7 +41,7 @@ abstract class MachineGlassScreen<T extends AbstractContainerMenu> extends Abstr
         }
     }
 
-    void fluidGauge(GuiGraphics g,int dx,int dy,int w,int h,int amount,int capacity,boolean hot){
+    void fluidGauge(GuiGraphics g,int dx,int dy,int w,int h,float amount,int capacity,boolean hot){
         int x=leftPos+dx,y=topPos+dy,r=x+w,b=y+h;
         g.fill(x-1,y-1,r+1,b+1,0xff7892a5);
         g.fill(x,y,r,b,0xffd8e6ef);
@@ -49,7 +49,10 @@ abstract class MachineGlassScreen<T extends AbstractContainerMenu> extends Abstr
         g.fill(x+1,y+1,x+3,b-1,0xffc5d9e6);
         g.fill(r-3,y+1,r-1,b-1,0xff8ba9bf);
         int inner=h-2;
-        int filled=Math.min(inner,(amount*inner+capacity-1)/capacity);
+        float exact=Math.max(0,Math.min(inner,amount*inner/capacity));
+        int filled=(int)exact;
+        int faint=Math.round((exact-filled)*255);
+        if(faint>0)g.fill(x+1,b-2-filled,r-1,b-1-filled,(faint<<24)|(hot?0xffde75:0x97e3ff));
         if(filled<=0)return;
         int surface=b-1-filled;
         g.fillGradient(x+1,surface,r-1,b-1,hot?0xffffa33b:0xff3aabf3,hot?0xffd64009:0xff136ab8);

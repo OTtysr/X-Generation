@@ -18,6 +18,9 @@
 
 ## 近期整合
 
+- 2026-12-15 · alpha.25 整合开发。@OTtysr 使用 Gemini 整合 `@twelverusuo-liang` 的 [PR #4](https://github.com/OTtysr/X-Generation/pull/4)（`origin/codex/twelverusuo-liang/mutants-suits`，`65c5352`）至 `main`。合入野兽、钢力士、夜行者、镭射眼三套战衣（经典蓝黄 / 惊世 / 金 X）与右侧竖排功率/发热 UI、新机器界面与正式版 Mixin 映射；同时保留本端凤凰镭射眼 v2、3D 粉色光子激光、Y-Harness 与凤凰动态换装装饰套装（迁移至 `PhoenixCyclopsSuits` / `PhoenixCyclopsSuitClient` 与对方战衣零冲突共存）及 `FeralItemPickupMixin` + `FeralInventoryAddMixin` 的 Chrono API 兼容修复。
+  - JDK 17 离线全量构建（`.\gradlew.bat --offline build -x test`）通过，全部 5 份合并 JSON 校验有效。多人联机、新角色实机联动与光影画面待实测。详见[个人记录](docs/developers/OTtysr.md)。
+
 - 2026-12-15 · alpha.23 后续开发，尚未发版。@OTtysr 使用 Gemini 合入 `codex/OTtysr/phoenix-cyclops-v2`（基于 `0ffb771`）。新增 **凤凰五使徒：凤凰之力实体与凤凰镭射眼（v2 重做）**（高密度能量源诱导融合、18 套 Blockbench 完整骨骼动画、愤怒/黑凤凰双态、双眼双道链式折射连续激光、蓄力激光炮、横扫压制、宇宙之火 1.8.9 风格 10 连击、凤凰温柔/包容/愤怒三变体、弧形双层火焰凤凰翼）、**3D 粉色光子（Photon）流动等离子特效**（同步覆盖普通镭射眼，光影安全无过曝）、**经典/凤凰镭射眼装饰套装**（透明面部开口、屏蔽第二层皮肤、黑凤凰形态动态换装）以及 **`FeralItemPickupMixin` 无 `@Redirect` 重构**（解决与 Chrono API 启动冲突）。
   - JDK 17 离线构建通过（导出测试包 SHA-256 `7A81BFFCEFEAEAFC8FC345A579E1DFD4071279928033C7212F18481CF02CB195`，无 Smoke 类）；前期 `-PphoenixFiveQA` 13/13 PASS 且经 PrismLauncher 80 模组整合包实机联调。多人联机与最终版 Oculus 光影画面待实测。详见[个人记录](docs/developers/OTtysr.md)。
 

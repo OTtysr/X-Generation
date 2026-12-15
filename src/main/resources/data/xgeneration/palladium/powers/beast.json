@@ -1,0 +1,89 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.beast"
+  },
+  "primary_color": "#25487f",
+  "secondary_color": "#649bd2",
+  "abilities": {
+    "pounce": {
+      "type": "xgeneration:beast_pounce",
+      "title": {
+        "translate": "ability.xgeneration.beast.pounce"
+      },
+      "description": {
+        "translate": "ability.xgeneration.beast.pounce.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/beast/pounce.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 50,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "sweep": {
+      "type": "xgeneration:beast_sweep",
+      "title": {
+        "translate": "ability.xgeneration.beast.sweep"
+      },
+      "description": {
+        "translate": "ability.xgeneration.beast.sweep.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/beast/sweep.png"
+      },
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 45,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "wall_kick": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.beast.wall_kick"
+      },
+      "description": {
+        "translate": "ability.xgeneration.beast.wall_kick.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/beast/wall_kick.png"
+      },
+      "list_index": 2,
+      "hidden_in_bar": true
+    },
+    "physique": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.beast.physique"
+      },
+      "description": {
+        "translate": "ability.xgeneration.beast.physique.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/beast/beast.png"
+      },
+      "list_index": 3,
+      "hidden_in_bar": true
+    }
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/beast/beast.png"
+  }
+}

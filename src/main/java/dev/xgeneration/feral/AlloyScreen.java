@@ -13,6 +13,8 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 @Mod.EventBusSubscriber(modid=XGeneration.ID,bus=Mod.EventBusSubscriber.Bus.MOD,value=Dist.CLIENT)
 public final class AlloyScreen extends MachineGlassScreen<AlloyFurnace.Menu>{
     private static final int GAUGE_X=12, GAUGE_Y=29, GAUGE_W=13, GAUGE_H=54;
+    private final dev.xgeneration.EnergyGaugeMotion lavaGauge=new dev.xgeneration.EnergyGaugeMotion();
+    private float shownLava;
     public AlloyScreen(AlloyFurnace.Menu menu,Inventory inv,Component title){
         super(menu,inv,title);imageHeight=183;inventoryLabelY=88;
     }
@@ -21,9 +23,10 @@ public final class AlloyScreen extends MachineGlassScreen<AlloyFurnace.Menu>{
     }
     private static Component label(String name,Object... args){return Component.translatable("screen.xgeneration.alloy_furnace."+name,args);}
     @Override public void render(GuiGraphics g,int x,int y,float partial){
+        shownLava=lavaGauge.sample(menu.lava(),System.nanoTime());
         super.render(g,x,y,partial);renderTooltip(g,x,y);
         if(isHovering(GAUGE_X,GAUGE_Y,GAUGE_W,GAUGE_H,x,y))
-            g.renderTooltip(font,label("lava_amount",menu.lava(),AlloyFurnace.LAVA_CAPACITY).copy().withStyle(net.minecraft.ChatFormatting.GOLD),x,y);
+            g.renderTooltip(font,label("lava_amount",(int)shownLava,AlloyFurnace.LAVA_CAPACITY).copy().withStyle(net.minecraft.ChatFormatting.GOLD),x,y);
         for(int i=0;i<AlloyFurnace.SIZE;i++){
             var slot=menu.getSlot(i);
             if(!slot.hasItem()&&isHovering(slot.x,slot.y,16,16,x,y))
@@ -46,7 +49,7 @@ public final class AlloyScreen extends MachineGlassScreen<AlloyFurnace.Menu>{
         card(g,5,98,166,80);
         drawSlots(g,mx,my,menu.busy()?AlloyFurnace.FUEL:
             menu.getSlot(AlloyFurnace.OUT).hasItem()?AlloyFurnace.OUT:-1);
-        fluidGauge(g,GAUGE_X,GAUGE_Y,GAUGE_W,GAUGE_H,menu.lava(),AlloyFurnace.LAVA_CAPACITY,true);
+        fluidGauge(g,GAUGE_X,GAUGE_Y,GAUGE_W,GAUGE_H,shownLava,AlloyFurnace.LAVA_CAPACITY,true);
         int x=leftPos,y=topPos;
         g.fill(x+32,y+81,x+168,y+85,0xffc5cdd6);
         if(menu.busy())g.fill(x+32,y+81,x+32+(AlloyFurnace.TIME-menu.time())*136/AlloyFurnace.TIME,y+85,BLUE);

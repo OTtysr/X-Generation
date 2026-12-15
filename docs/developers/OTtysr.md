@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-15 · 整合 PR #4（@twelverusuo-liang 野兽/钢力士/夜行者、镭射眼新 UI 与战衣）
+
+- @OTtysr / Gemini / `main` / 基线 `2decd5d`，合并 `origin/codex/twelverusuo-liang/mutants-suits`（[PR #4](https://github.com/OTtysr/X-Generation/pull/4)，`65c5352`），保留原提交与作者。
+- 冲突解决：`XGeneration.java`、`xgeneration.mixins.json`、`xgeneration.refmap.json`、`lang/{en_us,zh_cn}.json` 合并双方条目；保留 `@twelverusuo-liang` 的 `CyclopsSuits` / `CyclopsSuitClient`（经典蓝黄 / 惊世 / 金 X 战衣与一体护目镜），将本端 Y-Harness 经典与凤凰动态换装套装独立至 `dev.xgeneration.phoenixfive.{PhoenixCyclopsSuits,PhoenixCyclopsSuitClient}`，零物品 ID 冲突；保留 `FeralInventoryAddMixin` 的 Chrono API 兼容映射。
+- 验证：5 份合并 JSON 语法校验通过；JDK 17 离线 `.\gradlew.bat --offline build -x test` 全量编译打包通过；推送至 `origin/main` 并同步本地。未测合并后全角色单人/多人及 Oculus 光影实机。
+
 ## 2026-12-15 · 凤凰五使徒：凤凰镭射眼（v2 重做）、3D 粉色光子激光、装饰套装与 Chrono API 兼容
 
 - @OTtysr / Gemini / `codex/OTtysr/phoenix-cyclops-v2` / 基线 `0ffb771`。

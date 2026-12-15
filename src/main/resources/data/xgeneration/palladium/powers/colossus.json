@@ -1,0 +1,109 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.colossus"
+  },
+  "primary_color": "#8c2536",
+  "secondary_color": "#e3b95e",
+  "abilities": {
+    "steel_form": {
+      "type": "xgeneration:colossus_power",
+      "slot": 0,
+      "title": {
+        "translate": "ability.xgeneration.colossus.steel_form"
+      },
+      "description": {
+        "translate": "ability.xgeneration.colossus.steel_form.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/colossus/steel_form.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "shoulder_charge": {
+      "type": "xgeneration:colossus_power",
+      "slot": 1,
+      "title": {
+        "translate": "ability.xgeneration.colossus.shoulder_charge"
+      },
+      "description": {
+        "translate": "ability.xgeneration.colossus.shoulder_charge.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/colossus/shoulder_charge.png"
+      },
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 90,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "seismic_stomp": {
+      "type": "xgeneration:colossus_power",
+      "slot": 2,
+      "title": {
+        "translate": "ability.xgeneration.colossus.seismic_stomp"
+      },
+      "description": {
+        "translate": "ability.xgeneration.colossus.seismic_stomp.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/colossus/seismic_stomp.png"
+      },
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 125,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "steel_guard": {
+      "type": "xgeneration:colossus_power",
+      "slot": 3,
+      "title": {
+        "translate": "ability.xgeneration.colossus.steel_guard"
+      },
+      "description": {
+        "translate": "ability.xgeneration.colossus.steel_guard.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/colossus/steel_guard.png"
+      },
+      "list_index": 3,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 170,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/colossus/steel_form.png"
+  }
+}
