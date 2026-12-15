@@ -31,7 +31,6 @@ public final class XGeneration {
                     dev.xgeneration.feral.AlloyFurnace.fillTab(output);
                     output.accept(dev.xgeneration.genetics.Genetics.freshFeralSample());
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
-                    dev.xgeneration.jean.JeanNpc.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
@@ -48,7 +47,6 @@ public final class XGeneration {
                     dev.xgeneration.feral.WolverineSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.cyclops.CyclopsSuits.fillTab(output);
-                    dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
                 }).build());
     }
 

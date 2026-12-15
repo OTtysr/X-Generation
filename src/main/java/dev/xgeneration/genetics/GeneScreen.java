@@ -130,6 +130,7 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
     private boolean emptyStorage(ItemStack stack){return stack.is(Genetics.STORAGE.get())&&Genetics.Storage.sample(stack)==null;}
     private boolean canApply(){
         var id=Genetics.Storage.sample(cell(0));var own=current();
+        if(Genetics.retired(id))return false;
         return menu.powered()&&menu.energyAvailable()>=Genetics.STORAGE_COST&&menu.storageMode()&&id!=null&&!id.equals(own)&&(own==null||emptyStorage(cell(1)));
     }
     private boolean canExtract(){return menu.powered()&&menu.energyAvailable()>=Genetics.STORAGE_COST&&menu.storageMode()&&current()!=null&&(emptyStorage(cell(0))||emptyStorage(cell(1)));}

@@ -102,7 +102,8 @@ public final class Quicksilver {
     public static boolean worn(LivingEntity entity) {
         if (entity == null) return false;
         var id = XGeneration.id("quicksilver");
-        return PowerUtil.hasPower(entity, id) || SuperpowerUtil.getSuperpowerIds(entity).contains(id);
+        return !dev.xgeneration.RetiredCharacters.power(id)
+            && (PowerUtil.hasPower(entity, id) || SuperpowerUtil.getSuperpowerIds(entity).contains(id));
     }
 
     public static boolean hasGoggles(LivingEntity entity) {
