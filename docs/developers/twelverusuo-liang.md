@@ -1,5 +1,7 @@
 # @twelverusuo-liang
 
+- 2026-12-15 · @twelverusuo-liang 使用 Codex 在 `codex/twelverusuo-liang/mutants-suits` 分支修复正式包的 Mixin 映射，基线 `0964607`。alpha.25 离线构建通过，开发者确认 Forge 47.4.29 客户端可启动。
+
 - 2026-12-15 · @twelverusuo-liang 委托 Codex 从 `codex/twelverusuo-liang/mutants-suits` 的 `df8ad0f` 构建 alpha.24 预发布包。Forge 测试服启动并正常退出，发现 0 项测试，未验证客户端。
 
 ## 2026-12-15 · 变种人与战衣（北京时间）

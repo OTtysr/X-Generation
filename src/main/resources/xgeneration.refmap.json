@@ -1,5 +1,20 @@
 {
   "mappings": {
+    "dev/xgeneration/mixin/NightcrawlerPinnedMoveMixin": {
+      "move": "Lnet/minecraft/world/entity/Entity;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"
+    },
+    "dev/xgeneration/mixin/NightcrawlerPinnedMobMixin": {
+      "serverAiStep": "Lnet/minecraft/world/entity/Mob;m_6140_()V"
+    },
+    "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
+      "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
+    },
+    "dev/xgeneration/mixin/BeastClimbMixin": {
+      "onClimbable": "Lnet/minecraft/world/entity/LivingEntity;m_6147_()Z"
+    },
+    "dev/xgeneration/mixin/CyclopsHoodMixin": {
+      "setModelProperties": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117818_(Lnet/minecraft/client/player/AbstractClientPlayer;)V"
+    },
     "dev/xgeneration/mixin/ColossusPeacefulMixin": {
         "aiStep()V": "Lnet/minecraft/world/entity/player/Player;m_8107_()V",
         "Lnet/minecraft/world/entity/player/Player;heal(F)V": "Lnet/minecraft/world/entity/player/Player;m_5634_(F)V",
@@ -38,6 +53,21 @@
   },
   "data": {
     "searge": {
+      "dev/xgeneration/mixin/NightcrawlerPinnedMoveMixin": {
+        "move": "Lnet/minecraft/world/entity/Entity;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"
+      },
+      "dev/xgeneration/mixin/NightcrawlerPinnedMobMixin": {
+        "serverAiStep": "Lnet/minecraft/world/entity/Mob;m_6140_()V"
+      },
+      "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
+        "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
+      },
+      "dev/xgeneration/mixin/BeastClimbMixin": {
+        "onClimbable": "Lnet/minecraft/world/entity/LivingEntity;m_6147_()Z"
+      },
+      "dev/xgeneration/mixin/CyclopsHoodMixin": {
+        "setModelProperties": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117818_(Lnet/minecraft/client/player/AbstractClientPlayer;)V"
+      },
       "dev/xgeneration/mixin/ColossusPeacefulMixin": {
         "aiStep()V": "Lnet/minecraft/world/entity/player/Player;m_8107_()V",
         "Lnet/minecraft/world/entity/player/Player;heal(F)V": "Lnet/minecraft/world/entity/player/Player;m_5634_(F)V",
