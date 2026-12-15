@@ -118,7 +118,14 @@ public final class AlloyFurnace {
         static final int HEAT_FE_PER_TICK = 120;
         private static final Direction[] OUTPUT_FACES = Direction.values();
         static final int FE_PER_LAVA_BUCKET=12000;
-        int remaining, lava, generatorFe, exported;
+        // Fixed-point volume: each unit is 1/12 mB, and exactly one FE for standalone generation.
+        static final int UNITS_PER_MB=FE_PER_LAVA_BUCKET/LAVA_BUCKET_MB;
+        static final int CAPACITY_UNITS=LAVA_CAPACITY*UNITS_PER_MB;
+        static final int POUR_UNITS_PER_TICK=FE_PER_LAVA_BUCKET/20;
+        static final int SMELT_UNITS_PER_TICK=CAPACITY_UNITS/TIME;
+        int remaining, lavaUnits, pendingPour, exported;
+        private boolean prepaidBatch;
+        int lavaMb(){return lavaUnits/UNITS_PER_MB;}
         Furnace(BlockPos pos,BlockState state){
             super(FURNACE.get(),pos,state);
             items.addListener(c -> setChanged());
@@ -135,36 +142,42 @@ public final class AlloyFurnace {
             final int previousExport=f.exported;
             f.exported=0;
             boolean changed=false;
+            if(f.remaining==0&&f.pendingPour==0&&f.lavaUnits<CAPACITY_UNITS&&matches(FUEL,f.items.getItem(FUEL))){
+                f.pendingPour=FE_PER_LAVA_BUCKET;
+                f.items.setItem(FUEL,new ItemStack(Items.BUCKET));
+                changed=true;
+            }
+            int incoming=Math.min(POUR_UNITS_PER_TICK,Math.min(f.pendingPour,CAPACITY_UNITS-f.lavaUnits));
+            if(incoming>0){
+                f.lavaUnits+=incoming;
+                f.pendingPour-=incoming;
+                changed=true;
+            }
             if(f.remaining==0){
-                if(f.lava<=LAVA_CAPACITY-LAVA_BUCKET_MB&&matches(FUEL,f.items.getItem(FUEL))){
-                    f.lava+=LAVA_BUCKET_MB;
-                    f.items.setItem(FUEL,new ItemStack(Items.BUCKET));
-                    changed=true;
-                }
                 if(f.hasInputs()){
-                    if(f.lava>=LAVA_CAPACITY&&f.fits()){
-                        f.lava-=LAVA_CAPACITY;
+                    if(f.lavaUnits==CAPACITY_UNITS&&f.fits()){
                         f.remaining=TIME;
+                        f.prepaidBatch=false;
                         changed=true;
                     }
-                }else if(f.generatorFe>0||f.lava>=LAVA_BUCKET_MB){
-                    int available=f.generatorFe==0?FE_PER_LAVA_BUCKET:f.generatorFe;
-                    f.exported=distributeHeatPower(level,pos,Math.min(HEAT_FE_PER_TICK,available));
+                }else if(f.lavaUnits>0){
+                    f.exported=distributeHeatPower(level,pos,Math.min(HEAT_FE_PER_TICK,f.lavaUnits));
                     if(f.exported>0){
-                        if(f.generatorFe==0)f.lava-=LAVA_BUCKET_MB;
-                        f.generatorFe=available-f.exported;
+                        f.lavaUnits-=f.exported;
                         changed=true;
                     }
                 }
-            }else if(f.hasInputs()&&f.fits()){
+            }else if(f.hasInputs()&&f.fits()&&(f.prepaidBatch||f.lavaUnits>=SMELT_UNITS_PER_TICK)){
+                if(!f.prepaidBatch)f.lavaUnits-=SMELT_UNITS_PER_TICK;
                 f.exported=distributeHeatPower(level,pos,HEAT_FE_PER_TICK);
                 changed=true;
                 if(--f.remaining==0){
+                    f.prepaidBatch=false;
                     for(int i=ALIEN_IN;i<=VIB_IN;i++)f.items.removeItem(i,1);
                     var stack=f.items.getItem(OUT);
                     f.items.setItem(OUT,new ItemStack(ImplantChamber.ADAMANTIUM.get(),stack.getCount()+YIELD));
                 }
-            }else{f.remaining=0;changed=true;}
+            }else{f.remaining=0;f.prepaidBatch=false;changed=true;}
             boolean lit=f.remaining>0||f.exported>0;
             if(state.getValue(BlockStateProperties.LIT)!=lit)level.setBlock(pos,state.setValue(BlockStateProperties.LIT,lit),Block.UPDATE_CLIENTS);
             if(changed||f.exported!=previousExport)f.setChanged();
@@ -199,8 +212,17 @@ public final class AlloyFurnace {
         @Override public void load(CompoundTag tag){
             super.load(tag);
             remaining=Math.max(0,Math.min(TIME,tag.getInt("Remaining")));
-            lava=Math.max(0,Math.min(LAVA_CAPACITY,tag.getInt("LavaMb")));
-            generatorFe=Math.max(0,Math.min(FE_PER_LAVA_BUCKET,tag.getInt("GeneratorFe")));
+            if(tag.contains("LavaUnits")){
+                lavaUnits=Math.max(0,Math.min(CAPACITY_UNITS,tag.getInt("LavaUnits")));
+                pendingPour=Math.max(0,Math.min(FE_PER_LAVA_BUCKET,tag.getInt("LavaPourUnits")));
+                prepaidBatch=remaining>0&&tag.getBoolean("PrepaidBatch");
+            }else{
+                int oldVolume=Math.max(0,Math.min(LAVA_CAPACITY,tag.getInt("LavaMb")))*UNITS_PER_MB;
+                int storedHeat=Math.max(0,Math.min(FE_PER_LAVA_BUCKET,tag.getInt("GeneratorFe")));
+                lavaUnits=Math.min(CAPACITY_UNITS,oldVolume+storedHeat);
+                pendingPour=oldVolume+storedHeat-lavaUnits;
+                prepaidBatch=remaining>0;
+            }
             var content=net.minecraft.core.NonNullList.withSize(SIZE,ItemStack.EMPTY);
             ContainerHelper.loadAllItems(tag,content);
             for(int i=0;i<SIZE;i++)items.setItem(i,content.get(i));
@@ -208,8 +230,9 @@ public final class AlloyFurnace {
         @Override protected void saveAdditional(CompoundTag tag){
             super.saveAdditional(tag);
             tag.putInt("Remaining",remaining);
-            tag.putInt("LavaMb",lava);
-            tag.putInt("GeneratorFe",generatorFe);
+            tag.putInt("LavaUnits",lavaUnits);
+            tag.putInt("LavaPourUnits",pendingPour);
+            tag.putBoolean("PrepaidBatch",prepaidBatch);
             var content=net.minecraft.core.NonNullList.withSize(SIZE,ItemStack.EMPTY);
             for(int i=0;i<SIZE;i++)content.set(i,items.getItem(i));
             ContainerHelper.saveAllItems(tag,content);
@@ -219,7 +242,7 @@ public final class AlloyFurnace {
     public static final class Menu extends AbstractContainerMenu {
         private final BlockPos pos;
         private final Furnace furnace;
-        private int remaining, lava, exported;
+        private int remaining, lava, exported, pouring;
         public Menu(int id,Inventory inv,FriendlyByteBuf buf){this(id,inv,buf.readBlockPos(),null);}
         Menu(int id,Inventory inv,BlockPos pos,Furnace furnace){
             super(MENU.get(),id);
@@ -228,7 +251,7 @@ public final class AlloyFurnace {
             for(int i=0;i<SIZE;i++){
                 int slot=i;
                 addSlot(new Slot(cells,i,34+29*i,45){
-                    @Override public boolean mayPlace(ItemStack stack){return !busy()&&(slot!=FUEL||lava()<=LAVA_CAPACITY-LAVA_BUCKET_MB)&&matches(slot,stack);}
+                    @Override public boolean mayPlace(ItemStack stack){return !busy()&&(slot!=FUEL||lava()<LAVA_CAPACITY&&!pouring())&&matches(slot,stack);}
                     @Override public boolean mayPickup(Player p){return slot>=FUEL||!busy();}
                     @Override public int getMaxStackSize(){return slot==FUEL?1:super.getMaxStackSize();}
                 });
@@ -247,10 +270,15 @@ public final class AlloyFurnace {
                 @Override public int get(){return exported();}
                 @Override public void set(int rate){exported=rate;}
             });
+            addDataSlot(new DataSlot(){
+                @Override public int get(){return pouring()?1:0;}
+                @Override public void set(int active){pouring=active;}
+            });
         }
         int time(){return furnace==null?remaining:furnace.remaining;}
         int exported(){return furnace==null?exported:furnace.exported;}
-        int lava(){return furnace==null?lava:furnace.lava;}
+        int lava(){return furnace==null?lava:furnace.lavaMb();}
+        boolean pouring(){return furnace==null?pouring!=0:furnace.pendingPour>0;}
         boolean busy(){return time()>0;}
         @Override public boolean stillValid(Player p){
             return !p.isSpectator()&&(furnace==null||p.level().getBlockEntity(pos)==furnace

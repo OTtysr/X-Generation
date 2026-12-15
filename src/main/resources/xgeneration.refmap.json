@@ -1,6 +1,18 @@
 {
   "mappings": {
-    "dev/xgeneration/mixin/FeralItemPickupMixin": {
+    "dev/xgeneration/mixin/ColossusPeacefulMixin": {
+        "aiStep()V": "Lnet/minecraft/world/entity/player/Player;m_8107_()V",
+        "Lnet/minecraft/world/entity/player/Player;heal(F)V": "Lnet/minecraft/world/entity/player/Player;m_5634_(F)V",
+        "Lnet/minecraft/world/food/FoodData;setFoodLevel(I)V": "Lnet/minecraft/world/food/FoodData;m_38705_(I)V"
+      },
+      "dev/xgeneration/mixin/ColossusFoodMixin": {
+        "tick(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/food/FoodData;m_38710_(Lnet/minecraft/world/entity/player/Player;)V",
+        "addExhaustion(F)V": "Lnet/minecraft/world/food/FoodData;m_38703_(F)V"
+      }, 
+      "dev/xgeneration/mixin/ColossusAutoArmorPartMixin": {
+        "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104306_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"
+      },
+      "dev/xgeneration/mixin/FeralItemPickupMixin": {
       "playerTouch(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/entity/item/ItemEntity;m_6123_(Lnet/minecraft/world/entity/player/Player;)V",
       "Lnet/minecraft/world/entity/player/Inventory;add(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z"
     },
@@ -13,10 +25,31 @@
     "dev/xgeneration/mixin/FeralAttackPoseMixin": {
       "setupAttackAnimation": "Lnet/minecraft/client/model/HumanoidModel;m_7884_(Lnet/minecraft/world/entity/LivingEntity;F)V",
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+    },
+    "dev/xgeneration/mixin/ColossusScaleMixin": {
+      "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7546_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V"
+    },
+    "dev/xgeneration/mixin/ColossusSkinMixin": {
+      "getSkinTextureLocation": "Lnet/minecraft/client/player/AbstractClientPlayer;m_108560_()Lnet/minecraft/resources/ResourceLocation;"
+    },
+    "dev/xgeneration/mixin/ColossusProportionsMixin": {
+      "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     }
   },
   "data": {
     "searge": {
+      "dev/xgeneration/mixin/ColossusPeacefulMixin": {
+        "aiStep()V": "Lnet/minecraft/world/entity/player/Player;m_8107_()V",
+        "Lnet/minecraft/world/entity/player/Player;heal(F)V": "Lnet/minecraft/world/entity/player/Player;m_5634_(F)V",
+        "Lnet/minecraft/world/food/FoodData;setFoodLevel(I)V": "Lnet/minecraft/world/food/FoodData;m_38705_(I)V"
+      },
+      "dev/xgeneration/mixin/ColossusFoodMixin": {
+        "tick(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/food/FoodData;m_38710_(Lnet/minecraft/world/entity/player/Player;)V",
+        "addExhaustion(F)V": "Lnet/minecraft/world/food/FoodData;m_38703_(F)V"
+      }, 
+      "dev/xgeneration/mixin/ColossusAutoArmorPartMixin": {
+        "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104306_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"
+      },
       "dev/xgeneration/mixin/FeralItemPickupMixin": {
         "playerTouch(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/entity/item/ItemEntity;m_6123_(Lnet/minecraft/world/entity/player/Player;)V",
         "Lnet/minecraft/world/entity/player/Inventory;add(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z"
@@ -30,6 +63,15 @@
       "dev/xgeneration/mixin/FeralAttackPoseMixin": {
         "setupAttackAnimation": "Lnet/minecraft/client/model/HumanoidModel;m_7884_(Lnet/minecraft/world/entity/LivingEntity;F)V",
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+      },
+      "dev/xgeneration/mixin/ColossusScaleMixin": {
+        "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7546_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V"
+      },
+      "dev/xgeneration/mixin/ColossusSkinMixin": {
+        "getSkinTextureLocation": "Lnet/minecraft/client/player/AbstractClientPlayer;m_108560_()Lnet/minecraft/resources/ResourceLocation;"
+      },
+      "dev/xgeneration/mixin/ColossusProportionsMixin": {
+        "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       }
     }
   }

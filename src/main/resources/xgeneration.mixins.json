@@ -5,7 +5,13 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "xgeneration.refmap.json",
   "mixins": [
-    "FeralItemPickupMixin"
+    "FeralItemPickupMixin",
+    "ColossusFoodMixin",
+    "ColossusPeacefulMixin",
+    "NightcrawlerPinnedMobMixin",
+    "NightcrawlerPinnedMoveMixin",
+    "NightcrawlerPinnedPacketMixin",
+    "BeastClimbMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -13,6 +19,12 @@
   "client": [
     "WolverineHandMixin",
     "FeralAttackPoseMixin",
-    "VanillaHandInvoker"
+    "VanillaHandInvoker",
+    "ColossusSkinMixin",
+    "ColossusScaleMixin",
+    "ColossusProportionsMixin",
+    "ColossusArmorContourMixin",
+    "ColossusAutoArmorPartMixin",
+    "CyclopsHoodMixin"
   ]
 }

@@ -1,5 +1,11 @@
 # @twelverusuo-liang
 
+## 2026-12-15 · 变种人与战衣（北京时间）
+
+- @twelverusuo-liang 使用 Codex 整理上传，分支 `codex/twelverusuo-liang/mutants-suits`，基线 `0ffb771`。
+- 新增野兽、钢力士和夜行者，更新镭射眼战衣及机器界面，同步物品贴图和中英文翻译。
+- Gradle 离线 build 通过，尚未进游戏实测。
+
 ## 2026-12-15 · 战斗动画、基因分析与机器能量（北京时间）
 
 - @twelverusuo-liang 使用 Codex 整理上传，分支 `codex/twelverusuo-liang/feral-gene-machines`，基线 `c95ced6`。

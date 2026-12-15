@@ -30,6 +30,9 @@ public final class XGeneration {
                     dev.xgeneration.feral.ImplantChamber.fillTab(output);
                     dev.xgeneration.feral.AlloyFurnace.fillTab(output);
                     output.accept(dev.xgeneration.genetics.Genetics.freshFeralSample());
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("colossus")));
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("nightcrawler")));
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("beast")));
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.jean.JeanNpc.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
@@ -45,6 +48,8 @@ public final class XGeneration {
                 .icon(() -> new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.Cyclops.VISOR.get()))
                 .displayItems((params, output) -> {
                     dev.xgeneration.feral.WolverineSuits.fillTab(output);
+                    dev.xgeneration.colossus.ColossusSuits.fillTab(output);
+                    dev.xgeneration.nightcrawler.NightcrawlerSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
                 }).build());
@@ -65,6 +70,11 @@ public final class XGeneration {
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);
         dev.xgeneration.cyclops.Cyclops.init(bus);
+        dev.xgeneration.colossus.Colossus.init(bus);
+        dev.xgeneration.nightcrawler.Nightcrawler.init(bus);
+        dev.xgeneration.beast.Beast.init(bus);
+        dev.xgeneration.nightcrawler.NightcrawlerSuits.init(bus);
+        dev.xgeneration.colossus.ColossusSuits.init(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);
         dev.xgeneration.feral.ImplantChamber.register(bus);
         dev.xgeneration.feral.AlloyFurnace.register(bus);

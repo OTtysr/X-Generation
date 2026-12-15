@@ -70,9 +70,10 @@ public final class Genetics {
     }
     public static Component name(ResourceLocation id){return Component.translatable("suit.xgeneration."+id.getPath());}
     private static boolean installedGene(ResourceLocation id){return PROFILES.contains(id)||FeralImplants.POWER.equals(id)||XGene.isXGenePower(id);}
-    public static ItemStack freshFeralSample(){
+    public static ItemStack freshFeralSample(){return freshGeneSample(FeralImplants.POWER);}
+    public static ItemStack freshGeneSample(ResourceLocation power){
         var cell=new ItemStack(STORAGE.get());
-        cell.getOrCreateTag().putString(Storage.SAMPLE,FeralImplants.POWER.toString());
+        cell.getOrCreateTag().putString(Storage.SAMPLE,power.toString());
         return cell;
     }
     public static ResourceLocation active(Player p){
