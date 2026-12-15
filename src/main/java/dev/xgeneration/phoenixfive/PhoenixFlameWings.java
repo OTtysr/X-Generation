@@ -13,6 +13,7 @@ import java.util.List;
 final class PhoenixFlameWings {
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final int TRAIL_STEPS = 7, SUBDIVISIONS = 3;
+    private static final double HOOK_TOP = 1.76, HOOK_EDGE = 1.64;
     private record Point(double x, double y) {
         Point mix(Point b, double t) { return new Point(x+(b.x-x)*t,y+(b.y-y)*t); }
     }
@@ -24,8 +25,8 @@ final class PhoenixFlameWings {
         new Point(2.03,-1.19), new Point(2.54,-1.13), new Point(3.12,-.91), new Point(3.70,-.44),
         new Point(4.20,.15), new Point(4.82,.92), new Point(5.36,1.76), new Point(5.91,2.40),
         new Point(5.20,2.70), new Point(4.51,2.91), new Point(3.74,2.95), new Point(2.97,2.82),
-        new Point(2.25,2.61), new Point(1.57,2.28), new Point(1.02,1.94), new Point(.48,1.68),
-        new Point(.06,1.50), // pointed tip bends inward above the shoulder
+        new Point(2.25,2.61), new Point(1.88,2.10), new Point(HOOK_EDGE,HOOK_TOP),
+        new Point(.06,HOOK_TOP), // level shoulder of the inward hook, then the open inner notch below it
         new Point(.58,1.52), new Point(.97,1.47), new Point(1.20,1.29), new Point(1.26,1.04),
         new Point(1.12,.78), new Point(.91,.55), new Point(.58,.35), new Point(.28,.22), new Point(.04,.10)
     };
@@ -84,9 +85,13 @@ final class PhoenixFlameWings {
 
     private static Vec3 world(Vec3 root, Vec3 out, Vec3 back, Point p, double phase, double size) {
         double u = p.x()/5.91, v = (p.y()+1.20)/4.15;
-        double lift = u*(.18*Math.sin(phase-u*5.1+v*2.1)+.06*Math.sin(phase*1.3-v*4));
-        double depth = .08 + 1.43*u*u + .39*Math.sin(v*Math.PI)*Math.sin(Math.PI*u)
+        // Keep the short hook-top ledge level even during wing motion and under perspective projection.
+        double rail = (1 - Mth.clamp(Math.abs(p.y()-HOOK_TOP)/.26, 0, 1))
+            * (1 - Mth.clamp((p.x()-HOOK_EDGE)/.39, 0, 1));
+        double lift = (1-rail)*u*(.18*Math.sin(phase-u*5.1+v*2.1)+.06*Math.sin(phase*1.3-v*4));
+        double movingDepth = .08 + 1.43*u*u + .39*Math.sin(v*Math.PI)*Math.sin(Math.PI*u)
             + .21*Math.sin(phase-u*5.2)*u - .25*v*u;
+        double depth = Mth.lerp(rail,movingDepth,.23);
         return root.add(out.scale((p.x()+lift*.13)*size)).add(0,(p.y()+lift)*size,0).add(back.scale(depth*size));
     }
 
