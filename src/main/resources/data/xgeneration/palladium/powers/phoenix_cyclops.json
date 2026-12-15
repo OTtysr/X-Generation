@@ -1,0 +1,60 @@
+{
+  "name": { "translate": "suit.xgeneration.phoenix_cyclops" },
+  "background": "minecraft:textures/block/blackstone.png",
+  "icon": { "type": "palladium:texture", "texture": "xgeneration:textures/item/phoenix_cyclops_icon.png" },
+  "persistent_data": true,
+  "abilities": {
+    "laser": {
+      "type": "xgeneration:phoenix_cyclops",
+      "title": { "translate": "ability.xgeneration.phoenix_cyclops_laser" },
+      "description": { "translate": "ability.xgeneration.phoenix_cyclops_laser.desc" },
+      "icon": { "type": "palladium:item", "item": "minecraft:blaze_rod" },
+      "mode": 0,
+      "conditions": {
+        "enabling": [
+          { "type": "palladium:held", "key_type": "key_bind" }
+        ]
+      }
+    },
+    "cosmic_fire": {
+      "type": "xgeneration:phoenix_cyclops",
+      "title": { "translate": "ability.xgeneration.phoenix_cyclops_fire" },
+      "description": { "translate": "ability.xgeneration.phoenix_cyclops_fire.desc" },
+      "icon": { "type": "palladium:item", "item": "minecraft:fire_charge" },
+      "mode": 1,
+      "conditions": {
+        "enabling": [
+          { "type": "palladium:action", "key_type": "key_bind" }
+        ]
+      }
+    },
+    "phoenix": {
+      "type": "xgeneration:phoenix_cyclops",
+      "title": { "translate": "ability.xgeneration.phoenix_cyclops_phoenix" },
+      "description": { "translate": "ability.xgeneration.phoenix_cyclops_phoenix.desc" },
+      "icon": { "type": "palladium:item", "item": "minecraft:nether_star" },
+      "mode": 2,
+      "conditions": {
+        "enabling": [
+          { "type": "palladium:held", "key_type": "key_bind" }
+        ]
+      }
+    },
+    "passive_rage": {
+      "type": "xgeneration:phoenix_cyclops",
+      "title": { "translate": "ability.xgeneration.phoenix_cyclops_rage" },
+      "description": { "translate": "ability.xgeneration.phoenix_cyclops_rage.desc" },
+      "icon": { "type": "palladium:item", "item": "minecraft:blaze_powder" },
+      "hidden_in_bar": true,
+      "mode": 3
+    },
+    "passive_dark_phoenix": {
+      "type": "xgeneration:phoenix_cyclops",
+      "title": { "translate": "ability.xgeneration.phoenix_cyclops_dark" },
+      "description": { "translate": "ability.xgeneration.phoenix_cyclops_dark.desc" },
+      "icon": { "type": "palladium:item", "item": "minecraft:soul_lantern" },
+      "hidden_in_bar": true,
+      "mode": 4
+    }
+  }
+}

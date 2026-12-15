@@ -140,13 +140,13 @@ public final class CyclopsPhotonFx {
         // Keep Photon's Unreal Bloom aura sleek along the flat slit beam so it never looks like a round tube
         float vs = visualScaleFor(level, pkt.ownerId());
         emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * (lance ? 0.72f : 0.85f), dur,
-            0xCCFF122C, 0xFFFF1A36, 2.5f, true);
+            0xCCFF1A94, 0xFFFF249C, 2.5f, true);
         emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * (lance ? 0.30f : 0.36f), dur,
-            0xFFFFE6EC, 0xFFFF889E, 3.6f, true);
+            0xFFFFECFA, 0xFFFF78CC, 3.6f, true);
 
         spawnMuzzleFlare(level, from, lance ? 0.62f : 0.36f, lance);
         spawnImpactBurst(level, to, lance ? 1.35f : 0.85f, lance ? 26 : 14, lance);
-        spawnShockRing(level, to, lance ? 2.4f : 1.4f, 10, 0xFFFF2A42);
+        spawnShockRing(level, to, lance ? 2.4f : 1.4f, 10, 0xFFFF2CA4);
     }
 
     private static void handleRecoilBurst(ClientLevel level, CyclopsFx.BeamPacket pkt) {
@@ -155,12 +155,12 @@ public final class CyclopsPhotonFx {
         Vec3 to = pkt.points().get(1);
         int dur = Math.max(8, pkt.durationTicks());
         float vs = visualScaleFor(level, pkt.ownerId());
-        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * 0.85f, dur, 0xDDFF1A34, 0xFFFF1C38, 2.6f, false);
-        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * 0.36f, dur, 0xFFFFEAEF, 0xFFFF98A8, 3.6f, false);
+        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * 0.85f, dur, 0xDDFF209C, 0xFFFF249E, 2.6f, false);
+        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * 0.36f, dur, 0xFFFFEEFA, 0xFFFF84D2, 3.6f, false);
 
         // Explosive impact shock ring + upward-rebounding plasma embers
         spawnImpactBurst(level, to, 1.35f, 22, true);
-        spawnShockRing(level, to, 2.8f, 12, 0xFFFF243C);
+        spawnShockRing(level, to, 2.8f, 12, 0xFFFF28A2);
         spawnConeBlast(level, from, to.subtract(from).normalize(), 16, 0.7f);
     }
 
@@ -172,11 +172,11 @@ public final class CyclopsPhotonFx {
             Vec3 a = (i == 0) ? computeBeamOrigin(level, pkt.ownerId(), pts.get(0), 1.0f) : pts.get(i);
             Vec3 b = pts.get(i + 1);
             float mult = 1.0f + i * 0.18f;
-            emitStaticBeam(level, a, b, pkt.radius() * 2.2f * mult, dur, 0xEEFF1A36, 0xFFFF1A36, 1.9f);
-            emitStaticBeam(level, a, b, pkt.radius() * 0.92f * mult, dur, 0xFFFFE6EC, 0xFFFF94A4, 2.8f);
+            emitStaticBeam(level, a, b, pkt.radius() * 2.2f * mult, dur, 0xEEFF209C, 0xFFFF249E, 1.9f);
+            emitStaticBeam(level, a, b, pkt.radius() * 0.92f * mult, dur, 0xFFFFECFA, 0xFFFF84D0, 2.8f);
             // Dazzling bounce flare + shockwave ring at every wall reflection node!
             spawnImpactBurst(level, b, 0.95f * mult, 16, i >= 1);
-            spawnShockRing(level, b, 1.65f * mult, 10, 0xFFFF3850);
+            spawnShockRing(level, b, 1.65f * mult, 10, 0xFFFF38AE);
         }
     }
 
@@ -205,8 +205,8 @@ public final class CyclopsPhotonFx {
             .add(right.scale(Math.sin(Math.toRadians(-34.0)))).normalize();
         Vec3 startTip = from.add(startRay.scale(reach));
 
-        BeamEmitter outer = makeBeamEmitter(from, startTip, 0.72f * vs, dur, 0xCCFF1632, 0xFFFF1834, 3.0f, false);
-        BeamEmitter core = makeBeamEmitter(from, startTip, 0.30f * vs, dur, 0xFFFFE6EC, 0xFFFF889E, 4.2f, false);
+        BeamEmitter outer = makeBeamEmitter(from, startTip, 0.72f * vs, dur, 0xCCFF1E98, 0xFFFF229C, 3.0f, false);
+        BeamEmitter core = makeBeamEmitter(from, startTip, 0.30f * vs, dur, 0xFFFFECFA, 0xFFFF7CD0, 4.2f, false);
 
         IEffect sweepEffect = new IEffect() {
             private long lastSparkTick = -1;
@@ -273,7 +273,7 @@ public final class CyclopsPhotonFx {
             new RandomConstant(0.55f, 1.15f, true),
             new RandomConstant(0.55f, 1.15f, true),
             new RandomConstant(0.55f, 1.15f, true)));
-        sc.setStartColor(new Color(0xCCFFE8E8));
+        sc.setStartColor(new Color(0xCCFFE8F6));
         sc.emission.setEmissionRate(new Constant(0));
         EmissionSetting.Burst steamBurst = new EmissionSetting.Burst();
         steamBurst.time = 0;
@@ -288,7 +288,7 @@ public final class CyclopsPhotonFx {
         sc.shape.setShape(steamSphere);
 
         sc.colorOverLifetime.setEnable(true);
-        sc.colorOverLifetime.setColor(gradient(0xD8FFF0F0, 0xAAFF989E, 0x00FF5566));
+        sc.colorOverLifetime.setColor(gradient(0xD8FFF0FA, 0xAAFF98D4, 0x00FF44AA));
         sc.lights.setEnable(true);
         sc.renderer.setBloomEffect(false);
         sc.renderer.setLayer(RendererSetting.Layer.Translucent);
@@ -310,7 +310,7 @@ public final class CyclopsPhotonFx {
             new RandomConstant(0.18f, 0.36f, true),
             new RandomConstant(0.18f, 0.36f, true),
             new RandomConstant(0.18f, 0.36f, true)));
-        ec.setStartColor(new Color(0xFFFF4050));
+        ec.setStartColor(new Color(0xFFFF42B0));
         ec.emission.setEmissionRate(new Constant(0));
         EmissionSetting.Burst emberBurst = new EmissionSetting.Burst();
         emberBurst.time = 0;
@@ -325,22 +325,22 @@ public final class CyclopsPhotonFx {
         ec.shape.setShape(emberSphere);
 
         ec.colorOverLifetime.setEnable(true);
-        ec.colorOverLifetime.setColor(gradient(0xFFFFF0F2, 0xFFFF243A, 0x00B00018));
+        ec.colorOverLifetime.setColor(gradient(0xFFFFF0FA, 0xFFFF28A2, 0x00B00068));
         ec.lights.setEnable(true);
         ec.trails.setEnable(true);
         ec.trails.setRatio(0.45f);
         ec.trails.setLifetime(new Constant(0.28f));
         ec.trails.setDieWithParticles(true);
         ec.trails.config.setWidthOverTrail(new Constant(0.10f));
-        ec.trails.config.setColorOverTrail(gradient(0xEEFF4054, 0x00FF1228));
+        ec.trails.config.setColorOverTrail(gradient(0xEEFF44B4, 0x00FF148E));
         ec.trails.config.lights.setEnable(true);
         ec.trails.config.renderer.setBloomEffect(true);
-        ec.trails.config.renderer.setBloomColor(0xFFFF243A);
+        ec.trails.config.renderer.setBloomColor(0xFFFF28A2);
         ec.trails.config.material.setMaterial(new TextureMaterial(TEX_TAIL));
         setAdditive(ec.trails.config.material);
 
         ec.renderer.setBloomEffect(true);
-        ec.renderer.setBloomColor(0xFFFF243A);
+        ec.renderer.setBloomColor(0xFFFF28A2);
         ec.renderer.setLayer(RendererSetting.Layer.Translucent);
         ec.material.setMaterial(new TextureMaterial(TEX_TAIL));
         setAdditive(ec.material);
@@ -358,7 +358,7 @@ public final class CyclopsPhotonFx {
             c.setStartLifetime(new RandomConstant(6, 10, false));
             c.setStartSpeed(new RandomConstant(-0.22f, -0.10f, true)); // Negative speed pulls inward to visor!
             c.setStartSize(new NumberFunction3(0.14f, 0.14f, 0.14f));
-            c.setStartColor(new Color(0xFFFF3048));
+            c.setStartColor(new Color(0xFFFF38AE));
             c.emission.setEmissionRate(new Constant(0));
             EmissionSetting.Burst b = new EmissionSetting.Burst();
             b.time = 0;
@@ -373,10 +373,10 @@ public final class CyclopsPhotonFx {
             c.shape.setShape(s);
 
             c.colorOverLifetime.setEnable(true);
-            c.colorOverLifetime.setColor(gradient(0x40FF1830, 0xFFFFE8EE, 0x00FF2038));
+            c.colorOverLifetime.setColor(gradient(0x40FF1E9A, 0xFFFFECFA, 0x00FF24A0));
             c.lights.setEnable(true);
             c.renderer.setBloomEffect(true);
-            c.renderer.setBloomColor(0xFFFF1834);
+            c.renderer.setBloomColor(0xFFFF209C);
             c.material.setMaterial(new TextureMaterial(TEX_TAIL));
             setAdditive(c.material);
             emitAt(level, emitter, eyePos);
@@ -393,7 +393,7 @@ public final class CyclopsPhotonFx {
         c.setStartSpeed(new RandomConstant(0.18f * scale, 0.52f * scale, true));
         float sz = Mth.clamp(0.14f * scale, 0.10f, 0.42f);
         c.setStartSize(new NumberFunction3(sz, sz, sz));
-        c.setStartColor(new Color(0xFFFF4A5E));
+        c.setStartColor(new Color(0xFFFF4CB8));
         c.emission.setEmissionRate(new Constant(0));
         EmissionSetting.Burst b = new EmissionSetting.Burst();
         b.time = 0;
@@ -407,7 +407,7 @@ public final class CyclopsPhotonFx {
         c.shape.setShape(sp);
 
         c.colorOverLifetime.setEnable(true);
-        c.colorOverLifetime.setColor(gradient(0xFFFFF2F4, 0xFFFF2038, 0x00A80016));
+        c.colorOverLifetime.setColor(gradient(0xFFFFF2FC, 0xFFFF24A0, 0x00A80066));
         c.lights.setEnable(true);
         if (withTrails) {
             c.trails.setEnable(true);
@@ -415,15 +415,15 @@ public final class CyclopsPhotonFx {
             c.trails.setLifetime(new Constant(0.24f));
             c.trails.setDieWithParticles(true);
             c.trails.config.setWidthOverTrail(new Constant(sz * 0.55f));
-            c.trails.config.setColorOverTrail(gradient(0xEEFF4055, 0x00FF1024));
+            c.trails.config.setColorOverTrail(gradient(0xEEFF44B4, 0x00FF148E));
             c.trails.config.lights.setEnable(true);
             c.trails.config.renderer.setBloomEffect(true);
-            c.trails.config.renderer.setBloomColor(0xFFFF1C36);
+            c.trails.config.renderer.setBloomColor(0xFFFF249E);
             c.trails.config.material.setMaterial(new TextureMaterial(TEX_TAIL));
             setAdditive(c.trails.config.material);
         }
         c.renderer.setBloomEffect(true);
-        c.renderer.setBloomColor(0xFFFF1C36);
+        c.renderer.setBloomColor(0xFFFF249E);
         c.renderer.setLayer(RendererSetting.Layer.Translucent);
         c.material.setMaterial(new TextureMaterial(TEX_TAIL));
         setAdditive(c.material);
@@ -439,7 +439,7 @@ public final class CyclopsPhotonFx {
         c.setStartLifetime(new Constant(4));
         c.setStartSpeed(new Constant(0.01f));
         c.setStartSize(new NumberFunction3(size, size, size));
-        c.setStartColor(new Color(intense ? 0xFFFFE0E6 : 0xEEFF384C));
+        c.setStartColor(new Color(intense ? 0xFFFFE4F8 : 0xEEFF3CB4));
         c.emission.setEmissionRate(new Constant(0));
         EmissionSetting.Burst b = new EmissionSetting.Burst();
         b.time = 0;
@@ -450,10 +450,10 @@ public final class CyclopsPhotonFx {
 
         c.shape.setShape(new Dot());
         c.colorOverLifetime.setEnable(true);
-        c.colorOverLifetime.setColor(gradient(0xFFFFE8EC, 0xDDFF1C36, 0x00FF001C));
+        c.colorOverLifetime.setColor(gradient(0xFFFFECFA, 0xDDFF249E, 0x00FF0884));
         c.lights.setEnable(true);
         c.renderer.setBloomEffect(true);
-        c.renderer.setBloomColor(0xFFFF1E38);
+        c.renderer.setBloomColor(0xFFFF249E);
         c.renderer.setLayer(RendererSetting.Layer.Translucent);
         c.material.setMaterial(new TextureMaterial(TEX_RING));
         setAdditive(c.material);
@@ -469,7 +469,7 @@ public final class CyclopsPhotonFx {
         c.setStartLifetime(new Constant(lifetime));
         c.setStartSpeed(new Constant(0.0f));
         c.setStartSize(new NumberFunction3(size, size, size));
-        c.setStartColor(new Color(0xFFFF384C));
+        c.setStartColor(new Color(0xFFFF3EB4));
         c.emission.setEmissionRate(new Constant(0));
         EmissionSetting.Burst b = new EmissionSetting.Burst();
         b.time = 0;
@@ -480,7 +480,7 @@ public final class CyclopsPhotonFx {
 
         c.shape.setShape(new Dot());
         c.colorOverLifetime.setEnable(true);
-        c.colorOverLifetime.setColor(gradient(0xFFFFDDE4, 0xDDFF2038, 0x00B00018));
+        c.colorOverLifetime.setColor(gradient(0xFFFFE4F6, 0xDDFF24A0, 0x00B00068));
         c.lights.setEnable(true);
         c.renderer.setBloomEffect(true);
         c.renderer.setBloomColor(bloomRgb);
@@ -499,7 +499,7 @@ public final class CyclopsPhotonFx {
         c.setStartLifetime(new RandomConstant(8, 14, false));
         c.setStartSpeed(new RandomConstant(0.45f * scale, 1.15f * scale, true));
         c.setStartSize(new NumberFunction3(0.22f * scale, 0.22f * scale, 0.22f * scale));
-        c.setStartColor(new Color(0xFFFF3048));
+        c.setStartColor(new Color(0xFFFF38AE));
         c.emission.setEmissionRate(new Constant(0));
         EmissionSetting.Burst b = new EmissionSetting.Burst();
         b.time = 0;
@@ -514,10 +514,10 @@ public final class CyclopsPhotonFx {
         c.shape.setShape(cone);
 
         c.colorOverLifetime.setEnable(true);
-        c.colorOverLifetime.setColor(gradient(0xFFFFE8EC, 0xFFFF1A34, 0x00A00014));
+        c.colorOverLifetime.setColor(gradient(0xFFFFECFA, 0xFFFF229C, 0x00A00060));
         c.lights.setEnable(true);
         c.renderer.setBloomEffect(true);
-        c.renderer.setBloomColor(0xFFFF1C36);
+        c.renderer.setBloomColor(0xFFFF249E);
         c.material.setMaterial(new TextureMaterial(TEX_TAIL));
         setAdditive(c.material);
 
@@ -673,10 +673,10 @@ public final class CyclopsPhotonFx {
             float railW = Math.max(0.08f, radius * vs * (ult ? 0.58f : 0.42f));
             float coreW = Math.max(0.10f, radius * vs * (ult ? 0.80f : 0.56f));
 
-            // Left & right horizontal bloom edge rails + bright central plasma pulse
-            leftRail = makeBeamEmitter(from, target, railW, 20, 0xCCFF1430, 0xFFFF1430, ult ? 3.2f : 2.4f, true);
-            rightRail = makeBeamEmitter(from, target, railW, 20, 0xCCFF1430, 0xFFFF1430, ult ? 3.2f : 2.4f, true);
-            centerGlow = makeBeamEmitter(from, target, coreW, 20, 0xEEFFE4EA, 0xFFFF364E, ult ? 4.4f : 3.2f, true);
+            // Left & right horizontal bloom edge rails + bright central pink plasma pulse (Oculus-safe bloom color!)
+            leftRail = makeBeamEmitter(from, target, railW, 20, 0xAAFF1A94, 0xFFCC1078, ult ? 3.2f : 2.4f, true);
+            rightRail = makeBeamEmitter(from, target, railW, 20, 0xAAFF1A94, 0xFFCC1078, ult ? 3.2f : 2.4f, true);
+            centerGlow = makeBeamEmitter(from, target, coreW, 20, 0xDDFFECFA, 0xFFCC1480, ult ? 4.4f : 3.2f, true);
 
             Vector3f p = toVec3f(from);
             leftRail.emmit(this, p, null, null);

@@ -1,5 +1,24 @@
 # @OTtysr
 
+## 2026-12-15 · 凤凰五使徒：凤凰镭射眼（v2 重做）、3D 粉色光子激光、装饰套装与 Chrono API 兼容
+
+- @OTtysr / Gemini / `codex/OTtysr/phoenix-cyclops-v2` / 基线 `0ffb771`。
+- 涉及文件：
+  - 新增 `dev.xgeneration.phoenixfive.{PhoenixFive,PhoenixForceEntity,PhoenixFiveFx,PhoenixCyclopsAbility,PhoenixFiveAnimation,PhoenixFiveVfx,PhoenixFivePhotonFx,PhoenixFiveClient,PhoenixFiveSmoke}`、`dev.xgeneration.cyclops.{CyclopsSuits,CyclopsSuitClient}`、`dev.xgeneration.mixin.FeralInventoryAddMixin`；
+  - 修改 `XGeneration.java`、`Cyclops.java`、`CyclopsAbility.java`、`CyclopsBeamRenderer.java`、`CyclopsPhotonFx.java`、`FeralPickup.java`、`FeralItemPickupMixin.java`、`build.gradle`、`xgeneration.mixins.json`、`xgeneration.refmap.json`、`lang/{zh_cn,en_us}.json`、`data/xgeneration/{palladium/powers/phoenix_cyclops,damage_type/phoenix_five_fire,recipes/cosmic_energy_core*,tags/palladium/powers/x_gene}.json`；
+  - 新增资源与导出工具：`art/characters/{cyclops-y-harness,phoenix-cyclops,dark-phoenix-cyclops}/*`、`art/effects/phoenix-force/*`、`tools/{phoenix_cyclops_v2_assets.py,phoenix_vfx_textures.py}`、`animations/phoenix_cyclops.json`（18 套 Blockbench 完整骨骼动画）、`rig/{phoenix_force,phoenix_cyclops_full,dark_phoenix_cyclops,phoenix_visor_mesh,dark_phoenix_visor_mesh,cyclops_suit}.json`、`textures/armor/{cyclops_suit,phoenix_cyclops_full,phoenix_cyclops_skin,dark_phoenix_cyclops,dark_phoenix_skin}.png`、`textures/entity/phoenix_force.png`、`textures/vfx/{energy_beam,shock_ring,phoenix_wing}.png` 与 4 件套物品贴图/模型。
+- 核心功能：
+  1. **凤凰之力实体与不可合成的专属融合**：新增 340 方块盘旋生物 `PhoenixForceEntity` 与高密度能量源 `xgeneration:cosmic_energy_core`，仅持有原版镭射眼 X 基因的玩家可吸引并诱导结合为 `xgeneration:phoenix_cyclops`（不可在人工基因编辑器合成）。
+  2. **愤怒 / 黑凤凰被动与 3 大技能（7 形态）**：
+     - 攻击/受击/技能命中（空放不涨）积累 0~100% 愤怒，提升前后摇速度、伤害、技能伤害与范围（同时提高承伤）；满 100% 自动进入**黑凤凰形态**（全属性 +50%、承伤 +50%、飞行、持续扣血至半血）。
+     - **1 技能激光（0 CD）**：常态双眼各射出一道 3D 粉色连续激光（命中生物/方块顺序链式折射 `目标 -> 实体1 -> 实体2 -> 实体3`，折射伤 15%）；下蹲蓄力激光炮（最长 5 秒，2.5s = 18.0、5.0s = 27.0，两段式扩束至 4.7 格超粗 3D 流动粉红光柱）；跳跃单道 90° 横扫激光压制（附加 2 秒「压制」减速 95% 且禁攻）。
+     - **2 技能宇宙之火**：无前后摇瞬间强化，普攻带火、加攻击距离、1.8.9 风格无间隔 10 连击，第 10 击附加 5% 最大生命值真伤终结。
+     - **3 技能凤凰**：常态「凤凰的温柔」（原地火焰茧房减伤、耗怒回血清负并在结束震退）；下蹲「凤凰的包容」（5 秒不可挣脱强制双人升空、0 伤、刷新全部技能冷却）；跳跃「凤凰的愤怒」（+50% 怒气展翼升空，期间 1 技能固定为 2 倍范围 + 满蓄威力的超粗 3D 粉红持续光柱）。
+  3. **外观与三套装饰套装（不提供超能力）**：常态保留玩家原皮且仅戴平滑 3D V 型护目镜（不背大鸟）；新增经典镭射眼 4 件套（独立 `cyclops_suit` 不影响 NPC，按 `y=5` 拆分护腿与靴子）与凤凰镭射眼 4 件套（黑凤凰形态自动切换为发亮青白黑凤凰战衣），三套服装均应用用户最新透明面部开口贴图，穿戴对应部位自动屏蔽玩家第二层皮肤；凤凰展翼改为 8 段弧形双层火焰羽翼贴图。
+  4. **3D 光子（Photon）粉色激光与光影适配**：接入 `PhoenixFivePhotonFx` + 光影安全 `RenderType.entityTranslucentEmissive` / `RenderType.eyes` 流动纹理 3D 等离子光柱、双螺旋能量带与羽化冲击环，修复 Oculus 光影下全屏泛白过曝；普通镭射眼激光亦同步改为粉色。
+  5. **第三方模组兼容修复**：将 `FeralItemPickupMixin` 从 `@Redirect` 重构为无冲突 `@Inject` + `FeralInventoryAddMixin` 并补齐 `xgeneration.refmap.json`，解决整合包内与 `Chrono API` 的启动崩端冲突。
+- 验证：JDK 17 离线执行 `.\gradlew.bat --offline build -x test` 通过；前期 `-PphoenixFiveQA` 实机自动化 13/13 PASS，经 PrismLauncher 80 模组整合包（含 Chrono API + Oculus 光影）多次真机测试并针对性修复泛白、翅膀造型与折射链路；最新导出包 `x-generation-forge-1.20.1-1.0.0-alpha.23-phoenix-cyclops.jar`（`1,865,683` 字节，无 Smoke 类）SHA-256 为 `7A81BFFCEFEAEAFC8FC345A579E1DFD4071279928033C7212F18481CF02CB195`。未测多人联机与最终版光影实机复查；按委托推送远端并合入 `main` 同步本地。
+
 ## 2026-12-15 · 整合战斗动画、基因分析和机器供能
 
 - @OTtysr / ChatGPT / `codex/OTtysr/merge-pr3` / 基线 `c95ced6`。整合 @twelverusuo-liang 的 [PR #3](https://github.com/OTtysr/X-Generation/pull/3)（`f5526c9`），保留原提交及作者，更新主线交接。

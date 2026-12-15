@@ -64,8 +64,8 @@ public final class CyclopsAbility extends Ability {
         (IntegerProperty) new IntegerProperty("slot").configurable("Cyclops skill slot");
     private static final Map<ServerPlayer, State> STATES = new WeakHashMap<>();
 
-    private static final DustParticleOptions RUBY_DUST = new DustParticleOptions(new Vector3f(0.98f, 0.14f, 0.24f), 1.25f);
-    private static final DustParticleOptions CORE_DUST = new DustParticleOptions(new Vector3f(1.0f, 0.72f, 0.78f), 0.9f);
+    private static final DustParticleOptions RUBY_DUST = new DustParticleOptions(new Vector3f(1.00f, 0.22f, 0.68f), 1.25f);
+    private static final DustParticleOptions CORE_DUST = new DustParticleOptions(new Vector3f(1.00f, 0.84f, 0.95f), 0.9f);
 
     private static final class State {
         Cyclops.Gear gear = Cyclops.Gear.P50;
