@@ -38,7 +38,7 @@ public final class GeneSurvey {
         public final boolean inhuman;
         Lineage(String id,Item primary,Item secondary,boolean inhuman){this.id=id;this.primary=primary;this.secondary=secondary;this.inhuman=inhuman;power=XGeneration.id(id);}
         public static Lineage of(ResourceLocation id){for(var e:values())if(e.power.equals(id))return e;return null;}
-        public static Lineage[] mutantPool(){return java.util.Arrays.stream(values()).filter(l->!l.inhuman).toArray(Lineage[]::new);}
+        public static Lineage[] mutantPool(){return java.util.Arrays.stream(values()).filter(l->!l.inhuman&&!dev.xgeneration.RetiredCharacters.power(l.power)).toArray(Lineage[]::new);}
     }
 
     public static final RegistryObject<Item> COLLECTOR=ITEMS.register("gene_collector",()->new Item(new Item.Properties().stacksTo(1)));

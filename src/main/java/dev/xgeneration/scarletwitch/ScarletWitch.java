@@ -22,6 +22,7 @@ public final class ScarletWitch {
     }
 
     public static boolean worn(LivingEntity entity) {
-        return entity != null && SuperpowerUtil.hasSuperpower(entity, POWER_ID);
+        return entity != null && !dev.xgeneration.RetiredCharacters.power(POWER_ID)
+            && SuperpowerUtil.hasSuperpower(entity, POWER_ID);
     }
 }

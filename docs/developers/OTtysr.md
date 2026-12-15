@@ -1,10 +1,23 @@
 # @OTtysr
 
+## 2026-12-15 · 整合 PR #4 与退役六名角色至 main
+
+- @OTtysr / Gemini / `main` / 基于 `a1e9fac` 合入本地分支 `codex/OTtysr/retire-six-characters`（`fe8627d`），使 `main` 同时包含 `@twelverusuo-liang` 的 [PR #4](https://github.com/OTtysr/X-Generation/pull/4)（野兽 / 钢力士 / 夜行者、镭射眼三套战衣与右侧竖排 UI、机器界面）、凤凰镭射眼 v2（3D 粉色光子激光 + 装饰套装）以及六名旧角色退役清理。
+- 冲突解决：`XGeneration.java` 移除快银创造栏入口并保留 `Cyclops.fillTab` + `PhoenixCyclopsSuits.fillTab`；`x_gene.json` 保留当前活跃 X 基因（`cyclops`、`feral`、`phoenix_cyclops`、`colossus`、`nightcrawler`、`beast`），移除 6 个退役能力 ID；保留双方文档条目。
+
 ## 2026-12-15 · 整合 PR #4（@twelverusuo-liang 野兽/钢力士/夜行者、镭射眼新 UI 与战衣）
 
 - @OTtysr / Gemini / `main` / 基线 `2decd5d`，合并 `origin/codex/twelverusuo-liang/mutants-suits`（[PR #4](https://github.com/OTtysr/X-Generation/pull/4)，`65c5352`），保留原提交与作者。
 - 冲突解决：`XGeneration.java`、`xgeneration.mixins.json`、`xgeneration.refmap.json`、`lang/{en_us,zh_cn}.json` 合并双方条目；保留 `@twelverusuo-liang` 的 `CyclopsSuits` / `CyclopsSuitClient`（经典蓝黄 / 惊世 / 金 X 战衣与一体护目镜），将本端 Y-Harness 经典与凤凰动态换装套装独立至 `dev.xgeneration.phoenixfive.{PhoenixCyclopsSuits,PhoenixCyclopsSuitClient}`，零物品 ID 冲突；保留 `FeralInventoryAddMixin` 的 Chrono API 兼容映射。
 - 验证：5 份合并 JSON 语法校验通过；JDK 17 离线 `.\gradlew.bat --offline build -x test` 全量编译打包通过；推送至 `origin/main` 并同步本地。未测合并后全角色单人/多人及 Oculus 光影实机。
+
+## 2026-12-15 · 退役六名角色（任务分支，未发布）
+
+- @OTtysr / ChatGPT / `codex/OTtysr/retire-six-characters` / 基线 `2decd5d`。
+- 按委托将天启、万磁王、琴·葛蕾（含黑凤凰）、X 教授、快银、绯红女巫退出可玩阵容。保留镭射眼、金刚狼、黑蝠王、凤凰镭射眼及凤凰之力。
+- 移除六个 Palladium 能力定义、角色样本候选、刷怪蛋展示、琴·葛蕾的自然生成和快银眼镜配方。旧实体和物品 ID 仅为兼容读档保留；被移除的 NPC 无法加入世界。登录时仅清除这六个旧能力 ID；已装旧样本的存储器保留原始 NBT，不可激活、不当作空罐覆盖。
+- 所有现有 Blockbench 源工程、模型、贴图、动画均保留；不改《超级反派》、主线、线上仓库或已发布 JAR。
+- 验证：JDK 17 离线构建通过；新建 Forge 1.20.1 单人测试世界，退役检查 3/3、凤凰镭射眼回归 14/14。验证六种能力不加载、六个 NPC 无法加入世界、旧能力 ID 清理与旧罐不变、保留角色的能力定义与镭射眼融合。未加载用户旧存档，未测联机和光影。
 
 ## 2026-12-15 · 凤凰五使徒：凤凰镭射眼（v2 重做）、3D 粉色光子激光、装饰套装与 Chrono API 兼容
 

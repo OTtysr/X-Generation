@@ -58,7 +58,7 @@ public final class Genetics {
     public static final int ON_TICKS=20*60, BREW_ENERGY=ENERGY_CAPACITY/5, BREW_WATER=WATER_CAPACITY/5;
     public static final int BREW_DRAW=BREW_ENERGY/BREW_TICKS, SCAN_COST=240, RESCAN_COST=80, EDIT_COST=48, STORAGE_COST=480;
     public static final List<ResourceLocation> PROFILES=List.of(
-        XGeneration.id("apocalypse"),XGeneration.id("magneto"),XGeneration.id("phoenix"),XGeneration.id("xavier"),XGeneration.id("cyclops"),XGeneration.id("quicksilver"),XGeneration.id("black_bolt"),XGeneration.id("scarlet_witch"));
+        XGeneration.id("cyclops"),XGeneration.id("black_bolt"));
     /** Dedicated Inhuman pool awakened by Terrigenesis (Kree Terrigen Chamber & legacy Sublimator). */
     public static final List<ResourceLocation> INHUMAN_PROFILES=List.of(
         XGeneration.id("black_bolt"));
@@ -69,6 +69,7 @@ public final class Genetics {
             if(mapping.getKey().equals(XGeneration.id("gene_syringe")))mapping.remap(STORAGE.get());
     }
     public static Component name(ResourceLocation id){return Component.translatable("suit.xgeneration."+id.getPath());}
+    static boolean retired(ResourceLocation id){return dev.xgeneration.RetiredCharacters.power(id);}
     private static boolean installedGene(ResourceLocation id){return PROFILES.contains(id)||FeralImplants.POWER.equals(id)||XGene.isXGenePower(id);}
     public static ItemStack freshFeralSample(){return freshGeneSample(FeralImplants.POWER);}
     public static ItemStack freshGeneSample(ResourceLocation power){
@@ -513,7 +514,7 @@ public final class Genetics {
                 var left=bay.get(LEFT_BAY);
                 var targetId=left.is(STORAGE.get())?Storage.sample(left):null;
                 var currentId=active(p);
-                if(targetId==null||targetId.equals(currentId)){
+                if(targetId==null||retired(targetId)||targetId.equals(currentId)){
                     server.displayClientMessage(Component.translatable("message.xgeneration.genetics.unavailable"),true);
                     return false;
                 }
@@ -672,7 +673,8 @@ public final class Genetics {
         Storage(Properties p){super(p);}
         public static ResourceLocation sample(ItemStack stack){
             var tag=stack.getTag();var id=tag==null?null:ResourceLocation.tryParse(tag.getString(SAMPLE));
-            return id!=null&&installedGene(id)?id:null;
+            // Keep old encodings read-only and occupied; never overwrite them as empty storage.
+            return id!=null&&(installedGene(id)||retired(id))?id:null;
         }
         @Override public Component getName(ItemStack stack){
             var id=sample(stack);

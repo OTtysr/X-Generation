@@ -1,6 +1,7 @@
 package dev.xgeneration.genetics;
 
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.RetiredCharacters;
 import dev.xgeneration.mutant.MutantNpc;
 import java.util.Collection;
 import java.util.List;
@@ -52,12 +53,12 @@ public final class XGene {
     }
 
     public static boolean isXGenePower(ResourceLocation powerId) {
-        return taggedPowers.contains(powerId);
+        return !RetiredCharacters.power(powerId) && taggedPowers.contains(powerId);
     }
 
     public static List<ResourceLocation> availablePowers(ServerLevel level){
         var manager=PowerManager.getInstance(level);
-        return taggedPowers.stream().filter(id->manager.getPower(id)!=null).sorted().toList();
+        return taggedPowers.stream().filter(id->!RetiredCharacters.power(id)&&manager.getPower(id)!=null).sorted().toList();
     }
 
     public static boolean hasXGene(LivingEntity entity) {
@@ -76,7 +77,7 @@ public final class XGene {
         }
         var snapshot = taggedPowers;
         var manager = PowerManager.getInstance(level);
-        ids.removeIf(id -> !snapshot.contains(id) || manager.getPower(id) == null);
+        ids.removeIf(id -> RetiredCharacters.power(id) || !snapshot.contains(id) || manager.getPower(id) == null);
         return List.copyOf(ids);
     }
 }

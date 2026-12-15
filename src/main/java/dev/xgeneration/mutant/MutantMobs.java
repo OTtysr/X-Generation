@@ -97,12 +97,7 @@ public final class MutantMobs {
     }
 
     public static void fillTab(CreativeModeTab.Output out) {
-        out.accept(MAGNETO_EGG.get());
-        out.accept(XAVIER_EGG.get());
-        out.accept(APOCALYPSE_EGG.get());
         out.accept(CYCLOPS_EGG.get());
-        out.accept(QUICKSILVER_EGG.get());
         out.accept(BLACK_BOLT_EGG.get());
-        out.accept(SCARLET_WITCH_EGG.get());
     }
 }

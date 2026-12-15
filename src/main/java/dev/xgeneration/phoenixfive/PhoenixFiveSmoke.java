@@ -106,6 +106,44 @@ public final class PhoenixFiveSmoke {
             lvl.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, e.getServer());
             p.connection.teleport(0.5, -60.0, 0.5, 0.0f, 0.0f);
 
+            var retired = java.util.List.of("apocalypse", "magneto", "phoenix", "xavier", "quicksilver", "scarlet_witch");
+            var manager = PowerManager.getInstance(lvl);
+            check("retired_powers_and_gene_pool", retired.stream().map(XGeneration::id)
+                .allMatch(id -> manager.getPower(id) == null && !XGene.isXGenePower(id) && !Genetics.PROFILES.contains(id))
+                && java.util.List.of("cyclops", "feral", "black_bolt", "phoenix_cyclops").stream().map(XGeneration::id)
+                .allMatch(id -> manager.getPower(id) != null));
+
+            boolean blocked = true;
+            for (String name : java.util.List.of("apocalypse", "magneto", "jean_grey", "xavier", "quicksilver", "scarlet_witch")) {
+                var kind = net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(XGeneration.id(name));
+                var npc = kind == null ? null : kind.create(lvl);
+                if (npc == null) {
+                    blocked = false;
+                } else {
+                    npc.setPos(p.getX(), p.getY(), p.getZ() + 4);
+                    if (lvl.addFreshEntity(npc)) {
+                        npc.discard();
+                        blocked = false;
+                    }
+                }
+            }
+            check("retired_npcs_blocked", blocked);
+
+            var before = java.util.List.copyOf(SuperpowerUtil.getSuperpowerIds(p));
+            var legacy = new java.util.ArrayList<>(before);
+            legacy.add(XGeneration.id("phoenix"));
+            legacy.add(XGeneration.id("quicksilver"));
+            legacy.add(Cyclops.POWER_ID);
+            SuperpowerUtil.setSuperpowerIds(p, legacy);
+            dev.xgeneration.RetiredCharacters.migratePlayer(new net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent(p));
+            var kept = SuperpowerUtil.getSuperpowerIds(p);
+            var oldStorage = new net.minecraft.world.item.ItemStack(Genetics.STORAGE.get());
+            oldStorage.getOrCreateTag().putString("XGeneSample", "xgeneration:phoenix");
+            check("retired_old_ids_filtered_storage_preserved", kept.contains(Cyclops.POWER_ID)
+                && kept.stream().noneMatch(dev.xgeneration.RetiredCharacters::power)
+                && XGeneration.id("phoenix").equals(Genetics.Storage.sample(oldStorage)));
+            SuperpowerUtil.setSuperpowerIds(p, before);
+
             // 1. Verify exclusive non-craftable gene + 5 power entries + cosmetic suits grant NO superpowers!
             var power = PowerManager.getInstance(lvl).getPower(PhoenixFive.POWER_ID);
             boolean exclusive = !Genetics.PROFILES.contains(PhoenixFive.POWER_ID)

@@ -34,7 +34,6 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("nightcrawler")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("beast")));
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
-                    dev.xgeneration.jean.JeanNpc.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
@@ -53,7 +52,6 @@ public final class XGeneration {
                     dev.xgeneration.nightcrawler.NightcrawlerSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.phoenixfive.PhoenixCyclopsSuits.fillTab(output);
-                    dev.xgeneration.quicksilver.Quicksilver.fillTab(output);
                 }).build());
     }
 
