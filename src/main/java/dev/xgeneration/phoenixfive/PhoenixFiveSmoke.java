@@ -149,6 +149,19 @@ public final class PhoenixFiveSmoke {
                 && XGeneration.id("phoenix").equals(Genetics.Storage.sample(oldStorage)));
             SuperpowerUtil.setSuperpowerIds(p, before);
 
+            var table = XGeneration.id("tailoring_table");
+            var cloth = XGeneration.id("tailoring_cloth");
+            var pigment = XGeneration.id("tailoring_pigment");
+            var recipes = lvl.getRecipeManager();
+            check("experimental_tailoring_removed",
+                !net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(table)
+                && !net.minecraftforge.registries.ForgeRegistries.MENU_TYPES.containsKey(table)
+                && java.util.List.of(table, cloth, pigment).stream().allMatch(id ->
+                    !net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(id) && recipes.byKey(id).isEmpty()));
+            check("previous_suit_recipes_restored", java.util.List.of("colossus/classic", "cyclops/classic_helmet",
+                "nightcrawler/classic_tailoring", "wolverine/classic").stream().map(XGeneration::id)
+                .allMatch(id -> recipes.byKey(id).isPresent()));
+
             // 1. Verify exclusive non-craftable gene + 5 power entries + cosmetic suits grant NO superpowers!
             var power = PowerManager.getInstance(lvl).getPower(PhoenixFive.POWER_ID);
             boolean exclusive = !Genetics.PROFILES.contains(PhoenixFive.POWER_ID)

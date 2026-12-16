@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-16 / ChatGPT · 移除裁缝台
+- 分支：`codex/OTtysr/remove-tailoring-table`，起点 `a6f8db7`；保留凤凰翅膀、激光和既有角色调整。
+- 取消裁缝台的方块、物品和菜单注册，移除衣柜界面及专用布料/颜料，恢复 37 个该试验分支曾移出的原有配方。原 Blockbench 和贴图留在 `art/tailoring/`，旧实验版本仍可从对应旧分支找回。
+- 兼容范围只处理该裁缝台的缺失 ID，不屏蔽其他模组/方块；旧存档请先备份。未修改正式实例，未合入主分支。
+- 验证：JDK 17 离线构建，独立单人回归 25/25 通过，含裁缝台注销、配方恢复、凤凰融合和激光跟随。包内 37 个配方逐项与原版核对一致。未测试旧裁缝台存档的加载。测试包：`artifacts/chatgpt/remove-tailoring-table/X-Generation-alpha.25-no-tailoring-table.jar`；SHA-256：`1C23C02E9DF0424E2AED0E78267A8F90241A1D1BF42ECD4C16D69A68C367EA83`。
+
 ## 2026-12-16 · 按提供的原图描左翼火纹（任务分支）
 
 - @OTtysr / ChatGPT / `codex/OTtysr/phoenix-reference-trace` / 基线 `788c617`。用户拒绝手工猜测的台阶轮廓，改用参考图实描。

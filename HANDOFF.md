@@ -21,7 +21,8 @@
 
 - 见[退役六名角色的开发记录](docs/developers/OTtysr.md)。本任务分支移除天启、万磁王、琴·葛蕾（含黑凤凰）、X 教授、快银、绯红女巫的玩法，建模、贴图和动画保留。当前可玩名单为镭射眼、金刚狼、黑蝠王、凤凰镭射眼。下方是既有主线/发布记录，不代表本分支待整合改动已发布。
 
-- 裁缝桌 / 沉浸式衣柜在 `codex/OTtysr/tailoring-wardrobe`（基线 `c0d19d1`，alpha.25）。接入用户提供的 18 立方体桌面模型：右键打开，滚轮切换服装，中间展示整套、两侧显示前后款；材料栏仅用布料与颜料，服务端一次制作整套。详细操作及测试见[开发记录](docs/developers/OTtysr.md)。
+- 2026-12-16：按要求从 `codex/OTtysr/remove-tailoring-table` 移除试验裁缝台、衣柜界面及专用布料/颜料；恢复 37 个裁缝台之前已有的配方，不影响套装和 Palladium 战衣台。保留 `art/tailoring/` 下的 Blockbench 原稿和贴图。基于凤凰参考图分支 `a6f8db7`，不更改凤凰特效。
+  - 独立单人回归 25/25 通过。测试包：`artifacts/chatgpt/remove-tailoring-table/X-Generation-alpha.25-no-tailoring-table.jar`。未使用正式存档测试，未合并。
 
 - 凤凰镭射眼光影修复在 `codex/OTtysr/phoenix-shader-fix`，基于已交付的衣柜测试版 `c82a8f7`，保留裁缝桌。用独立缓冲绘制光束/火圈/火翼，限制近镜头和光影开启时的亮度叠加，不改伤害、判定或冷却。见[开发记录](docs/developers/OTtysr.md)。
 
