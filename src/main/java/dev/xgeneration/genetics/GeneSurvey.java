@@ -79,7 +79,7 @@ public final class GeneSurvey {
         return Lineage.of(ResourceLocation.tryParse(item.getTag().getString(SAMPLE)));
     }
     static boolean canAnalyse(ItemStack stack){
-        return stack.is(RAW_SAMPLE.get());
+        return stack.is(RAW_SAMPLE.get())||dev.xgeneration.beast.BeastHuman.sample(stack);
     }
     private static void deliverRaw(ServerPlayer p){
         var sample=new ItemStack(RAW_SAMPLE.get());

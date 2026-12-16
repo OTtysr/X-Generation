@@ -1,0 +1,38 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.beast_gray"
+  },
+  "primary_color": "#4e4c49",
+  "secondary_color": "#b9ada1",
+  "abilities": {
+    "pounce": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.beast.pounce"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/beast/pounce.png"
+      },
+      "hidden_in_bar": true
+    },
+    "physique": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.beast.physique"
+      },
+      "description": {
+        "translate": "ability.xgeneration.beast_gray.physique.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/beast/beast_gray.png"
+      },
+      "hidden_in_bar": true
+    }
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/beast/beast_gray.png"
+  }
+}

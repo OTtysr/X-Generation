@@ -1,5 +1,15 @@
 # @twelverusuo-liang
 
+- 2026-12-17 · @twelverusuo-liang 使用 Codex 更新 PR #5 的 README 角色预览，基于 `d35e1de`。核对了钢力士和镭射眼的缩略图及原图路径，两张新 PNG 均为 336 × 400 像素。
+
+- 2026-12-17 · @twelverusuo-liang 委托 Codex 从 PR #5 的 `7af2039` 构建 alpha.26 预发布包。Java 17 离线构建通过，正式 JAR 在 Forge 47.4.29 下通过客户端启动和资源加载。自动入世界检查停在测试存档的 LDLib 注册项提示，委托人确认可进入世界。
+
+## 2026-12-17 · 野兽进化、野性战斗与战衣（北京时间）
+
+- @twelverusuo-liang 使用 Codex 整理上传，分支 `codex/twelverusuo-liang/beast-feral-combat`，基线 `c0d19d1`。
+- 更新野兽的进化、样本分析、攀墙和战斗动作，调整钢力士与镭射眼等角色的战衣和渲染，同步模型、贴图及文档。
+- Gradle 离线构建通过，检查了重混淆 JAR 内新补齐的两处 Mixin 映射。客户端玩法待实测。
+
 - 2026-12-15 · @twelverusuo-liang 使用 Codex 在 `codex/twelverusuo-liang/mutants-suits` 分支修复正式包的 Mixin 映射，基线 `0964607`。alpha.25 离线构建通过，开发者确认 Forge 47.4.29 客户端可启动。
 
 - 2026-12-15 · @twelverusuo-liang 委托 Codex 从 `codex/twelverusuo-liang/mutants-suits` 的 `df8ad0f` 构建 alpha.24 预发布包。Forge 测试服启动并正常退出，发现 0 项测试，未验证客户端。

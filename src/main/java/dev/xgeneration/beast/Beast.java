@@ -31,9 +31,21 @@ public final class Beast extends Ability {
     public static final net.minecraft.resources.ResourceLocation ID = XGeneration.id("beast");
     private static final DeferredRegister<Ability> ABILITIES =
         DeferredRegister.create(Ability.REGISTRY.getRegistryKey(), XGeneration.ID);
+    public static final net.minecraft.resources.ResourceLocation GRAY_ID=XGeneration.id("beast_gray");
     private static final Map<ServerPlayer, Leap> LEAPS = new WeakHashMap<>();
     private static final String READY = "xgeneration.beast.pounce_ready";
-    private static final int COOLDOWN = 50;
+    private static final Map<ServerPlayer,PounceChain> CHAINS=new WeakHashMap<>();
+    private static final int REPEAT_WINDOW=18, AIR_LIMIT=36;
+    private static final float[] POUNCE_DAMAGE={14f,5f,3f};
+    private static final double[] POUNCE_RANGE={1,.79,.68};
+    private static final int[] POUNCE_COOLDOWN={16,30,50};
+    private static final class PounceChain {
+        final net.minecraft.server.level.ServerLevel level;
+        int used;
+        long readyAt,closeAt,abandonAt;
+        Vec3 queued;
+        PounceChain(ServerPlayer p){level=p.serverLevel();}
+    }
     public static final float WIDTH = 1.05f, HEIGHT = 1.05f;
     private static final Map<Player, Boolean> SIZED_SERVER = new WeakHashMap<>();
     private static final Map<Player, Boolean> SIZED_CLIENT = new WeakHashMap<>();
@@ -42,20 +54,36 @@ public final class Beast extends Ability {
     private static final Trait[] TRAITS = {
         trait(Attributes.MAX_HEALTH, 1, 8, AttributeModifier.Operation.ADDITION),
         trait(Attributes.ATTACK_DAMAGE, 2, 2, AttributeModifier.Operation.ADDITION),
-        trait(Attributes.MOVEMENT_SPEED, 3, .22, AttributeModifier.Operation.MULTIPLY_TOTAL),
+        trait(Attributes.MOVEMENT_SPEED, 3, .30, AttributeModifier.Operation.MULTIPLY_TOTAL),
         trait(Attributes.ATTACK_SPEED, 4, .15, AttributeModifier.Operation.MULTIPLY_TOTAL)
     };
-    private record Leap(long start, Vec3 direction, net.minecraft.server.level.ServerLevel level) {}
+    private static final class Leap {
+        final long start;
+        final Vec3 direction;
+        final int stage;
+        Vec3 last;
+        Leap(ServerPlayer p,Vec3 direction,int stage){
+            start=p.serverLevel().getGameTime();this.direction=direction;this.stage=stage;last=p.position();
+        }
+    }
+
+    public static Vec3 launchVector(Vec3 view){
+        Vec3 aim=view.normalize();
+        // Mild lift near level aim; steep downward aim stays downward.
+        double arc=.75*Math.max(0,1-Math.abs(aim.y)*1.72);
+        return new Vec3(1.80*aim.x,1.54*aim.y+arc,1.80*aim.z);
+    }
 
     private static Trait trait(Attribute a, int key, double amount, AttributeModifier.Operation op) {
         return new Trait(a, new UUID(0x27cead887b7c4400L, 0x997ff6a287bff000L | key), amount, op);
     }
 
     public static void init(IEventBus bus) {
-        ABILITIES.register("beast_pounce", Beast::new);
+
         ABILITIES.register("beast_sweep", BeastSweep::new);
         ABILITIES.register(bus);
         BeastWallKick.register();
+        BeastSweep.register();
         var forge = MinecraftForge.EVENT_BUS;
         forge.addListener(Beast::onPlayerTick);
         forge.addListener(Beast::onSize);
@@ -66,8 +94,16 @@ public final class Beast extends Ability {
     }
 
     public static boolean powered(Player p) {
-        return PowerUtil.hasPower(p, ID) || SuperpowerUtil.getSuperpowerIds(p).contains(ID);
+        return blue(p)||gray(p);
     }
+
+    public static boolean blue(Player p){
+        return PowerUtil.hasPower(p,ID)||SuperpowerUtil.getSuperpowerIds(p).contains(ID);
+    }
+    public static boolean gray(Player p){
+        return !blue(p)&&(PowerUtil.hasPower(p,GRAY_ID)||SuperpowerUtil.getSuperpowerIds(p).contains(GRAY_ID));
+    }
+    private static int pounceLimit(Player p){return gray(p)?1:POUNCE_DAMAGE.length;}
 
     public static boolean appearance(Player p) {
         return !p.isSpectator() && powered(p) && dev.xgeneration.colossus.Colossus.form(p, 1) <= 0;
@@ -91,37 +127,63 @@ public final class Beast extends Ability {
         }
     }
 
-    public static boolean canClimb(Player p) {
-        if (BeastWallKick.releasing(p)) return false;
-        if (!p.isAlive() || p.onGround() || p.isSpectator() || p.getAbilities().flying || p.isPassenger()
-            || p.isFallFlying() || p.isInWaterOrBubble() || p.isInLava() || !powered(p)) return false;
-        if (p.level().isClientSide && p.zza <= .01f) return false;
-        Vec3 forward = Vec3.directionFromRotation(0, p.getYRot());
-        var body = p.getBoundingBox();
-        var gripBand = new net.minecraft.world.phys.AABB(body.minX + .02, body.minY + .22, body.minZ + .02,
-            body.maxX - .02, body.minY + p.getBbHeight() * .82, body.maxZ - .02);
-        return p.level().getBlockCollisions(p, gripBand.move(forward.scale(.16))).iterator().hasNext();
+    public static boolean usesBareSlash(Player p){
+        return p.isAlive()&&appearance(p)&&p.getMainHandItem().isEmpty()&&p.getOffhandItem().isEmpty()
+            &&(!(p instanceof ServerPlayer server)||(!pouncing(server)&&!BeastSweep.active(server)));
     }
 
-    @Override
-    public void firstTick(LivingEntity e, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
-        if (enabled && e instanceof ServerPlayer p) pounce(p);
+    public static boolean canUseWall(Player p){
+        return p.isAlive()&&appearance(p)&&!BeastWallKick.releasing(p)
+            &&(!(p instanceof ServerPlayer server)||(!pouncing(server)&&!BeastSweep.active(server)));
+    }
+
+    public static boolean canClimb(Player p){
+        return !p.onGround()&&canUseWall(p)&&dev.xgeneration.feral.FeralClimb.contact(p)!=null;
+    }
+
+    private static boolean canPounce(ServerPlayer p){
+        return p.isAlive()&&!p.isSpectator()&&powered(p)&&!p.isPassenger()&&!p.isSleeping()
+            &&!p.isInWaterOrBubble()&&!p.isInLava()&&!p.getAbilities().flying
+            &&p.getMainHandItem().isEmpty()&&p.getOffhandItem().isEmpty()
+            &&!BeastSweep.active(p);
     }
 
     public static boolean pounce(ServerPlayer p) {
-        if (!p.isAlive() || p.isSpectator() || !powered(p) || p.isPassenger() || !p.onGround()
-            || p.isInWaterOrBubble() || p.getAbilities().flying) return false;
-        long now = p.serverLevel().getGameTime();
-        if (now < p.getPersistentData().getLong(READY)) return false;
-        p.getPersistentData().putLong(READY, now + COOLDOWN);
-        Vec3 dir = Vec3.directionFromRotation(0, p.getYRot());
-        LEAPS.put(p, new Leap(now, dir, p.serverLevel()));
-        BeastWallKick.pose(p,false);
-        p.setDeltaMovement(dir.scale(.93).add(0, .52, 0));
-        p.hurtMarked = true;
-        p.serverLevel().playSound(null, p, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, .75f, .75f);
+        if(!canPounce(p)||!p.isShiftKeyDown())return false;
+        long now=p.serverLevel().getGameTime();
+        var aim=p.getLookAngle().normalize();
+        var chain=CHAINS.get(p);
+        if(chain==null){
+            if(!p.onGround()||now<p.getPersistentData().getLong(READY))return false;
+            chain=new PounceChain(p);
+            CHAINS.put(p,chain);
+            startPounce(p,chain,aim);
+            return true;
+        }
+        var current=LEAPS.get(p);
+        int planned=current==null?chain.used:current.stage+1;
+        if(chain.level!=p.serverLevel()||planned>=pounceLimit(p)||chain.queued!=null
+            ||(chain.closeAt>0&&now>=chain.closeAt)||(chain.closeAt==0&&chain.abandonAt>0&&now>=chain.abandonAt))return false;
+        if(!LEAPS.containsKey(p)&&p.onGround()&&now>=chain.readyAt)startPounce(p,chain,aim);
+        else chain.queued=aim;
         return true;
     }
+
+    private static void startPounce(ServerPlayer p,PounceChain chain,Vec3 aim){
+        chain.queued=null;
+        chain.closeAt=chain.abandonAt=0;
+        int stage=chain.used;
+        LEAPS.put(p,new Leap(p,aim,stage));
+        // A stage is spent only at launch, not when buffering a click.
+        BeastWallKick.pose(p,false,(float)aim.y);
+    }
+
+    private static void closeChain(ServerPlayer p,PounceChain chain){
+        CHAINS.remove(p);
+        if(chain.used>0)p.getPersistentData().putLong(READY,p.serverLevel().getGameTime()+(gray(p)?27:POUNCE_COOLDOWN[chain.used-1]));
+    }
+
+    static boolean pouncing(ServerPlayer p){return LEAPS.containsKey(p);}
 
     private static void jump(LivingEvent.LivingJumpEvent e) {
         if (e.getEntity() instanceof Player p && !p.isInWaterOrBubble() && !p.isInLava() && powered(p)) {
@@ -144,9 +206,36 @@ public final class Beast extends Ability {
         }
     }
 
-    private static boolean targetable(ServerPlayer p, LivingEntity e) {
-        return e != p && e.isAlive() && !e.isSpectator() && !p.isAlliedTo(e) && !e.isAlliedTo(p)
-            && (!(e instanceof Player other) || p.canHarmPlayer(other)) && p.hasLineOfSight(e);
+    private static void endPounce(ServerPlayer p,boolean hit){
+        LEAPS.remove(p);
+        BeastWallKick.finishPounce(p,hit);
+        var chain=CHAINS.get(p);
+        if(chain==null)return;
+        if(chain.used>=pounceLimit(p)){closeChain(p,chain);return;}
+        long now=p.serverLevel().getGameTime();
+        chain.readyAt=now+(hit?10:4);
+        chain.abandonAt=now+AIR_LIMIT;
+        if(p.onGround())chain.closeAt=now+REPEAT_WINDOW;
+    }
+
+    private static void pounceImpact(ServerPlayer p,LivingEntity hit,Vec3 contact,Vec3 direction,int stage){
+        endPounce(p,true);
+        var w=p.serverLevel();
+        Vec3 away=direction.multiply(1,0,1).normalize();
+        if(away.lengthSqr()<.01)away=hit.position().subtract(p.position()).multiply(1,0,1).normalize();
+        hit.knockback(.91*POUNCE_RANGE[stage],-away.x,-away.z);
+        hit.hurtMarked=true;
+        Vec3 travel=p.getDeltaMovement();
+        p.setDeltaMovement(away.x*.22,net.minecraft.util.Mth.clamp(travel.y*.47,-.32,.32),away.z*.22);
+        p.hurtMarked=true;
+        w.sendParticles(ParticleTypes.CRIT,contact.x,contact.y,contact.z,15,.26,.28,.26,.16);
+        w.sendParticles(ParticleTypes.CLOUD,contact.x,contact.y,contact.z,7,.15,.17,.15,.11);
+        dev.xgeneration.feral.FeralClawVfx.beastSlash(p,
+            p.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT,true,
+            (float)p.position().distanceTo(hit.position()));
+        w.playSound(null,hit,SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.PLAYERS,1,.73f);
+        w.playSound(null,hit,SoundEvents.RAVAGER_ATTACK,SoundSource.PLAYERS,.55f,1.21f);
+        BeastWallKick.impact(p,148-stage*24);
     }
 
     private static void onPlayerTick(TickEvent.PlayerTickEvent e) {
@@ -156,41 +245,65 @@ public final class Beast extends Ability {
             for (Trait t : TRAITS) {
                 var a = p.getAttribute(t.attribute);
                 if (a == null) continue;
-                if (active && a.getModifier(t.id) == null)
-                    a.addTransientModifier(new AttributeModifier(t.id, "Beast physiology", t.amount, t.operation));
-                else if (!active && a.getModifier(t.id) != null) {
-                    a.removeModifier(t.id);
-                    if (t.attribute == Attributes.MAX_HEALTH && p.getHealth() > p.getMaxHealth()) {
-                        p.setHealth(p.getMaxHealth());
-                    }
-                }
+                double amount=gray(p)&&t.attribute==Attributes.MAX_HEALTH?6:gray(p)&&t.attribute==Attributes.MOVEMENT_SPEED?.22:t.amount;
+                var before=a.getModifier(t.id);
+                if(before!=null&&(!active||before.getAmount()!=amount))a.removeModifier(t.id);
+                if(active&&a.getModifier(t.id)==null)
+                    a.addTransientModifier(new AttributeModifier(t.id,"Beast physiology",amount,t.operation));
+                if(t.attribute==Attributes.MAX_HEALTH&&p.getHealth()>p.getMaxHealth())p.setHealth(p.getMaxHealth());
             }
         }
-        Leap leap = LEAPS.get(p);
-        if (leap == null) return;
-        long age = p.serverLevel().getGameTime() - leap.start;
-        if (!active || p.serverLevel() != leap.level || p.isPassenger()
-            || age > 15 || (age > 2 && (p.onGround() || p.horizontalCollision))) {
-            LEAPS.remove(p);
+        var chain=CHAINS.get(p);
+        if(chain==null)return;
+        Leap leap=LEAPS.get(p);
+        long now=p.serverLevel().getGameTime();
+        if(!active||chain.level!=p.serverLevel()||!canPounce(p)){
+            if(leap!=null)endPounce(p,false);
+            if(CHAINS.containsKey(p))closeChain(p,chain);
             return;
         }
-        if (age < 2) return;
-        LivingEntity best = null;
-        double distance = Double.POSITIVE_INFINITY;
-        var contact = p.getBoundingBox().inflate(.29, .20, .29).expandTowards(leap.direction.scale(.36));
-        for (LivingEntity other : p.serverLevel().getEntitiesOfClass(LivingEntity.class, contact, l -> targetable(p, l))) {
-            Vec3 offset = other.position().subtract(p.position());
-            if (offset.dot(leap.direction) >= -.18 && offset.lengthSqr() < distance) {
-                best = other;
-                distance = offset.lengthSqr();
+        if(leap==null){
+            if(p.onGround()&&chain.closeAt==0)chain.closeAt=now+REPEAT_WINDOW;
+            if((chain.closeAt>0&&now>=chain.closeAt)||(chain.closeAt==0&&now>=chain.abandonAt)){
+                closeChain(p,chain);return;
+            }
+            if(chain.queued!=null&&p.onGround()&&now>=chain.readyAt)startPounce(p,chain,chain.queued);
+            return;
+        }
+        long age=now-leap.start;
+        if(age>43){endPounce(p,false);return;}
+        if(age<3)return;
+        if(age==3){
+            if(!p.onGround()){endPounce(p,false);if(CHAINS.containsKey(p))closeChain(p,chain);return;}
+            leap.last=p.position();
+            chain.used++;
+            p.setDeltaMovement(launchVector(leap.direction).scale(gray(p)?.83:POUNCE_RANGE[leap.stage]));
+            p.hurtMarked=true;
+            p.serverLevel().sendParticles(ParticleTypes.CLOUD,p.getX(),p.getY()+.09,p.getZ(),7,.25,.06,.25,.045);
+            p.serverLevel().playSound(null,p,SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,.82f,.69f);
+            return;
+        }
+        // Test the actual swept path after collision resolution. A fast pounce must not pass through mobs or walls.
+        double chest=p.getBbHeight()*.50,w=p.getBbWidth()*.52+.19,h=p.getBbHeight()*.48;
+        Vec3 from=leap.last.add(0,chest,0), to=p.position().add(0,chest,0);
+        leap.last=p.position();
+        if(to.distanceToSqr(from)<12){
+            var contact=new net.minecraft.world.phys.AABB(from,to).inflate(w,h,w);
+            record Contact(LivingEntity target,Vec3 position,double distance){}
+            var contacts=new java.util.ArrayList<Contact>();
+            for(var candidate:p.serverLevel().getEntitiesOfClass(LivingEntity.class,contact,t->BeastMeleeTarget.canHit(p,t))){
+                if(to.distanceToSqr(from)<=.004&&candidate.position().subtract(p.position())
+                    .multiply(1,0,1).dot(leap.direction)<-.05)continue;
+                var box=candidate.getBoundingBox().inflate(w,h,w);
+                var at=box.contains(from)?java.util.Optional.of(from):box.clip(from,to);
+                at.ifPresent(point->contacts.add(new Contact(candidate,point,from.distanceToSqr(point))));
+            }
+            contacts.sort(java.util.Comparator.comparingDouble(Contact::distance));
+            for(var hit:contacts)if(BeastHitFeel.skillHit(p,hit.target(),gray(p)?10f:POUNCE_DAMAGE[leap.stage])){
+                pounceImpact(p,hit.target(),hit.position().lerp(hit.target().getBoundingBox().getCenter(),.48),leap.direction,leap.stage);
+                return;
             }
         }
-        if (best == null) return;
-        LEAPS.remove(p);
-        if (!best.hurt(p.damageSources().playerAttack(p), 7f)) return;
-        best.knockback(.67, -leap.direction.x, -leap.direction.z);
-        p.serverLevel().sendParticles(ParticleTypes.CRIT, best.getX(), best.getY(.55), best.getZ(), 9, .21, .28, .21, .11);
-        p.serverLevel().playSound(null, best, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, .9f, .8f);
+        if(age>5&&(p.onGround()||p.horizontalCollision))endPounce(p,false);
     }
 }
-

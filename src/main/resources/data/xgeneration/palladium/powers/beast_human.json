@@ -1,0 +1,27 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.beast_human"
+  },
+  "primary_color": "#705243",
+  "secondary_color": "#dbad80",
+  "abilities": {
+    "physique": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.beast_human.physique"
+      },
+      "description": {
+        "translate": "ability.xgeneration.beast_human.physique.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/beast/beast_human.png"
+      },
+      "hidden_in_bar": true
+    }
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/beast/beast_human.png"
+  }
+}

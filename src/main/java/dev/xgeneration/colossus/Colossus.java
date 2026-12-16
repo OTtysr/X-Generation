@@ -45,6 +45,8 @@ public final class Colossus extends Ability {
     private static final int CHARGE_COST=20, STOMP_COST=30, GUARD_COST=25;
     private static final String ENERGY_KEY="xgeneration.colossus_energy";
     private static final int PUNCH_RELEASE=6, PUNCH_END=12;
+    private static final AttributeModifier STEEL_FISTS=new AttributeModifier(
+        java.util.UUID.fromString("bb90ed42-ee1d-47a0-9716-077dc6476757"),"Colossus steel fists",6,AttributeModifier.Operation.ADDITION);
     private static final DeferredRegister<Ability> ABILITIES=DeferredRegister.create(Ability.REGISTRY.getRegistryKey(),XGeneration.ID);
     private static final DeferredRegister<MobEffect> EFFECTS=DeferredRegister.create(ForgeRegistries.MOB_EFFECTS,XGeneration.ID);
     private static final IntegerProperty SLOT=(IntegerProperty)new IntegerProperty("slot").configurable("Colossus skill slot");
@@ -60,7 +62,6 @@ public final class Colossus extends Ability {
     private static final class State {
         long guardUntil, stompAt, punchAt=-1, punchReadyAt, rechargeAt;
         int lastEnergy=-1;
-        boolean fixedDamage;
         long lastLandingImpact=Long.MIN_VALUE;
         int charge,breakBudget;
         Vec3 direction;
@@ -80,10 +81,12 @@ public final class Colossus extends Ability {
             float ratio=entity.getHealth()/entity.getMaxHealth();
             super.addAttributeModifiers(entity,map,amplifier);
             if(ratio>0)entity.setHealth(ratio*entity.getMaxHealth());
+            if(entity instanceof ServerPlayer p)syncFists(p,powered(p)&&p.getMainHandItem().isEmpty());
         }
         @Override public void removeAttributeModifiers(LivingEntity entity,net.minecraft.world.entity.ai.attributes.AttributeMap map,int amplifier){
             float ratio=entity.getHealth()/entity.getMaxHealth();
             super.removeAttributeModifiers(entity,map,amplifier);
+            if(entity instanceof ServerPlayer p)syncFists(p,false);
             if(ratio>0)entity.setHealth(ratio*entity.getMaxHealth());
         }
     }
@@ -94,6 +97,7 @@ public final class Colossus extends Ability {
         forge.addListener(Colossus::onSize);
         forge.addListener(Colossus::onTick);
         forge.addListener(Colossus::onHurt);
+        forge.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST,Colossus::onAttack);
         forge.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,Colossus::onFall);
         ColossusArrowDeflection.register(forge);
         ColossusGroundWave.register();
@@ -292,7 +296,7 @@ public final class Colossus extends Ability {
             }
         }
         if(target==null)return;
-        if(!skillHit(p,s,target,12))return;
+        if(!target.hurt(p.damageSources().playerAttack(p),12))return;
         liftPunchedTarget(target,d);
         velocity(p,d.scale(.085).add(0,Math.min(-.08,p.getDeltaMovement().y),0));
         world.playSound(null,target.blockPosition(),SoundEvents.IRON_GOLEM_ATTACK,SoundSource.PLAYERS,1.05f,.72f);
@@ -324,6 +328,25 @@ public final class Colossus extends Ability {
         return e!=p&&e.isAlive()&&!p.isAlliedTo(e)&&!e.isAlliedTo(p)
             &&(!(e instanceof Player other)||(!other.isSpectator()&&p.canHarmPlayer(other)));
     }
+    private static void syncFists(ServerPlayer p,boolean active){
+        var damage=p.getAttribute(Attributes.ATTACK_DAMAGE);
+        if(damage==null)return;
+        boolean applied=damage.getModifier(STEEL_FISTS.getId())!=null;
+        if(active&&!applied)damage.addTransientModifier(STEEL_FISTS);
+        else if(!active&&applied)damage.removeModifier(STEEL_FISTS.getId());
+    }
+
+    private static void onAttack(net.minecraftforge.event.entity.player.AttackEntityEvent e){
+        // Read the selected slot before vanilla calculates damage and its cooldown.
+        // This also handles scrolling from a sword to a fist and back in the same tick.
+        if(e.getEntity() instanceof ServerPlayer p && steel(p)&&powered(p)&&p.isAlive()&&!p.isSpectator()){
+            // The selected-slot packet can arrive just before the attack packet in the
+            // same tick. Reconcile vanilla's item modifiers before adding steel fists.
+            ((dev.xgeneration.mixin.ColossusEquipmentInvoker)p).xgeneration$refreshEquipmentForSteelAttack();
+            syncFists(p,p.getMainHandItem().isEmpty());
+        }
+    }
+
     private static void onTick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END)return;
         Player player=e.player;
@@ -331,7 +354,8 @@ public final class Colossus extends Ability {
             boolean owns=powered(p)&&p.isAlive()&&!p.isSpectator();
             State s=owns?STATE.computeIfAbsent(p,k->new State()):STATE.remove(p);
             if(owns)recoverEnergy(p,s);
-            if(steel(p)&&(!powered(p)||!p.isAlive()||p.isSpectator()))p.removeEffect(STEEL.get());
+            if(steel(p)&&!owns)p.removeEffect(STEEL.get());
+            syncFists(p,owns&&steel(p)&&p.getMainHandItem().isEmpty());
             if(s!=null&&s.punchAt>=0)tickPunch(p,s);
             if(s!=null&&s.stompAt!=0){
                 if(!steel(p)||!p.onGround()||p.isPassenger())s.stompAt=0;
@@ -411,7 +435,7 @@ public final class Colossus extends Ability {
         var area=p.getBoundingBox().inflate(.26,.14,.26).expandTowards(d.scale(.6));
         for(var target:p.level().getEntitiesOfClass(LivingEntity.class,area,v->enemy(p,v)&&p.hasLineOfSight(v))){
             if(s.hit.size()>=4)break;
-            if(s.hit.add(target.getId())&&target.hurt(p.damageSources().playerAttack(p),6)){
+            if(s.hit.add(target.getId())&&target.hurt(p.damageSources().playerAttack(p),chargeOrStompDamage(p,6))){
                 target.knockback(.85,-d.x,-d.z);
                 p.serverLevel().playSound(null,target.blockPosition(),SoundEvents.IRON_GOLEM_ATTACK,SoundSource.PLAYERS,.86f,.82f);
                 p.serverLevel().sendParticles(ParticleTypes.CRIT,target.getX(),target.getY()+target.getBbHeight()*.55,target.getZ(),11,.26,.23,.26,.13);
@@ -442,7 +466,7 @@ public final class Colossus extends Ability {
         w.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(3.1,.4,3.1),
                 v->enemy(p,v)&&v.distanceToSqr(p)<=3.1*3.1&&p.hasLineOfSight(v)).stream()
             .sorted(Comparator.comparingDouble(p::distanceToSqr)).limit(6).forEach(v->{
-                if(v.hurt(w.damageSources().playerAttack(p),5))
+                if(v.hurt(w.damageSources().playerAttack(p),chargeOrStompDamage(p,5)))
                     v.knockback(.85,origin.x-v.getX(),origin.z-v.getZ());
             });
     }
@@ -474,13 +498,12 @@ public final class Colossus extends Ability {
         for(var target:w.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(radius,.4,radius),
             v->enemy(p,v)&&Math.abs(v.getY()-origin.y)<1.5&&v.distanceToSqr(p)<=radius*radius&&p.hasLineOfSight(v))
             .stream().sorted(Comparator.comparingDouble(p::distanceToSqr)).limit(heavy?8:3).toList()){
-            if(skillHit(p,s,target,damage))target.knockback(heavy?1.0:.53,origin.x-target.getX(),origin.z-target.getZ());
+            if(target.hurt(p.damageSources().playerAttack(p),damage))target.knockback(heavy?1.0:.53,origin.x-target.getX(),origin.z-target.getZ());
         }
     }
-    private static boolean skillHit(ServerPlayer p,State s,LivingEntity target,float damage){
-        s.fixedDamage=true;
-        try{return target.hurt(p.damageSources().playerAttack(p),damage);}
-        finally{s.fixedDamage=false;}
+    private static float chargeOrStompDamage(ServerPlayer p,float damage){
+        // Preserve the previous skill balance; stronger fists are for basic attacks.
+        return damage+(p.getMainHandItem().isEmpty()?3:0);
     }
     private static void onHurt(LivingHurtEvent e){
         if(e.getEntity() instanceof ServerPlayer p&&steel(p)){
@@ -494,7 +517,5 @@ public final class Colossus extends Ability {
                 if(s!=null&&p.level().getGameTime()<s.guardUntil)e.setAmount(e.getAmount()*.4f);
             }
         }
-        if(e.getSource().getEntity() instanceof ServerPlayer p&&steel(p)&&e.getSource().is(DamageTypes.PLAYER_ATTACK)
-            &&p.getMainHandItem().isEmpty()&&(STATE.get(p)==null||!STATE.get(p).fixedDamage))e.setAmount(e.getAmount()+3);
     }
 }

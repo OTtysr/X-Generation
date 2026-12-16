@@ -56,6 +56,7 @@ public final class ImplantChamber {
     static final int SURGERY_FE = TOTAL_TICKS * ENERGY_PER_TICK;
     static final int SLOT_COUNT = 2, WATER_SLOT = 1;
     static final int CAPACITY = WATER * ChamberWater.BUCKET;
+    static final int POUR_PER_TICK=50;
     private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, XGeneration.ID);
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, XGeneration.ID);
     private static final DeferredRegister<BlockEntityType<?>> TILES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, XGeneration.ID);
@@ -203,7 +204,7 @@ public final class ImplantChamber {
 
     public static final class Tank extends BlockEntity {
         final SimpleContainer inventory = new SimpleContainer(SLOT_COUNT);
-        private int ticks, water, fillDelay;
+        private int ticks, water, queuedWater;
         private UUID patient;
         private boolean reopenOnLoad;
         private final dev.xgeneration.LinearMachineEnergy reservoir = new dev.xgeneration.LinearMachineEnergy(ENERGY_CAPACITY,
@@ -241,14 +242,17 @@ public final class ImplantChamber {
         }
         private void fillWater() {
             if (water >= CAPACITY) return;
-            if (fillDelay > 0) { fillDelay--; return; }
-            var input = inventory.getItem(WATER_SLOT);
-            if (input.isEmpty() || input.is(Items.BUCKET)) return;
-            var transfer = ChamberWater.drain(input, CAPACITY - water);
-            if (transfer == null) return;
-            water += transfer.amount();
-            inventory.setItem(WATER_SLOT, transfer.container());
-            fillDelay = 7;
+            if(queuedWater==0){
+                var input=inventory.getItem(WATER_SLOT);
+                if(input.isEmpty()||input.is(Items.BUCKET))return;
+                var transfer=ChamberWater.drain(input,CAPACITY-water);
+                if(transfer==null)return;
+                queuedWater=transfer.amount();
+                inventory.setItem(WATER_SLOT,transfer.container());
+            }
+            int pour=Math.min(POUR_PER_TICK,queuedWater);
+            queuedWater-=pour;
+            water+=pour;
             setChanged();
         }
 
@@ -369,7 +373,7 @@ public final class ImplantChamber {
                     ? Component.translatable("material.xgeneration.vibranium") : ingot.getHoverName().copy();
                 tank.inventory.removeItem(0, METAL);
                 tank.water = 0;
-                tank.fillDelay = 0;
+                tank.queuedWater = 0;
                 tank.setChanged();
                 server.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, .7f, 1.25f);
                 var format = net.minecraft.ChatFormatting.AQUA;
@@ -445,10 +449,12 @@ public final class ImplantChamber {
                 }
                 inventory.setItem(WATER_SLOT, emptyBuckets == 0 ? ItemStack.EMPTY : new ItemStack(Items.BUCKET, emptyBuckets));
             } else inventory.setItem(WATER_SLOT, list.get(WATER_SLOT));
+            queuedWater=Mth.clamp(tag.getInt("QueuedWaterMb"),0,CAPACITY-water);
         }
         @Override protected void saveAdditional(CompoundTag tag) {
             super.saveAdditional(tag);
             tag.putInt("WaterMb", water);
+            if(queuedWater>0)tag.putInt("QueuedWaterMb",queuedWater);
             tag.putInt("EnergyFe", charge());
             tag.putBoolean("CycleActive", running() || reopenOnLoad);
             var list = NonNullList.withSize(SLOT_COUNT, ItemStack.EMPTY);

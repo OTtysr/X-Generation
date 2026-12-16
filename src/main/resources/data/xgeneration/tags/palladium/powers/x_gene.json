@@ -6,6 +6,8 @@
     "xgeneration:phoenix_cyclops",
     "xgeneration:colossus",
     "xgeneration:nightcrawler",
-    "xgeneration:beast"
+    "xgeneration:beast",
+    "xgeneration:beast_human",
+    "xgeneration:beast_gray"
   ]
 }

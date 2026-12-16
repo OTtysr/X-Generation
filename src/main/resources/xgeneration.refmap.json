@@ -9,8 +9,8 @@
     "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
     },
-    "dev/xgeneration/mixin/BeastClimbMixin": {
-      "onClimbable": "Lnet/minecraft/world/entity/LivingEntity;m_6147_()Z"
+    "dev/xgeneration/mixin/ColossusEquipmentInvoker": {
+      "detectEquipmentUpdates": "Lnet/minecraft/world/entity/LivingEntity;m_21315_()V"
     },
     "dev/xgeneration/mixin/CyclopsHoodMixin": {
       "setModelProperties": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117818_(Lnet/minecraft/client/player/AbstractClientPlayer;)V"
@@ -34,6 +34,7 @@
       "add(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z"
     },
     "dev/xgeneration/mixin/WolverineHandMixin": {
+      "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104301_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V",
       "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
     },
     "dev/xgeneration/mixin/VanillaHandInvoker": {
@@ -64,8 +65,8 @@
       "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
       },
-      "dev/xgeneration/mixin/BeastClimbMixin": {
-        "onClimbable": "Lnet/minecraft/world/entity/LivingEntity;m_6147_()Z"
+      "dev/xgeneration/mixin/ColossusEquipmentInvoker": {
+        "detectEquipmentUpdates": "Lnet/minecraft/world/entity/LivingEntity;m_21315_()V"
       },
       "dev/xgeneration/mixin/CyclopsHoodMixin": {
         "setModelProperties": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117818_(Lnet/minecraft/client/player/AbstractClientPlayer;)V"
@@ -89,6 +90,7 @@
         "add(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z"
       },
       "dev/xgeneration/mixin/WolverineHandMixin": {
+        "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104301_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V",
         "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
       },
       "dev/xgeneration/mixin/VanillaHandInvoker": {

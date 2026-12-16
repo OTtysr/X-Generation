@@ -21,6 +21,19 @@ abstract class WolverineHandMixin {
         WolverineHandRenderScope.begin();
     }
 
+    @Inject(method = "renderHand", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V",
+        ordinal = 0), cancellable = true)
+    private void xgeneration$replaceBeastCoveredHand(PoseStack pose, MultiBufferSource buffers, int light,
+            AbstractClientPlayer player, ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
+        var model=((PlayerRenderer)(Object)this).getModel();
+        if (dev.xgeneration.cyclops.CyclopsSuits.isClassicChest(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))) sleeve.visible = false;
+        if(dev.xgeneration.beast.BeastArmorHand.render(pose,buffers,light,player,model,hand,hand==model.rightArm)) {
+            WolverineHandRenderScope.end();
+            ci.cancel();
+        }
+    }
+
     @Inject(method = "renderHand", at = @At("TAIL"))
     private void xgeneration$renderGlove(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
             ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
@@ -28,6 +41,7 @@ abstract class WolverineHandMixin {
             boolean right = hand == ((PlayerRenderer)(Object)this).getModel().rightArm;
             dev.xgeneration.colossus.ColossusMuscles.hand(pose,buffers,light,player,hand,right);
             dev.xgeneration.beast.BeastFur.hand(pose,buffers,light,player,hand,right);
+            dev.xgeneration.beast.BeastSuitsClient.hand(pose,buffers,light,player,hand,right);
             WolverineSuitClient.gloveOnHand(pose, buffers, light, player, hand, right);
             dev.xgeneration.colossus.ColossusSuitClient.hand(pose,buffers,light,player,hand,right);
             dev.xgeneration.nightcrawler.NightcrawlerSuitClient.hand(pose,buffers,light,player,hand,right);

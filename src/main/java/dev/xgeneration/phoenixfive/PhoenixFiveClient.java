@@ -360,8 +360,7 @@ public final class PhoenixFiveClient {
             if (player.isInvisible()) return;
             var headStack = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
             boolean wearingPhoenixHelm = headStack.is(PhoenixCyclopsSuits.PHOENIX_HELMET.get());
-            boolean wearingClassicHelm = headStack.is(PhoenixCyclopsSuits.CYCLOPS_HELMET.get())
-                || dev.xgeneration.cyclops.CyclopsSuits.integratedVisor(headStack);
+            boolean wearingClassicHelm = dev.xgeneration.cyclops.CyclopsSuits.integratedVisor(headStack);
             if (wearingClassicHelm) return; // Classic Cyclops helmet already includes its own 3D visor
             if (!wearingPhoenixHelm && !PhoenixFive.worn(player)) return;
 

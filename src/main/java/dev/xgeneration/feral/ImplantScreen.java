@@ -15,7 +15,8 @@ public final class ImplantScreen extends MachineGlassScreen<ImplantChamber.Menu>
     private static final int GAUGE_X=12, GAUGE_Y=29, GAUGE_W=13, GAUGE_H=58;
     private static final int ENERGY_X=151;
     private final dev.xgeneration.EnergyGaugeMotion energyGauge=new dev.xgeneration.EnergyGaugeMotion();
-    private float displayedEnergy;
+    private final dev.xgeneration.EnergyGaugeMotion waterGauge=new dev.xgeneration.EnergyGaugeMotion();
+    private float displayedEnergy,displayedWater;
     public ImplantScreen(ImplantChamber.Menu m, Inventory inv, Component title) {
         super(m, inv, title);
         imageHeight = 190;
@@ -26,7 +27,9 @@ public final class ImplantScreen extends MachineGlassScreen<ImplantChamber.Menu>
         e.enqueueWork(() -> MenuScreens.register(ImplantChamber.MENU.get(), ImplantScreen::new));
     }
     @Override public void render(GuiGraphics g, int mx, int my, float partial) {
-        displayedEnergy=energyGauge.sample(menu.charge(),System.nanoTime());
+        long now=System.nanoTime();
+        displayedEnergy=energyGauge.sample(menu.charge(),now);
+        displayedWater=waterGauge.sample(menu.water(),now);
         super.render(g, mx, my, partial);
         var material=menu.getSlot(0);
         if(material.hasItem() && menu.getCarried().isEmpty() && isHovering(material.x,material.y,16,16,mx,my)){
@@ -41,7 +44,7 @@ public final class ImplantScreen extends MachineGlassScreen<ImplantChamber.Menu>
             g.renderComponentTooltip(font,lines,mx,my);
         } else renderTooltip(g,mx,my);
         if (isHovering(GAUGE_X, GAUGE_Y, GAUGE_W, GAUGE_H, mx, my))
-            g.renderTooltip(font, label("water_amount", menu.water(), ImplantChamber.CAPACITY).copy().withStyle(net.minecraft.ChatFormatting.AQUA), mx, my);
+            g.renderTooltip(font, label("water_amount", Math.round(displayedWater), ImplantChamber.CAPACITY).copy().withStyle(net.minecraft.ChatFormatting.AQUA), mx, my);
         else if (isHovering(ENERGY_X, GAUGE_Y, GAUGE_W, GAUGE_H, mx, my))
             g.renderTooltip(font, label("energy_amount", Math.round(displayedEnergy), ImplantChamber.ENERGY_CAPACITY).copy().withStyle(net.minecraft.ChatFormatting.GOLD), mx, my);
         else if (!menu.getSlot(ImplantChamber.WATER_SLOT).hasItem() && isHovering(menu.getSlot(ImplantChamber.WATER_SLOT).x, 41, 16, 16, mx, my))
@@ -68,7 +71,7 @@ public final class ImplantScreen extends MachineGlassScreen<ImplantChamber.Menu>
         card(g,5,24,166,68);
         card(g,5,105,166,80);
         drawSlots(g,x,y,-1);
-        fluidGauge(g,GAUGE_X,GAUGE_Y,GAUGE_W,GAUGE_H,menu.water(),ImplantChamber.CAPACITY,false);
+        fluidGauge(g,GAUGE_X,GAUGE_Y,GAUGE_W,GAUGE_H,displayedWater,ImplantChamber.CAPACITY,false);
         drawEnergyGauge(g);
     }
     private void drawCentered(GuiGraphics g, Component text, int x, int y, int color) {

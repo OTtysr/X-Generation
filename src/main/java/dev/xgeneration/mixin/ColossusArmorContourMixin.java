@@ -20,9 +20,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class ColossusArmorContourMixin {
     @Inject(method="getArmorModelHook",at=@At("RETURN"),cancellable=true,remap=false)
     private void xgeneration$contourChestplate(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> fallback,CallbackInfoReturnable<Model> ci){
-        if(slot!=EquipmentSlot.CHEST||!(wearer instanceof Player p)||stack.getItem() instanceof ColossusSuits.Piece
-                ||!(ci.getReturnValue() instanceof HumanoidModel<?> model))return;
+        if(!(wearer instanceof Player p)||!(ci.getReturnValue() instanceof HumanoidModel<?> model))return;
         float blend=Colossus.form(p,Minecraft.getInstance().getFrameTime());
+        if(blend<=0&&dev.xgeneration.beast.Beast.appearance(p)&&!p.isInvisible()){
+            // Headgear follows the fitted head transform without warping visors or masks.
+            if(slot==EquipmentSlot.CHEST||slot==EquipmentSlot.LEGS||slot==EquipmentSlot.FEET)
+                ci.setReturnValue(ColossusAutoArmor.forBeast(model,p));
+            return;
+        }
+        if(slot!=EquipmentSlot.CHEST||stack.getItem() instanceof ColossusSuits.Piece)return;
         if(blend>.20f)ci.setReturnValue(new ColossusAutoArmor(model,(blend-.20f)/.80f,p,stack.getItem()));
     }
 }

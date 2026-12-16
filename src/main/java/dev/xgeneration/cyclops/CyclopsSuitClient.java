@@ -31,6 +31,10 @@ public final class CyclopsSuitClient {
     private static final Map<ModelLayerLocation,CyclopsSuitContour> ARMOR=new HashMap<>(),HAND=new HashMap<>();
     private static final EquipmentSlot[] SLOTS={EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET};
     static final float VISOR_SEATED_Z=-4.13f;
+    static final float CLASSIC_SEATED_Z=-4.20f;
+    static final float CLASSIC_SEATED_Y=-4.00f;
+    static final float CLASSIC_LENS_HEIGHT=1.08f;
+    static final float CLASSIC_LENS_INSET=.30f/.89f;
     private CyclopsSuitClient(){}
     private static ModelLayerLocation layer(CyclopsSuits.Style s,EquipmentSlot slot,boolean slim){
         return new ModelLayerLocation(XGeneration.id("cyclops_suit_"+s.key),slot.getName()+(slim?"_slim":""));
@@ -54,7 +58,7 @@ public final class CyclopsSuitClient {
         root.addOrReplaceChild("hat",CubeListBuilder.create(),PartPose.ZERO);
         if(slot==EquipmentSlot.HEAD){
             var lens=CubeListBuilder.create().texOffs(80,0)
-                .addBox(-4,-1.0f,-1,8,2,1,new CubeDeformation(.14f,.09f,.15f))
+                .addBox(-4,-1.0f,-1+(style==CyclopsSuits.Style.CLASSIC?CLASSIC_LENS_INSET:0f),8,2,1,new CubeDeformation(.14f,.09f,.15f))
                 .texOffs(100,0).addBox(-4.64f,-.95f,-.31f,1,2,2,new CubeDeformation(.07f,.10f,.12f))
                 .texOffs(110,0).addBox(3.64f,-.95f,-.31f,1,2,2,new CubeDeformation(.07f,.10f,.12f));
             head.addOrReplaceChild("integrated_visor",lens,PartPose.offset(0,-4.08f,VISOR_SEATED_Z));
@@ -85,31 +89,41 @@ public final class CyclopsSuitClient {
     public static IClientItemExtensions extension(CyclopsSuits.Piece p){
         return new IClientItemExtensions(){
             @Override public HumanoidModel<?> getHumanoidArmorModel(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> original){
+                if(p.style==CyclopsSuits.Style.CLASSIC&&slot!=EquipmentSlot.HEAD)
+                    return dev.xgeneration.phoenixfive.PhoenixCyclopsSuitClient.classicArmor(slot,slim(wearer));
                 var fitted=model(ARMOR,p.style,slot,slim(wearer));
                 fitted.vanillaContour(wearer instanceof AbstractClientPlayer player&&dev.xgeneration.colossus.Colossus.form(player,Minecraft.getInstance().getFrameTime())>.20f);
                 if(slot==EquipmentSlot.HEAD){
                     var visor=fitted.head.getChild("integrated_visor");
                     float lift=wearer instanceof AbstractClientPlayer who?CyclopsClient.visorLift(who,Minecraft.getInstance().getFrameTime()):0f;
-                    poseVisor(visor,lift);
+                    poseVisor(visor,lift,p.style==CyclopsSuits.Style.CLASSIC);
                 }
                 return fitted;
             }
         };
     }
-    static void poseVisor(ModelPart visor,float lift){
-        visor.y=-4.08f-1.60f*lift;
-        visor.z=VISOR_SEATED_Z-.40f*lift;
+    static void poseVisor(ModelPart visor,float lift){poseVisor(visor,lift,false);}
+    static void poseVisor(ModelPart visor,float lift,boolean classic){
+        visor.y=(classic?CLASSIC_SEATED_Y:-4.08f)-1.60f*lift;
+        visor.z=(classic?CLASSIC_SEATED_Z:VISOR_SEATED_Z)-.40f*lift;
         visor.xRot=-.49f*lift;
-        visor.xScale=.94f;visor.yScale=.76f;visor.zScale=.89f;
+        visor.xScale=.94f;visor.yScale=classic?CLASSIC_LENS_HEIGHT:.76f;visor.zScale=.89f;
     }
-    static void integratedVisorTransform(PoseStack pose,float lift){
-        pose.translate(0,(-4.08f-1.60f*lift)/16f,(VISOR_SEATED_Z-.40f*lift)/16f);
+    static void integratedVisorTransform(PoseStack pose,float lift,boolean classic){
+        pose.translate(0,((classic?CLASSIC_SEATED_Y:-4.08f)-1.60f*lift)/16f,
+            ((classic?CLASSIC_SEATED_Z:VISOR_SEATED_Z)-.40f*lift)/16f);
         pose.mulPose(com.mojang.math.Axis.XP.rotation(-.49f*lift));
-        pose.scale(.94f,.76f,.89f);
+        pose.scale(.94f,classic?CLASSIC_LENS_HEIGHT:.76f,.89f);
     }
     public static void hand(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,ModelPart anchor,boolean right){
         var stack=player.getItemBySlot(EquipmentSlot.CHEST);
         if(player.isInvisible()||!(stack.getItem() instanceof CyclopsSuits.Piece p))return;
+        if(p.style==CyclopsSuits.Style.CLASSIC){
+            var atlas=ResourceLocation.parse(p.getArmorTexture(stack,player,EquipmentSlot.CHEST,null));
+            dev.xgeneration.phoenixfive.PhoenixCyclopsSuitClient.classicSleeve(right,slim(player),anchor,pose,
+                buffers.getBuffer(RenderType.entityCutoutNoCull(atlas)),light);
+            return;
+        }
         var fitted=model(HAND,p.style,EquipmentSlot.CHEST,slim(player));
         var arm=right?fitted.rightArm:fitted.leftArm;
         arm.copyFrom(anchor);

@@ -58,6 +58,15 @@ final class FeralWounds extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
         " xxx "
     };
     private static final String[] SCRAPE={"    xx","  xXX "," xXx  ","xx    "};
+    private static final String[] BACK_CUTS={
+        "  x    "," xXx   ","xXox x "," xXxxXx","  xxxo ","   xXx ","  xXx  ","   x   "
+    };
+    private static final String[] FLANK={
+        "   x","  xX"," xXo"," xXx","xXx "," xX "," xx "
+    };
+    private static final String[] BACK_BONE={
+        "  x    "," xXx x ","xXBxXx ","xXoBBXx"," xBBoXx","  XXBx "," xXxX  ","  xx   "
+    };
     private final Map<AbstractClientPlayer, Animation> bruises = new WeakHashMap<>();
     private final Map<AbstractClientPlayer, Animation> animations = new WeakHashMap<>();
 
@@ -90,18 +99,32 @@ final class FeralWounds extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
         var model = getParentModel();
         var mesh = buffers.getBuffer(DECAL);
         int pigment = FeralClient.pigment(player);
+        float outerArm=FeralWoundFace.armOutside("slim".equals(player.getModelName()));
         if (player.getItemBySlot(EquipmentSlot.CHEST).isEmpty()) {
             wound(pose, mesh, light, model.body, RIBS, -.15f, 5.25f, -2.31f, a, 0f, true, pigment);
             wound(pose, mesh, light, model.rightArm, LONG_BONE, -.7f, 4.35f, -2.32f, a, .12f, false, pigment);
             wound(pose, mesh, light, model.leftArm, LONG_BONE, .7f, 6.1f, -2.32f, a, .23f, true, pigment);
+            wound(pose,mesh,light,model.body,BACK_BONE,FeralWoundFace.BACK,.85f,5.65f,-2.32f,a,0f,false,pigment);
+            wound(pose,mesh,light,model.body,FLANK,FeralWoundFace.SIDE_NEGATIVE_X,-.12f,7.9f,-4.32f,a,.14f,false,pigment);
+            wound(pose,mesh,light,model.body,FLANK,FeralWoundFace.SIDE_POSITIVE_X,.15f,5.4f,-4.32f,a,.22f,true,pigment);
+            wound(pose,mesh,light,model.rightArm,FLANK,FeralWoundFace.SIDE_NEGATIVE_X,.1f,4.85f,-outerArm,a,0f,true,pigment);
+            wound(pose,mesh,light,model.leftArm,FLANK,FeralWoundFace.SIDE_POSITIVE_X,-.2f,6.4f,-outerArm,a,.04f,false,pigment);
+            wound(pose,mesh,light,model.rightArm,FLANK,FeralWoundFace.BACK,.83f,5.85f,-2.32f,a,.13f,true,pigment);
+            wound(pose,mesh,light,model.leftArm,SCRAPE,FeralWoundFace.BACK,-.88f,6.8f,-2.32f,a,.24f,false,pigment);
         }
         if (player.getItemBySlot(EquipmentSlot.HEAD).isEmpty()) {
             wound(pose, mesh, light, model.head, CUT, 2.05f, -3.5f, -4.56f, a, .32f, false, pigment);
             wound(pose, mesh, light, model.head, BRUISE, -2.1f, -5.5f, -4.56f, a, .6f, true, pigment);
+            wound(pose,mesh,light,model.head,CUT,FeralWoundFace.SIDE_NEGATIVE_X,.9f,-4.25f,-4.56f,a,.27f,true,pigment);
+            wound(pose,mesh,light,model.head,BRUISE,FeralWoundFace.SIDE_POSITIVE_X,-.9f,-4.1f,-4.56f,a,.34f,false,pigment);
+            wound(pose,mesh,light,model.head,SCRAPE,FeralWoundFace.BACK,1.15f,-4.25f,-4.56f,a,.41f,true,pigment);
         }
         if (player.getItemBySlot(EquipmentSlot.LEGS).isEmpty()) {
             wound(pose, mesh, light, model.rightLeg, LONG_BONE, -.15f, 5.1f, -2.32f, a, .2f, true, pigment);
             wound(pose, mesh, light, model.leftLeg, BRUISE, .1f, 3.35f, -2.32f, a, .4f, false, pigment);
+            wound(pose,mesh,light,model.leftLeg,FLANK,FeralWoundFace.BACK,.15f,6.2f,-2.32f,a,.27f,true,pigment);
+            wound(pose,mesh,light,model.rightLeg,FLANK,FeralWoundFace.SIDE_NEGATIVE_X,-.15f,6.35f,-2.32f,a,.24f,false,pigment);
+            wound(pose,mesh,light,model.leftLeg,FLANK,FeralWoundFace.SIDE_POSITIVE_X,.12f,4.75f,-2.32f,a,.28f,true,pigment);
         }
     }
 
@@ -114,14 +137,22 @@ final class FeralWounds extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
         if(bruise.open<=.002f){bruises.remove(p);return;}
         var m=getParentModel();
         var mesh=buffers.getBuffer(DECAL);
+        float outerArm=FeralWoundFace.armOutside("slim".equals(p.getModelName()));
         if(p.getItemBySlot(EquipmentSlot.LEGS).isEmpty()){
             wound(pose,mesh,light,m.leftLeg,BRUISE,.15f,6.8f,-2.32f,bruise,.02f,false,-1);
             wound(pose,mesh,light,m.rightLeg,SCRAPE,-.1f,7.8f,-2.32f,bruise,.16f,true,-1);
+            wound(pose,mesh,light,m.leftLeg,BRUISE,FeralWoundFace.SIDE_POSITIVE_X,.1f,6.8f,-2.32f,bruise,.04f,true,-1);
+            wound(pose,mesh,light,m.rightLeg,BRUISE,FeralWoundFace.SIDE_NEGATIVE_X,-.1f,7.5f,-2.32f,bruise,.07f,false,-1);
+            wound(pose,mesh,light,m.rightLeg,BRUISE,FeralWoundFace.BACK,.06f,6.7f,-2.32f,bruise,.08f,true,-1);
         }
         if(p.getItemBySlot(EquipmentSlot.CHEST).isEmpty()){
             wound(pose,mesh,light,m.rightArm,BRUISE,-.65f,7.5f,-2.32f,bruise,.24f,true,-1);
             wound(pose,mesh,light,m.leftArm,SCRAPE,.55f,5.7f,-2.32f,bruise,.32f,false,-1);
             wound(pose,mesh,light,m.body,BRUISE,1.7f,7.1f,-2.31f,bruise,.49f,false,-1);
+            wound(pose,mesh,light,m.rightArm,BRUISE,FeralWoundFace.SIDE_NEGATIVE_X,0,7.6f,-outerArm,bruise,.14f,true,-1);
+            wound(pose,mesh,light,m.leftArm,BRUISE,FeralWoundFace.SIDE_POSITIVE_X,0,6.1f,-outerArm,bruise,.17f,false,-1);
+            wound(pose,mesh,light,m.body,BRUISE,FeralWoundFace.BACK,-1.3f,6.9f,-2.32f,bruise,.25f,false,-1);
+            wound(pose,mesh,light,m.body,BRUISE,FeralWoundFace.SIDE_POSITIVE_X,0,7.7f,-4.32f,bruise,.28f,true,-1);
         }
         if(p.getItemBySlot(EquipmentSlot.HEAD).isEmpty())
             wound(pose,mesh,light,m.head,BRUISE,-2f,-3.9f,-4.56f,bruise,.68f,false,-1);
@@ -138,11 +169,18 @@ final class FeralWounds extends RenderLayer<AbstractClientPlayer, PlayerModel<Ab
 
     private static void wound(PoseStack pose, VertexConsumer mesh, int light, ModelPart part, String[] mask,
                               float centerX, float centerY, float z, Animation a, float threshold, boolean mirror, int pigment) {
+        wound(pose,mesh,light,part,mask,FeralWoundFace.FRONT,centerX,centerY,z,a,threshold,mirror,pigment);
+    }
+
+    private static void wound(PoseStack pose, VertexConsumer mesh, int light, ModelPart part, String[] mask,
+                              FeralWoundFace face,float centerX,float centerY,float z,
+                              Animation a,float threshold,boolean mirror,int pigment){
         if (!part.visible || part.skipDraw || a.open <= threshold) return;
         float visible = (a.open - threshold) / (1 - threshold);
         pose.pushPose();
         part.translateAndRotate(pose);
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
+        face.orient(pose);
         PoseStack.Pose matrix = pose.last();
         for (int row = 0; row < mask.length; row++) {
             String pixels = mask[row];

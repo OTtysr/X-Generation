@@ -316,10 +316,10 @@ public final class PhoenixFiveSmoke {
 
         if (t == 120) {
             // Equip Classic Cyclops cosmetic suit for final visual verification shot!
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_HELMET.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_CHESTPLATE.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_LEGGINGS.get()));
-            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(PhoenixCyclopsSuits.CYCLOPS_BOOTS.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.piece(dev.xgeneration.cyclops.CyclopsSuits.Style.CLASSIC,net.minecraft.world.item.ArmorItem.Type.HELMET)));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.piece(dev.xgeneration.cyclops.CyclopsSuits.Style.CLASSIC,net.minecraft.world.item.ArmorItem.Type.CHESTPLATE)));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.piece(dev.xgeneration.cyclops.CyclopsSuits.Style.CLASSIC,net.minecraft.world.item.ArmorItem.Type.LEGGINGS)));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.CyclopsSuits.piece(dev.xgeneration.cyclops.CyclopsSuits.Style.CLASSIC,net.minecraft.world.item.ArmorItem.Type.BOOTS)));
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
         }
 
