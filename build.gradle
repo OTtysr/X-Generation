@@ -108,7 +108,7 @@ dependencies {
     implementation fg.deobf('net.threetag:palladiumcore-forge:1.0.1+1.20.1') { transitive = false }
     implementation fg.deobf('maven.modrinth:ldlib:YSOP0G6O')
     implementation fg.deobf('maven.modrinth:photon-editor:a7chTVuf')
-    runtimeOnly fg.deobf('maven.modrinth:playeranimator:xe2EVE6q')
+    implementation fg.deobf('maven.modrinth:playeranimator:xe2EVE6q')
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

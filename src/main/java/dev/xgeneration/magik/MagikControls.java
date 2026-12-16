@@ -9,12 +9,14 @@ import net.minecraftforge.client.event.*;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class MagikControls {
     private static long frame,pressed=-1,portal,demon,form,active,followup;
     private static boolean left;
+    static boolean betterCombat(){return ModList.get().isLoaded("bettercombat");}
     static void status(MagikNet.Status m){
         portal=frame+m.portal();demon=frame+m.demon();form=frame+m.form();
         active=frame+m.active();followup=frame+m.followup();
@@ -35,7 +37,8 @@ public final class MagikControls {
             if(pressed>=0||left)MagikNet.input(Magik.ABORT);
             pressed=-1;left=false;return;
         }
-        boolean nowLeft=magik&&(held||followup>frame)&&mc.options.keyAttack.isDown();
+        boolean bc=betterCombat();
+        boolean nowLeft=magik&&((!bc&&held)||followup>frame)&&mc.options.keyAttack.isDown();
         if(nowLeft&&(!left||frame%4==0))MagikNet.input(Magik.LEFT);
         if(!nowLeft&&left)MagikNet.input(Magik.STOP_LEFT);
         left=nowLeft;
@@ -50,7 +53,13 @@ public final class MagikControls {
     @SubscribeEvent public static void interact(InputEvent.InteractionKeyMappingTriggered e){
         var p=Minecraft.getInstance().player;if(p==null)return;
         boolean equipped=Magik.sword(p.getMainHandItem())!=0;
-        if(Magik.gripped(p)||((equipped||followup>frame)&&e.isAttack())||(equipped&&e.isUseItem())){
+        boolean bc=betterCombat();
+        boolean interceptAttack=e.isAttack()&&(followup>frame||(!bc&&equipped));
+        if(Magik.gripped(p)||interceptAttack||(equipped&&e.isUseItem())){
+            if(!Magik.gripped(p)&&interceptAttack&&Magik.powered(p)){
+                // Immediately dispatch single-tap left-clicks so fast taps are never dropped between ticks!
+                MagikNet.input(Magik.LEFT);
+            }
             e.setCanceled(true);e.setSwingHand(false);
         }
     }
