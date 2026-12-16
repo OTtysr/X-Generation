@@ -1,5 +1,7 @@
 # @twelverusuo-liang
 
+- 2026-12-17 · @twelverusuo-liang 委托 Codex 从 PR #5 的 `7af2039` 构建 alpha.26 预发布包。Java 17 离线构建通过，正式 JAR 在 Forge 47.4.29 下通过客户端启动和资源加载。自动入世界检查停在测试存档的 LDLib 注册项提示，委托人确认可进入世界。
+
 ## 2026-12-17 · 野兽进化、野性战斗与战衣（北京时间）
 
 - @twelverusuo-liang 使用 Codex 整理上传，分支 `codex/twelverusuo-liang/beast-feral-combat`，基线 `c0d19d1`。

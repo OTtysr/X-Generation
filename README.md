@@ -2,7 +2,7 @@
 
 Minecraft Java 1.20.1 的 Forge / Palladium 超能力模组。在生存里挖掘远古化石，用人工基因编辑器分析样本、制作激活剂，或在克里实验室通过泰瑞根觉醒异人族。变身也能继续穿戴装备；会改变体型的角色使用自适应模型。
 
-**当前源码版本：1.0.0-alpha.25** · Forge 47.4.28 · Java 17 · Palladium 4.5.10（开发环境）
+**当前源码版本：1.0.0-alpha.26** · Forge 47.4.28 · Java 17 · Palladium 4.5.10（开发环境）
 
 [历史版本记录](CHANGELOG.md) · [发布包校验值](releases/SHA256SUMS.txt)
 
