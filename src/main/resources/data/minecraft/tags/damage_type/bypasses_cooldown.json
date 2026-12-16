@@ -4,6 +4,8 @@
     "xgeneration:mental_damage",
     "xgeneration:vibranium_backlash",
     "xgeneration:gene_rejection",
-    "xgeneration:beast_combo"
+    "xgeneration:beast_combo",
+    "xgeneration:magik_soul_damage",
+    "xgeneration:magik_cut"
   ]
 }

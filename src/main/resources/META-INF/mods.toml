@@ -44,4 +44,20 @@ versionRange="[1.1.0,)"
 ordering="AFTER"
 side="BOTH"
 
+[[dependencies.xgeneration]]
+modId="playeranimator"
+mandatory=true
+versionRange="[1.0.0,)"
+ordering="AFTER"
+side="CLIENT"
+
+[[dependencies.xgeneration]]
+modId="bettercombat"
+mandatory=false
+versionRange="[1.8.0,)"
+ordering="AFTER"
+side="BOTH"
+
+
+
 

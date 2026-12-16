@@ -312,9 +312,9 @@ public final class PhoenixCyclopsAbility extends Ability {
                 int clamped = Math.min(100, st.laserTicks);
                 ServerLevel lvl = p.serverLevel();
                 if (st.laserTicks % 3 == 0) {
-                    Vec3 eye = p.getEyePosition().add(p.getLookAngle().scale(0.65));
+                    Vec3 eye = p.getEyePosition().add(p.getLookAngle().scale(1.25)).add(0, -0.20, 0);
                     lvl.sendParticles(st.darkPhoenix ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
-                        eye.x, eye.y, eye.z, 3 + clamped / 20, 0.18, 0.18, 0.18, 0.04);
+                        eye.x, eye.y, eye.z, 3 + clamped / 20, 0.12, 0.08, 0.12, 0.025);
                 }
                 if (st.laserTicks == 50) {
                     lvl.playSound(null, p.blockPosition(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.9f, 1.15f);
@@ -564,7 +564,7 @@ public final class PhoenixCyclopsAbility extends Ability {
         ServerLevel lvl = p.serverLevel();
         PhoenixFiveFx.broadcastAnim(p, "cosmic_fire_buff", speedMult(st), 11, true);
         lvl.sendParticles(st.darkPhoenix ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
-            p.getX(), p.getY() + 1.0, p.getZ(), 28, 0.7, 0.8, 0.7, 0.12);
+            p.getX(), p.getY() + 0.40, p.getZ(), 28, 0.72, 0.20, 0.72, 0.06);
         lvl.playSound(null, p.blockPosition(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.1f, 1.15f);
         p.displayClientMessage(Component.translatable("message.xgeneration.phoenix_five.cosmic_fire_on"), true);
         sync(p, st, 0.16f);
@@ -693,8 +693,8 @@ public final class PhoenixCyclopsAbility extends Ability {
             for (MobEffect eff : bad) p.removeEffect(eff);
 
             ServerLevel lvl = p.serverLevel();
-            lvl.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 8, 0.55, 0.7, 0.55, 0.02);
-            lvl.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 1.4, p.getZ(), 2, 0.4, 0.3, 0.4, 0.02);
+            lvl.sendParticles(ParticleTypes.FLAME, p.getX(), p.getY() + 0.35, p.getZ(), 8, 0.66, 0.14, 0.66, 0.02);
+            lvl.sendParticles(ParticleTypes.HEART, p.getX(), p.getY() + 0.55, p.getZ(), 2, 0.45, 0.12, 0.45, 0.015);
         }
 
         // Consuming Rage below 25% exits Dark Phoenix Form cleanly
@@ -877,7 +877,7 @@ public final class PhoenixCyclopsAbility extends Ability {
                 }
                 if (st.embraceTicks % 4 == 0) {
                     lvl.sendParticles(st.darkPhoenix ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
-                        holdPos.x, holdPos.y + 1.0, holdPos.z, 6, 0.6, 0.7, 0.6, 0.03);
+                        holdPos.x, holdPos.y + 0.55, holdPos.z, 6, 0.62, 0.22, 0.62, 0.025);
                 }
             } else {
                 st.embraceTicks = 0;
@@ -899,7 +899,7 @@ public final class PhoenixCyclopsAbility extends Ability {
             }
             if (st.wrathTicks % 4 == 0) {
                 lvl.sendParticles(st.darkPhoenix ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
-                    p.getX(), p.getY() + 1.0, p.getZ(), 5, 0.9, 0.5, 0.9, 0.04);
+                    p.getX(), p.getY() + 0.32, p.getZ(), 5, 0.87, 0.15, 0.87, 0.025);
             }
         }
 
@@ -936,7 +936,8 @@ public final class PhoenixCyclopsAbility extends Ability {
                 }
             }
             if (now % 5 == 0) {
-                lvl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 3, 0.5, 0.7, 0.5, 0.02);
+                // Feet-height ambient flames keep nearby billboard sprites below the camera.
+                lvl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.27, p.getZ(), 3, 0.62, 0.12, 0.62, 0.02);
             }
             // Ambient Dark Phoenix Flight animation when flying & no active skill animation
             if (p.getAbilities().flying && st.laserMode == LaserMode.NONE && !st.holdingGentleness && st.embraceTicks <= 0 && st.wrathTicks <= 0 && now >= st.recoveryUntil) {

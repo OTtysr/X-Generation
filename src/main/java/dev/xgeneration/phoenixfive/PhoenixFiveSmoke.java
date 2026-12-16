@@ -19,6 +19,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Husk;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.LevelSettings;
@@ -80,6 +81,10 @@ public final class PhoenixFiveSmoke {
             if (pendingShot != null && mc.player != null) {
                 String f = pendingShot;
                 pendingShot = null;
+                String expected = System.getProperty("xgeneration.qaShaderExpected");
+                if (expected != null && f.startsWith("phoenix-shader-first-person")) {
+                    check("shader_pack_state_" + expected, PhoenixShaderCompat.shaderPackActive() == Boolean.parseBoolean(expected));
+                }
                 try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
                     File out = new File(mc.gameDirectory, "screenshots/" + f);
                     out.getParentFile().mkdirs();
@@ -143,6 +148,19 @@ public final class PhoenixFiveSmoke {
                 && kept.stream().noneMatch(dev.xgeneration.RetiredCharacters::power)
                 && XGeneration.id("phoenix").equals(Genetics.Storage.sample(oldStorage)));
             SuperpowerUtil.setSuperpowerIds(p, before);
+
+            var table = XGeneration.id("tailoring_table");
+            var cloth = XGeneration.id("tailoring_cloth");
+            var pigment = XGeneration.id("tailoring_pigment");
+            var recipes = lvl.getRecipeManager();
+            check("experimental_tailoring_removed",
+                !net.minecraftforge.registries.ForgeRegistries.BLOCKS.containsKey(table)
+                && !net.minecraftforge.registries.ForgeRegistries.MENU_TYPES.containsKey(table)
+                && java.util.List.of(table, cloth, pigment).stream().allMatch(id ->
+                    !net.minecraftforge.registries.ForgeRegistries.ITEMS.containsKey(id) && recipes.byKey(id).isEmpty()));
+            check("previous_suit_recipes_restored", java.util.List.of("colossus/classic", "cyclops/classic_helmet",
+                "nightcrawler/classic_tailoring", "wolverine/classic").stream().map(XGeneration::id)
+                .allMatch(id -> recipes.byKey(id).isPresent()));
 
             // 1. Verify exclusive non-craftable gene + 5 power entries + cosmetic suits grant NO superpowers!
             var power = PowerManager.getInstance(lvl).getPower(PhoenixFive.POWER_ID);
@@ -285,6 +303,13 @@ public final class PhoenixFiveSmoke {
             check("phoenix_wrath_triggers_dark_phoenix",
                 PhoenixCyclopsAbility.isDarkPhoenix(p) && PhoenixCyclopsAbility.getWrathTicks(p) > 100 && p.getAbilities().mayfly);
 
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        }
+
+        if (t == 76) {
+            pendingShot = "phoenix-shader-first-person-burst.png";
+        }
+        if (t == 78) {
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
         }
 
@@ -308,6 +333,15 @@ public final class PhoenixFiveSmoke {
             pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
         }
 
+        if (t == 103) {
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.FIRST_PERSON);
+        }
+        if (t == 108) {
+            pendingShot = "phoenix-shader-first-person-embrace.png";
+        }
+        if (t == 112) {
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        }
         if (t == 116) {
             // Verify both player and embraced target lifted high into the sky!
             check("phoenix_embrace_sky_lift", p.getY() > -56.0 && embraceTarget != null && embraceTarget.getY() > -56.0);
@@ -328,6 +362,87 @@ public final class PhoenixFiveSmoke {
         }
 
         if (t == 128) {
+            pendingClientAction = () -> {
+                var mc = Minecraft.getInstance();
+                var me = mc.player;
+                if (me == null || mc.level == null) throw new IllegalStateException("No local aiming player");
+                float oldYaw = me.getYRot(), oldPitch = me.getXRot();
+                try {
+                    me.setXRot(0f);
+                    me.setYRot(0f);
+                    var a = PhoenixLiveAim.localFrame(mc.level, me, 0.2f, false, false);
+                    me.setYRot(90f);
+                    var b = PhoenixLiveAim.localFrame(mc.level, me, 0.2f, false, false);
+                    var wrath = PhoenixLiveAim.localFrame(mc.level, me, 0.2f, true, false);
+                    check("laser_follows_fresh_local_yaw_between_server_ticks",
+                        Math.abs(a.direction().dot(b.direction())) < .01
+                            && b.direction().dot(me.getViewVector(1f)) > .999
+                            && wrath.direction().dot(b.direction()) > .999);
+                    check("local_laser_target_turns_with_view",
+                        a.target().subtract(a.eye()).normalize().dot(a.direction()) > .995
+                            && b.target().subtract(b.eye()).normalize().dot(b.direction()) > .995);
+                    me.setXRot(82f);
+                    var down = PhoenixLiveAim.localFrame(mc.level, me, 0.2f, true, false);
+                    check("laser_visual_ray_stops_at_ground",
+                        down.distance() < 30.0 && down.distance() > 0.25
+                            && down.target().y < down.eye().y - 0.25);
+                } finally {
+                    me.setYRot(oldYaw);
+                    me.setXRot(oldPitch);
+                }
+            };
+        }
+        if (t == 132) {
+            // Unworn for several real ticks: reset former Rage and flight so this shot uses gold wings.
+            SuperpowerUtil.removeSuperpower(p, PhoenixFive.POWER_ID);
+        }
+        if (t == 138) {
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(PhoenixCyclopsSuits.PHOENIX_HELMET.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(PhoenixCyclopsSuits.PHOENIX_CHESTPLATE.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(PhoenixCyclopsSuits.PHOENIX_LEGGINGS.get()));
+            p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(PhoenixCyclopsSuits.PHOENIX_BOOTS.get()));
+            SuperpowerUtil.addSuperpower(p, PhoenixFive.POWER_ID);
+            p.connection.teleport(76.5, -60.0, 0.5, 0.0f, 0.0f);
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        }
+        if (t == 146) {
+            PhoenixCyclopsAbility.triggerWrathForTest(p);
+            check("normal_gold_wing_state", PhoenixCyclopsAbility.getWrathTicks(p) > 100
+                && !PhoenixCyclopsAbility.isDarkPhoenix(p));
+        }
+        if (t == 159) pendingClientAction = () -> Minecraft.getInstance().options.hideGui = true;
+        if (t == 161) {
+            pendingShot = "phoenix-golden-wildfire-day.png";
+        }
+        if (t == 166) {
+            pendingClientAction = () -> {
+                var mc = Minecraft.getInstance();
+                mc.options.setCameraType(CameraType.FIRST_PERSON);
+                mc.player.setYRot(0f);
+                mc.player.setXRot(4f);
+            };
+            var eye = p.getEyePosition();
+            PhoenixFiveFx.broadcastBeam(lvl, PhoenixFiveFx.BeamType.WRATH_CONTINUOUS_LASER, p.getId(),
+                eye, eye.add(0, -3, 60), 2.4f, false);
+        }
+        if (t == 168) {
+            pendingShot = "phoenix-live-aim-before-turn.png";
+        }
+        if (t == 169) {
+            pendingClientAction = () -> Minecraft.getInstance().player.setYRot(55f);
+        }
+        if (t == 170) {
+            pendingShot = "phoenix-live-aim-after-turn.png";
+        }
+        if (t == 175) {
+            lvl.setDayTime(16900);
+            p.connection.teleport(p.getX(), p.getY(), p.getZ(), 0f, -5f);
+            pendingClientAction = () -> Minecraft.getInstance().options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+        }
+        if (t == 202) {
+            pendingShot = "phoenix-golden-wildfire-night.png";
+        }
+        if (t == 210) {
             System.out.println("PHOENIX_FIVE_V2_QA_DONE");
             done = true;
         }

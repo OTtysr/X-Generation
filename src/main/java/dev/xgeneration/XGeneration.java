@@ -34,6 +34,7 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("nightcrawler")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("beast")));
                     output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("magik")));
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
@@ -60,6 +61,7 @@ public final class XGeneration {
     public XGeneration() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         TABS.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(XGeneration::ignoreRemovedTailoringMappings);
         dev.xgeneration.genetics.Genetics.register(bus);
         dev.xgeneration.genetics.Terrigen.register(bus);
         dev.xgeneration.jean.JeanNpc.register(bus);
@@ -78,6 +80,7 @@ public final class XGeneration {
         dev.xgeneration.beast.Beast.init(bus);
         dev.xgeneration.beast.BeastHuman.init(bus);
         dev.xgeneration.beast.BeastSuits.init(bus);
+        dev.xgeneration.magik.Magik.init(bus);
         dev.xgeneration.nightcrawler.NightcrawlerSuits.init(bus);
         dev.xgeneration.colossus.ColossusSuits.init(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);
@@ -88,6 +91,21 @@ public final class XGeneration {
         dev.xgeneration.blackbolt.BlackBolt.init(bus);
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
         dev.xgeneration.phoenixfive.PhoenixFive.init(bus);
+    }
+
+    // Experimental wardrobe saves may still contain these now-unregistered entries.
+    private static void ignoreRemovedTailoringMappings(net.minecraftforge.registries.MissingMappingsEvent event) {
+        ResourceLocation table = id("tailoring_table");
+        for (var entry : event.getMappings(Registries.BLOCK, ID)) {
+            if (table.equals(entry.getKey())) entry.ignore();
+        }
+        for (var entry : event.getMappings(Registries.ITEM, ID)) {
+            if (table.equals(entry.getKey()) || id("tailoring_cloth").equals(entry.getKey())
+                    || id("tailoring_pigment").equals(entry.getKey())) entry.ignore();
+        }
+        for (var entry : event.getMappings(Registries.MENU, ID)) {
+            if (table.equals(entry.getKey())) entry.ignore();
+        }
     }
 
     public static ResourceLocation id(String path) {

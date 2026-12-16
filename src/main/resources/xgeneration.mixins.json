@@ -12,7 +12,8 @@
     "ColossusEquipmentInvoker",
     "NightcrawlerPinnedMobMixin",
     "NightcrawlerPinnedMoveMixin",
-    "NightcrawlerPinnedPacketMixin"
+    "NightcrawlerPinnedPacketMixin",
+    "MagikGripAbilityMixin"
   ],
   "injectors": {
     "defaultRequire": 1
