@@ -89,6 +89,11 @@ public final class Magik {
     public static int sword(ItemStack s){return s.is(GREAT.get())?1:s.is(LONG.get())?2:0;}
     static final class Marker extends MobEffect{Marker(MobEffectCategory category,int color){super(category,color);}}
     public static final class Demon extends Vex {
+        private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> ANIMATION=
+            net.minecraft.network.syncher.SynchedEntityData.defineId(Demon.class,net.minecraft.network.syncher.EntityDataSerializers.INT);
+        @Override protected void defineSynchedData(){super.defineSynchedData();entityData.define(ANIMATION,0);}
+        public int animationState(){return entityData.get(ANIMATION);}
+        void animation(int value){if(animationState()!=value)entityData.set(ANIMATION,value);}
         Demon(EntityType<? extends Vex> type,Level l){super(type,l);setNoAi(true);setInvulnerable(true);setNoGravity(true);noPhysics=true;}
         @Override public boolean isPickable(){return false;}
         @Override public boolean isAttackable(){return false;}
@@ -103,7 +108,8 @@ public final class Magik {
     static final class State {
         ResourceKey<Level> dim;
         long portalReady,demonReady,formReady,formEnd,nextSwing,press=-1,chargePulse,leftUntil,strikeReady;
-        long lastHit,summonUntil;
+        long lastHit,summonUntil,pendingHit,nextPulse;
+        int pendingKind,cutOrder;
         float bonus,lastAbsorb;
         int mode,cursor;
         Portal portal;
@@ -125,7 +131,7 @@ public final class Magik {
         }
     }
     static final class Spirit {
-        final Demon body; final long end; LivingEntity target;
+        final Demon body; final long end; LivingEntity target,pendingTarget; long attackAt,grabAt;
         Spirit(Demon body,long end){this.body=body;this.end=end;}
     }
     record Grip(ServerPlayer owner, LivingEntity victim, Vec3 anchor, long end){}
@@ -167,7 +173,8 @@ public final class Magik {
             }
             s.mode=1;p.setItemInHand(InteractionHand.MAIN_HAND,conjured(GREAT.get(),p));
         }
-        s.press=-1;s.dash=null;s.leftUntil=0;
+        s.press=-1;s.dash=null;s.leftUntil=0;s.pendingKind=0;
+        MagikNet.motion(p,s.mode==1?MagikMotion.DRAW_GREAT:s.mode==2?MagikMotion.DRAW_LONG:MagikMotion.SHEATHE,10,0);
         armor(p,s.mode==2);sync(p,s);
         p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.65f,.8f+s.mode*.12f);
         return true;
@@ -193,10 +200,10 @@ public final class Magik {
         long t=now(p);
         if(type==LEFT && (held(p,s)!=0||s.summonUntil>t)){s.leftUntil=t+8;return;}
         if(type==STOP_LEFT){s.leftUntil=0;return;}
-        if(type==ABORT){s.press=-1;s.leftUntil=0;return;}
+        if(type==ABORT){if(s.press>=0)MagikNet.motion(p,MagikMotion.STOP,0,0);s.press=-1;s.leftUntil=0;return;}
         if(held(p,s)==0||s.dash!=null)return;
         if(type==CHARGE&&t>=s.strikeReady){
-            if(s.press<0){s.press=t;p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.42f,.66f);}
+            if(s.press<0){s.press=t;s.pendingKind=0;MagikNet.motion(p,s.mode==1?MagikMotion.GREAT_CHARGE:MagikMotion.LONG_CHARGE,72000,0);p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,.42f,.66f);}
             s.chargePulse=t;
         }else if(type==RELEASE&&s.press>=0){
             int elapsed=(int)Mth.clamp(t-s.press,0,MAX_CHARGE);s.press=-1;
@@ -211,8 +218,15 @@ public final class Magik {
     private static void melee(ServerPlayer p,State s,long t){
         int kind=held(p,s);if(kind==0)return;
         boolean form=darkchylde(p);
-        s.nextSwing=t+(kind==1?(form?12:22):(form?5:9));
-        p.swing(InteractionHand.MAIN_HAND,true);
+        int duration=kind==1?(form?12:22):(form?5:9);
+        s.nextSwing=t+duration;
+        s.pendingKind=kind;
+        s.pendingHit=t+(kind==1?(form?3:6):(form?1:2));
+        MagikNet.motion(p,kind==1?MagikMotion.GREAT_SWEEP:(s.cutOrder++&1)==0?MagikMotion.LONG_CUT_A:MagikMotion.LONG_CUT_B,duration,0);
+    }
+    private static void meleeImpact(ServerPlayer p,State s,int kind){
+        if(kind!=held(p,s)||!usable(p))return;
+        boolean form=darkchylde(p);
         if(kind==2){
             LivingEntity target=aimed(p,3.4);
             if(target!=null)hurt(p,target,form?8:5,CUT);
@@ -233,7 +247,7 @@ public final class Magik {
         float fraction=ticks/(float)MAX_CHARGE;boolean form=darkchylde(p);
         float strike=(12+18*fraction)*(form?1.3f:1);
         LivingEntity enemy=aimed(p,5+2*fraction);
-        p.swing(InteractionHand.MAIN_HAND,true);
+        MagikNet.motion(p,MagikMotion.GREAT_RELEASE,form?8:13,0);
         Vec3 dir=p.getLookAngle().normalize();
         var blade=new Wave(p.getEyePosition().add(0,-.16,0),dir,(8+18*fraction)*(form?1.35:1),
             strike*.5f,1+ticks/8+(form?2:0),form?.85:.5);
@@ -288,18 +302,20 @@ public final class Magik {
         var l=p.serverLevel();
         l.playSound(null,p.blockPosition(),SoundEvents.ENDERMAN_TELEPORT,SoundSource.PLAYERS,.7f,1.5f);
         pulse(l,p.position().add(0,.9,0),18);
-        if(target!=null&&p.distanceTo(target)<=Math.max(1.8,target.getBbWidth()*.5+1.2)&&clear(p,center(target)))
+        if(target!=null&&p.distanceTo(target)<=Math.max(1.8,target.getBbWidth()*.5+1.2)&&clear(p,center(target))){
+            int cadence=darkchylde(p)?1:2;
             s.dash=new Dash(target,slashes(ticks),l,t);
+            MagikNet.motion(p,MagikMotion.COMBO,s.dash.total*cadence+3,cadence);
+        }else MagikNet.motion(p,MagikMotion.DASH,8,0);
     }
     private static void dashTick(ServerPlayer p,State s,long t){
         Dash d=s.dash;if(d==null)return;
-        if(held(p,s)!=2||d.level!=p.serverLevel()||!mayTarget(p,d.target)||p.distanceTo(d.target)>5.75||!clear(p,center(d.target))){s.dash=null;return;}
+        if(held(p,s)!=2||d.level!=p.serverLevel()||!mayTarget(p,d.target)||p.distanceTo(d.target)>5.75||!clear(p,center(d.target))){s.dash=null;MagikNet.motion(p,MagikMotion.STOP,0,0);return;}
         if(t<d.next)return;
         boolean form=darkchylde(p);d.done++;
         var target=d.target;
         hurt(p,target,form?2.05f:1.5f,CUT);
         if(d.done%3==0&&target.isAlive())hurt(p,target,target.getMaxHealth()*.10f,SOUL);
-        if((d.done&1)==1)p.swing(InteractionHand.MAIN_HAND,true);
         pulse(p.serverLevel(),center(target),4);
         d.next=t+(form?1:2);
         if(d.done>=d.total||!target.isAlive())s.dash=null;
@@ -314,6 +330,7 @@ public final class Magik {
         Vec3 flat=new Vec3(d.x,0,d.z).normalize();if(flat.lengthSqr()<.1)flat=Vec3.directionFromRotation(0,p.getYRot());
         s.portal=new Portal(p.position(),anchor,flat,t+PORTAL_DURATION,t+8);
         s.portalReady=t+(darkchylde(p)?PORTAL_CD/2:PORTAL_CD);
+        MagikNet.motion(p,MagikMotion.GATE_OPEN,darkchylde(p)?10:14,0);
         p.level().playSound(null,p.blockPosition(),SoundEvents.PORTAL_TRIGGER,SoundSource.PLAYERS,.35f,1.6f);
         sync(p,s);return true;
     }
@@ -329,6 +346,7 @@ public final class Magik {
         if(magikTeleport(p,dest)){
             s.portal=new Portal(a.a(),a.b(),a.axis(),a.expires(),t+13);
             s.summonUntil=t+60;p.resetFallDistance();
+            MagikNet.motion(p,MagikMotion.GATE_STEP,10,0);
             p.level().playSound(null,p.blockPosition(),SoundEvents.ENDERMAN_TELEPORT,SoundSource.PLAYERS,.7f,1.22f);
             sync(p,s);
         }
@@ -340,7 +358,9 @@ public final class Magik {
         body.setIsCharging(true);
         if(!p.serverLevel().addFreshEntity(body))return false;
         Spirit old=trap?s.trap:s.spirit;if(old!=null)discardSpirit(old);
-        if(trap){s.trap=new Spirit(body,t+80);s.summonUntil=0;}
+        body.animation(trap?3:1);
+        MagikNet.motion(p,trap?MagikMotion.GATE_DEMON:MagikMotion.DEMON_CALL,darkchylde(p)?10:15,0);
+        if(trap){s.trap=new Spirit(body,t+80);s.trap.attackAt=t+7;s.summonUntil=0;}
         else{
             s.spirit=new Spirit(body,t+(darkchylde(p)?160:120));
             s.demonReady=t+(darkchylde(p)?DEMON_CD/2:DEMON_CD);
@@ -357,7 +377,9 @@ public final class Magik {
         var l=p.serverLevel();
         if(isTrap){
             Vec3 at=q.body.position();
-            if(t%8==0){
+            if(t==q.attackAt-4)q.body.animation(4);
+            if(t>=q.attackAt){
+                q.attackAt=t+8;
                 for(var e:l.getEntitiesOfClass(LivingEntity.class,q.body.getBoundingBox().inflate(3),x->mayTarget(p,x)&&x.distanceToSqr(at)<=9))
                     hurt(p,e,darkchylde(p)?6:4,CUT);
                 for(int i=0;i<12;i++){
@@ -365,9 +387,21 @@ public final class Magik {
                     l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,at.x+Math.cos(phi)*2.8,at.y+.22,at.z+Math.sin(phi)*2.8,1,.05,.07,.05,.001);
                 }
             }
+            if(t==q.attackAt-5)q.body.animation(3);
         }else{
-            if(q.target!=null&&!GRIPS.containsKey(q.target.getUUID()))q.target=null;
-            if(q.target==null){
+            if(q.target!=null&&!GRIPS.containsKey(q.target.getUUID())){q.target=null;q.body.animation(1);}
+            if(q.pendingTarget!=null){
+                var victim=q.pendingTarget;
+                if(!mayTarget(p,victim)||p.distanceTo(victim)>5.9||victim.distanceToSqr(q.body.position())>2.7||GRIPS.containsKey(victim.getUUID())){
+                    q.pendingTarget=null;q.body.animation(1);
+                }else if(t>=q.grabAt){
+                    q.pendingTarget=null;
+                    if(victim.addEffect(new MobEffectInstance(GRIPPED.get(),30,0,false,false,true),p)){
+                        q.target=victim;GRIPS.put(victim.getUUID(),new Grip(p,victim,victim.position(),t+30));
+                    }else q.body.animation(1);
+                }
+            }
+            if(q.target==null&&q.pendingTarget==null){
                 Vec3 aim=clip(p,p.getEyePosition(),p.getEyePosition().add(p.getLookAngle().scale(5))).add(0,-.55,0);
                 Vec3 relative=aim.subtract(p.position());if(relative.lengthSqr()>25)aim=p.position().add(relative.normalize().scale(5));
                 Vec3 step=aim.subtract(q.body.position());
@@ -378,13 +412,14 @@ public final class Magik {
                 var hit=l.getEntitiesOfClass(LivingEntity.class,q.body.getBoundingBox().inflate(.30),x->mayTarget(p,x)&&!GRIPS.containsKey(x.getUUID()));
                 if(!hit.isEmpty()) {
                     var victim=hit.get(0);
-                    if(victim.addEffect(new MobEffectInstance(GRIPPED.get(),30,0,false,false,true),p)){
-                        q.target=victim; GRIPS.put(victim.getUUID(),new Grip(p,victim,victim.position(),t+30));
-                    }
+                    q.pendingTarget=victim;q.grabAt=t+5;q.body.animation(2);
                 }
-            }else{
+            }else if(q.target!=null){
                 Vec3 at=center(q.target).add(0,-.5,0);
                 q.body.moveTo(at.x,at.y,at.z,p.getYRot(),0);
+            }else{
+                Vec3 v=center(q.pendingTarget).subtract(q.body.position());
+                q.body.setYRot((float)Math.toDegrees(Math.atan2(-v.x,v.z)));
             }
         }
         if((t&1)==0){
@@ -398,13 +433,15 @@ public final class Magik {
         s.formEnd=t+FORM_DURATION;s.portalReady=0;s.demonReady=0;
         s.nextSwing=0;s.strikeReady=0;
         p.addEffect(new MobEffectInstance(FORM.get(),FORM_DURATION,0,false,false,true));
+        MagikNet.motion(p,MagikMotion.FORM_IN,20,0);
         pulse(p.serverLevel(),center(p),42);
         p.level().playSound(null,p.blockPosition(),SoundEvents.WITHER_SPAWN,SoundSource.PLAYERS,.55f,1.45f);
         sync(p,s);return true;
     }
     private static void endForm(ServerPlayer p,State s,long t){
         s.formEnd=0;s.formReady=t+FORM_CD;s.portalReady=0;s.demonReady=0;s.nextSwing=0;s.strikeReady=0;
-        p.removeEffect(FORM.get());pulse(p.serverLevel(),center(p),25);sync(p,s);
+        p.removeEffect(FORM.get());MagikNet.motion(p,MagikMotion.FORM_OUT,15,0);
+        pulse(p.serverLevel(),center(p),25);sync(p,s);
     }
     @SubscribeEvent public static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
@@ -419,22 +456,23 @@ public final class Magik {
             clean(p,s);s.portal=null;s.waves.clear();s.summonUntil=0;s.dim=p.level().dimension();s.formEnd=0;
         }
         long t=now(p);
-        if(s.mode!=0&&held(p,s)==0){s.mode=0;s.press=-1;s.dash=null;s.leftUntil=0;}
+        if(s.mode!=0&&held(p,s)==0){s.mode=0;s.press=-1;s.dash=null;s.leftUntil=0;s.pendingKind=0;MagikNet.motion(p,MagikMotion.STOP,0,0);}
         cleanSwords(p,s.mode);
         armor(p,held(p,s)==2);
         reconcile(p,s);
         if(s.bonus>0&&t-s.lastHit>=40)setBonus(p,s,Math.max(0,s.bonus-1));
         if(s.formEnd>0&&(t>=s.formEnd||!darkchylde(p)))endForm(p,s,t);
-        if(s.press>=0&&(t-s.chargePulse>12||!usable(p)||p.containerMenu!=p.inventoryMenu))s.press=-1;
+        if(s.press>=0&&(t-s.chargePulse>12||!usable(p)||p.containerMenu!=p.inventoryMenu)){s.press=-1;MagikNet.motion(p,MagikMotion.STOP,0,0);}
         if(s.press>=0&&t%4==0){Vec3 at=p.getEyePosition().add(p.getLookAngle().scale(.9)).add(0,-.28,0);pulse(p.serverLevel(),at,1);}
         if(usable(p)){
+            if(s.pendingKind!=0&&t>=s.pendingHit){int kind=s.pendingKind;s.pendingKind=0;meleeImpact(p,s,kind);}
             portalTick(p,s,t);
             if(s.leftUntil>t&&p.containerMenu==p.inventoryMenu){
                 if(s.summonUntil>t)spawnDemon(p,s,t,true);
                 else if(s.press<0&&s.dash==null&&t>=s.nextSwing)melee(p,s,t);
             }
             dashTick(p,s,t);
-        }else{s.leftUntil=0;s.dash=null;}
+        }else{s.leftUntil=0;s.dash=null;s.pendingKind=0;}
         waveTick(p,s);spiritTick(p,s,t,false);spiritTick(p,s,t,true);
         if(t%5==0)sync(p,s);
     }
@@ -449,7 +487,7 @@ public final class Magik {
         if(sword(p.containerMenu.getCarried())!=0)p.containerMenu.setCarried(ItemStack.EMPTY);
     }
     private static void clean(ServerPlayer p,State s){
-        s.mode=0;s.press=-1;s.dash=null;s.leftUntil=0;
+        s.mode=0;s.press=-1;s.dash=null;s.leftUntil=0;s.pendingKind=0;MagikNet.motion(p,MagikMotion.STOP,0,0);
         cleanSwords(p,0);armor(p,false);reconcile(p,s);setBonus(p,s,0);
         discardSpirit(s.spirit);s.spirit=null;discardSpirit(s.trap);s.trap=null;
         p.removeEffect(FORM.get());sync(p,s);
@@ -468,7 +506,13 @@ public final class Magik {
     @SubscribeEvent public static void stop(ServerStoppedEvent e){STATES.clear();GRIPS.clear();fullWaves.clear();}
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void gained(LivingDamageEvent e){
         if(!(e.getSource().getEntity() instanceof ServerPlayer p)||e.getAmount()<=0||!usable(p)||!mayTarget(p,e.getEntity()))return;
-        State s=state(p);reconcile(p,s);s.lastHit=now(p);setBonus(p,s,Math.min(20,s.bonus+e.getAmount()*.30f));
+        State s=state(p);reconcile(p,s);long tick=now(p);s.lastHit=tick;
+        float old=s.bonus;
+        setBonus(p,s,Math.min(20,s.bonus+e.getAmount()*.30f));
+        if(s.bonus>old+.6f&&tick>=s.nextPulse){
+            s.nextPulse=tick+9;MagikNet.motion(p,MagikMotion.ARMOR_PULSE,8,0);
+            var at=center(p);p.serverLevel().sendParticles(ParticleTypes.ENCHANT,at.x,at.y,at.z,6,.4,.45,.32,.12);
+        }
     }
     private static void reconcile(ServerPlayer p,State s){
         float a=p.getAbsorptionAmount();

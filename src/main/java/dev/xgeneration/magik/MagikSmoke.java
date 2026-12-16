@@ -51,6 +51,7 @@ public final class MagikSmoke {
             var m=Minecraft.getInstance();
             if(!launched&&m.screen instanceof TitleScreen){
                 launched=true;
+                m.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
                 String name="MagikQA-"+UUID.randomUUID();
                 m.createWorldOpenFlows().createFreshLevel(name,
                     new LevelSettings(name,GameType.SURVIVAL,false,Difficulty.NORMAL,true,new GameRules(),WorldDataConfiguration.DEFAULT),
@@ -63,8 +64,8 @@ public final class MagikSmoke {
                     m.getItemRenderer().getModel(new ItemStack(it),m.level,m.player,0)!=mm.getMissingModel());
             }
             if(m.player!=null&&shot!=null){
-                if(m.options.getCameraType()!=net.minecraft.client.CameraType.THIRD_PERSON_FRONT)
-                    m.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+                var view=shot.startsWith("magik-demon")?net.minecraft.client.CameraType.THIRD_PERSON_BACK:net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
+                if(m.options.getCameraType()!=view)m.options.setCameraType(view);
                 else{
                     String name=shot;shot=null;
                     try(var img=net.minecraft.client.Screenshot.takeScreenshot(m.getMainRenderTarget())){
@@ -147,8 +148,10 @@ public final class MagikSmoke {
             stand(p,31.5,.5,0);grab=mob(p,31.5,3.0,0);
             check("demon_cast",Magik.cast(p,2));
         }
+        if(t==272)shot="magik-demon-grab";
         if(t==277){
             check("demon_grips_and_ticks",Magik.gripped(grab)&&grab.getHealth()<220);
+            check("demon_grab_animation_synced",Magik.state(p).spirit!=null&&Magik.state(p).spirit.body.animationState()==2);
             var tp=new net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity(grab,31.5,-60,8.5);
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(tp);
             grab.teleportTo(31.5,-60,8.5);
@@ -173,6 +176,25 @@ public final class MagikSmoke {
             var s=Magik.state(p);
             check("form_exit_refresh_and_own_cooldown",!Magik.darkchylde(p)&&s.portalReady==0&&s.demonReady==0&&s.formReady>formAt+240);
             check("held_models_baked",models);
+            // Also exercise the hold-to-repeat longsword's two alternating cuts outside a combo.
+            stand(p,50.5,.5,0);
+            check("swap_to_animation_test_longsword",Magik.cast(p,0)&&Magik.sword(p.getMainHandItem())==2);
+            target=mob(p,50.5,3.1,0);
+        }
+        if(t>=532&&t<=552&&t%4==0)Magik.input(p,Magik.LEFT);
+        if(t==563){
+            check("animation_curves_loaded",java.util.Arrays.stream(MagikMotion.values())
+                .filter(x->x!=MagikMotion.STOP&&x!=MagikMotion.COMBO&&x!=MagikMotion.ARMOR_PULSE)
+                .allMatch(MagikAnimation::hasCurves));
+            check("client_received_all_motion_paths",java.util.EnumSet.of(MagikMotion.DRAW_GREAT,MagikMotion.DRAW_LONG,
+                MagikMotion.SHEATHE,MagikMotion.GREAT_SWEEP,MagikMotion.LONG_CUT_A,MagikMotion.LONG_CUT_B,
+                MagikMotion.GREAT_CHARGE,MagikMotion.LONG_CHARGE,MagikMotion.GREAT_RELEASE,MagikMotion.DASH,MagikMotion.COMBO,
+                MagikMotion.GATE_OPEN,MagikMotion.GATE_STEP,MagikMotion.GATE_DEMON,MagikMotion.DEMON_CALL,
+                MagikMotion.FORM_IN,MagikMotion.FORM_OUT,MagikMotion.ARMOR_PULSE).stream().allMatch(MagikAnimation::observed));
+            // Directly verify both models resolve using the final client's render registrations.
+            check("demon_renderer_registered", MagikAnimation.rendererSeen());
+            check("both_player_camera_pose_paths",MagikAnimation.posedThird()&&MagikAnimation.posedFirst());
+            if(target!=null)target.discard();
             System.out.println("MAGIK_QA_DONE failures="+fails);
             done=true;
         }

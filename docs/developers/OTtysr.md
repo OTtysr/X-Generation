@@ -1,5 +1,10 @@
 # @OTtysr
 
+## 2026-12-16 / ChatGPT · 秘客动画与独立恶魔
+- 继续 `codex/OTtysr/magik-playable` 的 `71a376b`，未修改主线或正式实例。
+- 独立恶魔模型、Glow 图层和三个动作由专用渲染器播放；服务端同步追踪、抓取、范围攻击状态。秘客双视角通过同一批动作事件驱动，普通攻击与抓取/砸地命中延到动作落点。文件与编辑入口见美术交接。
+- 独立单人回归 30/30 通过：验证恶魔渲染注册、抓取姿态同步、全部玩家动作事件、双视角实际驱动及原技能回归。未测联机、光影或正式存档。测试包 `artifacts/chatgpt/magik-animations/X-Generation-alpha.25-magik-animations-test.jar`。 SHA-256: `263E1EDE5598821F273DFD7E7BA6595705F87E6D10BF50140FC1AF637229ECEC`。
+
 
 ## 2026-12-16 / ChatGPT · 可玩的秘客
 - 分支：`codex/OTtysr/magik-playable`，起点 `104a079`；保留凤凰修订、六个旧角色退役与裁缝台下线。未合入主线、未安装正式实例。

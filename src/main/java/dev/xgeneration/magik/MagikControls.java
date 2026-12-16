@@ -3,7 +3,6 @@ package dev.xgeneration.magik;
 import dev.xgeneration.XGeneration;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.VexRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.*;
@@ -23,7 +22,7 @@ public final class MagikControls {
     @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
     public static class Register{
         @SubscribeEvent public static void renderers(EntityRenderersEvent.RegisterRenderers e){
-            e.registerEntityRenderer(Magik.DEMON.get(),VexRenderer::new);
+            e.registerEntityRenderer(Magik.DEMON.get(),MagikDemonRenderer::new);
         }
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
