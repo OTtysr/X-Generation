@@ -1,5 +1,20 @@
 # @OTtysr
 
+## 2026-12-17（北京时间） / @OTtysr / 工具 Gemini · 合并 @twelverusuo-liang 野兽进化与秘客 Better Combat / 3D 特效至 main
+- **分支及基线提交**：`codex/OTtysr/magik-vfx-anim-fix`（`1929a3d`，基于 `8cbb55a`）与 `origin/codex/twelverusuo-liang/beast-feral-combat`（`0ab01d0` / `v1.0.0-alpha.26`）合并入 `main`（原基线 `c0d19d1`，合并提交 `25f934f`）。
+- **本次目标和涉及文件**：
+  1. **合入 `@twelverusuo-liang` 最新更新**：野兽进化（人形/灰形态、战衣与手部/毛发细节）、野性战斗反馈、钢力士/镭射眼战衣适配、实验室分析优化与 `README.md` 预览图。
+  2. **合入秘客实装及本次修复与特效重做**：
+     - 修复地狱恶魔（技能 3 抓取恶魔、技能 2 传送门范围恶魔）在和平模式下第 1 tick 自动消失（覆写 `shouldDespawnInPeaceful` / `checkDespawn` / `removeWhenFarAway`）及传门后左键点击被吞导致无法召唤范围恶魔的问题；
+     - 优化传送门落点：穿门后沿出口朝向前移 `1.55` 格（自动避障回退，超出 `1.15` 格触发半径）并将防回传冷却提至 `18` tick，解决反复被吸回的问题；
+     - 重做光影安全的 3D 贴图 + Photon 特效（`MagikVfx.java`、`MagikPhotonFx.java`、`magik_slash.png`、`magik_portal.png`、`magik_rune.png`）：修复 `MultiBufferSource` 批次混用、关闭 Photon 泛光以兼容 Oculus 不白屏、改为单层统一 3D 弧形剑气（巨剑蓄力改为纵向 3D 竖劈新月）；
+     - **仅秘客两把灵魂武器专属接入 Better Combat**：新增 `data/xgeneration/weapon_attributes/{magik_greatsword,magik_longsword}.json`（分别继承 `bettercombat:claymore` 与 `bettercombat:sword`），给两把剑补齐 `MagikSwordItem` 攻伤/攻速属性；检测到 `bettercombat` 时放行原生左键攻击与持剑待机、蓄力保持原生姿势，释放/突刺/连斩直接调用 Better Combat 内置动作（`two_handed_slam` / `one_handed_stab` / `one_handed_slash_horizontal_*`），并声明 `playeranimator`（客户端）与 `bettercombat`（软依赖）。
+  3. **冲突处理**：`XGeneration.java`、`bypasses_cooldown.json`、`x_gene.json`、`lang/{en_us,zh_cn}.json` 合并保留双方条目；`xgeneration.mixins.json` 保留 `MagikGripAbilityMixin` 且尊重对方移除的 `BeastClimbMixin`。
+- **验证命令、实际结果、未测项目**：
+  - `.\gradlew.bat --offline build -x test`（JDK 17）在合并后的 `main` 全量编译打包通过；生成 `x-generation-forge-1.20.1-1.0.0-alpha.26.jar`（SHA-256：`9341E02E2711E36DFC6921A45C676F12BD21F153294C97506CEBE1E37032E870`）；
+  - 秘客 Better Combat 与 3D 特效已在用户 80 模组 PrismLauncher Oculus 光影整合包中多轮实机调测；**未测项**：合并后野兽进化 + 秘客同包实机联调、多人联机同步与旧存档迁移。
+- **待处理事项、是否可合并、关联 PR**：已按委托人授权合并至 `main` 并推送至 `origin/main` 与 `origin/codex/OTtysr/magik-vfx-anim-fix`。
+
 ## 2026-12-16 / ChatGPT · 秘客动画与独立恶魔
 - 继续 `codex/OTtysr/magik-playable` 的 `71a376b`，未修改主线或正式实例。
 - 独立恶魔模型、Glow 图层和三个动作由专用渲染器播放；服务端同步追踪、抓取、范围攻击状态。秘客双视角通过同一批动作事件驱动，普通攻击与抓取/砸地命中延到动作落点。文件与编辑入口见美术交接。

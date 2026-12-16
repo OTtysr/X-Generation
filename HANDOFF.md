@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-15 · 1.0.0-alpha.23 · 已发布并同步至 origin/main**
+**2026-12-17 · 1.0.0-alpha.26 · 已整合野兽进化与秘客至 origin/main**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -36,6 +36,9 @@
 - 保留原本机交付约定。@OTtysr 的本地归档根目录为 `D:\Chatgpt_Gemini`。开发产物放 artifacts 下按人员与任务分开，发布 JAR 放 releases，Git 仅保留校验清单。其他成员使用自己的克隆路径。
 
 ## 近期整合
+
+- 2026-12-17（北京时间） · `alpha.26` 主线整合。@OTtysr 使用 Gemini 将 `@twelverusuo-liang` 的 `origin/codex/twelverusuo-liang/beast-feral-combat`（`0ab01d0` / `v1.0.0-alpha.26`：野兽进化与人形/灰形态、野性战斗反馈、战衣适配、实验室分析与 README 预览图）以及本端 `codex/OTtysr/magik-vfx-anim-fix`（`1929a3d`，含 `codex/OTtysr/magik-playable` 秘客实装、凤凰火翼与裁缝台移除、和平模式恶魔防消失、传送门前移 `1.55` 格防回传、Oculus 安全单层 3D 剑气/竖劈新月/传送门/符文特效，以及**仅秘客两把灵魂武器专属接入 Better Combat**）合并入 `main` 并推送至 `origin/main`。
+  - JDK 17 离线全量构建（`.\gradlew.bat --offline build -x test`）通过，产物 `x-generation-forge-1.20.1-1.0.0-alpha.26.jar` SHA-256 为 `9341E02E2711E36DFC6921A45C676F12BD21F153294C97506CEBE1E37032E870`。合并后野兽+秘客同包实机联调、多人联机与旧存档迁移待测。详见[个人记录](docs/developers/OTtysr.md)。
 
 - 2026-12-15 · alpha.25 整合开发。@OTtysr 使用 Gemini 整合 `@twelverusuo-liang` 的 [PR #4](https://github.com/OTtysr/X-Generation/pull/4)（`origin/codex/twelverusuo-liang/mutants-suits`，`65c5352`）至 `main`。合入野兽、钢力士、夜行者、镭射眼三套战衣（经典蓝黄 / 惊世 / 金 X）与右侧竖排功率/发热 UI、新机器界面与正式版 Mixin 映射；同时保留本端凤凰镭射眼 v2、3D 粉色光子激光、Y-Harness 与凤凰动态换装装饰套装（迁移至 `PhoenixCyclopsSuits` / `PhoenixCyclopsSuitClient` 与对方战衣零冲突共存）及 `FeralItemPickupMixin` + `FeralInventoryAddMixin` 的 Chrono API 兼容修复。
   - JDK 17 离线全量构建（`.\gradlew.bat --offline build -x test`）通过，全部 5 份合并 JSON 校验有效。多人联机、新角色实机联动与光影画面待实测。详见[个人记录](docs/developers/OTtysr.md)。
