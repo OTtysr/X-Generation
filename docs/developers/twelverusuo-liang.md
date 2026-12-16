@@ -1,5 +1,7 @@
 # @twelverusuo-liang
 
+- 2026-12-17 · @twelverusuo-liang 使用 Codex 更新 PR #5 的 README 角色预览，基于 `d35e1de`。核对了钢力士和镭射眼的缩略图及原图路径，两张新 PNG 均为 336 × 400 像素。
+
 - 2026-12-17 · @twelverusuo-liang 委托 Codex 从 PR #5 的 `7af2039` 构建 alpha.26 预发布包。Java 17 离线构建通过，正式 JAR 在 Forge 47.4.29 下通过客户端启动和资源加载。自动入世界检查停在测试存档的 LDLib 注册项提示，委托人确认可进入世界。
 
 ## 2026-12-17 · 野兽进化、野性战斗与战衣（北京时间）

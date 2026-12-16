@@ -21,11 +21,11 @@ Minecraft Java 1.20.1 的 Forge / Palladium 超能力模组。在生存里挖掘
 
 | 野兽 · 蓝毛形态 | 钢力士 · 钢化形态 | 夜行者 · 经典战衣 |
 | :---: | :---: | :---: |
-| [![蓝毛野兽身穿暗金长裤](art/characters/gallery/beast.png)](art/characters/gallery/beast.png) | [![钢力士钢化形态正面，身穿黑红战衣](art/characters/gallery/colossus.png)](art/characters/gallery/colossus.png) | [![夜行者身穿红黑经典战衣](art/characters/gallery/nightcrawler.png)](art/characters/gallery/nightcrawler.png) |
+| [![蓝毛野兽身穿暗金长裤](art/characters/gallery/beast.png)](art/characters/gallery/beast.png) | [![钢力士钢化形态正面，身穿黑红战衣](art/characters/gallery/colossus-card.png)](art/characters/gallery/colossus.png) | [![夜行者身穿红黑经典战衣](art/characters/gallery/nightcrawler.png)](art/characters/gallery/nightcrawler.png) |
 
 | 镭射眼 · 经典蓝金战衣 | 金刚狼 · 经典黄蓝战衣 | 黑蝠王 · 展翼 |
 | :---: | :---: | :---: |
-| [![镭射眼经典战衣与红石英护目镜](art/characters/gallery/cyclops.png)](art/characters/gallery/cyclops.png) | [![金刚狼经典战衣的两种体型](art/characters/gallery/wolverine.png)](art/characters/gallery/wolverine.png) | [![黑蝠王展翼模型](art/characters/gallery/black-bolt.png)](art/characters/black-bolt/flight.png) |
+| [![镭射眼经典战衣与红石英护目镜](art/characters/gallery/cyclops-card.png)](art/characters/gallery/cyclops.png) | [![金刚狼经典战衣的两种体型](art/characters/gallery/wolverine.png)](art/characters/gallery/wolverine.png) | [![黑蝠王展翼模型](art/characters/gallery/black-bolt.png)](art/characters/black-bolt/flight.png) |
 
 [野兽眼镜与长裤细节](art/characters/beast/preview.png) · [黑蝠王展翼三视图](art/characters/black-bolt/flight.png)
 
