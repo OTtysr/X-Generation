@@ -12,7 +12,8 @@
     "NightcrawlerPinnedMobMixin",
     "NightcrawlerPinnedMoveMixin",
     "NightcrawlerPinnedPacketMixin",
-    "BeastClimbMixin"
+    "BeastClimbMixin",
+    "MagikGripAbilityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

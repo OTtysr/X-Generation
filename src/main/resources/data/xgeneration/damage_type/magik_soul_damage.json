@@ -1,0 +1,6 @@
+{
+  "message_id": "xgeneration.magik_soul_damage",
+  "scaling": "never",
+  "exhaustion": 0.1,
+  "effects": "hurt"
+}
