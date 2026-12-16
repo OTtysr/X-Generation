@@ -36,7 +36,7 @@ public final class PhoenixCyclopsSuitClient {
     private static final ModelLayerLocation DARK_PHOENIX_LAYER = new ModelLayerLocation(XGeneration.id("dark_phoenix_full_suit"), "main");
     private static final ModelLayerLocation DUMMY_HUMANOID = new ModelLayerLocation(XGeneration.id("phoenix_cyclops_suit_dummy"), "main");
 
-    private static SuitArmorModel cyclopsModel;
+    private static SuitArmorModel cyclopsModel,cyclopsHandModel;
     private static SuitArmorModel phoenixModel;
     private static SuitArmorModel darkPhoenixModel;
 
@@ -51,7 +51,8 @@ public final class PhoenixCyclopsSuitClient {
             if (player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof PhoenixCyclopsSuits.Piece) {
                 model.hat.visible = false;
             }
-            if (player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof PhoenixCyclopsSuits.Piece) {
+            if (player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof PhoenixCyclopsSuits.Piece
+                || dev.xgeneration.cyclops.CyclopsSuits.isClassicChest(player.getItemBySlot(EquipmentSlot.CHEST))) {
                 model.jacket.visible = false;
                 model.rightSleeve.visible = false;
                 model.leftSleeve.visible = false;
@@ -78,23 +79,31 @@ public final class PhoenixCyclopsSuitClient {
             public HumanoidModel<?> getHumanoidArmorModel(LivingEntity wearer, ItemStack stack,
                                                           EquipmentSlot slot, HumanoidModel<?> original) {
                 ensureModels();
-                SuitArmorModel m;
-                if (piece.kind() == PhoenixCyclopsSuits.SetKind.CYCLOPS) {
-                    m = cyclopsModel;
-                } else {
-                    m = PhoenixFiveClient.isDarkPhoenix(wearer) ? darkPhoenixModel : phoenixModel;
-                }
+                SuitArmorModel m = PhoenixFiveClient.isDarkPhoenix(wearer) ? darkPhoenixModel : phoenixModel;
                 m.prepare(slot);
                 return m;
             }
         };
     }
 
+    /** The original Y-harness body pieces use the donor rig; the Classic helmet is separate. */
+    public static HumanoidModel<?> classicArmor(EquipmentSlot slot, boolean slim){
+        ensureModels();
+        cyclopsModel.prepare(slot);
+        cyclopsModel.slimSleeves=slim;
+        return cyclopsModel;
+    }
+    public static void classicSleeve(boolean right,boolean slim,ModelPart anchor,PoseStack pose,VertexConsumer out,int light){
+        ensureModels();
+        SuitArmorModel.renderOn(pose,anchor,right?cyclopsHandModel.rigRightArm:cyclopsHandModel.rigLeftArm,
+            out,light,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,1,1,1,1,1.08f,slim?(right?1:-1):0);
+    }
     private static void ensureModels() {
         if (cyclopsModel != null) return;
         var set = Minecraft.getInstance().getEntityModels();
         ModelPart dummy = set.bakeLayer(DUMMY_HUMANOID);
         cyclopsModel = new SuitArmorModel(dummy, set.bakeLayer(CYCLOPS_LAYER), true, false);
+        cyclopsHandModel = new SuitArmorModel(set.bakeLayer(DUMMY_HUMANOID), set.bakeLayer(CYCLOPS_LAYER), true, false);
         phoenixModel = new SuitArmorModel(set.bakeLayer(DUMMY_HUMANOID), set.bakeLayer(PHOENIX_FULL_LAYER), true, false);
         darkPhoenixModel = new SuitArmorModel(set.bakeLayer(DUMMY_HUMANOID), set.bakeLayer(DARK_PHOENIX_LAYER), true, true);
     }
@@ -104,6 +113,7 @@ public final class PhoenixCyclopsSuitClient {
         private final ModelPart rigRightLeg, rigLeftLeg, rigRightBoot, rigLeftBoot;
         private final boolean splitBoots;
         private final boolean emissive;
+        private boolean slimSleeves;
         private EquipmentSlot activeSlot = EquipmentSlot.CHEST;
 
         SuitArmorModel(ModelPart dummyRoot, ModelPart rigRoot, boolean splitBoots, boolean emissive) {
@@ -136,8 +146,8 @@ public final class PhoenixCyclopsSuitClient {
                 case HEAD -> renderOn(pose, this.head, rigHead, vc, renderLight, overlay, r, g, b, a, 1.06f);
                 case CHEST -> {
                     renderOn(pose, this.body, rigBody, vc, renderLight, overlay, r, g, b, a, 1.058f);
-                    renderOn(pose, this.rightArm, rigRightArm, vc, renderLight, overlay, r, g, b, a, 1.08f);
-                    renderOn(pose, this.leftArm, rigLeftArm, vc, renderLight, overlay, r, g, b, a, 1.08f);
+                    renderOn(pose, this.rightArm, rigRightArm, vc, renderLight, overlay, r, g, b, a, 1.08f, slimSleeves?1:0);
+                    renderOn(pose, this.leftArm, rigLeftArm, vc, renderLight, overlay, r, g, b, a, 1.08f, slimSleeves?-1:0);
                 }
                 case LEGS -> {
                     renderOn(pose, this.rightLeg, rigRightLeg, vc, renderLight, overlay, r, g, b, a, 1.055f);
@@ -159,6 +169,12 @@ public final class PhoenixCyclopsSuitClient {
         private static void renderOn(PoseStack pose, ModelPart anchor, ModelPart rigPart,
                                      VertexConsumer vc, int light, int overlay,
                                      float r, float g, float b, float a, float scale) {
+            renderOn(pose,anchor,rigPart,vc,light,overlay,r,g,b,a,scale,0);
+        }
+        private static void renderOn(PoseStack pose, ModelPart anchor, ModelPart rigPart,
+                                     VertexConsumer vc, int light, int overlay,
+                                     float r, float g, float b, float a, float scale, int slimSide) {
+            dev.xgeneration.colossus.ColossusAutoArmor.enterProcedural(anchor,pose,vc);
             pose.pushPose();
             anchor.translateAndRotate(pose);
             PartPose saved = rigPart.storePose();
@@ -167,9 +183,15 @@ public final class PhoenixCyclopsSuitClient {
             rigPart.yRot = 0f;
             rigPart.zRot = 0f;
             pose.scale(scale, scale, scale);
+            if (slimSide != 0) {
+                // Keep the inner sleeve edge fixed at the shoulder. Retain the original atlas and cuff depth.
+                pose.translate(slimSide * .25f / 16f, 0f, 0f);
+                pose.scale(.75f, 1f, 1f);
+            }
             rigPart.render(pose, vc, light, overlay, r, g, b, a);
             rigPart.loadPose(saved);
             pose.popPose();
+            dev.xgeneration.colossus.ColossusAutoArmor.exit(anchor,vc);
         }
     }
 }

@@ -9,10 +9,10 @@
     "FeralInventoryAddMixin",
     "ColossusFoodMixin",
     "ColossusPeacefulMixin",
+    "ColossusEquipmentInvoker",
     "NightcrawlerPinnedMobMixin",
     "NightcrawlerPinnedMoveMixin",
-    "NightcrawlerPinnedPacketMixin",
-    "BeastClimbMixin"
+    "NightcrawlerPinnedPacketMixin"
   ],
   "injectors": {
     "defaultRequire": 1

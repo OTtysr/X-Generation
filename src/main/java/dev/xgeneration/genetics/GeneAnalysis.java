@@ -1,5 +1,6 @@
 package dev.xgeneration.genetics;
 
+import dev.xgeneration.beast.BeastHuman;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -66,11 +67,21 @@ final class GeneAnalysis {
         return Math.floorMod(salt,7)-3;
     }
     int survivingNodes(){return NODES-Integer.bitCount(deleted());}
+    static final int FUR_ROUNDS=4;
     private final CompoundTag tag;
+    private final boolean fur;
 
-    GeneAnalysis(ItemStack sample){this(sample.getOrCreateTagElement(TAG));}
-    private GeneAnalysis(CompoundTag tag){
+    GeneAnalysis(ItemStack sample){this(sample.getOrCreateTagElement(TAG),sample);}
+    private final int clippedQuality;
+    private GeneAnalysis(CompoundTag tag,ItemStack sample){
         this.tag=tag;
+        this.fur=BeastHuman.sample(sample);
+        this.clippedQuality=BeastHuman.clippedFurQuality(sample,-1);
+        // The old one-click path set Scanned/FurCleared without ever creating a seeded graph.
+        // Reopen only those old skips; keep the edits and round count of genuine puzzles.
+        if(fur&&tag.getBoolean("Scanned")&&!tag.contains("FurSeed")){
+            for(String k:new String[]{"Scanned","FurCleared","Deleted","Cut","Repaired"})tag.remove(k);
+        }
         if(tag.getInt("GraphVersion")!=VERSION){
             tag.putInt("GraphVersion",VERSION);
             tag.remove("Deleted");tag.remove("Cut");tag.remove("Repaired");
@@ -78,7 +89,7 @@ final class GeneAnalysis {
     }
     static GeneAnalysis read(ItemStack stack){
         var t=stack.getTagElement(TAG);
-        return new GeneAnalysis(t==null?new CompoundTag():t.copy());
+        return new GeneAnalysis(t==null?new CompoundTag():t.copy(),stack);
     }
     boolean scanned(){return tag.getBoolean("Scanned");}
     int pattern(){return Math.floorMod(tag.getInt("Pattern"),28);}
@@ -86,6 +97,14 @@ final class GeneAnalysis {
     void scan(ServerPlayer p){
         if(scanned())return;
         tag.putBoolean("Scanned",true);
+        if(fur){
+            int seed=p.getRandom().nextInt()|2;
+            tag.putInt("FurSeed",seed);
+            // Size of this tuft's usable material, before accidental core loss.
+            tag.putInt("FurMaterial",clippedQuality>=0?clippedQuality:80+Math.floorMod(seed,21));
+            setupFurRound();
+            return;
+        }
         tag.putInt("Pattern",p.getRandom().nextInt(28));
         tag.putInt("Morphology",1+p.getRandom().nextInt(MORPH_COUNT-1));
         tag.putInt("SpatialSeed",p.getRandom().nextInt()|2);
@@ -94,6 +113,55 @@ final class GeneAnalysis {
         int ceiling=ceilingFor(start,p.getRandom().nextInt(100),p.getRandom().nextInt(35));
         tag.putInt("InitialPurity",start);
         tag.putInt("PurityCeiling",ceiling);
+    }
+    int round(){return Math.min(FUR_ROUNDS,tag.getInt("FurCleared")+1);}
+    boolean done(){return fur&&tag.getInt("FurCleared")>=FUR_ROUNDS;}
+    boolean damagedCore(){return (deleted()&GREENS)!=0;}
+    boolean coreTooDamaged(){return Integer.bitCount(deleted()&GREENS)>2;}
+    private int retainedGreen(){return GREEN-Integer.bitCount(deleted()&GREENS);}
+    private int roundsCleared(){return Math.max(0,Math.min(FUR_ROUNDS,tag.getInt("FurCleared")));}
+    private int savedGreen(){
+        return tag.contains("FurGreenTotal")?Math.max(0,Math.min(roundsCleared()*GREEN,tag.getInt("FurGreenTotal")))
+            :roundsCleared()*GREEN;
+    }
+    int furIntegrity(){
+        if(!scanned())return Math.max(0,clippedQuality);
+        int quantity=tag.contains("FurMaterial")?Math.max(0,Math.min(100,tag.getInt("FurMaterial"))):100;
+        int total=FUR_ROUNDS*GREEN;
+        // Count unplayed rounds as intact from the start; advancing a round cannot dilute earlier losses.
+        int lost=roundsCleared()*GREEN-savedGreen()+(done()?0:GREEN-retainedGreen());
+        return Math.round(quantity*((total-lost)/(float)total));
+    }
+    int contaminantsLeft(){return ORANGE-Integer.bitCount(deleted()&(ALL&~GREENS));}
+    int repairsLeft(){
+        int missing=0;
+        for(int i=8;i<=10;i++)if(alive(edge(i)[0])&&alive(edge(i)[1])&&!baseEdge(i,cuts(),repairs()))missing++;
+        return missing;
+    }
+    private void setupFurRound(){
+        int stage=round()-1,seed=tag.getInt("FurSeed");
+        int[] patterns={2,4,5,6};
+        tag.putInt("Pattern",patterns[stage]+(((seed>>>stage)&1)==0?0:14));
+        tag.putInt("Morphology",1+Math.floorMod(seed+stage,MORPH_COUNT-1));
+        tag.putInt("SpatialSeed",(seed+stage*0x9e3779b9)|2);
+        tag.putInt("InitialPurity",55-stage*6);
+        tag.putInt("PurityCeiling",100);
+        tag.remove("Deleted");tag.remove("Cut");tag.remove("Repaired");
+    }
+    void resetForRescan(){
+        if(!scanned()||done())return;
+        if(fur){
+            int lost=deleted()&GREENS;
+            setupFurRound();
+            tag.putInt("Deleted",lost);
+        }else for(String key:new String[]{"Deleted","Cut","Repaired"})tag.remove(key);
+    }
+    boolean advanceFurRound(){
+        if(!fur||!scanned()||done()||coreTooDamaged()||contaminantsLeft()!=0||repairsLeft()!=0)return false;
+        tag.putInt("FurGreenTotal",savedGreen()+retainedGreen());
+        tag.putInt("FurCleared",round());
+        if(!done())setupFurRound();
+        return true;
     }
     static int initialFor(int band,int value){return (band<80?1:band<95?26:51)+value;}
     static int ceilingFor(int initial,int band,int value){return band<25?100:Math.max(initial+ORANGE,65+value);}
@@ -111,7 +179,7 @@ final class GeneAnalysis {
     boolean linked(int i){return alive(edge(i)[0])&&alive(edge(i)[1])&&baseEdge(i,cuts(),repairs());}
     boolean bypass(int i){return i>=8&&i<=10;}
     boolean canEdit(int i){
-        if(!scanned()||i<0||i>=LINKS||!alive(edge(i)[0])||!alive(edge(i)[1]))return false;
+        if(!scanned()||done()||i<0||i>=LINKS||!alive(edge(i)[0])||!alive(edge(i)[1]))return false;
         return bypass(i)?!linked(i):linked(i);
     }
     private int connected(int gone,int cut,int bypass){
@@ -143,7 +211,7 @@ final class GeneAnalysis {
         return true;
     }
     boolean remove(int n){
-        if(!scanned()||n<=0||n>=NODES||!alive(n))return false;
+        if(!scanned()||done()||n<=0||n>=NODES||!alive(n))return false;
         tag.putInt("Deleted",ALL&~connected(deleted()|(1<<n),cuts(),repairs()));
         return true;
     }
@@ -160,7 +228,7 @@ final class GeneAnalysis {
         return total;
     }
     int integrity(){return 100-Integer.bitCount(deleted()&GREENS)*100/GREEN;}
-    boolean ready(){return scanned()&&Integer.bitCount(deleted()&GREENS)<=2;}
+    boolean ready(){return fur?done():scanned()&&Integer.bitCount(deleted()&GREENS)<=2;}
     static int successBasis(int purity){
         int p=Math.max(1,Math.min(100,purity));
         return p<=50?100+Math.round((p-1)*900f/49f):1000+(p-50)*60;

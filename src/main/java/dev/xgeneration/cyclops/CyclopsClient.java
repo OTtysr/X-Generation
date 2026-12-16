@@ -311,7 +311,10 @@ public final class CyclopsClient {
                 pose.pushPose();
                 try{
                     getParentModel().head.translateAndRotate(pose);
-                    CyclopsSuitClient.integratedVisorTransform(pose,lift);
+                    var head=player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD);
+                    boolean classic=head.getItem() instanceof CyclopsSuits.Piece piece&&piece.style==CyclopsSuits.Style.CLASSIC;
+                    CyclopsSuitClient.integratedVisorTransform(pose,lift,classic);
+                    if(classic)pose.translate(0,0,CyclopsSuitClient.CLASSIC_LENS_INSET/16f);
                     var m=pose.last().pose();
                     var light=buffers.getBuffer(RenderType.lightning());
                     // Leave dark ruby glass at both edges. Only a firing beam heats the inner line.

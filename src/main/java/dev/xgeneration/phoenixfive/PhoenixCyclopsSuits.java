@@ -28,14 +28,13 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * Purely cosmetic 3D SuitRig armor sets for Classic Y-Harness Cyclops & Phoenix Cyclops (grant NO superpowers!).
+ * Purely cosmetic 3D SuitRig armor set for Phoenix Cyclops (grant NO superpowers!).
  * The Phoenix Cyclops suit dynamically transforms into Dark Phoenix Cyclops when the wearer enters Dark Phoenix Form!
  */
 public final class PhoenixCyclopsSuits {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, XGeneration.ID);
 
     public enum SetKind {
-        CYCLOPS("cyclops"),
         PHOENIX_CYCLOPS("phoenix_cyclops");
 
         public final String key;
@@ -60,16 +59,6 @@ public final class PhoenixCyclopsSuits {
         @Override public float getKnockbackResistance() { return 0.0f; }
     };
 
-    // Classic Y-Harness Cyclops 4-piece cosmetic suit
-    public static final RegistryObject<Item> CYCLOPS_HELMET = ITEMS.register("cyclops_helmet",
-        () -> new Piece(SetKind.CYCLOPS, ArmorItem.Type.HELMET));
-    public static final RegistryObject<Item> CYCLOPS_CHESTPLATE = ITEMS.register("cyclops_chestplate",
-        () -> new Piece(SetKind.CYCLOPS, ArmorItem.Type.CHESTPLATE));
-    public static final RegistryObject<Item> CYCLOPS_LEGGINGS = ITEMS.register("cyclops_leggings",
-        () -> new Piece(SetKind.CYCLOPS, ArmorItem.Type.LEGGINGS));
-    public static final RegistryObject<Item> CYCLOPS_BOOTS = ITEMS.register("cyclops_boots",
-        () -> new Piece(SetKind.CYCLOPS, ArmorItem.Type.BOOTS));
-
     // Phoenix Cyclops 4-piece cosmetic suit (morphs into Dark Phoenix Cyclops in Dark Phoenix Form!)
     public static final RegistryObject<Item> PHOENIX_HELMET = ITEMS.register("phoenix_cyclops_helmet",
         () -> new Piece(SetKind.PHOENIX_CYCLOPS, ArmorItem.Type.HELMET));
@@ -87,10 +76,6 @@ public final class PhoenixCyclopsSuits {
     }
 
     public static void fillTab(CreativeModeTab.Output out) {
-        out.accept(CYCLOPS_HELMET.get());
-        out.accept(CYCLOPS_CHESTPLATE.get());
-        out.accept(CYCLOPS_LEGGINGS.get());
-        out.accept(CYCLOPS_BOOTS.get());
         out.accept(PHOENIX_HELMET.get());
         out.accept(PHOENIX_CHESTPLATE.get());
         out.accept(PHOENIX_LEGGINGS.get());
@@ -111,9 +96,6 @@ public final class PhoenixCyclopsSuits {
 
         @Override
         public String getArmorTexture(ItemStack stack, Entity wearer, EquipmentSlot slot, String type) {
-            if (kind == SetKind.CYCLOPS) {
-                return XGeneration.ID + ":textures/armor/cyclops_suit.png";
-            }
             boolean dark = Boolean.TRUE.equals(
                 DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> () -> PhoenixFiveClient.isDarkPhoenix(wearer)));
             return dark

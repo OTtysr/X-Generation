@@ -14,6 +14,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingHealEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -43,11 +45,58 @@ public final class FeralAbility extends Ability {
         ABILITIES.register(bus);
         CONDITIONS.register(bus);
         MinecraftForge.EVENT_BUS.addListener(FeralAbility::onMelee);
+        MinecraftForge.EVENT_BUS.addListener(FeralAbility::onHealthTick);
+        MinecraftForge.EVENT_BUS.addListener(FeralAbility::beforeHeal);
         FeralJump.register();
         FeralRecovery.register();
         FeralPounce.register();
         FeralSpin.register();
         FeralClawVfx.register();
+    }
+
+    private static final String CLAW_DEBT = "xgeneration.clawDebt";
+    private static final String CLAW_LAST_HP = "xgeneration.clawLastHp";
+    private static final float CLAW_CAP = 4f;
+
+    private static void onHealthTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player)
+            observeHealth(player);
+    }
+
+    private static void beforeHeal(LivingHealEvent event) {
+        // Capture damage earlier in the same tick; the requested heal can still be cancelled.
+        if (event.getEntity() instanceof ServerPlayer player) observeHealth(player);
+    }
+
+    private static float observeHealth(ServerPlayer player) {
+        var data = player.getPersistentData();
+        if (!data.contains(CLAW_DEBT)) return 0f;
+        float hp = player.getHealth();
+        float gain = Math.max(0f, hp - data.getFloat(CLAW_LAST_HP));
+        float debt = Math.max(0f, data.getFloat(CLAW_DEBT) - gain);
+        if (debt == 0f) {
+            data.remove(CLAW_DEBT);
+            data.remove(CLAW_LAST_HP);
+        } else {
+            data.putFloat(CLAW_DEBT, debt);
+            data.putFloat(CLAW_LAST_HP, hp);
+        }
+        return debt;
+    }
+
+    private static void chargeExtension(ServerPlayer player) {
+        if (player.getAbilities().invulnerable) return;
+        float debt = observeHealth(player);
+        float hp = player.getHealth();
+        float cost = Math.min(1f, Math.min(CLAW_CAP - debt, hp - 1f));
+        if (cost <= 0f) return;
+        player.setHealth(hp - cost);
+        float health = player.getHealth();
+        player.getPersistentData().putFloat(CLAW_DEBT, debt + (hp - health));
+        player.getPersistentData().putFloat(CLAW_LAST_HP, health);
+        // Sync quietly before vanilla sees the reduction and starts a hurt flash.
+        FeralImplants.syncQuietHealth(player, health);
+        FeralRecovery.deferPassive(player, 14);
     }
 
     static boolean clawsOut(LivingEntity player) {
@@ -69,13 +118,7 @@ public final class FeralAbility extends Ability {
         switch (ability.getProperty(SLOT)) {
             case 0 -> {
                 if (!player.getMainHandItem().isEmpty()) return;
-                if (!player.getAbilities().invulnerable && player.getHealth()>1) {
-                    float health=Math.max(1f,player.getHealth()-1f);
-                    player.setHealth(health);
-                    // Sync quietly before vanilla sees the reduction and starts a hurt flash.
-                    FeralImplants.syncQuietHealth(player,health);
-                    FeralRecovery.deferPassive(player,14);
-                }
+                chargeExtension(player);
                 clawsSound(player, true);
             }
             case 2 -> sense(player);

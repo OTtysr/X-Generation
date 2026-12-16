@@ -57,6 +57,11 @@ public final class FeralCombatClient {
         return start==null?-1:Mth.clamp((p.tickCount-start.start+partial)/14f,0,1);
     }
 
+    static int pounceWallToken(Player p){
+        var pose=POUNCES.get(p);
+        return pose!=null && p.tickCount-pose.start<=FeralPounce.WINDOW+2?pose.start:Integer.MIN_VALUE;
+    }
+
     static void tick(Minecraft mc){
         if(!mc.options.keyUse.isDown())useLatched=false;
     }
@@ -236,7 +241,9 @@ public final class FeralCombatClient {
     }
 
     private static final HumanoidModel.ArmPose CLAW_POUNCE=HumanoidModel.ArmPose.create("XGENERATION_CLAW_POUNCE",false,
-        (model,entity,hand)->{
+        FeralCombatClient::blendPounceArm);
+
+    static void blendPounceArm(HumanoidModel<?> model,LivingEntity entity,HumanoidArm hand){
             if(!(entity instanceof Player p))return;
             var arm=hand==HumanoidArm.RIGHT?model.rightArm:model.leftArm;
             float sign=hand==HumanoidArm.RIGHT?1:-1;
@@ -251,7 +258,7 @@ public final class FeralCombatClient {
             var leg=hand==HumanoidArm.RIGHT?model.rightLeg:model.leftLeg;
             leg.xRot=Mth.lerp(push,leg.xRot,hand==p.getMainArm()?-.64f:.46f);
             if(hand==HumanoidArm.RIGHT)model.body.xRot+=(.31f+.22f*aim)*push;
-        });
+    }
 
     private static final HumanoidModel.ArmPose CLAW_SPIN=HumanoidModel.ArmPose.create("XGENERATION_CLAW_SPIN",false,
         (model,entity,hand)->{

@@ -52,12 +52,17 @@ final class ColossusSuitFit extends HumanoidModel<LivingEntity> {
     private void drawBone(int bone,ModelPart part,PoseStack pose,VertexConsumer out,int light,int overlay,
                           float red,float green,float blue,float alpha){
         if(!part.visible)return;
+        ColossusAutoArmor.enterProcedural(part,pose,out);
         pose.pushPose();
-        part.translateAndRotate(pose);
-        pose.scale(.0625f,.0625f,.0625f);
-        for(var s:pieces)if(s.bone()==bone)
-            surface(s,bone,pose.last(),out,light,overlay,red,green,blue,alpha,phase,slim,128f,skinTight,0,wear,true);
-        pose.popPose();
+        try{
+            part.translateAndRotate(pose);
+            pose.scale(.0625f,.0625f,.0625f);
+            for(var s:pieces)if(s.bone()==bone)
+                surface(s,bone,pose.last(),out,light,overlay,red,green,blue,alpha,phase,slim,128f,skinTight,0,wear,true,false);
+        }finally{
+            pose.popPose();
+            ColossusAutoArmor.exit(part,out);
+        }
     }
 
     static float sample(float[][] rows,float y,int channel){
@@ -79,19 +84,27 @@ final class ColossusSuitFit extends HumanoidModel<LivingEntity> {
 
     private record Point(float x,float y,float z,float u,float v){}
     private static Point point(int face,int bone,float x0,float y0,float z0,float x1,float y1,float z1,
-                         float s,float t,float u,float v,boolean cap,boolean boot,boolean slim,float phase,float chestPhase,int marks,boolean steelBuild){
+                         float s,float t,float u,float v,boolean cap,boolean boot,boolean slim,float phase,float chestPhase,int marks,boolean steelBuild,boolean beastBuild){
         float x=switch(face){case 0->x0;case 2->x1;case 3->Mth.lerp(s,x1,x0);default->Mth.lerp(s,x0,x1);};
         float y=switch(face){case 4->y0;case 5->y1;default->Mth.lerp(t,y0,y1);};
         float z=switch(face){case 0->Mth.lerp(s,z1,z0);case 2->Mth.lerp(s,z0,z1);case 1->z0;case 3->z1;default->Mth.lerp(t,z1,z0);};
         if(bone==0){
             float amount=sample(ColossusMuscles.TORSO,y,z<0?1:2)*chestAcross(x);
             z+=Math.copySign(amount*chestPhase*Mth.clamp(Math.abs(z)/2f,0,1),z);
-            x*=1f-waist(y,steelBuild)*phase;
+            if(beastBuild){
+                x*=dev.xgeneration.beast.BeastSilhouette.waistScale(y,phase);
+                z*=dev.xgeneration.beast.BeastSilhouette.waistDepthScale(y,phase);
+            }else x*=1f-waist(y,steelBuild)*phase;
         }else if(bone<3){
             int side=bone==1?-1:1;
             float extent=Mth.clamp((x*side-.22f)/(slim?1.78f:2.78f),0,1);
             x+=side*sample(ColossusMuscles.ARM,y,1)*extent*phase;
             z+=Math.copySign(sample(ColossusMuscles.ARM,y,z<0?2:3)*Mth.clamp(Math.abs(z)/2f,0,1)*phase,z);
+            if(beastBuild){
+                float palm=dev.xgeneration.beast.BeastSilhouette.smooth(y,6.25f,9.2f);
+                x+=side*.27f*extent*palm;
+                z*=1+.18f*palm;
+            }
             if(cap){
                 float roll=Mth.clamp((1.5f-y)/3.6f,0,1);
                 // One sloped shoulder shell. Mirror the same profile about the wearer.
@@ -99,7 +112,11 @@ final class ColossusSuitFit extends HumanoidModel<LivingEntity> {
                 x+=side*extent*.11f*roll;
             }
         }else{
-            if(steelBuild){
+            if(beastBuild){
+                var profile=dev.xgeneration.beast.BeastSilhouette.legX(y);
+                x*=profile;
+                z*=dev.xgeneration.beast.BeastSilhouette.legZ(y,z<0?-1:1)*.5f;
+            }else if(steelBuild){
                 // Add volume to the outer upper thigh only. The inner seam and lower leg do not move.
                 float side=bone==3?-1:1;
                 float across=Mth.clamp((x*side+.25f)/2.25f,0,1);
@@ -120,7 +137,7 @@ final class ColossusSuitFit extends HumanoidModel<LivingEntity> {
     }
 
     private static void surface(ColossusSuitShapes.Slice s,int bone,PoseStack.Pose pose,VertexConsumer out,int light,int overlay,
-                         float red,float green,float blue,float alpha,float phase,boolean slim,float texSize,boolean skinTight,int marks,float wear,boolean steelBuild){
+                         float red,float green,float blue,float alpha,float phase,boolean slim,float texSize,boolean skinTight,int marks,float wear,boolean steelBuild,boolean beastBuild){
         boolean right=bone==1,arm=bone==1||bone==2;
         float x0=s.x()+(slim&&right?1:0)-s.grow();
         float x1=s.x()+s.w()-(slim&&arm&&!right?1:0)+s.grow();
@@ -140,10 +157,10 @@ final class ColossusSuitFit extends HumanoidModel<LivingEntity> {
             int cols=tile[2],rows=tile[3];
             for(int j=0;j<rows;j++)for(int i=0;i<cols;i++){
                 float lx=i/(float)cols,rx=(i+1)/(float)cols,ty=j/(float)rows,by=(j+1)/(float)rows;
-                Point p=point(face,bone,x0,y0,z0,x1,y1,z1,lx,ty,(tile[0]+i)/texSize,(tile[1]+j)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild);
-                Point q=point(face,bone,x0,y0,z0,x1,y1,z1,rx,ty,(tile[0]+i+1)/texSize,(tile[1]+j)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild);
-                Point r=point(face,bone,x0,y0,z0,x1,y1,z1,rx,by,(tile[0]+i+1)/texSize,(tile[1]+j+1)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild);
-                Point t=point(face,bone,x0,y0,z0,x1,y1,z1,lx,by,(tile[0]+i)/texSize,(tile[1]+j+1)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild);
+                Point p=point(face,bone,x0,y0,z0,x1,y1,z1,lx,ty,(tile[0]+i)/texSize,(tile[1]+j)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild,beastBuild);
+                Point q=point(face,bone,x0,y0,z0,x1,y1,z1,rx,ty,(tile[0]+i+1)/texSize,(tile[1]+j)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild,beastBuild);
+                Point r=point(face,bone,x0,y0,z0,x1,y1,z1,rx,by,(tile[0]+i+1)/texSize,(tile[1]+j+1)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild,beastBuild);
+                Point t=point(face,bone,x0,y0,z0,x1,y1,z1,lx,by,(tile[0]+i)/texSize,(tile[1]+j+1)/texSize,cap,boot,slim,phase,chestPhase,marks,steelBuild,beastBuild);
                 float ax=q.x-p.x,ay=q.y-p.y,az=q.z-p.z,bx=t.x-p.x,by2=t.y-p.y,bz=t.z-p.z;
                 float nx=ay*bz-az*by2,ny=az*bx-ax*bz,nz=ax*by2-ay*bx;
                 var n=NORMAL[face];
@@ -168,26 +185,34 @@ final class ColossusSuitFit extends HumanoidModel<LivingEntity> {
         part.translateAndRotate(pose);
         pose.scale(.0625f,.0625f,.0625f);
         surface(new ColossusSuitShapes.Slice(0,0,16,16,-4,0,-2,8,12,4,0),
-            0,pose.last(),out,light,overlay,1,1,1,1,Mth.clamp((form-.20f)/.80f,0,1),false,64f,true,marks,0,steelBuild);
+            0,pose.last(),out,light,overlay,1,1,1,1,Mth.clamp((form-.20f)/.80f,0,1),false,64f,true,marks,0,steelBuild,!steelBuild);
         pose.popPose();
     }
     static void skinArm(ModelPart part,boolean right,boolean slim,PoseStack pose,VertexConsumer out,int light,int overlay,float form,int marks){
+        skinArm(part,right,slim,pose,out,light,overlay,form,marks,false);
+    }
+
+    static void skinArm(ModelPart part,boolean right,boolean slim,PoseStack pose,VertexConsumer out,int light,int overlay,float form,int marks,boolean beastBuild){
         if(!part.visible)return;
         pose.pushPose();
         part.translateAndRotate(pose);
         pose.scale(.0625f,.0625f,.0625f);
         // Same continuous shape as the sleeves and gloves. A tiny inset avoids competing surfaces.
         surface(new ColossusSuitShapes.Slice(0,right?1:2,right?40:32,right?16:48,right?-3:-1,-2,-2,4,12,4,.003f),
-            right?1:2,pose.last(),out,light,overlay,1,1,1,1,Mth.clamp((form-.20f)/.80f,0,1),slim,64f,true,marks,0,false);
+            right?1:2,pose.last(),out,light,overlay,1,1,1,1,Mth.clamp((form-.20f)/.80f,0,1),slim,64f,true,marks,0,false,beastBuild);
         pose.popPose();
     }
     static void skinLeg(ModelPart part,boolean right,PoseStack pose,VertexConsumer out,int light,int overlay,float form,int marks){
+        skinLeg(part,right,pose,out,light,overlay,form,marks,false);
+    }
+
+    static void skinLeg(ModelPart part,boolean right,PoseStack pose,VertexConsumer out,int light,int overlay,float form,int marks,boolean beastBuild){
         if(!part.visible)return;
         pose.pushPose();
         part.translateAndRotate(pose);
         pose.scale(.0625f,.0625f,.0625f);
         surface(new ColossusSuitShapes.Slice(1,right?3:4,right?0:16,right?16:48,-2,0,-2,4,12,4,0),
-            right?3:4,pose.last(),out,light,overlay,1,1,1,1,Mth.clamp((form-.20f)/.80f,0,1),false,64f,true,marks,0,true);
+            right?3:4,pose.last(),out,light,overlay,1,1,1,1,Mth.clamp((form-.20f)/.80f,0,1),false,64f,true,marks,0,!beastBuild,beastBuild);
         pose.popPose();
     }
 

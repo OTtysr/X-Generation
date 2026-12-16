@@ -58,6 +58,7 @@ final class CyclopsSuitContour extends HumanoidModel<LivingEntity>{
     private void draw(ModelPart part,Slice s,PoseStack poses,VertexConsumer out,int light,int overlay,
                       float red,float green,float blue,float alpha){
         if(!part.visible)return;
+        dev.xgeneration.colossus.ColossusAutoArmor.enterProcedural(part,poses,out);
         poses.pushPose();
         try{
             part.translateAndRotate(poses);
@@ -87,7 +88,7 @@ final class CyclopsSuitContour extends HumanoidModel<LivingEntity>{
                     vertex(out,pose,flipped?q:t,light,overlay,red,green,blue,alpha,nx,ny,nz);
                 }
             }
-        }finally{poses.popPose();}
+        }finally{poses.popPose();dev.xgeneration.colossus.ColossusAutoArmor.exit(part,out);}
     }
 
     private P point(Slice s,int face,int[] t,int i,int j){

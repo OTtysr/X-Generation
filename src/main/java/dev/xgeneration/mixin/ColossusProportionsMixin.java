@@ -17,12 +17,14 @@ abstract class ColossusProportionsMixin {
     @Unique private boolean[] xgeneration$oldSkip;
     @Unique private dev.xgeneration.nightcrawler.NightcrawlerWallPose.Offsets xgeneration$nightPose;
     @Unique private dev.xgeneration.beast.BeastActionPose.Offsets xgeneration$beastPose;
+    @Unique private dev.xgeneration.beast.BeastSilhouette.Fit xgeneration$beastSilhouette;
     @Unique private ModelPart[] xgeneration$steelParts(){
         PlayerModel<?> m=(PlayerModel<?>)(Object)this;
         return new ModelPart[]{m.head,m.hat,m.body,m.jacket,m.rightArm,m.rightSleeve,m.leftArm,m.leftSleeve,m.rightLeg,m.rightPants,m.leftLeg,m.leftPants};
     }
     @Inject(method="setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",at=@At("HEAD"))
     private void xgeneration$restoreForm(LivingEntity e,float a,float b,float c,float d,float f,CallbackInfo ci){
+        if(xgeneration$beastSilhouette!=null){xgeneration$beastSilhouette.restore();xgeneration$beastSilhouette=null;}
         if(xgeneration$beastPose!=null){xgeneration$beastPose.restore();xgeneration$beastPose=null;}
         if(xgeneration$nightPose!=null){xgeneration$nightPose.restore();xgeneration$nightPose=null;}
         if(xgeneration$oldSkip!=null){
@@ -44,15 +46,26 @@ abstract class ColossusProportionsMixin {
         float amount=Colossus.form(player,net.minecraft.client.Minecraft.getInstance().getFrameTime());
         if(amount<=0){
             xgeneration$beastPose=dev.xgeneration.beast.BeastActionPose.apply((PlayerModel<?>)(Object)this,player);
-            if(dev.xgeneration.beast.Beast.appearance(player)&&!player.isInvisible()
-                    &&player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()){
+            if(dev.xgeneration.beast.Beast.appearance(player)&&!player.isInvisible()){
+                var model=(PlayerModel<?>)(Object)this;
+                xgeneration$beastSilhouette=dev.xgeneration.beast.BeastSilhouette.apply(model,player);
+                var chest=player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+                var leggings=player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.LEGS);
+                boolean coat=dev.xgeneration.beast.BeastSuits.is(chest,dev.xgeneration.beast.BeastSuits.Style.LAB_COAT);
+                boolean xSuit=dev.xgeneration.beast.BeastSuits.is(chest,dev.xgeneration.beast.BeastSuits.Style.X_SUIT);
+                boolean torso=chest.isEmpty()||coat||xSuit;
+                boolean arms=chest.isEmpty()||coat||xSuit
+                    ||dev.xgeneration.beast.BeastSilhouette.vanillaOpenArms(chest);
+                boolean legs=leggings.isEmpty()||dev.xgeneration.beast.BeastSuits.is(leggings,dev.xgeneration.beast.BeastSuits.Style.X_SUIT)
+                    ||dev.xgeneration.beast.BeastSuits.is(leggings,dev.xgeneration.beast.BeastSuits.Style.FIELD_TROUSERS);
                 var fitted=xgeneration$steelParts();
                 xgeneration$oldSkip=new boolean[fitted.length];
-                for(int i=2;i<fitted.length;i++){
-                    xgeneration$oldSkip[i]=fitted[i].skipDraw;
-                    if(i<8)fitted[i].skipDraw=true;
+                for(int k=2;k<fitted.length;k++){
+                    xgeneration$oldSkip[k]=fitted[k].skipDraw;
+                    if(k<4?torso:k<8?arms:legs)fitted[k].skipDraw=true;
                 }
             } else {
+                xgeneration$beastSilhouette=dev.xgeneration.beast.BeastSilhouette.applyHuman((PlayerModel<?>)(Object)this,player);
                 xgeneration$nightPose=dev.xgeneration.nightcrawler.NightcrawlerWallPose.apply((PlayerModel<?>)(Object)this,player);
             }
             return;

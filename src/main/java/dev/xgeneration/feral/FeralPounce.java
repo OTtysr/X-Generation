@@ -63,6 +63,8 @@ final class FeralPounce {
 
     static boolean active(ServerPlayer p){return FLIGHTS.containsKey(p);}
 
+    static void catchWall(ServerPlayer p){FLIGHTS.remove(p);}
+
     static boolean start(ServerPlayer p){
         return start(p,p.getYRot(),p.getXRot());
     }

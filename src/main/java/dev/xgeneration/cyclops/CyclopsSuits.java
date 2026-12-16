@@ -54,7 +54,20 @@ public final class CyclopsSuits {
         }
     }
     private CyclopsSuits(){}
-    static void init(IEventBus bus){ITEMS.register(bus);}
+    static void init(IEventBus bus){
+        ITEMS.register(bus);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(CyclopsSuits::migrateLegacySuit);
+    }
+    private static void migrateLegacySuit(net.minecraftforge.registries.MissingMappingsEvent e){
+        for(var mapping:e.getMappings(Registries.ITEM,XGeneration.ID)){
+            for(var type:ArmorItem.Type.values()){
+                if(mapping.getKey().equals(XGeneration.id("cyclops_"+type.getName()))){
+                    mapping.remap(piece(Style.CLASSIC,type));
+                    break;
+                }
+            }
+        }
+    }
     public static Item piece(Style style,ArmorItem.Type type){return SUITS.get(style).get(type).get();}
     static void fillTab(CreativeModeTab.Output out){SUITS.values().forEach(ps->ps.values().forEach(p->out.accept(p.get())));}
     public static boolean integratedVisor(ItemStack stack){
@@ -70,12 +83,17 @@ public final class CyclopsSuits {
         private Piece(Style style,Type type){super(MATERIAL,type,new Item.Properties());this.style=style;}
         @Override public String getArmorTexture(ItemStack stack,Entity wearer,EquipmentSlot slot,String overlay){
             int wear=wearStage(stack);
-            return XGeneration.ID+":textures/armor/cyclops/"+style.key+(wear==0?"":"_wear"+wear)+".png";
+            String atlas=style==Style.CLASSIC&&getType()!=Type.HELMET?"cyclops_suit":"cyclops/"+style.key;
+            return XGeneration.ID+":textures/armor/"+atlas+(wear==0?"":"_wear"+wear)+".png";
         }
         @Override public void initializeClient(Consumer<IClientItemExtensions> sink){sink.accept(CyclopsSuitClient.extension(this));}
         @Override public void appendHoverText(ItemStack stack,Level level,List<Component> tip,TooltipFlag flag){
             if(integratedVisor(stack))
                 tip.add(Component.translatable("tooltip.xgeneration.ruby_quartz_visor").withStyle(ChatFormatting.GRAY));
         }
+    }
+    /** Classic's close-fit donor geometry replaces the skin's raised jacket and sleeves. */
+    public static boolean isClassicChest(ItemStack stack) {
+        return stack.is(piece(Style.CLASSIC, ArmorItem.Type.CHESTPLATE));
     }
 }

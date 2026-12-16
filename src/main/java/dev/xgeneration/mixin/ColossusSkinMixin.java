@@ -17,7 +17,7 @@ abstract class ColossusSkinMixin {
         if(Colossus.form(player,1)>=.20f)
             ci.setReturnValue(ColossusSkin.steel(ci.getReturnValue()));
         else if(dev.xgeneration.beast.Beast.appearance(player))
-            ci.setReturnValue(dev.xgeneration.XGeneration.id("textures/entity/beast/"+("slim".equals(player.getModelName())?"slim.png":"classic.png")));
+            ci.setReturnValue(dev.xgeneration.beast.BeastBruises.skin(player));
         else if(dev.xgeneration.nightcrawler.Nightcrawler.powered(player))
             ci.setReturnValue(ColossusSkin.nightcrawler(ci.getReturnValue(),"slim".equals(player.getModelName())));
     }

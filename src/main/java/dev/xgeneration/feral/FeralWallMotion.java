@@ -7,10 +7,11 @@ import net.minecraft.world.phys.Vec3;
 
 /** Geometry and paths use real voxel collision shapes, never a guessed full cube. */
 final class FeralWallMotion {
+    static final double BRAKE_THRESHOLD=.38;
     private FeralWallMotion() {}
 
     static boolean eligible(Player p) {
-        return FeralAbility.clawsOut(p) && !p.getAbilities().flying && !p.isFallFlying() && !p.isPassenger()
+        return (FeralAbility.clawsOut(p)||dev.xgeneration.beast.Beast.canUseWall(p)) && !p.getAbilities().flying && !p.isFallFlying() && !p.isPassenger()
             && !p.onClimbable() && !p.isInWater() && !p.isInLava();
     }
 
@@ -25,12 +26,24 @@ final class FeralWallMotion {
         Vec3 view=p.getLookAngle();
         for(Direction d:new Direction[]{preferred,facing,facing.getClockWise(),facing.getCounterClockWise()}) {
             if(d==null)continue;
-            if(d!=facing && view.x*d.getStepX()+view.z*d.getStepZ()<.36)continue;
-            var box=p.getBoundingBox();
-            var mid=new AABB(box.minX+.025,box.minY+.15,box.minZ+.025,box.maxX-.025,box.minY+1.42,box.maxZ-.025);
-            if(solid(p,mid.move(d.getStepX()*.24,0,d.getStepZ()*.24)))return d;
+            boolean heldByBeast=d==preferred&&dev.xgeneration.beast.Beast.appearance(p);
+            if(!heldByBeast&&d!=facing&&view.x*d.getStepX()+view.z*d.getStepZ()<.36)continue;
+            if(stillAgainst(p,d))return d;
         }
         return null;
+    }
+
+    static boolean stillAgainst(Player p,Direction face) {
+        if(face==null||!eligible(p))return false;
+        var box=p.getBoundingBox();
+        var mid=new AABB(box.minX+.025,box.minY+.15,box.minZ+.025,box.maxX-.025,box.minY+1.42,box.maxZ-.025);
+        return solid(p,mid.move(face.getStepX()*.24,0,face.getStepZ()*.24));
+    }
+
+    static double brakeStep(double speed){
+        // Keep the incoming momentum for the first contact, then shed it over
+        // several ticks. Starting from a higher fall always means a longer skid.
+        return Math.max(0,speed*.81-.052);
     }
 
     private static boolean solid(Player p,AABB box) {

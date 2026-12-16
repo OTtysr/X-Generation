@@ -136,7 +136,11 @@ public final class ColossusMuscles extends RenderLayer<AbstractClientPlayer, Pla
         ColossusSuitFit.skinTorso(part,pose,out,light,overlay,form,0,false);
     }
     public static void bareArm(ModelPart part,boolean right,boolean slim,PoseStack pose,VertexConsumer out,int light,int overlay,float form){
-        ColossusSuitFit.skinArm(part,right,slim,pose,out,light,overlay,form,0);
+        ColossusSuitFit.skinArm(part,right,slim,pose,out,light,overlay,form,0,true);
+    }
+
+    public static void bareLeg(ModelPart part,boolean right,PoseStack pose,VertexConsumer out,int light,int overlay){
+        ColossusSuitFit.skinLeg(part,right,pose,out,light,overlay,1,0,true);
     }
 
     public static void hand(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer p,ModelPart bone,boolean right){

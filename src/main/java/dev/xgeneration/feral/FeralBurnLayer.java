@@ -57,17 +57,32 @@ final class FeralBurnLayer extends RenderLayer<AbstractClientPlayer,PlayerModel<
             pose.pushPose();
             part.translateAndRotate(pose);
             pose.scale(1f/16,1f/16,1f/16);
-            drawAsh(pose.last(),brush,light,i,heat,p.getUUID().hashCode());
+            int seed=p.getUUID().hashCode();
+            drawAsh(pose.last(),brush,light,i,heat,seed,FeralWoundFace.FRONT,0);
+            drawAshFace(pose,brush,light,i,heat,seed+31,FeralWoundFace.BACK,0);
+            float arm=FeralWoundFace.armOutside("slim".equals(p.getModelName()));
+            if(i!=3&&i!=5)drawAshFace(pose,brush,light,i,heat,seed+65,FeralWoundFace.SIDE_NEGATIVE_X,arm);
+            if(i!=2&&i!=4)drawAshFace(pose,brush,light,i,heat,seed+97,FeralWoundFace.SIDE_POSITIVE_X,arm);
             pose.popPose();
         }
     }
 
-    private static void drawAsh(PoseStack.Pose p,VertexConsumer v,int light,int part,int heat,int seed){
+    private static void drawAshFace(PoseStack stack,VertexConsumer mesh,int light,int part,int heat,
+                                    int seed,FeralWoundFace face,float arm){
+        stack.pushPose();
+        face.orient(stack);
+        drawAsh(stack.last(),mesh,light,part,heat,seed,face,arm);
+        stack.popPose();
+    }
+
+    private static void drawAsh(PoseStack.Pose p,VertexConsumer v,int light,int part,int heat,int seed,
+                                FeralWoundFace face,float arm){
         float px=.76f;
-        float z=part==0?-4.57f:-2.34f;
+        boolean lateral=face==FeralWoundFace.SIDE_NEGATIVE_X||face==FeralWoundFace.SIDE_POSITIVE_X;
+        float z=part==0?-4.57f:lateral&&part==1?-4.34f:lateral&&(part==2||part==3)?-arm:-2.34f;
         float center=part==0?-4.75f:5.2f;
-        float cx=part==2?-.55f:part==3?.55f:0;
-        int reach=part<2?4:2;
+        float cx=lateral?0:(part==2?-.55f:part==3?.55f:0)*(face==FeralWoundFace.BACK?-1:1);
+        int reach=part==0||part==1&&!lateral?4:2;
         for(int dy=-4;dy<=4;dy++)for(int dx=-reach;dx<=reach;dx++){
             int noise=Math.floorMod(seed+109*dx+131*dy+17*dx*dy+61*part,29);
             int threshold=2+Math.abs(dx)*4+Math.abs(dy)*3+noise+part*2;

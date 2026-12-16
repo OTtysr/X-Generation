@@ -30,7 +30,7 @@ final class FeralClawVfxClient {
     private static final List<Ring> RINGS=new ArrayList<>();
     private static ClientLevel owner;
 
-    private record Slash(Vec3 center,Vec3 side,Vec3 up,Vec3 forward,long start,boolean right) {}
+    private record Slash(Vec3 center,Vec3 side,Vec3 up,Vec3 forward,long start,boolean right,boolean beast) {}
     private static final class Ring {
         final Player player;
         final long start;
@@ -56,30 +56,31 @@ final class FeralClawVfxClient {
         var mc=Minecraft.getInstance();
         var p=mc.player;
         if(!event.isAttack() || event.getHand()!=InteractionHand.MAIN_HAND || p==null ||
-            !FeralAbility.clawsOut(p) || !p.getOffhandItem().isEmpty() || p.isUsingItem() ||
+            !(FeralAbility.clawsOut(p)||dev.xgeneration.beast.Beast.usesBareSlash(p)) || !p.getOffhandItem().isEmpty() || p.isUsingItem() ||
             (mc.hitResult!=null && mc.hitResult.getType()==HitResult.Type.BLOCK))return;
         FeralClawVfx.request();
     }
 
-    static void slash(int id,float yaw,float pitch,boolean right,boolean running){
+    static void slash(int id,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,float reach){
         var level=level();
         if(level==null || !(level.getEntity(id) instanceof Player p))return;
-        FeralCombatClient.basicSwing(p,right,running);
-        addSlash(level,p,yaw,pitch,right,running);
+        if(!beast)FeralCombatClient.basicSwing(p,right,running);
+        else if(basic)dev.xgeneration.beast.BeastActionPose.startBasic(p,right,running);
+        addSlash(level,p,yaw,pitch,right,running,beast,reach);
     }
 
-    private static void addSlash(ClientLevel level,Player p,float yaw,float pitch,boolean right,boolean cross){
+    private static void addSlash(ClientLevel level,Player p,float yaw,float pitch,boolean right,boolean cross,boolean beast,float reach){
         int sign=right?1:-1;
         var forward=Vec3.directionFromRotation(Mth.clamp(pitch,-56,72),yaw+(cross?0:6f*sign));
         var side=forward.cross(new Vec3(0,1,0)).normalize();
-        var center=p.getEyePosition().add(forward.scale(cross?1.72+.012*sign:1.42))
+        var center=p.getEyePosition().add(forward.scale(reach>0?Mth.clamp(reach,.80f,1.72f):cross?1.72+.012*sign:1.42))
             .add(side.scale((cross?.11:.34)*sign)).add(0,cross?-.37:-.12,0);
         if(SLASHES.size()>=24)SLASHES.remove(0);
         var vertical=side.cross(forward).normalize();
         double roll=Math.toRadians((cross?43:24)*sign);
         var tiltedSide=side.scale(Math.cos(roll)).subtract(vertical.scale(Math.sin(roll)));
         var tiltedUp=vertical.scale(Math.cos(roll)).add(side.scale(Math.sin(roll)));
-        SLASHES.add(new Slash(center,tiltedSide,tiltedUp,forward,level.getGameTime(),right));
+        SLASHES.add(new Slash(center,tiltedSide,tiltedUp,forward,level.getGameTime(),right,beast));
     }
 
     static void spin(int id){
@@ -119,12 +120,14 @@ final class FeralClawVfxClient {
         float progress=Mth.clamp((age+.65f)/2.8f,.12f,1f);
         float alpha=Mth.clamp((SLASH_TICKS-age)/4f,0f,1f);
         Vec3 normal=slash.forward.scale(-1);
-        for(int blade=-1;blade<=1;blade++){
+        int rim=slash.beast?2:1;
+        float width=slash.beast?.47f:1f;
+        for(int blade=-rim;blade<=rim;blade++){
             for(int i=0;i<9;i++){
                 double a=progress*i/9,b=progress*(i+1)/9;
                 Vec3 p=slashPoint(slash,blade,a),q=slashPoint(slash,blade,b);
                 float w1=(float)Math.sin(Math.PI*a),w2=(float)Math.sin(Math.PI*b);
-                float edge1=.004f+w1*.059f,edge2=.004f+w2*.059f;
+                float edge1=(.004f+w1*.059f)*width,edge2=(.004f+w2*.059f)*width;
                 ribbon(mesh,matrix,p,q,slash.side,normal,edge1,edge2,92,167,205,alpha*.49f);
                 ribbon(mesh,matrix,p.add(normal.scale(.003)),q.add(normal.scale(.003)),slash.side,normal,
                     edge1*.50f,edge2*.50f,225,250,255,alpha*.96f);
@@ -135,8 +138,10 @@ final class FeralClawVfxClient {
     private static Vec3 slashPoint(Slash slash,int blade,double t){
         double curve=(slash.right?1:-1)*(.32*(t-.46)*(t-.46)-.137*t);
         double height=(.57-t*1.23)*(1-.12*Math.abs(blade))+.043*blade;
-        return slash.center.add(slash.side.scale(blade*.167+curve))
-            .add(slash.forward.scale(.08*Math.sin(t*Math.PI))).add(slash.up.scale(height));
+        double scale=slash.beast?.32:1;
+        double spacing=slash.beast?.071:.167;
+        return slash.center.add(slash.side.scale(blade*spacing+curve*scale))
+            .add(slash.forward.scale(.08*scale*Math.sin(t*Math.PI))).add(slash.up.scale(height*scale));
     }
 
     private static void rings(VertexConsumer mesh,PoseStack.Pose matrix,Ring ring,float age,float partial){

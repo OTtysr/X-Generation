@@ -58,7 +58,7 @@ public final class XGene {
 
     public static List<ResourceLocation> availablePowers(ServerLevel level){
         var manager=PowerManager.getInstance(level);
-        return taggedPowers.stream().filter(id->!RetiredCharacters.power(id)&&manager.getPower(id)!=null).sorted().toList();
+        return taggedPowers.stream().filter(id->!id.equals(dev.xgeneration.beast.BeastHuman.ID)&&!id.equals(dev.xgeneration.beast.Beast.GRAY_ID)&&!RetiredCharacters.power(id)&&manager.getPower(id)!=null).sorted().toList();
     }
 
     public static boolean hasXGene(LivingEntity entity) {
