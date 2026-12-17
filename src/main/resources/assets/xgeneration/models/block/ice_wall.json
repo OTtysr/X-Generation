@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "ice": "xgeneration:block/ice_frost_sheet",
+    "particle": "#ice"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 6],
+      "to": [16, 16, 10],
+      "faces": {
+        "north": {"uv": [0, 0, 16, 16], "texture": "#ice"},
+        "south": {"uv": [0, 0, 16, 16], "texture": "#ice"},
+        "east":  {"uv": [6, 0, 10, 16], "texture": "#ice", "cullface": "east"},
+        "west":  {"uv": [6, 0, 10, 16], "texture": "#ice", "cullface": "west"},
+        "up":    {"uv": [0, 6, 16, 10], "texture": "#ice", "cullface": "up"},
+        "down":  {"uv": [0, 6, 16, 10], "texture": "#ice", "cullface": "down"}
+      }
+    }
+  ]
+}

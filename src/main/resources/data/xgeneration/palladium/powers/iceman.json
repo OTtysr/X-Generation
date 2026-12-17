@@ -1,0 +1,61 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.iceman"
+  },
+  "primary_color": "#84d7ec",
+  "secondary_color": "#deffff",
+  "abilities": {
+    "ice_wall": {
+      "type": "xgeneration:iceman_power",
+      "slot": 1,
+      "title": {
+        "translate": "ability.xgeneration.iceman.ice_wall"
+      },
+      "description": {
+        "translate": "ability.xgeneration.iceman.ice_wall.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/iceman/wall.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 6,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "ice_form": {
+      "type": "xgeneration:iceman_power",
+      "slot": 2,
+      "title": {
+        "translate": "ability.xgeneration.iceman.ice_form"
+      },
+      "description": {
+        "translate": "ability.xgeneration.iceman.ice_form.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/iceman/form.png"
+      },
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 8,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/iceman/icon.png"
+  }
+}

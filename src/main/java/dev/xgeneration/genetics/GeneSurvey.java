@@ -2,6 +2,7 @@ package dev.xgeneration.genetics;
 
 import dev.xgeneration.XGeneration;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -9,11 +10,18 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.*;
 
@@ -30,6 +38,7 @@ public final class GeneSurvey {
         XAVIER("xavier",Items.AMETHYST_SHARD,Items.QUARTZ,false),
         CYCLOPS("cyclops",Items.REDSTONE,Items.AMETHYST_SHARD,false),
         MAGIK("magik",Items.ENDER_PEARL,Items.AMETHYST_SHARD,false),
+        ICEMAN("iceman",Items.PACKED_ICE,Items.SNOWBALL,false),
         QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER,false),
         BLACK_BOLT("black_bolt",Items.IRON_INGOT,Items.AMETHYST_SHARD,true),
         SCARLET_WITCH("scarlet_witch",Items.REDSTONE,Items.GLOWSTONE_DUST,false);
@@ -45,6 +54,7 @@ public final class GeneSurvey {
     public static final RegistryObject<Item> COLLECTOR=ITEMS.register("gene_collector",()->new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> RAW_SAMPLE=ITEMS.register("raw_mutant_sample",()->new Item(new Item.Properties().stacksTo(16)));
     public static final RegistryObject<Fossil> FOSSIL=BLOCKS.register("mutant_fossil",Fossil::new);
+    public static final RegistryObject<FossilClue> FOSSIL_CLUE=BLOCKS.register("mutant_fossil_clue",FossilClue::new);
     public static final RegistryObject<Item> FOSSIL_ITEM=ITEMS.register("mutant_fossil",()->new BlockItem(FOSSIL.get(),new Item.Properties()));
 
     public static void register(IEventBus bus){
@@ -95,6 +105,27 @@ public final class GeneSurvey {
         out.accept(RAW_SAMPLE.get());
         out.accept(Genetics.ACTIVATOR.get());
     }
+    // Loose surface fragments only: no block item, sample, or collector interaction.
+    public static final class FossilClue extends Block {
+        private static final VoxelShape OUTLINE=box(1,0,1,15,2.5,15);
+
+        FossilClue(){
+            super(Properties.of().instabreak().sound(SoundType.BONE_BLOCK).noCollission().noOcclusion()
+                .replaceable().noLootTable().pushReaction(PushReaction.DESTROY));
+        }
+        @Override public VoxelShape getShape(BlockState state,BlockGetter level,BlockPos pos,CollisionContext ctx){
+            return OUTLINE;
+        }
+        @Override public boolean canSurvive(BlockState state,LevelReader level,BlockPos pos){
+            BlockPos support=pos.below();
+            return level.getBlockState(support).isFaceSturdy(level,support,Direction.UP);
+        }
+        @Override public BlockState updateShape(BlockState state,Direction side,BlockState neighbor,LevelAccessor level,BlockPos pos,BlockPos neighborPos){
+            if(side==Direction.DOWN&&!canSurvive(state,level,pos))return Blocks.AIR.defaultBlockState();
+            return super.updateShape(state,side,neighbor,level,pos,neighborPos);
+        }
+    }
+
     public static final class Fossil extends Block {
         Fossil(){super(Properties.of().strength(1.4f).sound(SoundType.STONE).noOcclusion());}
         @Override public net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,net.minecraft.world.level.BlockGetter level,BlockPos pos,net.minecraft.world.phys.shapes.CollisionContext ctx){

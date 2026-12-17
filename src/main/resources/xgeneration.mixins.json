@@ -5,6 +5,11 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "xgeneration.refmap.json",
   "mixins": [
+    "IceWallCollisionMixin",
+    "IceShieldCollisionMixin",
+    "IceShieldProjectileMixin",
+    "IceTrailFrictionMixin",
+    "IceShatterMeleeMixin",
     "FeralItemPickupMixin",
     "FeralInventoryAddMixin",
     "ColossusFoodMixin",
@@ -21,6 +26,7 @@
   "client": [
     "WolverineHandMixin",
     "FeralAttackPoseMixin",
+    "IceSprayPoseMixin",
     "VanillaHandInvoker",
     "ColossusSkinMixin",
     "ColossusScaleMixin",

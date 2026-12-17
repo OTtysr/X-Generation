@@ -1,0 +1,611 @@
+
+package dev.xgeneration.iceman;
+
+import dev.xgeneration.XGeneration;
+import java.util.Map;
+import java.util.UUID;
+import java.util.WeakHashMap;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.item.PrimedTnt;
+import net.minecraft.world.entity.vehicle.MinecartTNT;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.level.Explosion;
+import net.minecraft.world.phys.AABB;
+import net.minecraftforge.event.level.ExplosionEvent;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
+import net.minecraftforge.event.entity.living.LivingFallEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.threetag.palladium.power.IPowerHolder;
+import net.threetag.palladium.power.PowerUtil;
+import net.threetag.palladium.power.SuperpowerUtil;
+import net.threetag.palladium.power.ability.Ability;
+import net.threetag.palladium.power.ability.AbilityInstance;
+import net.threetag.palladium.util.property.IntegerProperty;
+
+public final class Iceman extends Ability {
+    public static final ResourceLocation ID = XGeneration.id("iceman");
+    public static final int MAX_COLD = 100, MASTER_COLD = 200, TRAIL_MASTERY = 12, WALL_COST = 12;
+    public static final int ELITE_PROJECTILE_MASTERY=3, ELITE_SHELL_MASTERY=8;
+    private static final double ELITE_FLIGHT_SCALE = 1.15;
+    public static final int PUNCH_IMPACT = 7, PUNCH_DURATION = 18;
+    private static final String DATA = "xgeneration.iceman", COLD = "cold", STEPS = "trail_steps", BLOCKED = "wall_blocked";
+    private static final String ELITE_SHOTS="mastery_iii_projectiles", ELITE_TARGETS="mastery_iii_shells";
+    private static final String LEVEL_II_SHOT="level_ii_projectile";
+    private static final IntegerProperty SLOT = (IntegerProperty)new IntegerProperty("slot").configurable("Iceman skill slot");
+    private static final DeferredRegister<Ability> ABILITIES = DeferredRegister.create(Ability.REGISTRY.getRegistryKey(), XGeneration.ID);
+    private static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, XGeneration.ID);
+    private static final AttributeModifier SLIDE = new AttributeModifier(
+        UUID.fromString("c6051f40-ef7d-47f8-88ef-7909aeb51189"), "Iceman ice glide", .36, AttributeModifier.Operation.MULTIPLY_TOTAL);
+    private static final Map<ServerPlayer, State> ACTIVE = new WeakHashMap<>();
+    private static final class State {
+        boolean form, flying, gliding, hadMayfly, hadFlying, spraying;
+        long wallReady, formReady, flightRiseUntil, flightInputUntil = -1;
+        long punchStart=-1, flightGestureReady, landedAt=-10;
+        float landedDistance;
+        Vec3 landedPos;
+        boolean punchPending;
+        int upkeepTicks;
+        Vec3 previous, flightPoint;
+        ResourceLocation dimension;
+        int lastStatus = -1;
+    }
+    private static final class IceBody extends MobEffect {
+        IceBody() { super(MobEffectCategory.BENEFICIAL, 0x81d9f6); }
+        @Override public boolean isDurationEffectTick(int duration, int amplifier) { return false; }
+    }
+    private static final net.minecraftforge.registries.RegistryObject<MobEffect> BODY = EFFECTS.register("ice_body", IceBody::new);
+
+    public Iceman() { withProperty(SLOT, 0); }
+    public static void init(IEventBus bus) {
+        ABILITIES.register("iceman_power", Iceman::new);
+        ABILITIES.register(bus);
+        EFFECTS.register(bus);
+        var forge = MinecraftForge.EVENT_BUS;
+        forge.addListener(Iceman::onPlayerTick);
+        forge.addListener(EventPriority.LOWEST, IceBodyGuard::defend);
+        IceFallCushion.register();
+        forge.addListener(IceShatter::tick);
+        forge.addListener(IceHumanFist::tick);
+        forge.addListener(EventPriority.LOWEST, Iceman::onFall);
+        forge.addListener(EventPriority.LOWEST, Iceman::projectile);
+        forge.addListener(EventPriority.LOWEST, Iceman::shieldBlast);
+        forge.addListener(Iceman::logout);
+        forge.addListener(Iceman::changeDimension);
+        IceStatus.register();
+    }
+    public static boolean powered(Player player) {
+        return PowerUtil.hasPower(player, ID) || SuperpowerUtil.getSuperpowerIds(player).contains(ID);
+    }
+    public static boolean iceForm(Player player) {
+        return BODY.isPresent() && player.hasEffect(BODY.get());
+    }
+    public static int level(Player player) {
+        if (player.level().isClientSide) return IceStatus.clientLevel();
+        var data=get(player);
+        if (data.getInt(STEPS)<TRAIL_MASTERY || !data.getBoolean(BLOCKED)) return 1;
+        return evidenceCount(data,ELITE_SHOTS,ELITE_PROJECTILE_MASTERY)>=ELITE_PROJECTILE_MASTERY &&
+                evidenceCount(data,ELITE_TARGETS,ELITE_SHELL_MASTERY)>=ELITE_SHELL_MASTERY ? 3 : 2;
+    }
+
+    public static int masteryTrailSteps(Player player) {
+        return net.minecraft.util.Mth.clamp(get(player).getInt(STEPS),0,TRAIL_MASTERY);
+    }
+    public static boolean masteryWallBlocked(Player player) { return get(player).getBoolean(BLOCKED); }
+    public static int eliteProjectileBlocks(Player player) {
+        return evidenceCount(get(player),ELITE_SHOTS,ELITE_PROJECTILE_MASTERY);
+    }
+    public static int eliteFrozenTargets(Player player) {
+        return evidenceCount(get(player),ELITE_TARGETS,ELITE_SHELL_MASTERY);
+    }
+
+    private static int evidenceCount(CompoundTag data,String key,int cap) {
+        return data.contains(key,Tag.TAG_LIST) ? Math.min(cap,data.getList(key,Tag.TAG_STRING).size()) : 0;
+    }
+
+    private static boolean addEvidence(CompoundTag data,String key,UUID id,int cap) {
+        // Small capped lists persist across disconnect/death, so the same shot
+        // bouncing twice or the same mob thawing twice does not count again.
+        var list=data.getList(key,Tag.TAG_STRING);
+        if (list.size()>=cap) return false;
+        String unique=id.toString();
+        for (int i=0;i<list.size();i++) if (unique.equals(list.getString(i))) return false;
+        list.add(StringTag.valueOf(unique));
+        data.put(key,list);
+        return true;
+    }
+
+    private static boolean hostileMasteryTarget(ServerPlayer player,LivingEntity target) {
+        return target instanceof Enemy && IceCombat.canDamage(player,target);
+    }
+
+    static void recordFocusedShell(ServerPlayer player,LivingEntity target) {
+        // Caller is the real focused spray coat hook, not melee, cold exposure, or shatter.
+        if (level(player)!=2 || !valid(player) || !iceForm(player) || !target.canFreeze() ||
+                !hostileMasteryTarget(player,target)) return;
+        if (addEvidence(edit(player),ELITE_TARGETS,target.getUUID(),ELITE_SHELL_MASTERY))
+            syncEliteMastery(player);
+    }
+
+    private static void syncEliteMastery(ServerPlayer player) {
+        if (level(player)==3) {
+            sound(player,1.72f);
+        }
+        sync(player,state(player));
+    }
+
+    public static int maxCold(Player player) { return level(player) >= 2 ? MASTER_COLD : MAX_COLD; }
+    public static int cold(Player player) {
+        if (player.level().isClientSide) return IceStatus.clientCold();
+        var data = get(player);
+        int max = maxCold(player);
+        return data.contains(COLD) ? net.minecraft.util.Mth.clamp(data.getInt(COLD), 0, max) : max;
+    }
+    private static CompoundTag get(Player player) {
+        return player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(DATA);
+    }
+    private static CompoundTag edit(Player player) {
+        var nbt = player.getPersistentData();
+        if (!nbt.contains(Player.PERSISTED_NBT_TAG, 10)) nbt.put(Player.PERSISTED_NBT_TAG, new CompoundTag());
+        var kept = nbt.getCompound(Player.PERSISTED_NBT_TAG);
+        if (!kept.contains(DATA, 10)) kept.put(DATA, new CompoundTag());
+        return kept.getCompound(DATA);
+    }
+    static CompoundTag guardData(ServerPlayer p) { return edit(p); }
+    static CompoundTag guardRead(ServerPlayer p) { return get(p); }
+    private static void setCold(Player player, int value) {
+        edit(player).putInt(COLD, net.minecraft.util.Mth.clamp(value, 0, maxCold(player)));
+    }
+    private static boolean valid(ServerPlayer p) {
+        return p.isAlive() && !p.isSpectator() && powered(p);
+    }
+    private static State state(ServerPlayer p) {
+        return ACTIVE.computeIfAbsent(p, k -> {
+            var s = new State();
+            s.previous = p.position();
+            s.dimension = p.level().dimension().location();
+            return s;
+        });
+    }
+    @Override public void firstTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
+        if (enabled && entity instanceof ServerPlayer p) activate(p, entry.getProperty(SLOT));
+    }
+    public static boolean activate(ServerPlayer p, int slot) {
+        if (!valid(p)) return false;
+        var s = state(p);
+        long time = p.level().getGameTime();
+        int cold = cold(p);
+        switch (slot) {
+            case 1 -> {
+                if (p.isPassenger() || time < s.wallReady) return false;
+                if (cold < WALL_COST) {
+                    return false;
+                }
+                if (!canPunchGround(p)) {
+                    return false;
+                }
+                IceCombat.forget(p);
+                s.spraying=false;
+                s.punchStart=time;
+                s.punchPending=true;
+                s.wallReady=time+100;
+                IceStatus.punch(p,time);
+                sync(p,s);
+                return true;
+            }
+            case 2 -> {
+                if (s.form) {
+                    stopForm(p,s);
+                    s.formReady = time + 16;
+                    IceAttackVisuals.skillCue(p,3);
+                    sync(p,s);
+                    return true;
+                }
+                if (level(p) < 2) return false;
+                if (time < s.formReady || cold < 10) {
+                    return false;
+                }
+                if (!p.addEffect(new MobEffectInstance(BODY.get(), 60, 0, false, false, false))) return false;
+                s.form = true;
+                IceBodyGuard.formStarted(p);
+                setCold(p,cold-5);
+                IceAttackVisuals.skillCue(p,1);
+                sync(p,s);
+                return true;
+            }
+            default -> { return false; }
+        }
+    }
+    private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
+        var s = ACTIVE.get(p);
+        if (!valid(p)) {
+            if (s != null || iceForm(p)) forget(p,true);
+            return;
+        }
+        if (s == null) s=state(p);
+        long time = p.level().getGameTime();
+        Vec3 pos = p.position(), previous = s.previous, delta = pos.subtract(previous);
+        var dim = p.level().dimension().location();
+        boolean moving = dim.equals(s.dimension) && delta.horizontalDistanceSqr() >= .0016 &&
+            delta.horizontalDistanceSqr() <= 1.44 && !p.isPassenger() && !p.isFallFlying() && !p.getAbilities().flying;
+        s.previous = pos;
+        boolean sameDimension = dim.equals(s.dimension);
+        s.dimension = dim;
+        if (s.form) {
+            if (!iceForm(p) || cold(p) <= 0) stopForm(p,s);
+            else {
+                if (time % 20 == 0 && iceForm(p)) p.addEffect(new MobEffectInstance(BODY.get(),60,0,false,false,false));
+            }
+        } else if (iceForm(p)) stopForm(p,s);
+        IceBodyGuard.tick(p,s.form && iceForm(p));
+        if (s.flying) {
+            if (!s.form || p.isPassenger() || p.isSleeping() || p.isFallFlying() ||
+                    p.isInLava() || cold(p) <= 0 || !IceBodyGuard.complete(p)) {
+                stopFlight(p,s);
+            } else if (s.flightInputUntil >= time && !groundPunching(p) &&
+                    !IceCombat.formingWall(p)) {
+                if (!s.gliding) startPush(p,s,time);
+                driveFlight(p,p.onGround() || p.isInWater() || time < s.flightRiseUntil);
+                if (!p.getAbilities().flying) {
+                    p.getAbilities().flying=true;
+                    p.onUpdateAbilities();
+                }
+                IceStatus.channelGlide(p,true);
+                if (time % 2 == 0 && !p.onGround()) {
+                    IceTerrain.flight(p,s.flightPoint != null && s.flightPoint.distanceToSqr(pos) < 9 ? s.flightPoint : pos);
+                    s.flightPoint = pos;
+                }
+                p.resetFallDistance();
+            } else {
+                stopPush(p,s);
+            }
+        }
+        // One continuous meter clock: a single point per second while gliding,
+        // or one per two seconds in idle ice form, rather than stacking both.
+        if (s.form) {
+            s.upkeepTicks += s.gliding ? 2 : 1;
+            if (s.upkeepTicks >= 40) {
+                s.upkeepTicks -= 40;
+                setCold(p,cold(p)-1);
+            }
+        }
+        tickLanding(p,s,time);
+        boolean supported = !s.gliding && !p.getAbilities().flying && !p.isPassenger() &&
+            IceTerrain.hold(p, s.form && iceForm(p));
+        if (s.form && iceForm(p) && cold(p) > 0 && sameDimension && !s.gliding &&
+                !p.getAbilities().flying && !p.isPassenger() && !p.isFallFlying() && !p.isShiftKeyDown()) {
+            supported |= IceTerrain.trail(p,true,moving ? delta : Vec3.ZERO);
+            supported |= IceTerrain.onTrail(p);
+        }
+        // First stage can still be mastered in survival without its former active trail key.
+        if (moving && p.onGround() && level(p)==1 && naturalTrainingSurface(p)) {
+            var data=edit(p);
+            if (data.getInt(STEPS)<TRAIL_MASTERY) {
+                data.putInt(STEPS,data.getInt(STEPS)+1);
+                if (level(p)==2) mastered(p);
+            }
+        }
+        tickPunch(p,s,time);
+        boolean attacking = IceCombat.tick(p);
+        s.spraying = attacking && iceForm(p) && cold(p) > 0;
+        if (cold(p) <= 0) {
+            if (s.form) stopForm(p,s);
+        }
+        // Recharge even after depletion.
+        if (!attacking && !groundPunching(p) && !s.form && (!moving || !supported) && cold(p) < maxCold(p) && time % 5 == 0) {
+            setCold(p,cold(p)+1);
+        }
+        boolean glide = s.form && supported && moving && !p.isShiftKeyDown();
+        speed(p,glide);
+        sync(p,s);
+    }
+    static boolean gliding(ServerPlayer p) {
+        var s=ACTIVE.get(p);
+        return s!=null && s.gliding;
+    }
+
+    static boolean groundPunching(ServerPlayer p) {
+        var s=ACTIVE.get(p);
+        return s!=null && s.punchStart>=0 && p.level().getGameTime()-s.punchStart<PUNCH_DURATION;
+    }
+
+    private static boolean naturalTrainingSurface(ServerPlayer p) {
+        var floor=p.level().getBlockState(p.getOnPos());
+        return floor.is(net.minecraft.tags.BlockTags.ICE) ||
+            floor.is(net.minecraft.world.level.block.Blocks.SNOW) ||
+            floor.is(net.minecraft.world.level.block.Blocks.SNOW_BLOCK);
+    }
+
+    private static void onFall(LivingFallEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.isCanceled() || !valid(p)) return;
+        float distance=event.getDistance();
+        var s=ACTIVE.get(p);
+        if (s==null || !s.form || !iceForm(p) || s.gliding || !Float.isFinite(distance) ||
+                distance<4 || p.getAbilities().flying || p.isFallFlying() || p.isPassenger() ||
+                p.isInWater() || p.isInLava() || p.onClimbable()) return;
+        long now=p.level().getGameTime();
+        if (now<s.wallReady || cold(p)<WALL_COST) return;
+        s.landedAt=now;
+        s.landedPos=p.position();
+        s.landedDistance=distance;
+    }
+
+    private static void tickLanding(ServerPlayer p, State s, long now) {
+        if (s.landedPos==null) return;
+        if (now-s.landedAt>2 || p.distanceToSqr(s.landedPos)>2.25 || !s.form || !iceForm(p)) {
+            s.landedPos=null;
+            return;
+        }
+        if (!canPunchGround(p)) return;
+        float distance=s.landedDistance;
+        s.landedPos=null;
+        if (s.gliding || now<s.wallReady || cold(p)<WALL_COST) return;
+        float scale=1f+.65f*net.minecraft.util.Mth.clamp((distance-4f)/16f,0,1);
+        if (!IceTerrain.spikeRing(p,true,p.position(),scale)) return;
+        IceCombat.forget(p);
+        s.spraying=false;
+        s.wallReady=now+100;
+        s.punchPending=false;
+        s.punchStart=now-PUNCH_IMPACT;
+        IceStatus.punch(p,s.punchStart);
+        strikeFeedback(p,p.position(),true,scale);
+    }
+
+    private static boolean canPunchGround(ServerPlayer p) {
+        if (!p.onGround() || p.getAbilities().flying || p.isFallFlying() || p.isPassenger() ||
+                p.isInWater() || p.isInLava() || p.isSleeping()) return false;
+        var world=p.serverLevel();
+        var supporting=net.minecraft.core.BlockPos.containing(p.getX(),p.getY()-.065,p.getZ());
+        if (!world.hasChunkAt(supporting)) return false;
+        var floor=world.getBlockState(supporting);
+        return (floor.getFluidState().isEmpty() && !floor.getCollisionShape(world,supporting).isEmpty())
+                || IceTerrain.groundedDryTrail(p);
+    }
+
+    private static void tickPunch(ServerPlayer p,State s,long now) {
+        if (!s.punchPending || now-s.punchStart<PUNCH_IMPACT) return;
+        s.punchPending=false;
+        int cold=cold(p);
+        boolean advanced=s.form && iceForm(p);
+        Vec3 center=p.position();
+        if (cold<WALL_COST || !canPunchGround(p) || !IceTerrain.spikeRing(p,advanced,center)) {
+            s.wallReady=now+16;
+            return;
+        }
+        strikeFeedback(p,center,advanced,1);
+    }
+
+    private static void strikeFeedback(ServerPlayer p,Vec3 center,boolean advanced,float scale) {
+        setCold(p,cold(p)-WALL_COST);
+        p.level().playSound(null,p.blockPosition(),SoundEvents.IRON_GOLEM_STEP,SoundSource.PLAYERS,1.0f,.59f);
+        p.level().playSound(null,p.blockPosition(),SoundEvents.GENERIC_EXPLODE,SoundSource.PLAYERS,.58f,.72f);
+        sound(p,.90f);
+        IceAttackVisuals.groundPunch(p.serverLevel(),center,advanced,p.getId(),scale);
+    }
+
+    static boolean useCombatCold(ServerPlayer p, int amount) {
+        int remaining = cold(p);
+        if (remaining < amount) {
+            return false;
+        }
+        setCold(p, remaining - amount);
+        return true;
+    }
+
+    private static void projectile(ProjectileImpactEvent event) {
+        if (event.isCanceled() || event.getImpactResult()!=ProjectileImpactEvent.ImpactResult.DEFAULT ||
+            !(event.getRayTraceResult() instanceof EntityHitResult hit) ||
+            !(hit.getEntity() instanceof IceWallEntity wall) ||
+            !(wall.level() instanceof ServerLevel level)) return;
+        // Keep vanilla projectile bounce. Only forged round shields spend durability.
+        var source=event.getProjectile().getOwner();
+        var owner=wall.ownerId();
+        if (owner==null || (source!=null && owner.equals(source.getUUID()))) return;
+        boolean blockedByIce=wall.canBeCollidedWith();
+        if (wall.roundShield() && event.getProjectile() instanceof AbstractArrow)
+            wall.damageRoundShield(2f);
+        if (!(source instanceof LivingEntity shooter)) return;
+        var player=level.getServer().getPlayerList().getPlayer(owner);
+        if (player==null || player.serverLevel()!=level || !valid(player) ||
+                player.distanceToSqr(hit.getLocation())>144) return;
+        int tier=level(player);
+        UUID shot=event.getProjectile().getUUID();
+        if (tier==1) {
+            // The original Lv2 unlock criterion is deliberately unchanged.
+            var data=edit(player);
+            if (!data.getBoolean(BLOCKED)) data.putUUID(LEVEL_II_SHOT,shot);
+            data.putBoolean(BLOCKED,true);
+            if (level(player)==2) mastered(player);
+            sync(player,state(player));
+        } else if (tier==2 && blockedByIce && hostileMasteryTarget(player,shooter)) {
+            var data=edit(player);
+            if (data.hasUUID(LEVEL_II_SHOT) && shot.equals(data.getUUID(LEVEL_II_SHOT))) return;
+            if (addEvidence(data,ELITE_SHOTS,shot,ELITE_PROJECTILE_MASTERY))
+                syncEliteMastery(player);
+        }
+    }
+    private static void shieldBlast(ExplosionEvent.Detonate event) {
+        if (!(event.getLevel() instanceof ServerLevel world)) return;
+        var direct=event.getExplosion().getDirectSourceEntity();
+        if (!(direct instanceof PrimedTnt) && !(direct instanceof MinecartTNT)) return;
+        Vec3 at=event.getExplosion().getPosition();
+        var area=new AABB(at,at).inflate(6.5);
+        for (IceWallEntity wall:world.getEntitiesOfClass(IceWallEntity.class,area,
+                s->s.roundShield() && s.isAlive())) {
+            Vec3 delta=at.subtract(wall.position()), normal=wall.shieldNormal();
+            double depth=Math.max(0,Math.abs(delta.dot(normal))-IceWallEntity.SHIELD_HALF_DEPTH);
+            Vec3 tangent=new Vec3(-normal.z,0,normal.x);
+            double edge=Math.max(0,Math.hypot(delta.dot(tangent),delta.y)-wall.shieldRadius());
+            double distance=Math.hypot(depth,edge);
+            if (distance>=6.5) continue;
+            double pressure=30.0 * Math.min(1,Math.max(0,(6.5-distance)/3.1));
+            float exposed=Explosion.getSeenPercent(at,wall);
+            if (exposed>0 && pressure*exposed>=1)
+                wall.damageRoundShield((float)(pressure*exposed));
+        }
+    }
+
+    private static void mastered(ServerPlayer p) {
+        setCold(p, MASTER_COLD);
+        var world = p.serverLevel();
+        var shards = new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(Items.ICE));
+        double yaw = p.getRandom().nextDouble() * Math.PI * 2;
+        for (int i = 0; i < 24; i++) {
+            double angle = yaw + i * 2.39996323;
+            double side = Math.cos(angle), front = Math.sin(angle);
+            double height = .26 + (i % 8) * .19;
+            double radial = .14 + p.getRandom().nextDouble() * .20;
+            world.sendParticles(shards, p.getX() + side * .24, p.getY() + height, p.getZ() + front * .24,
+                0, side * radial, .06 + height * .10, front * radial, 1.0);
+        }
+        world.sendParticles(ParticleTypes.SNOWFLAKE, p.getX(), p.getY(0.55), p.getZ(),
+            9, .32, .45, .32, .035);
+        sound(p,1.8f);
+    }
+    private static void sound(ServerPlayer p,float pitch) {
+        p.level().playSound(null,p.blockPosition(),SoundEvents.GLASS_PLACE,SoundSource.PLAYERS,.65f,pitch);
+    }
+    private static void sync(ServerPlayer p,State s) {
+        if(p.connection==null)return;
+        int status = (level(p)<<9) | (s.form?256:0) | (s.flying?2048:0) | (s.spraying?4096:0) | cold(p) | IceStatus.packMastery(p);
+        if (status!=s.lastStatus) {
+            s.lastStatus=status;
+            IceStatus.send(p,status);
+        }
+    }
+    private static void speed(ServerPlayer p,boolean sliding) {
+        var speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed==null) return;
+        if (sliding && speed.getModifier(SLIDE.getId())==null) speed.addTransientModifier(SLIDE);
+        else if (!sliding) speed.removeModifier(SLIDE.getId());
+    }
+    static void toggleFlightGesture(ServerPlayer p) {
+        if (!valid(p) || !iceForm(p) || level(p)<2) return;
+        var s=state(p);
+        long now=p.level().getGameTime();
+        if (!s.form || now<s.flightGestureReady) return;
+        s.flightGestureReady=now+8;
+        if (s.flying) {
+            stopFlight(p,s);
+            IceAttackVisuals.skillCue(p,5);
+        } else {
+            if (p.isPassenger() || p.isSleeping() || p.isFallFlying() || p.isInLava()) return;
+            if (!IceBodyGuard.complete(p)) return;
+            if (cold(p)<8) return;
+            s.flying=true;
+            s.flightInputUntil=-1;
+        }
+        sync(p,s);
+    }
+
+    static void flightInput(ServerPlayer p, boolean held) {
+        var s=ACTIVE.get(p);
+        if (s==null || !s.flying) return;
+        s.flightInputUntil=held ? p.level().getGameTime()+12 : -1;
+    }
+
+    /** Propulsion along the complete look vector; no manual strafe, jump or fly-down. */
+    public static void driveFlight(Player p, boolean lift) {
+        // The local flight controller calls this too, using the already-synced mastery level.
+        double scale=level(p)>=3 ? ELITE_FLIGHT_SCALE : 1.0;
+        double speed=Math.min(.64*scale,Math.max(.31*scale,p.getDeltaMovement().length()+.107*scale));
+        Vec3 thrust=Vec3.directionFromRotation(p.getXRot(),p.getYRot()).scale(speed);
+        // Only a flat takeoff needs a short lift to clear the ground. Aiming down
+        // never forces a climb, and vanilla collisions still clip thrust at surfaces.
+        double takeoffLift=.24*scale;
+        if (lift && thrust.y>=0 && thrust.y<takeoffLift) thrust=new Vec3(thrust.x,takeoffLift,thrust.z);
+        p.setDeltaMovement(thrust);
+    }
+
+    private static void startPush(ServerPlayer p, State s, long time) {
+        var abilities=p.getAbilities();
+        s.hadMayfly=abilities.mayfly;
+        s.hadFlying=abilities.flying;
+        s.gliding=true;
+        s.flightPoint=p.position();
+        s.flightRiseUntil=time+(p.onGround()||p.isInWater()?4:0);
+        abilities.mayfly=true;
+        abilities.flying=true;
+        p.onUpdateAbilities();
+        IceAttackVisuals.skillCue(p,2);
+    }
+
+    private static void stopPush(ServerPlayer p, State s) {
+        if (!s.gliding) return;
+        s.gliding=false;
+        s.flightPoint=null;
+        IceStatus.channelGlide(p,false);
+        if (!p.isSpectator()) {
+            var abilities=p.getAbilities();
+            abilities.mayfly=p.isCreative() || s.hadMayfly;
+            abilities.flying=abilities.mayfly && s.hadFlying;
+            p.onUpdateAbilities();
+            Vec3 motion=p.getDeltaMovement();
+            p.setDeltaMovement(motion.x*.14,Math.min(0,motion.y),motion.z*.14);
+            if (p.connection!=null) p.connection.send(new ClientboundSetEntityMotionPacket(p));
+        }
+    }
+
+    private static void stopFlight(ServerPlayer p, State s) {
+        s.flying=false;
+        s.flightInputUntil=-1;
+        stopPush(p,s);
+    }
+    static void breakIceBody(ServerPlayer p) {
+        var s=state(p);
+        IceCombat.forget(p);
+        stopForm(p,s);
+        sync(p,s);
+    }
+    private static void stopForm(ServerPlayer p,State s) {
+        IceBodyGuard.setAnchored(p,false);
+        stopFlight(p, s);
+        s.spraying=false;
+        s.form=false;
+        if(iceForm(p))p.removeEffect(BODY.get());
+        speed(p,false);
+    }
+    private static void forget(ServerPlayer p,boolean notify) {
+        IceBodyGuard.setAnchored(p,false);
+        IceCombat.forget(p);
+        State s = ACTIVE.remove(p);
+        if (s != null) stopFlight(p, s);
+        if (iceForm(p)) p.removeEffect(BODY.get());
+        speed(p,false);
+        if (notify && p.connection!=null) IceStatus.send(p,0);
+    }
+    private static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && ACTIVE.containsKey(p)) forget(p,false);
+    }
+    private static void changeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && ACTIVE.containsKey(p)) forget(p,true);
+    }
+}

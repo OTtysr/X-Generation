@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=z": {
+      "model": "xgeneration:block/ice_wall"
+    },
+    "axis=x": {
+      "model": "xgeneration:block/ice_wall",
+      "y": 90
+    }
+  }
+}

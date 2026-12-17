@@ -17,8 +17,10 @@
     "minecraft:cherry_grove",
     "minecraft:dark_forest",
     "minecraft:sparse_jungle",
+    "minecraft:river",
     "minecraft:desert",
     "minecraft:badlands",
+    "minecraft:eroded_badlands",
     "minecraft:wooded_badlands",
     "minecraft:grove"
   ]

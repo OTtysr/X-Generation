@@ -35,6 +35,7 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("beast")));
                     output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("magik")));
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("iceman")));
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
@@ -53,6 +54,7 @@ public final class XGeneration {
                     dev.xgeneration.colossus.ColossusSuits.fillTab(output);
                     dev.xgeneration.nightcrawler.NightcrawlerSuits.fillTab(output);
                     dev.xgeneration.beast.BeastSuits.fillTab(output);
+                    dev.xgeneration.iceman.IcemanSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.phoenixfive.PhoenixCyclopsSuits.fillTab(output);
                 }).build());
@@ -80,7 +82,9 @@ public final class XGeneration {
         dev.xgeneration.beast.Beast.init(bus);
         dev.xgeneration.beast.BeastHuman.init(bus);
         dev.xgeneration.beast.BeastSuits.init(bus);
+        dev.xgeneration.iceman.IcemanSuits.init(bus);
         dev.xgeneration.magik.Magik.init(bus);
+        dev.xgeneration.iceman.Iceman.init(bus);
         dev.xgeneration.nightcrawler.NightcrawlerSuits.init(bus);
         dev.xgeneration.colossus.ColossusSuits.init(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);
