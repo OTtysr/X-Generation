@@ -2,13 +2,13 @@
 
 Minecraft Java 1.20.1 的 Forge / Palladium 超能力模组。在生存里挖掘远古化石，用人工基因编辑器分析样本、制作激活剂，或在克里实验室通过泰瑞根觉醒异人族。变身也能继续穿戴装备；会改变体型的角色使用自适应模型。
 
-**当前源码版本：1.0.0-alpha.27（候选）** · Forge 47.4.28 · Java 17 · Palladium 4.5.10（开发环境）
+**当前源码版本：1.0.0-alpha.27（预发布）** · Forge 47.4.28 · Java 17 · Palladium 4.5.10（开发环境）
 
 [历史版本记录](CHANGELOG.md) · [发布包校验值](releases/SHA256SUMS.txt)
 
 ## 当前角色与新玩法
 
-GitHub 的 alpha.26 预发布包包含野兽进化，尚未包含秘客。下列内容对应 alpha.27 候选源码。
+GitHub 的 alpha.26 预发布包包含野兽进化，尚未包含秘客。下列内容对应 alpha.27 预发布版。
 
 - **秘客（Magik）**可切换两把灵魂剑、开启双向传送门、召唤地狱恶魔和进入恶魔形态。客户端需要 PlayerAnimator，可选装 Better Combat。
 

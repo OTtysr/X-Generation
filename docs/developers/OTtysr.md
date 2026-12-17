@@ -1,5 +1,9 @@
 # @OTtysr
 
+## 2026-12-17 · alpha.27 预发布
+
+- @OTtysr / ChatGPT / `codex/OTtysr/alpha27-audit` / 基线 `aa07c8f`。沿用已核对的整合包，更新说明与 releases/SHA256SUMS.txt。标签 `v1.0.0-alpha.27`，保留 alpha.26。校验版本、归档完整性及野兽和秘客能力资源。联机、光影及旧档迁移待测。
+
 ## 2026-12-17 · alpha.27 整合核对
 
 - @OTtysr / ChatGPT / `codex/OTtysr/alpha27-audit` / 基线 `e383fad`。核对 @twelverusuo-liang 的 `0ab01d0` 与 @OTtysr 的 `1929a3d`。以 `c0d19d1` 做三方比较，检查五个共享 JSON 的键值和集合增删，复核注册、分析、凤凰测试及构建配置。保留原合并提交。
