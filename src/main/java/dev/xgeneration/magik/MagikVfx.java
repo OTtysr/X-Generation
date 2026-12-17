@@ -90,7 +90,13 @@ public final class MagikVfx {
     static void onVfx(MagikNet.Vfx pkt) {
         ClientLevel lvl = Minecraft.getInstance().level;
         if (lvl == null || !lvl.dimension().location().equals(pkt.dimension())) return;
+        // Echo uses its own optional channel and its own render path.
+        if(pkt.kind()==MagikNet.VfxKind.ECHO_RIFT||pkt.kind()==MagikNet.VfxKind.ECHO_CUT) return;
         MagikPhotonFx.onVfx(lvl, pkt);
+        // Native cuts leave their ribbon on the held model, including during a miss.
+        // Better Combat owns its own swing state. Keep its existing impact fallback.
+        if (!MagikControls.betterCombat() && (pkt.kind() == MagikNet.VfxKind.GREAT_SWEEP
+                || pkt.kind() == MagikNet.VfxKind.LONG_CUT)) return;
 
         int life = switch (pkt.kind()) {
             case GREAT_SWEEP -> 10;
@@ -102,6 +108,7 @@ public final class MagikVfx {
             case DEMON_SLAM -> 14;
             case DEMON_GRIP -> 16;
             case DARKCHYLDE_BURST -> 28;
+            case ECHO_RIFT,ECHO_CUT -> 0;
         };
         if (FX.size() > 64) FX.remove(0);
         FX.add(new ActiveFx(pkt.kind(),

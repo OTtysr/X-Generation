@@ -18,6 +18,7 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.*;
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
@@ -60,6 +61,8 @@ public final class Magik {
     public static final int MAX_CHARGE=50, PORTAL_DURATION=80, FORM_DURATION=240;
     static final int PORTAL_CD=180, DEMON_CD=240, FORM_CD=900;
     static final int LEFT=0, CHARGE=1, RELEASE=2, ABORT=3, STOP_LEFT=4;
+    private static final int ECHO_MEMORY=160, ECHO_DELAY=10, ECHO_COOLDOWN=100, ECHO_SLOW_TICKS=30;
+    private static final float ECHO_SCALE=1.15f;
     private static final String OWNER="MagikConjurer";
     private static final UUID BRACER=UUID.fromString("4ee81895-4be3-4618-a44a-f5c7488b7da7");
     private static final ResourceKey<DamageType> CUT=ResourceKey.create(Registries.DAMAGE_TYPE,XGeneration.id("magik_cut"));
@@ -132,7 +135,11 @@ public final class Magik {
         ResourceKey<Level> dim;
         long portalReady,demonReady,formReady,formEnd,nextSwing,press=-1,chargePulse,leftUntil,strikeReady;
         long lastHit,summonUntil,pendingHit,nextPulse;
-        int pendingKind,cutOrder;
+        int pendingKind,cutOrder,greatOrder,pendingVariant;
+        long echoReady;
+        EchoStrike echoMemory;
+        PendingEcho echo;
+        long feedbackAt=Long.MIN_VALUE;
         float bonus,lastAbsorb;
         int mode,cursor;
         Portal portal;
@@ -140,6 +147,9 @@ public final class Magik {
         final List<Wave> waves=new ArrayList<>();
         Spirit spirit,trap;
     }
+    record EchoStrike(ResourceKey<Level> dimension, Vec3 origin, Vec3 eye, Vec3 forward,
+                      AABB playerBounds, double range, float damage, int style, boolean dark, long struck) {}
+    record PendingEcho(EchoStrike strike,long releaseAt) {}
     record Portal(Vec3 a,Vec3 b,Vec3 axis,long expires,long lock){}
     static final class Dash {
         final LivingEntity target; final int total; final ServerLevel level;
@@ -176,6 +186,7 @@ public final class Magik {
             case 1->t>=s.portalReady&&openPortal(p,s,t);
             case 2->t>=s.demonReady&&spawnDemon(p,s,t,false);
             case 3->t>=s.formReady&&s.formEnd==0&&startForm(p,s,t);
+            case 4->castEcho(p,s,t);
             default->false;
         };
     }
@@ -242,6 +253,12 @@ public final class Magik {
         if(s.mode==1)greatCast(p,s,ticks);
         if(s.mode==2)longCast(p,s,t,ticks);
     }
+    private static final MagikMotion[] GREAT_SEQUENCE={
+        MagikMotion.GREAT_SWEEP, MagikMotion.GREAT_RETURN, MagikMotion.GREAT_OVERHEAD
+    };
+    private static final MagikMotion[] LONG_SEQUENCE={
+        MagikMotion.LONG_CUT_A, MagikMotion.LONG_CUT_B, MagikMotion.LONG_THRUST, MagikMotion.LONG_LOW_CUT
+    };
     private static void melee(ServerPlayer p,State s,long t){
         int kind=held(p,s);if(kind==0)return;
         boolean form=darkchylde(p);
@@ -249,16 +266,19 @@ public final class Magik {
         s.nextSwing=t+duration;
         s.pendingKind=kind;
         s.pendingHit=t+(kind==1?(form?3:6):(form?1:2));
-        MagikNet.motion(p,kind==1?MagikMotion.GREAT_SWEEP:(s.cutOrder++&1)==0?MagikMotion.LONG_CUT_A:MagikMotion.LONG_CUT_B,duration,0);
+        MagikMotion[] sequence=kind==1?GREAT_SEQUENCE:LONG_SEQUENCE;
+        s.pendingVariant=Math.floorMod(kind==1?s.greatOrder++:s.cutOrder++,sequence.length);
+        MagikNet.motion(p,sequence[s.pendingVariant],duration,0);
     }
     private static void meleeImpact(ServerPlayer p,State s,int kind){
         if(kind!=held(p,s)||!usable(p))return;
         boolean form=darkchylde(p);
+        rememberEcho(p,s,kind==1?0:1,p.getLookAngle(),
+                kind==1?(form?8.0:4.0):3.4,
+                kind==1?(form?18:13):(form?8:5),form);
         if(kind==2){
             LivingEntity target=aimed(p,3.4);
-            if(target!=null)hurt(p,target,form?8:5,CUT);
-            Vec3 slashAt=p.getEyePosition().add(p.getLookAngle().scale(1.45)).add(0,-.20,0);
-            MagikNet.vfx(p.serverLevel(),MagikNet.VfxKind.LONG_CUT,slashAt,p.getLookAngle(),form?1.25f:1.0f,form,(s.cutOrder-1)&1);
+            if(target!=null&&bladeDamage(p,target,form?8:5)) bladeContact(p,s,target,false,form,s.pendingVariant);
             p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,.45f,1.45f);
         }else{
             Vec3 eye=p.getEyePosition(),d=p.getLookAngle();
@@ -267,10 +287,27 @@ public final class Magik {
             var sorted=found.stream().filter(x->{
                 Vec3 v=center(x).subtract(eye);return v.lengthSqr()<=radius*radius&&v.normalize().dot(d)>-.03&&clear(p,center(x));
             }).sorted(Comparator.comparingDouble(p::distanceToSqr)).limit(32).toList();
-            for(var target:sorted)hurt(p,target,form?18:13,CUT);
-            MagikNet.vfx(p.serverLevel(),MagikNet.VfxKind.GREAT_SWEEP,eye.add(0,-.28,0),d,(float)radius,form,0);
+            LivingEntity firstHit=null;
+            for(var target:sorted) if(bladeDamage(p,target,form?18:13)&&firstHit==null) firstHit=target;
+            if(firstHit!=null) bladeContact(p,s,firstHit,true,form,s.pendingVariant);
             p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,.80f,.68f);
         }
+    }
+    private static boolean bladeDamage(ServerPlayer p,LivingEntity victim,float amount) {
+        float before=victim.getHealth()+victim.getAbsorptionAmount();
+        return hurt(p,victim,amount,CUT) && victim.getHealth()+victim.getAbsorptionAmount()<before-.0001f;
+    }
+    private static void bladeContact(ServerPlayer p,State s,LivingEntity hit,boolean heavy,boolean dark,int variant) {
+        long t=now(p);
+        if(s.feedbackAt!=Long.MIN_VALUE && t-s.feedbackAt < (heavy?7:4)) return;
+        s.feedbackAt=t;
+        Vec3 source=p.getEyePosition();
+        Vec3 point=center(hit);
+        // Attach the contact to the near side of a large hitbox, without rendering inside it.
+        Vec3 incoming=point.subtract(source);
+        Vec3 at=incoming.lengthSqr()>.001?point.subtract(incoming.normalize().scale(
+                Math.min(.42, hit.getBbWidth()*.37))):point;
+        MagikNet.impact(p,at,p.getLookAngle(),heavy,dark,variant);
     }
     private static double elevation(boolean form){return form?3.0:2.0;}
     private static void greatCast(ServerPlayer p,State s,int ticks){
@@ -281,8 +318,11 @@ public final class Magik {
         Vec3 dir=p.getLookAngle().normalize();
         var blade=new Wave(p.getEyePosition().add(0,-.16,0),dir,(8+18*fraction)*(form?1.35:1),
             strike*.5f,1+ticks/8+(form?2:0),form?.85:.5);
+        // Store the direct cut, never the travelling wave or portal reset.
+        rememberEcho(p,s,2,dir,5+2*fraction,strike,form);
         boolean hit=enemy!=null&&hurt(p,enemy,strike,CUT);
         if(hit){
+            bladeContact(p,s,enemy,true,form,2);
             blade.seen.add(enemy.getUUID());
             if(ticks>=MAX_CHARGE){s.portalReady=0;sync(p,s);}
         }
@@ -342,12 +382,91 @@ public final class Magik {
         if(t<d.next)return;
         boolean form=darkchylde(p);d.done++;
         var target=d.target;
-        hurt(p,target,form?2.05f:1.5f,CUT);
+        if(d.done==1){
+            Vec3 to=center(target).subtract(p.getEyePosition());
+            Vec3 aim=to.lengthSqr()>1.0e-6?to.normalize():p.getLookAngle();
+            rememberEcho(p,s,1,aim,Math.min(5.75,Math.max(1.0,to.length()+.45)),
+                    form?2.05f:1.5f,form);
+        }
+        boolean touched=hurt(p,target,form?2.05f:1.5f,CUT);
+        if(touched && d.done==1) bladeContact(p,s,target,false,form,2);
         boolean finisher=d.done%3==0&&target.isAlive();
         if(finisher)hurt(p,target,target.getMaxHealth()*.10f,SOUL);
         MagikNet.vfx(p.serverLevel(),MagikNet.VfxKind.LONG_CUT,center(target),p.getLookAngle(),finisher?1.25f:0.90f,form,finisher?2:(d.done&1));
         d.next=t+(form?1:2);
         if(d.done>=d.total||!target.isAlive())s.dash=null;
+    }
+    private static void rememberEcho(ServerPlayer p,State s,int style,Vec3 forward,double range,float damage,boolean dark){
+        s.echoMemory=new EchoStrike(p.level().dimension(),p.position(),p.getEyePosition(),forward.normalize(),
+                p.getBoundingBox(),range,damage,style,dark,now(p));
+    }
+    private static boolean echoLoaded(ServerPlayer p,EchoStrike strike){
+        return p.level().dimension().equals(strike.dimension())
+                && p.serverLevel().hasChunkAt(BlockPos.containing(strike.origin()));
+    }
+    private static boolean castEcho(ServerPlayer p,State s,long t){
+        if(t<s.echoReady||s.echo!=null){
+            p.displayClientMessage(Component.translatable("message.xgeneration.magik.echo_cooldown",
+                    String.format(Locale.ROOT,"%.1f",Math.max(s.echoReady-t,
+                            s.echo==null?0:s.echo.releaseAt()-t)/20.0)),true);
+            return false;
+        }
+        var strike=s.echoMemory;
+        if(strike==null||t-strike.struck()>ECHO_MEMORY){
+            s.echoMemory=null;msg(p,"echo_empty");return false;
+        }
+        if(!echoLoaded(p,strike)){s.echoMemory=null;msg(p,"echo_unavailable");return false;}
+        s.echoMemory=null;
+        s.echo=new PendingEcho(strike,t+ECHO_DELAY);
+        s.echoReady=t+(darkchylde(p)?ECHO_COOLDOWN/2:ECHO_COOLDOWN);
+        MagikEchoFx.visual(p.serverLevel(),strike.origin(),strike.forward(),strike.style(),false,strike.dark());
+        return true;
+    }
+    private static void echoTick(ServerPlayer p,State s,long t){
+        var pending=s.echo;
+        if(pending==null||t<pending.releaseAt())return;
+        s.echo=null;
+        EchoStrike strike=pending.strike();
+        if(!echoLoaded(p,strike))return;
+        var level=p.serverLevel();
+        MagikEchoFx.visual(level,strike.origin(),strike.forward(),strike.style(),true,strike.dark());
+        // Replay from the recorded space, not a locked entity or the owner's current aim.
+        // Do not call the normal attack/finisher hooks: no chain, wave, true damage or portal reset.
+        float floor=strike.style()==1?(strike.dark()?14f:10f):(strike.dark()?26f:18f);
+        float damage=Math.max(floor,strike.damage()*ECHO_SCALE);
+        var eye=strike.eye();var dir=strike.forward();double range=strike.range();
+        if(strike.style()==0){
+            level.getEntitiesOfClass(LivingEntity.class,strike.playerBounds().inflate(range,elevation(strike.dark()),range),v->mayTarget(p,v))
+                    .stream().filter(v->{
+                        Vec3 center=center(v), delta=center.subtract(eye);
+                        return delta.lengthSqr()<=range*range&&delta.normalize().dot(dir)>-.03
+                                &&clip(p,eye,center).distanceToSqr(center)<.01;
+                    }).sorted(Comparator.comparingDouble(v->v.distanceToSqr(strike.origin())))
+                    .limit(32).toList().forEach(v->echoHit(p,v,damage));
+        }else{
+            var target=strike.style()==1?echoAimed(p,eye,dir,range):aimed(p,eye,dir,range);
+            if(target!=null)echoHit(p,target,damage);
+        }
+    }
+    private static void echoHit(ServerPlayer p,LivingEntity target,float damage){
+        if(bladeDamage(p,target,damage)&&target.isAlive()){
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,ECHO_SLOW_TICKS,1,false,false,true),p);
+        }
+    }
+    private static LivingEntity echoAimed(ServerPlayer p,Vec3 origin,Vec3 direction,double range){
+        Vec3 end=clip(p,origin,origin.add(direction.scale(range)));
+        // Rough motion tolerance, but still one opponent, from the archived line and never through a wall.
+        LivingEntity best=null;
+        double bestDistance=origin.distanceToSqr(end)+.00001;
+        for(var victim:p.serverLevel().getEntitiesOfClass(LivingEntity.class,new AABB(origin,end).inflate(.90),v->mayTarget(p,v))){
+            Vec3 center=center(victim);
+            if(center.distanceToSqr(origin)>(range+.45)*(range+.45)
+                    ||clip(p,origin,center).distanceToSqr(center)>=.01) continue;
+            AABB window=victim.getBoundingBox().inflate(.44,.29,.44);
+            double distance=window.contains(origin)?0:window.clip(origin,end).map(origin::distanceToSqr).orElse(Double.POSITIVE_INFINITY);
+            if(distance<bestDistance){best=victim;bestDistance=distance;}
+        }
+        return best;
     }
     private static boolean openPortal(ServerPlayer p,State s,long t){
         Vec3 eye=p.getEyePosition(),d=p.getLookAngle();
@@ -467,7 +586,7 @@ public final class Magik {
     }
     private static void discardSpirit(Spirit s){if(s==null)return;if(s.target!=null)releaseGrip(s.target);s.body.discard();}
     private static boolean startForm(ServerPlayer p,State s,long t){
-        s.formEnd=t+FORM_DURATION;s.portalReady=0;s.demonReady=0;
+        s.formEnd=t+FORM_DURATION;s.portalReady=0;s.demonReady=0;s.echoReady=0;
         s.nextSwing=0;s.strikeReady=0;
         p.addEffect(new MobEffectInstance(FORM.get(),FORM_DURATION,0,false,false,true));
         MagikNet.motion(p,MagikMotion.FORM_IN,20,0);
@@ -476,7 +595,7 @@ public final class Magik {
         sync(p,s);return true;
     }
     private static void endForm(ServerPlayer p,State s,long t){
-        s.formEnd=0;s.formReady=t+FORM_CD;s.portalReady=0;s.demonReady=0;s.nextSwing=0;s.strikeReady=0;
+        s.formEnd=0;s.formReady=t+FORM_CD;s.portalReady=0;s.demonReady=0;s.echoReady=0;s.nextSwing=0;s.strikeReady=0;
         p.removeEffect(FORM.get());MagikNet.motion(p,MagikMotion.FORM_OUT,15,0);
         pulse(p.serverLevel(),center(p),25);sync(p,s);
     }
@@ -510,6 +629,7 @@ public final class Magik {
             }
             dashTick(p,s,t);
         }else{s.leftUntil=0;s.dash=null;s.pendingKind=0;}
+        echoTick(p,s,t);
         waveTick(p,s);spiritTick(p,s,t,false);spiritTick(p,s,t,true);
         if(t%5==0)sync(p,s);
     }
@@ -524,6 +644,7 @@ public final class Magik {
         if(sword(p.containerMenu.getCarried())!=0)p.containerMenu.setCarried(ItemStack.EMPTY);
     }
     private static void clean(ServerPlayer p,State s){
+        s.echoMemory=null;s.echo=null;
         s.mode=0;s.press=-1;s.dash=null;s.leftUntil=0;s.pendingKind=0;MagikNet.motion(p,MagikMotion.STOP,0,0);
         cleanSwords(p,0);armor(p,false);reconcile(p,s);setBonus(p,s,0);
         discardSpirit(s.spirit);s.spirit=null;discardSpirit(s.trap);s.trap=null;
@@ -596,6 +717,22 @@ public final class Magik {
             }
         }
     }
+    // For Better Combat, honor its animation and hit checks. React to final actual damage,
+    // not the earlier LivingHurt event which other mods can still cancel or absorb.
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void betterCombatContact(LivingDamageEvent e) {
+        if(!betterCombat()||e.isCanceled()||e.getAmount()<=0
+                ||!(e.getSource().getEntity() instanceof ServerPlayer p)||!usable(p)
+                ||e.getSource().is(CUT)||e.getSource().is(SOUL)) return;
+        State s=STATES.get(p.getUUID());
+        if(s==null||e.getSource().getDirectEntity()!=p) return;
+        int kind=held(p,s);
+        if(kind!=0){
+            boolean form=darkchylde(p);
+            rememberEcho(p,s,kind==1?0:1,p.getLookAngle(),kind==1?(form?8.0:4.0):3.4,e.getAmount(),form);
+            bladeContact(p,s,e.getEntity(),kind==1,form,kind==1?0:s.cutOrder&1);
+        }
+    }
     @SubscribeEvent public static void rightBlock(PlayerInteractEvent.RightClickBlock e){
         if(gripped(e.getEntity())||sword(e.getItemStack())>0)e.setCanceled(true);
     }
@@ -622,7 +759,10 @@ public final class Magik {
     }
     private static boolean clear(ServerPlayer p,Vec3 b){return clip(p,p.getEyePosition(),b).distanceToSqr(b)<.01;}
     private static LivingEntity aimed(ServerPlayer p,double range){
-        Vec3 a=p.getEyePosition();Vec3 b=clip(p,a,a.add(p.getLookAngle().scale(range)));
+        return aimed(p,p.getEyePosition(),p.getLookAngle(),range);
+    }
+    private static LivingEntity aimed(ServerPlayer p,Vec3 a,Vec3 forward,double range){
+        Vec3 b=clip(p,a,a.add(forward.scale(range)));
         LivingEntity best=null;double dist=a.distanceToSqr(b)+.005;
         for(var e:p.level().getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(.65),x->mayTarget(p,x))){
             AABB box=e.getBoundingBox().inflate(.16);

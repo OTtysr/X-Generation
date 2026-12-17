@@ -1,5 +1,7 @@
 package dev.xgeneration.magik;
 
+import dev.kosmx.playerAnim.api.TransformType;
+import dev.kosmx.playerAnim.core.util.Vec3f;
 import dev.kosmx.playerAnim.api.firstPerson.FirstPersonConfiguration;
 import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
@@ -28,9 +30,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -49,33 +49,46 @@ public final class MagikAnimation {
     private static final ResourceLocation IDLE_LONG_ID = XGeneration.id("magik_idle_long");
     private static final ResourceLocation BC_SLAM = new ResourceLocation("bettercombat", "two_handed_slam");
     private static final ResourceLocation BC_STAB = new ResourceLocation("bettercombat", "one_handed_stab");
-    private static final ResourceLocation BC_SLASH_R = new ResourceLocation("bettercombat", "one_handed_slash_horizontal_right");
-    private static final ResourceLocation BC_SLASH_L = new ResourceLocation("bettercombat", "one_handed_slash_horizontal_left");
 
-    private record ComboCue(long start, int ticks, int interval) {}
-
-    private static final class PlayerTrack {
-        final ModifierLayer<IAnimation> layer;
-        final MirrorModifier mirror;
-        final SpeedModifier speed;
+    // PlayerAnimator owns this layer for the lifetime of exactly one player model.
+    // A respawn or a preview entity can reuse a numeric entity ID.
+    private static final class PlayerTrack extends ModifierLayer<IAnimation> {
+        final AbstractClientPlayer owner;
+        final MirrorModifier mirror = new MirrorModifier(false);
+        final SpeedModifier speed = new SpeedModifier(1f);
         boolean playingAction;
-        int idleMode; // 0 = none, 1 = greatsword, 2 = longsword
-        ComboCue combo;
-        int lastComboStep = -1;
+        int idleMode;
+        long comboUntil;
 
-        PlayerTrack(ModifierLayer<IAnimation> layer, MirrorModifier mirror, SpeedModifier speed) {
-            this.layer = layer;
-            this.mirror = mirror;
-            this.speed = speed;
+        PlayerTrack(AbstractClientPlayer owner) {
+            this.owner = owner;
+            addModifierLast(mirror);
+            addModifierLast(speed);
+        }
+
+        @Override public Vec3f get3DTransform(String part, TransformType type, float delta, Vec3f base) {
+            // At the layer boundary this is the pose calculated by vanilla / lower layers.
+            // A standing torso track with crouched hips can split the waist. Keep the full
+            // sneak skeleton, including shoulder pivots, and layer only the grip and swing.
+            if (owner.isCrouching() && !FirstPersonMode.isFirstPersonPass() && keepCrouchBase(part, type)) {
+                return base;
+            }
+            return super.get3DTransform(part, type, delta, base);
         }
     }
 
-    private static final Map<Integer, PlayerTrack> TRACKS = new HashMap<>();
     private static final Set<MagikMotion> OBSERVED = ConcurrentHashMap.newKeySet();
     private static volatile boolean rendererSeen;
     private static volatile boolean posedThird;
     private static volatile boolean posedFirst;
-    private static ClientLevel world;
+
+    static boolean keepCrouchBase(String part, TransformType type) {
+        return switch (part) {
+            case "rightArm", "leftArm" -> type != TransformType.ROTATION && type != TransformType.BEND;
+            case "rightItem", "leftItem" -> false;
+            default -> true;
+        };
+    }
 
     private MagikAnimation() {}
 
@@ -86,10 +99,7 @@ public final class MagikAnimation {
 
     static boolean hasCurves(MagikMotion m) {
         if (m == null || m == MagikMotion.STOP || m == MagikMotion.ARMOR_PULSE) return false;
-        if (m == MagikMotion.COMBO) {
-            return PlayerAnimationRegistry.getAnimation(animId(MagikMotion.LONG_CUT_A)) != null
-                && PlayerAnimationRegistry.getAnimation(animId(MagikMotion.LONG_CUT_B)) != null;
-        }
+        if (swordAction(m) && PlayerAnimationRegistry.getAnimation(cameraId(m)) == null) return false;
         return PlayerAnimationRegistry.getAnimation(animId(m)) != null;
     }
 
@@ -101,47 +111,18 @@ public final class MagikAnimation {
     public static final class Setup {
         @SubscribeEvent
         public static void client(FMLClientSetupEvent e) {
-            PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER_ID, 42, player -> {
-                ModifierLayer<IAnimation> layer = new ModifierLayer<>();
-                MirrorModifier mirror = new MirrorModifier(false);
-                SpeedModifier speed = new SpeedModifier(1.0f);
-                layer.addModifierLast(mirror);
-                layer.addModifierLast(speed);
-                TRACKS.put(player.getId(), new PlayerTrack(layer, mirror, speed));
-                return layer;
-            });
+            PlayerAnimationFactory.ANIMATION_DATA_FACTORY.registerFactory(LAYER_ID, 42, PlayerTrack::new);
         }
     }
 
-    private static void checkWorld(ClientLevel level) {
-        if (world != level) {
-            TRACKS.clear();
-            world = level;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static PlayerTrack trackFor(AbstractClientPlayer p) {
-        PlayerTrack t = TRACKS.get(p.getId());
-        if (t != null) return t;
-        IAnimation raw = PlayerAnimationAccess.getPlayerAssociatedData(p).get(LAYER_ID);
-        if (raw instanceof ModifierLayer<?> ml) {
-            ModifierLayer<IAnimation> layer = (ModifierLayer<IAnimation>) ml;
-            MirrorModifier mirror = new MirrorModifier(p.getMainArm() == HumanoidArm.LEFT);
-            SpeedModifier speed = new SpeedModifier(1.0f);
-            layer.addModifierLast(mirror);
-            layer.addModifierLast(speed);
-            t = new PlayerTrack(layer, mirror, speed);
-            TRACKS.put(p.getId(), t);
-            return t;
-        }
-        return null;
+    private static PlayerTrack trackFor(AbstractClientPlayer player) {
+        IAnimation raw = PlayerAnimationAccess.getPlayerAssociatedData(player).get(LAYER_ID);
+        return raw instanceof PlayerTrack track ? track : null;
     }
 
     static void accept(MagikNet.Motion packet) {
         ClientLevel lvl = Minecraft.getInstance().level;
         if (lvl == null || !lvl.dimension().location().equals(packet.dimension())) return;
-        checkWorld(lvl);
         MagikMotion m = packet.motion();
         Entity ent = lvl.getEntity(packet.id());
         if (!(ent instanceof AbstractClientPlayer p)) return;
@@ -149,11 +130,10 @@ public final class MagikAnimation {
         if (track == null) return;
 
         if (m == MagikMotion.STOP) {
-            track.combo = null;
-            track.lastComboStep = -1;
+            track.comboUntil = 0;
             track.playingAction = false;
             track.idleMode = 0;
-            track.layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(3, Ease.OUTSINE), null);
+            track.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(3, Ease.OUTSINE), null);
             return;
         }
 
@@ -162,47 +142,76 @@ public final class MagikAnimation {
         // When Better Combat is installed, NEVER override Better Combat's own sword poses/swings/charges!
         if (MagikControls.betterCombat()) {
             switch (m) {
-                case GREAT_SWEEP, LONG_CUT_A, LONG_CUT_B, GREAT_CHARGE, LONG_CHARGE,
-                     DRAW_GREAT, DRAW_LONG, SHEATHE -> { return; }
+                case GREAT_SWEEP, GREAT_RETURN, GREAT_OVERHEAD, LONG_CUT_A, LONG_CUT_B, LONG_THRUST, LONG_LOW_CUT,
+                     GREAT_CHARGE, LONG_CHARGE, DRAW_GREAT, DRAW_LONG, SHEATHE -> { return; }
                 default -> {}
             }
         }
 
         track.mirror.setEnabled(p.getMainArm() == HumanoidArm.LEFT);
 
+        int duration = packet.duration();
+        track.comboUntil = 0;
         if (m == MagikMotion.COMBO) {
-            long start = lvl.getGameTime() - Math.max(0L, Math.min(2L, lvl.getGameTime() - packet.at()));
-            track.combo = new ComboCue(start, Math.max(2, packet.duration()), Math.max(1, packet.interval()));
-            track.lastComboStep = -1;
-            triggerComboStep(track, 0, track.combo.interval());
-            return;
+            // Two cuts per loop. Magik adds three ticks of recovery to the packet.
+            duration = Math.max(1, packet.interval()) * 2;
+            track.comboUntil = lvl.getGameTime() + Math.max(1, packet.duration() - 3);
         }
-
-        track.combo = null;
-        track.lastComboStep = -1;
-        playAction(track, m, packet.duration());
+        playAction(track, m, duration);
     }
 
-    private static void triggerComboStep(PlayerTrack track, int step, int interval) {
-        KeyframeAnimation anim = null;
-        if (MagikControls.betterCombat()) {
-            anim = PlayerAnimationRegistry.getAnimation((step & 1) == 0 ? BC_SLASH_R : BC_SLASH_L);
+    private static boolean swordAction(MagikMotion motion) {
+        return switch (motion) {
+            case GREAT_SWEEP, GREAT_RETURN, GREAT_OVERHEAD, GREAT_CHARGE, GREAT_RELEASE,
+                 LONG_CUT_A, LONG_CUT_B, LONG_THRUST, LONG_LOW_CUT, LONG_CHARGE, DASH, COMBO -> true;
+            default -> false;
+        };
+    }
+
+    private static ResourceLocation cameraId(MagikMotion motion) {
+        return XGeneration.id(animId(motion).getPath() + "_fp");
+    }
+
+    private static final class SwordPlayer extends KeyframeAnimationPlayer {
+        private final KeyframeAnimationPlayer view;
+        private final MagikBladeTrail trail;
+
+        SwordPlayer(KeyframeAnimation animation, MagikMotion motion) {
+            super(animation);
+            trail = switch (motion) {
+                case GREAT_SWEEP, GREAT_RETURN, GREAT_OVERHEAD, GREAT_RELEASE,
+                     LONG_CUT_A, LONG_CUT_B, LONG_THRUST, LONG_LOW_CUT, COMBO, DASH -> new MagikBladeTrail(motion);
+                default -> null;
+            };
+            KeyframeAnimation fp = PlayerAnimationRegistry.getAnimation(cameraId(motion));
+            view = fp == null ? null : new KeyframeAnimationPlayer(fp);
         }
-        if (anim == null) {
-            MagikMotion cut = (step & 1) == 0 ? MagikMotion.LONG_CUT_A : MagikMotion.LONG_CUT_B;
-            anim = PlayerAnimationRegistry.getAnimation(animId(cut));
+
+        // Both clips advance even when hidden, so switching F5 mid-swing keeps the same phase.
+        @Override public void tick() {
+            super.tick();
+            if (view != null) view.tick();
         }
-        if (anim == null) return;
-        track.speed.speed = Mth.clamp(6.0f / Math.max(1, interval), 1.4f, 3.2f);
-        KeyframeAnimationPlayer playerAnim = new KeyframeAnimationPlayer(anim)
-            .setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL)
-            .setFirstPersonConfiguration(new FirstPersonConfiguration(true, false, true, false));
-        track.layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(1, Ease.OUTSINE), playerAnim);
-        track.playingAction = true;
-        track.idleMode = 0;
-        track.lastComboStep = step;
-        posedThird = true;
-        posedFirst = true;
+
+        @Override public void setupAnim(float delta) {
+            super.setupAnim(delta);
+            if (view != null) view.setupAnim(delta);
+            if (trail != null) trail.phase = getCurrentTick() + delta;
+        }
+
+        @Override
+        public Vec3f get3DTransform(String part, TransformType type, float delta, Vec3f base) {
+            if (view != null && FirstPersonMode.isFirstPersonPass())
+                return view.get3DTransform(part, type, delta, base);
+            return super.get3DTransform(part, type, delta, base);
+        }
+    }
+
+    static MagikBladeTrail trail(AbstractClientPlayer player) {
+        PlayerTrack layer = trackFor(player);
+        if (layer == null || !layer.playingAction || !(layer.getAnimation() instanceof SwordPlayer action)
+                || !action.isActive()) return null;
+        return action.trail;
     }
 
     private static void playAction(PlayerTrack track, MagikMotion m, int durationTicks) {
@@ -218,28 +227,36 @@ public final class MagikAnimation {
         if (isCharge) {
             track.speed.speed = 1.0f;
         } else {
-            float clipTicks = Math.max(4f, anim.endTick);
-            float targetTicks = Math.max(4f, durationTicks);
+            // GeckoLib one-shots expose their last playable index, not their total ticks.
+            // The normal sword contact keys are at tick 6 / tick 2 (22 / 9 tick clips).
+            boolean normalCut = switch (m) {
+                case GREAT_SWEEP, GREAT_RETURN, GREAT_OVERHEAD, LONG_CUT_A, LONG_CUT_B, LONG_THRUST, LONG_LOW_CUT -> true;
+                default -> false;
+            };
+            float clipTicks = Math.max(4f, anim.endTick + (normalCut ? 1 : 0));
+            float targetTicks = Math.max(2f, durationTicks);
             track.speed.speed = Mth.clamp(clipTicks / targetTicks, 0.55f, 2.6f);
         }
 
         boolean showLeftInFirstPerson = switch (m) {
-            case GREAT_SWEEP, GREAT_CHARGE, GREAT_RELEASE, DRAW_GREAT,
+            case GREAT_SWEEP, GREAT_RETURN, GREAT_OVERHEAD, GREAT_CHARGE, GREAT_RELEASE, DRAW_GREAT,
                  SHEATHE, GATE_OPEN, GATE_STEP, GATE_DEMON, DEMON_CALL,
                  FORM_IN, FORM_OUT -> true;
             default -> false;
         };
 
         int fadeTicks = switch (m) {
-            case GREAT_SWEEP, LONG_CUT_A, LONG_CUT_B, GREAT_RELEASE, DASH -> 1;
+            case GREAT_SWEEP, GREAT_RETURN, GREAT_OVERHEAD, LONG_CUT_A, LONG_CUT_B, LONG_THRUST, LONG_LOW_CUT,
+                 GREAT_RELEASE, DASH, COMBO -> 1;
             default -> 3;
         };
 
-        KeyframeAnimationPlayer playerAnim = new KeyframeAnimationPlayer(anim)
-            .setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL)
+        KeyframeAnimationPlayer playerAnim = swordAction(m) && anim == PlayerAnimationRegistry.getAnimation(animId(m))
+                ? new SwordPlayer(anim, m) : new KeyframeAnimationPlayer(anim);
+        playerAnim.setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL)
             .setFirstPersonConfiguration(new FirstPersonConfiguration(true, showLeftInFirstPerson, true, false));
 
-        track.layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fadeTicks, Ease.OUTSINE), playerAnim);
+        track.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fadeTicks, Ease.OUTSINE), playerAnim);
         track.playingAction = true;
         track.idleMode = 0;
         posedThird = true;
@@ -250,7 +267,7 @@ public final class MagikAnimation {
     public static void tick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
-        checkWorld(mc.level);
+        ClientLevel world = mc.level;
         if (world == null) return;
         long now = world.getGameTime();
 
@@ -260,35 +277,30 @@ public final class MagikAnimation {
         }
 
         for (AbstractClientPlayer p : world.players()) {
-            PlayerTrack track = TRACKS.get(p.getId());
+            PlayerTrack track = trackFor(p);
+            if (track == null) continue;
             boolean eligible = Magik.powered(p) && p.isAlive() && !p.isSleeping() && !p.isPassenger();
             int swordMode = eligible ? Magik.sword(p.getMainHandItem()) : 0;
 
-            if (track == null) {
-                if (swordMode > 0) track = trackFor(p);
-                if (track == null) continue;
-            }
-
             track.mirror.setEnabled(p.getMainArm() == HumanoidArm.LEFT);
 
-            // Handle active multi-slash blink combo cadence
-            if (track.combo != null) {
-                long elapsed = now - track.combo.start();
-                if (!eligible || elapsed >= track.combo.ticks()) {
-                    track.combo = null;
-                    track.lastComboStep = -1;
-                } else {
-                    int step = (int) (elapsed / Math.max(1, track.combo.interval()));
-                    if (step != track.lastComboStep) {
-                        triggerComboStep(track, step, track.combo.interval());
-                    }
-                    continue;
-                }
+            // Vanilla allows the shoulders to trail the look direction while standing
+            // still. The first-person player model inherits that offset and can swing
+            // entirely off-screen after turning. Only align the visual body, never the camera.
+            if (eligible && swordMode != 0 && track.playingAction && track.getAnimation() instanceof SwordPlayer) {
+                p.yBodyRot = p == mc.player ? p.getYRot() : p.yHeadRot;
+            }
+
+            if (track.comboUntil != 0) {
+                if (eligible && swordMode == 2 && now < track.comboUntil) continue;
+                track.comboUntil = 0;
+                track.playingAction = false;
+                track.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(2, Ease.OUTSINE), null);
             }
 
             // If an action animation is still running, let it finish cleanly
             if (track.playingAction) {
-                IAnimation cur = track.layer.getAnimation();
+                IAnimation cur = track.getAnimation();
                 if (cur != null && cur.isActive() && eligible) {
                     continue;
                 }
@@ -297,36 +309,35 @@ public final class MagikAnimation {
 
             // When Better Combat is installed, let Better Combat own Magik's sword idle guard stances!
             if (MagikControls.betterCombat()) {
-                if (track.idleMode != 0 || (track.layer.getAnimation() != null && track.layer.getAnimation().isActive())) {
+                if (track.idleMode != 0 || (track.getAnimation() != null && track.getAnimation().isActive())) {
                     track.idleMode = 0;
-                    track.layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(3, Ease.OUTSINE), null);
+                    track.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(3, Ease.OUTSINE), null);
                 }
                 continue;
             }
 
             // Manage 3rd-person heroic idle guard stances (1st-person stays clean VANILLA!)
             if (swordMode > 0) {
-                if (track.idleMode != swordMode || track.layer.getAnimation() == null || !track.layer.getAnimation().isActive()) {
+                if (track.idleMode != swordMode || track.getAnimation() == null || !track.getAnimation().isActive()) {
                     KeyframeAnimation idleAnim = PlayerAnimationRegistry.getAnimation(swordMode == 1 ? IDLE_GREAT_ID : IDLE_LONG_ID);
                     if (idleAnim != null) {
                         track.speed.speed = 1.0f;
                         KeyframeAnimationPlayer idlePlayer = new KeyframeAnimationPlayer(idleAnim)
                             .setFirstPersonMode(FirstPersonMode.VANILLA);
-                        track.layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(4, Ease.OUTSINE), idlePlayer);
+                        track.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(4, Ease.OUTSINE), idlePlayer);
                         track.idleMode = swordMode;
                         posedThird = true;
                     }
                 }
-            } else if (track.idleMode != 0 || (track.layer.getAnimation() != null && track.layer.getAnimation().isActive())) {
+            } else if (track.idleMode != 0 || (track.getAnimation() != null && track.getAnimation().isActive())) {
                 track.idleMode = 0;
-                track.layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(4, Ease.OUTSINE), null);
+                track.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(4, Ease.OUTSINE), null);
             }
         }
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
-        checkWorld(null);
         OBSERVED.clear();
         rendererSeen = false;
         posedThird = false;

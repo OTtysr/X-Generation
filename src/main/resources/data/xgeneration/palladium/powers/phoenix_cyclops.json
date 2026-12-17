@@ -1,58 +1,133 @@
 {
-  "name": { "translate": "suit.xgeneration.phoenix_cyclops" },
+  "name": {
+    "translate": "suit.xgeneration.phoenix_cyclops"
+  },
   "background": "minecraft:textures/block/blackstone.png",
-  "icon": { "type": "palladium:texture", "texture": "xgeneration:textures/item/phoenix_cyclops_icon.png" },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/item/phoenix_cyclops_icon.png"
+  },
   "persistent_data": true,
   "abilities": {
     "laser": {
       "type": "xgeneration:phoenix_cyclops",
-      "title": { "translate": "ability.xgeneration.phoenix_cyclops_laser" },
-      "description": { "translate": "ability.xgeneration.phoenix_cyclops_laser.desc" },
-      "icon": { "type": "palladium:item", "item": "minecraft:blaze_rod" },
+      "title": {
+        "translate": "ability.xgeneration.phoenix_cyclops_laser"
+      },
+      "description": {
+        "translate": "ability.xgeneration.phoenix_cyclops_laser.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/phoenix_cyclops/laser.png"
+      },
       "mode": 0,
       "conditions": {
         "enabling": [
-          { "type": "palladium:held", "key_type": "key_bind" }
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
         ]
-      }
+      },
+      "list_index": 1
     },
     "cosmic_fire": {
       "type": "xgeneration:phoenix_cyclops",
-      "title": { "translate": "ability.xgeneration.phoenix_cyclops_fire" },
-      "description": { "translate": "ability.xgeneration.phoenix_cyclops_fire.desc" },
-      "icon": { "type": "palladium:item", "item": "minecraft:fire_charge" },
+      "title": {
+        "translate": "ability.xgeneration.phoenix_cyclops_fire"
+      },
+      "description": {
+        "translate": "ability.xgeneration.phoenix_cyclops_fire.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/phoenix_cyclops/cosmic_fire.png"
+      },
       "mode": 1,
       "conditions": {
         "enabling": [
-          { "type": "palladium:action", "key_type": "key_bind" }
+          {
+            "type": "palladium:action",
+            "key_type": "key_bind"
+          }
         ]
-      }
+      },
+      "list_index": 2
     },
     "phoenix": {
       "type": "xgeneration:phoenix_cyclops",
-      "title": { "translate": "ability.xgeneration.phoenix_cyclops_phoenix" },
-      "description": { "translate": "ability.xgeneration.phoenix_cyclops_phoenix.desc" },
-      "icon": { "type": "palladium:item", "item": "minecraft:nether_star" },
+      "title": {
+        "translate": "ability.xgeneration.phoenix_cyclops_phoenix"
+      },
+      "description": {
+        "translate": "ability.xgeneration.phoenix_cyclops_phoenix.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/phoenix_cyclops/phoenix.png"
+      },
       "mode": 2,
       "conditions": {
         "enabling": [
-          { "type": "palladium:held", "key_type": "key_bind" }
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
+        ]
+      },
+      "list_index": 0
+    },
+    "starburn_cross": {
+      "type": "xgeneration:phoenix_cyclops",
+      "title": {
+        "translate": "ability.xgeneration.phoenix_cross"
+      },
+      "description": {
+        "translate": "ability.xgeneration.phoenix_cross.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/phoenix_cyclops/starburn_cross.png"
+      },
+      "list_index": 3,
+      "mode": 5,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
         ]
       }
     },
     "passive_rage": {
       "type": "xgeneration:phoenix_cyclops",
-      "title": { "translate": "ability.xgeneration.phoenix_cyclops_rage" },
-      "description": { "translate": "ability.xgeneration.phoenix_cyclops_rage.desc" },
-      "icon": { "type": "palladium:item", "item": "minecraft:blaze_powder" },
+      "title": {
+        "translate": "ability.xgeneration.phoenix_cyclops_rage"
+      },
+      "description": {
+        "translate": "ability.xgeneration.phoenix_cyclops_rage.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/phoenix_cyclops/passive_rage.png"
+      },
       "hidden_in_bar": true,
       "mode": 3
     },
     "passive_dark_phoenix": {
       "type": "xgeneration:phoenix_cyclops",
-      "title": { "translate": "ability.xgeneration.phoenix_cyclops_dark" },
-      "description": { "translate": "ability.xgeneration.phoenix_cyclops_dark.desc" },
-      "icon": { "type": "palladium:item", "item": "minecraft:soul_lantern" },
+      "title": {
+        "translate": "ability.xgeneration.phoenix_cyclops_dark"
+      },
+      "description": {
+        "translate": "ability.xgeneration.phoenix_cyclops_dark.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/phoenix_cyclops/passive_dark_phoenix.png"
+      },
       "hidden_in_bar": true,
       "mode": 4
     }

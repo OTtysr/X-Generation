@@ -1,0 +1,29 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.storm"
+  },
+  "icon": "minecraft:lightning_rod",
+  "primary_color": "#183556",
+  "secondary_color": "#82e5ff",
+  "abilities": {
+    "weather": {
+      "type": "xgeneration:storm_weather",
+      "title": {
+        "translate": "ability.xgeneration.storm.weather"
+      },
+      "description": {
+        "translate": "ability.xgeneration.storm.weather.desc"
+      },
+      "icon": "minecraft:lightning_rod",
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
+}

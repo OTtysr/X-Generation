@@ -27,6 +27,12 @@ abstract class WolverineHandMixin {
     private void xgeneration$replaceBeastCoveredHand(PoseStack pose, MultiBufferSource buffers, int light,
             AbstractClientPlayer player, ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
         var model=((PlayerRenderer)(Object)this).getModel();
+        if (dev.xgeneration.phoenixfive.PhoenixCyclopsSuitClient.phoenixSleeve(
+                pose,buffers,light,player,hand,hand==model.rightArm)) {
+            WolverineHandRenderScope.end();
+            ci.cancel();
+            return;
+        }
         if (dev.xgeneration.cyclops.CyclopsSuits.isClassicChest(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))) sleeve.visible = false;
         if(dev.xgeneration.beast.BeastArmorHand.render(pose,buffers,light,player,model,hand,hand==model.rightArm)) {
             WolverineHandRenderScope.end();

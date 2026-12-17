@@ -35,6 +35,7 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("beast")));
                     output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("magik")));
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("storm")));
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
@@ -81,6 +82,7 @@ public final class XGeneration {
         dev.xgeneration.beast.BeastHuman.init(bus);
         dev.xgeneration.beast.BeastSuits.init(bus);
         dev.xgeneration.magik.Magik.init(bus);
+        dev.xgeneration.storm.Storm.init(bus);
         dev.xgeneration.nightcrawler.NightcrawlerSuits.init(bus);
         dev.xgeneration.colossus.ColossusSuits.init(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);

@@ -12,7 +12,7 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 final class MagikNet {
-    private static final String VERSION="3";
+    private static final String VERSION="4";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(XGeneration.id("magik_input"),()->VERSION,VERSION::equals,VERSION::equals);
 
     enum VfxKind {
@@ -24,10 +24,13 @@ final class MagikNet {
         DEMON_SUMMON,
         DEMON_SLAM,
         DEMON_GRIP,
-        DARKCHYLDE_BURST
+        DARKCHYLDE_BURST,
+        ECHO_RIFT,
+        ECHO_CUT
     }
 
     static void register(){
+        MagikEchoNet.register();
         CHANNEL.registerMessage(0,Input.class,(m,b)->b.writeByte(m.kind),b->new Input(b.readUnsignedByte()),(m,ctx)->{
             var a=ctx.get();a.enqueueWork(()->Magik.input(a.getSender(),m.kind));a.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -69,6 +72,24 @@ final class MagikNet {
                 var a=ctx.get();a.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->MagikVfx.onPortal(m)));
                 a.setPacketHandled(true);
             },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(5,BladeImpact.class,(m,b)->{
+            b.writeResourceLocation(m.dimension); b.writeVarInt(m.ownerId);
+            b.writeDouble(m.point.x); b.writeDouble(m.point.y); b.writeDouble(m.point.z);
+            b.writeFloat((float)m.facing.x); b.writeFloat((float)m.facing.y); b.writeFloat((float)m.facing.z);
+            b.writeBoolean(m.heavy); b.writeBoolean(m.dark); b.writeByte(m.variant);
+        },b->new BladeImpact(b.readResourceLocation(),b.readVarInt(),
+                new Vec3(b.readDouble(),b.readDouble(),b.readDouble()),new Vec3(b.readFloat(),b.readFloat(),b.readFloat()),
+                b.readBoolean(),b.readBoolean(),b.readUnsignedByte()),(m,ctx)->{
+            var a=ctx.get();
+            a.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->MagikNetClient.impact(m)));
+            a.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    static void impact(ServerPlayer p,Vec3 point,Vec3 facing,boolean heavy,boolean dark,int variant){
+        if(p.connection==null)return;
+        CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(point.x,point.y,point.z,48,p.level().dimension())),
+                new BladeImpact(p.level().dimension().location(),p.getId(),point,facing,heavy,dark,variant));
     }
 
     static void motion(ServerPlayer p,MagikMotion m,int length,int pace){
@@ -76,6 +97,10 @@ final class MagikNet {
             new Motion(p.level().dimension().location(),p.getId(),m,p.level().getGameTime(),length,pace));
     }
     static void vfx(ServerLevel lvl,VfxKind kind,Vec3 p1,Vec3 p2,float scale,boolean dark,int variant){
+        if(kind==VfxKind.ECHO_RIFT||kind==VfxKind.ECHO_CUT){
+            MagikEchoNet.send(lvl,p1,p2,kind==VfxKind.ECHO_CUT,dark,variant);
+            return;
+        }
         CHANNEL.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(p1.x,p1.y,p1.z,72.0,lvl.dimension())),
             new Vfx(lvl.dimension().location(),kind,p1.x,p1.y,p1.z,p2.x,p2.y,p2.z,scale,dark,variant));
     }
@@ -88,6 +113,7 @@ final class MagikNet {
                 axis!=null?(float)axis.x:0f,axis!=null?(float)axis.z:1f,duration,dark));
     }
 
+    record BladeImpact(ResourceLocation dimension,int ownerId,Vec3 point,Vec3 facing,boolean heavy,boolean dark,int variant){}
     record Motion(ResourceLocation dimension,int id,MagikMotion motion,long at,int duration,int interval){}
     record Vfx(ResourceLocation dimension,VfxKind kind,double x1,double y1,double z1,double x2,double y2,double z2,float scale,boolean dark,int variant){}
     record PortalSync(ResourceLocation dimension,int ownerId,boolean active,double ax,double ay,double az,double bx,double by,double bz,float axisX,float axisZ,int duration,boolean dark){}

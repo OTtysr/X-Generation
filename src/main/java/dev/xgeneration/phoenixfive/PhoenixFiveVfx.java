@@ -33,12 +33,13 @@ import java.util.List;
 public final class PhoenixFiveVfx {
     private static final ResourceLocation TEX_BEAM = XGeneration.id("textures/vfx/energy_beam.png");
     private static final ResourceLocation TEX_RING = XGeneration.id("textures/vfx/shock_ring.png");
-    private static final ResourceLocation TEX_WING = XGeneration.id("textures/vfx/phoenix_trace_flame.png");
+    private static final ResourceLocation TEX_WING = XGeneration.id("textures/vfx/phoenix_wing_fringe.png");
+    private static final ResourceLocation TEX_WING_VOLUME = XGeneration.id("textures/vfx/phoenix_wing_volume.png");
 
     // BufferSource's fallback is shared; holding references across type switches corrupts batches.
     private static final RenderType BEAM = RenderType.entityTranslucent(TEX_BEAM, false);
     private static final RenderType RING = RenderType.entityTranslucent(TEX_RING, false);
-    private static final RenderType WING = RenderType.entityTranslucent(TEX_WING, false);
+    private static final RenderType WING = RenderType.entityTranslucentEmissive(TEX_WING_VOLUME, false);
     private static final RenderType BEAM_GLOW = RenderType.entityTranslucentEmissive(TEX_BEAM, false);
     private static final RenderType WING_GLOW = RenderType.entityTranslucentEmissive(TEX_WING, false);
     private static final MultiBufferSource.BufferSource FX_BUFFERS = createBuffers();
@@ -189,7 +190,7 @@ public final class PhoenixFiveVfx {
                 break;
             }
         }
-        if (BEAMS.isEmpty() && !hasActiveSkillAuras) return;
+        if (BEAMS.isEmpty() && !hasActiveSkillAuras && level.players().stream().noneMatch(pl -> PhoenixCrossClient.showWings(pl.getId()))) return;
 
         Vec3 cam = e.getCamera().getPosition();
         float pt = e.getPartialTick();
@@ -402,7 +403,7 @@ public final class PhoenixFiveVfx {
             PhoenixFiveClient.ClientStatus st = PhoenixFiveClient.activeStatuses().get(pl.getId());
             if (st == null || !PhoenixFive.worn(pl)) continue;
             Vec3 pos = pl.getPosition(pt);
-            boolean localFirstPerson = pl == mc.player && mc.options.getCameraType().isFirstPerson();
+            boolean localFirstPerson = pl == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
             float pTime = pl.tickCount + pt;
             float r = st.darkPhoenix ? 1.00f : 1.00f;
             float g = st.darkPhoenix ? 0.28f : 0.22f;
@@ -440,7 +441,7 @@ public final class PhoenixFiveVfx {
             }
 
             // Embrace and Wrath use a shoulder-rooted 3D fan; never draw local wings in first person.
-            if ((st.embraceTicks > 0 || st.wrathTicks > 0) && !localFirstPerson) {
+            if ((st.embraceTicks > 0 || st.wrathTicks > 0 || PhoenixCrossClient.showWings(pl.getId())) && !localFirstPerson) {
                 boolean localBack = pl == mc.player && mc.options.getCameraType() == net.minecraft.client.CameraType.THIRD_PERSON_BACK;
                 float yawRad = Mth.rotLerp(pt, pl.yBodyRotO, pl.yBodyRot) * Mth.DEG_TO_RAD;
                 Vec3 back = new Vec3(Mth.sin(yawRad), 0, -Mth.cos(yawRad));
@@ -449,7 +450,7 @@ public final class PhoenixFiveVfx {
                 for (int side = -1; side <= 1; side += 2) {
                     Vec3 outward = right.scale(side);
                     PhoenixFlameWings.draw(vcWing, vcWingGlow, mat, norm, shoulders.add(outward.scale(0.21)), outward, back,
-                        cam, pTime, st.wrathTicks > 0, st.darkPhoenix, localBack, side * 0.28f);
+                        cam, pTime, st.wrathTicks > 0 || PhoenixCrossClient.showWings(pl.getId()), st.darkPhoenix, localBack, side * 0.28f);
                 }
             }
         }

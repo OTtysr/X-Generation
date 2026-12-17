@@ -13,6 +13,11 @@ import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +32,7 @@ import net.minecraftforge.fml.common.Mod;
  * 3D SuitRig armor renderer for Y-Harness Cyclops & Phoenix Cyclops cosmetic suits.
  * Automatically switches Phoenix Cyclops suit pieces between PhoenixPixel (red-gold)
  * and DarkPhoenixCyclops (emissive cyan-white) whenever the wearer enters Dark Phoenix Form,
- * and hides the corresponding outer 2nd skin layers while worn!
+ * and hides covered player-skin cubes while preserving the independent armor rig.
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class PhoenixCyclopsSuitClient {
@@ -48,21 +53,53 @@ public final class PhoenixCyclopsSuitClient {
         public static void onRenderPlayerPre(RenderPlayerEvent.Pre e) {
             var player = e.getEntity();
             PlayerModel<?> model = e.getRenderer().getModel();
-            if (player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof PhoenixCyclopsSuits.Piece) {
-                model.hat.visible = false;
+            boolean helmet = phoenixPiece(player, EquipmentSlot.HEAD);
+            boolean chest = phoenixPiece(player, EquipmentSlot.CHEST);
+            boolean legs = phoenixPiece(player, EquipmentSlot.LEGS);
+            boolean boots = phoenixPiece(player, EquipmentSlot.FEET);
+            if (helmet) model.hat.visible = false; // Keep the inner head and face.
+            if (chest) {
+                model.body.visible = false;
+                model.rightArm.visible = false;
+                model.leftArm.visible = false;
             }
-            if (player.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof PhoenixCyclopsSuits.Piece
-                || dev.xgeneration.cyclops.CyclopsSuits.isClassicChest(player.getItemBySlot(EquipmentSlot.CHEST))) {
+            if (chest || dev.xgeneration.cyclops.CyclopsSuits.isClassicChest(player.getItemBySlot(EquipmentSlot.CHEST))) {
                 model.jacket.visible = false;
                 model.rightSleeve.visible = false;
                 model.leftSleeve.visible = false;
             }
-            if (player.getItemBySlot(EquipmentSlot.LEGS).getItem() instanceof PhoenixCyclopsSuits.Piece
-                || player.getItemBySlot(EquipmentSlot.FEET).getItem() instanceof PhoenixCyclopsSuits.Piece) {
+            if (legs || boots) {
                 model.rightPants.visible = false;
                 model.leftPants.visible = false;
             }
+            // Vanilla's foot and thigh share one cube. Only hide it when both armor pieces cover it.
+            if (legs && boots) {
+                model.rightLeg.visible = false;
+                model.leftLeg.visible = false;
+            }
         }
+    }
+
+    private static boolean phoenixPiece(LivingEntity player, EquipmentSlot slot) {
+        return player.getItemBySlot(slot).getItem() instanceof PhoenixCyclopsSuits.Piece piece
+            && piece.kind() == PhoenixCyclopsSuits.SetKind.PHOENIX_CYCLOPS
+            && piece.getEquipmentSlot() == slot;
+    }
+
+    /** Substitute the suit arm itself, not a second shell over the vanilla skin hand. */
+    public static boolean phoenixSleeve(PoseStack pose, MultiBufferSource buffers, int light,
+                                        AbstractClientPlayer player, ModelPart anchor, boolean right) {
+        if (player.isInvisible() || !phoenixPiece(player, EquipmentSlot.CHEST)) return false;
+        ensureModels();
+        boolean dark = PhoenixFiveClient.isDarkPhoenix(player);
+        SuitArmorModel m = dark ? darkPhoenixModel : phoenixModel;
+        ItemStack stack = player.getItemBySlot(EquipmentSlot.CHEST);
+        var atlas = ResourceLocation.parse(((PhoenixCyclopsSuits.Piece)stack.getItem())
+            .getArmorTexture(stack, player, EquipmentSlot.CHEST, null));
+        SuitArmorModel.renderOn(pose, anchor, right ? m.rigRightArm : m.rigLeftArm,
+            buffers.getBuffer(RenderType.entityCutoutNoCull(atlas)), dark ? LightTexture.FULL_BRIGHT : light,
+            OverlayTexture.NO_OVERLAY, 1, 1, 1, 1, 1.08f);
+        return true;
     }
 
     @SubscribeEvent

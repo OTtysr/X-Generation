@@ -4,7 +4,7 @@
   "automatic_culling": false,
   "flip_v": false,
   "shade_quads": true,
-  "emissive_ambient": false,
+  "emissive_ambient": true,
   "gui_light": "front",
   "textures": {
     "particle": "xgeneration:item/magik_greatsword"

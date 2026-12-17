@@ -6,11 +6,10 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-/** The supplied left-wing contour and fire filaments mapped to a banked, animated surface. */
+/** Closed volumetric wing with a faint traced rim and embers. */
 final class PhoenixFlameWings {
     private static final int U = 24, V = 25;
     private static final double ROOT_U = 13.0 / 425.0, ROOT_V = 108.0 / 428.0;
-    private static final Vec3 DOWN = new Vec3(0,-.10,0);
 
     private PhoenixFlameWings() {}
 
@@ -27,7 +26,11 @@ final class PhoenixFlameWings {
         for (int i=0;i<=us;i++) for (int j=0;j<=vs;j++) {
             pts[i][j]=surface(root,outward,back,i/(double)us,j/(double)vs,phase,size);
         }
-        Vec3 behind=back.scale(.22*size).add(DOWN.scale(size));
+        PhoenixWingVolume.draw(body, mat, norm, back, camera, phase, size, gain, dark,
+            (u, v) -> surface(root,outward,back,u,v,phase,size));
+        Vec3 cameraDir = camera.subtract(root).normalize();
+        double face = Math.abs(cameraDir.dot(back));
+        float fringeGain = (float)(.19 + .61 * face);
         for(int i=0;i<us;i++){
             float ur=uv(1-i/(float)us), ul=uv(1-(i+1)/(float)us);
             for(int j=0;j<vs;j++){
@@ -35,12 +38,7 @@ final class PhoenixFlameWings {
                 float near=Mth.clamp(((float)a.add(b).add(c).add(d).scale(.25).distanceToSqr(camera)-.48f)/1.1f,0,1);
                 if(near < .01f) continue;
                 float vt=uv(j/(float)vs), vb=uv((j+1)/(float)vs);
-                float alpha=gain*near;
-                // A copper-toned volume behind the central bright sheet, not a camera-facing decal.
-                if (j >= vs*.24 && j <= vs*.89) {
-                    PhoenixFiveVfx.quadTex(body,mat,norm,a.add(behind),b.add(behind),c.add(behind),d.add(behind),
-                        ur,vt,ul,vb,1f,.51f,.30f,alpha*.36f);
-                }
+                float alpha=gain*near*fringeGain;
                 PhoenixFiveVfx.quadTex(glow,mat,norm,a,b,c,d,ur,vt,ul,vb,1f,dark?.97f:1f,dark?.88f:1f,alpha);
             }
         }

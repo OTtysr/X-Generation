@@ -32,23 +32,43 @@ public final class MagikSmoke {
     private static final boolean ON=Boolean.getBoolean("xgeneration.magikQA");
     private static boolean launched;
     private static volatile boolean done;
-    private static int ticks;
+    private static volatile int ticks;
     private static Husk target,side,back,grab,waveTarget;
     private static float before, hp;
     private static long formAt;
     private static Double travel;
     private static volatile boolean models;
     private static volatile String shot;
+    private static volatile boolean aimed;
     private static int fails;
+    private static final class Sweep {
+        volatile float low=Float.POSITIVE_INFINITY, high=Float.NEGATIVE_INFINITY;
+        void sample(float yaw) { low=Math.min(low,yaw); high=Math.max(high,yaw); }
+    }
+    private static final Sweep heavy=new Sweep(),light=new Sweep();
     private static void check(String key,boolean ok){
         System.out.println("MAGIK_QA "+key+"="+(ok?"PASS":"FAIL"));
         if(!ok)fails++;
     }
     @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
     public static class Client {
+        @SubscribeEvent public static void pose(net.minecraftforge.client.event.RenderPlayerEvent.Post e) {
+            if(!ON || e.getEntity()!=Minecraft.getInstance().player) return;
+            var arm=e.getRenderer().getModel().rightArm;
+            if(ticks>=611 && ticks<=628) heavy.sample(arm.yRot);
+            if(ticks>=571 && ticks<=590) light.sample(arm.yRot);
+        }
         @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
-            if(!ON||e.phase!=TickEvent.Phase.END)return;
+            if(!ON)return;
             var m=Minecraft.getInstance();
+            if(e.phase==TickEvent.Phase.START) {
+                if(m.player!=null && ticks>=32) {
+                    m.player.setYRot(0);
+                    m.player.setXRot(ticks>=75 && ticks<150 ? 21 : 0);
+                }
+                return;
+            }
+            m.options.pauseOnLostFocus=false;
             if(!launched&&m.screen instanceof TitleScreen){
                 launched=true;
                 m.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
@@ -62,6 +82,23 @@ public final class MagikSmoke {
                 var mm=m.getModelManager();
                 models=List.of(Magik.GREAT.get(),Magik.LONG.get()).stream().allMatch(it->
                     m.getItemRenderer().getModel(new ItemStack(it),m.level,m.player,0)!=mm.getMissingModel());
+            }
+            if(m.player!=null && ticks==634) m.player.yBodyRot=48;
+            if(m.player!=null && ticks>=640 && ticks<=647) {
+                aimed=Math.abs(net.minecraft.util.Mth.wrapDegrees(m.player.yBodyRot-m.player.getYRot()))<3;
+            }
+            if(m.player!=null && ticks>=306 && ticks<=327) m.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+            if(m.player!=null && ((ticks>=199 && ticks<220) || ticks>=530 || ticks>=225 && ticks<237)) {
+                m.options.hideGui=true;
+                m.options.setCameraType((ticks>=634 || ticks<237 || ticks>=530 && ticks<563) ? net.minecraft.client.CameraType.FIRST_PERSON :
+                        ticks>=563 ? net.minecraft.client.CameraType.THIRD_PERSON_FRONT :
+                                      net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            }
+            if(m.player!=null && ((ticks>=570 && ticks<=591) || (ticks>=610 && ticks<=656)
+                    || (ticks>=532 && ticks<=550) || (ticks>=291 && ticks<=298) || (ticks>=311 && ticks<=324)
+                    || (ticks>=225 && ticks<237) || (ticks>=207 && ticks<=218))) {
+                net.minecraft.client.Screenshot.grab(m.gameDirectory,"pose-"+ticks+".png",
+                        m.getMainRenderTarget(), ignored->{});
             }
             if(m.player!=null&&shot!=null){
                 var view=shot.startsWith("magik-demon")?net.minecraft.client.CameraType.THIRD_PERSON_BACK:net.minecraft.client.CameraType.THIRD_PERSON_FRONT;
@@ -90,6 +127,8 @@ public final class MagikSmoke {
         if(!ON||done||e.phase!=TickEvent.Phase.END)return;
         var ps=e.getServer().getPlayerList().getPlayers();if(ps.isEmpty())return;
         var p=ps.get(0);var l=p.serverLevel();int t=++ticks;
+        // Ignore stray mouse input while this independent scripted world has focus.
+        if(t>=32)face(p,t>=75 && t<150 ? 21 : 0);
         if(t==32){
             l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false,e.getServer());
             stand(p,.5,.5,0);
@@ -110,7 +149,7 @@ public final class MagikSmoke {
         if(t==75){stand(p,.5,.5,21);face(p,21);check("portal_within_7",Magik.cast(p,1)&&Magik.state(p).portal!=null);}
         if(t==86){
             var po=Magik.state(p).portal;
-            if(po!=null){check("portal_owner_crosses",p.position().distanceTo(po.b())<1);travel=p.getZ();}
+            if(po!=null){check("portal_owner_crosses",p.position().distanceTo(po.b().add(po.axis().scale(1.55)))<.2 && Magik.state(p).summonUntil>Magik.now(p));travel=p.getZ();}
             else check("portal_owner_crosses",false);
             Magik.input(p,Magik.LEFT);
         }
@@ -167,6 +206,7 @@ public final class MagikSmoke {
         if(t==290)shot="magik-darkchylde";
         if(t==290)Magik.input(p,Magik.LEFT);
         if(t==300){check("darkchylde_double_sweep_range",target.getHealth()<220);target.discard();}
+        if(t==311)Magik.input(p,Magik.LEFT);
         if(t==415)check("bonus_drains_to_baseline",p.getAbsorptionAmount()<.01);
         if(t==510){
             check("form_still_active_before_twelve_seconds",Magik.darkchylde(p));
@@ -182,7 +222,17 @@ public final class MagikSmoke {
             target=mob(p,50.5,3.1,0);
         }
         if(t>=532&&t<=552&&t%4==0)Magik.input(p,Magik.LEFT);
-        if(t==563){
+        // Clear the foreground before measuring real arm rotation in the front camera.
+        if(t==563){target.discard();stand(p,65.5,.5,0);}
+        if(t>=570 && t<=584 && t%4==2)Magik.input(p,Magik.LEFT);
+        if(t==595)Magik.cast(p,0);
+        if(t==598)Magik.cast(p,0);
+        if(t==610 || t==636)Magik.input(p,Magik.LEFT);
+        if(t==662){
+            System.out.println("Arm yaw ranges "+(heavy.high-heavy.low)+" / "+(light.high-light.low));
+            check("swing_realigns_after_turn",aimed);
+            check("great_sword_model_moves",heavy.high-heavy.low>.5f);
+            check("long_sword_model_moves",light.high-light.low>.5f);
             check("animation_curves_loaded",java.util.Arrays.stream(MagikMotion.values())
                 .filter(x->x!=MagikMotion.STOP&&x!=MagikMotion.COMBO&&x!=MagikMotion.ARMOR_PULSE)
                 .allMatch(MagikAnimation::hasCurves));
@@ -194,7 +244,7 @@ public final class MagikSmoke {
             // Directly verify both models resolve using the final client's render registrations.
             check("demon_renderer_registered", MagikAnimation.rendererSeen());
             check("both_player_camera_pose_paths",MagikAnimation.posedThird()&&MagikAnimation.posedFirst());
-            if(target!=null)target.discard();
+
             System.out.println("MAGIK_QA_DONE failures="+fails);
             done=true;
         }

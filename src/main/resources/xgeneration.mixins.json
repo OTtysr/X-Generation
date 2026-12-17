@@ -13,12 +13,14 @@
     "NightcrawlerPinnedMobMixin",
     "NightcrawlerPinnedMoveMixin",
     "NightcrawlerPinnedPacketMixin",
+    "StormDamageAccessor",
     "MagikGripAbilityMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
+    "MagikBladeTrailMixin",
     "WolverineHandMixin",
     "FeralAttackPoseMixin",
     "VanillaHandInvoker",

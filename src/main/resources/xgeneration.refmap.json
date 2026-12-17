@@ -9,6 +9,9 @@
     "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
     },
+    "dev/xgeneration/mixin/StormDamageAccessor": {
+      "lastHurt": "Lnet/minecraft/world/entity/LivingEntity;f_20898_:F"
+    },
     "dev/xgeneration/mixin/ColossusEquipmentInvoker": {
       "detectEquipmentUpdates": "Lnet/minecraft/world/entity/LivingEntity;m_21315_()V"
     },
@@ -52,6 +55,9 @@
     },
     "dev/xgeneration/mixin/ColossusProportionsMixin": {
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+    },
+    "dev/xgeneration/mixin/MagikBladeTrailMixin": {
+      "renderItem": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_269530_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
     }
   },
   "data": {
@@ -64,6 +70,9 @@
       },
       "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
+      },
+      "dev/xgeneration/mixin/StormDamageAccessor": {
+        "lastHurt": "Lnet/minecraft/world/entity/LivingEntity;f_20898_:F"
       },
       "dev/xgeneration/mixin/ColossusEquipmentInvoker": {
         "detectEquipmentUpdates": "Lnet/minecraft/world/entity/LivingEntity;m_21315_()V"
@@ -79,7 +88,7 @@
       "dev/xgeneration/mixin/ColossusFoodMixin": {
         "tick(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/food/FoodData;m_38710_(Lnet/minecraft/world/entity/player/Player;)V",
         "addExhaustion(F)V": "Lnet/minecraft/world/food/FoodData;m_38703_(F)V"
-      }, 
+      },
       "dev/xgeneration/mixin/ColossusAutoArmorPartMixin": {
         "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104306_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"
       },
@@ -108,6 +117,9 @@
       },
       "dev/xgeneration/mixin/ColossusProportionsMixin": {
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+      },
+      "dev/xgeneration/mixin/MagikBladeTrailMixin": {
+        "renderItem": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_269530_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
       }
     }
   }

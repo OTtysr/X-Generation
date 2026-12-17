@@ -43,6 +43,7 @@ public final class PhoenixFiveFx {
 
     public static void init() {
         if (channel != null) return;
+        PhoenixCrossNet.register();
         channel = NetworkRegistry.newSimpleChannel(
             XGeneration.id("phoenix_five_fx"),
             () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals

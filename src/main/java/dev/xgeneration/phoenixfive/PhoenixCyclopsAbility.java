@@ -14,7 +14,6 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -27,7 +26,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -91,7 +89,6 @@ public final class PhoenixCyclopsAbility extends Ability {
     private static final int CD_WRATH = 20 * 20;
 
     private static final Map<UUID, State> STATES = new HashMap<>();
-    private static final Set<UUID> SELF_DRAIN_GUARD = new HashSet<>();
     private static final Set<UUID> COMBO_STRIKE_GUARD = new HashSet<>();
 
     private enum LaserMode { NONE, CONTINUOUS, CHARGING, SUPPRESS_WINDUP }
@@ -144,7 +141,6 @@ public final class PhoenixCyclopsAbility extends Ability {
         ABILITIES.register(bus);
         MinecraftForge.EVENT_BUS.addListener(PhoenixCyclopsAbility::onPlayerTick);
         MinecraftForge.EVENT_BUS.addListener(PhoenixCyclopsAbility::onLivingHurt);
-        MinecraftForge.EVENT_BUS.addListener(PhoenixCyclopsAbility::onLivingAttack);
         MinecraftForge.EVENT_BUS.addListener(PhoenixCyclopsAbility::onAttackEntity);
         MinecraftForge.EVENT_BUS.addListener(PhoenixCyclopsAbility::onLogout);
     }
@@ -155,6 +151,7 @@ public final class PhoenixCyclopsAbility extends Ability {
 
     private static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
         STATES.remove(e.getEntity().getUUID());
+        if (e.getEntity() instanceof ServerPlayer p) PhoenixCross.logout(p);
     }
 
     // ==================== STAT MULTIPLIERS (RAGE & DARK PHOENIX) ====================
@@ -217,14 +214,16 @@ public final class PhoenixCyclopsAbility extends Ability {
     public void firstTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
         if (!enabled || !(entity instanceof ServerPlayer p) || !PhoenixFive.worn(p)) return;
         int mode = entry.getProperty(MODE);
-        if (mode >= 3) return;
+        if (mode >= 3 && mode != PhoenixCross.MODE) return;
         State st = state(p);
         long now = p.serverLevel().getGameTime();
 
         switch (mode) {
             case 0 -> startLaser(p, st, now, p.isShiftKeyDown(), !p.onGround() && !p.isInWater());
             case 1 -> activateCosmicFire(p, st, now);
-            case 2 -> startPhoenixSkill(p, st, now, p.isShiftKeyDown(), !p.onGround() && !p.isInWater());
+            case PhoenixCross.MODE -> PhoenixCross.begin(p, now, damageMult(st));
+            case 2 -> startPhoenixSkill(p, st, now, p.isShiftKeyDown(),
+                Boolean.TRUE.equals(net.threetag.palladium.util.property.PalladiumProperties.JUMP_KEY_DOWN.get(p)));
         }
     }
 
@@ -235,7 +234,9 @@ public final class PhoenixCyclopsAbility extends Ability {
         State st = state(p);
         long now = p.serverLevel().getGameTime();
 
-        if (mode == 0) {
+        if (mode == PhoenixCross.MODE) {
+            PhoenixCross.held(p, now);
+        } else if (mode == 0) {
             tickLaserHeld(p, st, now);
         } else if (mode == 2 && st.holdingGentleness) {
             tickGentlenessHeld(p, st, now);
@@ -249,7 +250,9 @@ public final class PhoenixCyclopsAbility extends Ability {
         State st = state(p);
         long now = p.serverLevel().getGameTime();
 
-        if (mode == 0) {
+        if (mode == PhoenixCross.MODE) {
+            PhoenixCross.release(p, now);
+        } else if (mode == 0) {
             releaseLaser(p, st, now);
         } else if (mode == 2 && st.holdingGentleness) {
             finishGentleness(p, st, now);
@@ -259,17 +262,16 @@ public final class PhoenixCyclopsAbility extends Ability {
     // ==================== SKILL 1: LASER (NO CD — 3 MODES) ====================
 
     private static void startLaser(ServerPlayer p, State st, long now, boolean sneaking, boolean jumping) {
-        if (st.holdingGentleness || st.embraceTicks > 0) return;
+        if (st.holdingGentleness) return;
         if (now < st.recoveryUntil) return;
 
         st.laserTicks = 0;
         st.suppressFired = false;
 
-        // During Phoenix's Wrath, Skill 1 ALWAYS fires the 2x-range Full-Charge Continuous Laser!
-        if (st.wrathTicks > 0) {
-            st.laserMode = LaserMode.CONTINUOUS;
-            PhoenixFiveFx.broadcastAnim(p, "laser_continuous", speedMult(st), -1, true);
-            fireContinuousPulse(p, st);
+        // Actual flight takes priority over crouch/descent and ordinary airborne inputs.
+        // Wrath still gets its independent damage/range multipliers in fireContinuousPulse.
+        if (requiresContinuousLaser(p, st)) {
+            beginContinuousLaser(p, st);
             return;
         }
 
@@ -288,14 +290,29 @@ public final class PhoenixCyclopsAbility extends Ability {
             sync(p, st, 0.14f);
         } else {
             // 1 Normal: Continuous Laser (near-zero startup & recovery, 15% auto-ricochet!)
-            st.laserMode = LaserMode.CONTINUOUS;
-            PhoenixFiveFx.broadcastAnim(p, "laser_continuous", speedMult(st), -1, true);
-            fireContinuousPulse(p, st);
+            beginContinuousLaser(p, st);
         }
+    }
+
+    private static boolean requiresContinuousLaser(ServerPlayer p, State st) {
+        return st.wrathTicks > 0 || p.getAbilities().flying || p.isFallFlying();
+    }
+
+    private static void beginContinuousLaser(ServerPlayer p, State st) {
+        st.laserMode = LaserMode.CONTINUOUS;
+        st.laserTicks = 0;
+        st.suppressReadyTicks = 0;
+        st.suppressFired = false;
+        PhoenixFiveFx.broadcastAnim(p, "laser_continuous", speedMult(st), -1, true);
+        fireContinuousPulse(p, st);
     }
 
     private static void tickLaserHeld(ServerPlayer p, State st, long now) {
         if (st.laserMode == LaserMode.NONE) return;
+        if (st.laserMode != LaserMode.CONTINUOUS && requiresContinuousLaser(p, st)) {
+            beginContinuousLaser(p, st); // The pulse syncs zero charge with the new mode.
+            return;
+        }
         st.laserTicks++;
 
         switch (st.laserMode) {
@@ -337,7 +354,12 @@ public final class PhoenixCyclopsAbility extends Ability {
 
     private static void releaseLaser(ServerPlayer p, State st, long now) {
         if (st.laserMode == LaserMode.CHARGING) {
-            fireChargedCannon(p, st, now, Math.min(100, Math.max(1, st.laserTicks)));
+            if (requiresContinuousLaser(p, st)) {
+                // A takeoff and key release can arrive before the next held tick.
+                PhoenixFiveFx.broadcastAnim(p, "", 1.0f, 0, false);
+            } else {
+                fireChargedCannon(p, st, now, Math.min(100, Math.max(1, st.laserTicks)));
+            }
         } else if (st.laserMode == LaserMode.CONTINUOUS) {
             st.recoveryUntil = now + Math.max(1, Math.round(2.0f / speedMult(st)));
             PhoenixFiveFx.broadcastAnim(p, "", 1.0f, 0, false);
@@ -644,17 +666,17 @@ public final class PhoenixCyclopsAbility extends Ability {
 
     // ==================== SKILL 3: PHOENIX (GENTLENESS / EMBRACE / WRATH) ====================
 
-    private static void startPhoenixSkill(ServerPlayer p, State st, long now, boolean sneaking, boolean jumping) {
+    private static void startPhoenixSkill(ServerPlayer p, State st, long now, boolean sneaking, boolean jumpHeld) {
         if (sneaking) {
             startPhoenixEmbrace(p, st, now);
-        } else if (jumping) {
-            startPhoenixWrath(p, st, now);
-        } else {
+        } else if (jumpHeld) {
             startPhoenixGentleness(p, st, now);
+        } else {
+            startPhoenixWrath(p, st, now);
         }
     }
 
-    /** 3 Normal Hold: Phoenix's Gentleness (flame cocoon: immobile, minor dmg reduction, drains rage -> heal & cleanse; burst knockback). */
+    /** 3 + held Jump: Phoenix's Gentleness (flame cocoon: immobile, minor dmg reduction, drains rage -> heal & cleanse; burst knockback). */
     private static void startPhoenixGentleness(ServerPlayer p, State st, long now) {
         if (now < st.nextGentleness) {
             p.displayClientMessage(Component.translatable("message.xgeneration.phoenix_five.cd",
@@ -786,7 +808,7 @@ public final class PhoenixCyclopsAbility extends Ability {
         sync(p, st, 0.28f);
     }
 
-    /** 3 + Jump: Phoenix's Wrath (+50% Rage, spread wings skyward 8s, Continuous Laser gets 2x range & full 5s Charged Cannon damage!). */
+    /** 3 alone: Phoenix's Wrath (+50% Rage, spread wings skyward 8s, Continuous Laser gets 2x range & full 5s Charged Cannon damage!). */
     private static void startPhoenixWrath(ServerPlayer p, State st, long now) {
         if (now < st.nextWrath) {
             p.displayClientMessage(Component.translatable("message.xgeneration.phoenix_five.cd",
@@ -825,6 +847,7 @@ public final class PhoenixCyclopsAbility extends Ability {
         State st = STATES.get(p.getUUID());
 
         if (!hasPower) {
+            PhoenixCross.losePower(p);
             if (st != null) {
                 removeReachModifier(p);
                 revokeFlightIfGranted(p, st);
@@ -837,6 +860,7 @@ public final class PhoenixCyclopsAbility extends Ability {
         ServerLevel lvl = p.serverLevel();
         long now = lvl.getGameTime();
 
+        PhoenixCross.tickServer(p, now);
         // 1. Cosmic Fire buff & Reach attribute
         if (st.cosmicFireTicks > 0) {
             st.cosmicFireTicks--;
@@ -858,7 +882,7 @@ public final class PhoenixCyclopsAbility extends Ability {
                 double desiredY = st.embraceStartY + 7.0 * Math.min(1.0, progress * 4.5);
                 double nextY = Mth.lerp(0.30, p.getY(), desiredY);
                 if (Math.abs(nextY - p.getY()) > 0.04) {
-                    p.connection.teleport(p.getX(), nextY, p.getZ(), p.getYRot(), p.getXRot());
+                    p.teleportTo(p.getX(), nextY, p.getZ());
                 }
                 p.setDeltaMovement(0.0, 0.0, 0.0);
                 p.fallDistance = 0f;
@@ -871,10 +895,6 @@ public final class PhoenixCyclopsAbility extends Ability {
                 target.setDeltaMovement(Vec3.ZERO);
                 target.fallDistance = 0f;
                 target.hurtMarked = true;
-                if (target instanceof Mob mob) {
-                    mob.setTarget(null);
-                    mob.getNavigation().stop();
-                }
                 if (st.embraceTicks % 4 == 0) {
                     lvl.sendParticles(st.darkPhoenix ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.FLAME,
                         holdPos.x, holdPos.y + 0.55, holdPos.z, 6, 0.62, 0.22, 0.62, 0.025);
@@ -885,7 +905,7 @@ public final class PhoenixCyclopsAbility extends Ability {
             }
             if (st.embraceTicks == 0) {
                 st.embraceTargetId = null;
-                PhoenixFiveFx.broadcastAnim(p, "", 1.0f, 0, false);
+                // The finite embrace pose expires on its own; do not cut off a newer attack pose.
             }
         }
 
@@ -924,15 +944,13 @@ public final class PhoenixCyclopsAbility extends Ability {
             st.darkDrainAccum++;
             if (st.darkDrainAccum >= 20) {
                 st.darkDrainAccum = 0;
+                float health = p.getHealth();
                 float halfHp = p.getMaxHealth() * 0.5f;
-                if (p.getHealth() > halfHp + 0.05f) {
-                    float selfDmg = Math.min(1.0f, p.getHealth() - halfHp);
-                    SELF_DRAIN_GUARD.add(p.getUUID());
-                    try {
-                        p.hurt(PhoenixFive.phoenixDamage(lvl, null), selfDmg);
-                    } finally {
-                        SELF_DRAIN_GUARD.remove(p.getUUID());
-                    }
+                if (p.isAlive() && !p.isCreative() && !p.isSpectator() && health > halfHp) {
+                    // This is a real-health cost, not combat damage. Absorption and damage immunity
+                    // must not consume this tick of the cost or move the half-health floor.
+                    p.setHealth(Math.max(halfHp, health - 1.0f));
+                    lvl.broadcastDamageEvent(p, PhoenixFive.phoenixDamage(lvl, null));
                 }
             }
             if (now % 5 == 0) {
@@ -968,27 +986,11 @@ public final class PhoenixCyclopsAbility extends Ability {
         if (st.syncTick % 4 == 0) sync(p, st, 0f);
     }
 
-    /** Block attacks from any target currently forcibly locked inside Phoenix's Embrace! */
-    private static void onLivingAttack(LivingAttackEvent e) {
-        Entity attacker = e.getSource().getEntity();
-        if (attacker == null) return;
-        UUID aid = attacker.getUUID();
-        for (State st : STATES.values()) {
-            if (st.embraceTicks > 0 && aid.equals(st.embraceTargetId)) {
-                e.setCanceled(true);
-                return;
-            }
-        }
-    }
-
     private static void onLivingHurt(LivingHurtEvent e) {
         if (e.getEntity().level().isClientSide) return;
 
         // A. Phoenix Cyclops TAKING damage -> vulnerability scales with Rage / +50% Dark Phoenix, adds slight Rage!
         if (e.getEntity() instanceof ServerPlayer victim && PhoenixFive.worn(victim)) {
-            if (SELF_DRAIN_GUARD.contains(victim.getUUID())) {
-                return; // Self-drain down to half HP bypasses vulnerability & rage gain
-            }
             State st = state(victim);
             float mult = vulnMult(st);
             if (st.holdingGentleness) {

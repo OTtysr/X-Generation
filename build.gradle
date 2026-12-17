@@ -19,6 +19,21 @@ minecraft {
             mods { xgeneration { source sourceSets.main } }
         }
         client {
+            if (providers.gradleProperty('magikEchoPhotonQA').isPresent()) {
+                workingDirectory project.file('build/magik-echo-photon-qa')
+                property 'xgeneration.magikEchoPhotonQA', 'true'
+                args '--width', '1024', '--height', '640'
+            }
+            if (providers.gradleProperty('magikEchoBuffQA').isPresent()) {
+                workingDirectory project.file('build/magik-echo-buff-qa')
+                property 'xgeneration.magikEchoBuffQA', 'true'
+                args '--width', '1024', '--height', '640'
+            }
+            if (providers.gradleProperty('magikEchoQA').isPresent()) {
+                workingDirectory project.file('build/magik-echo-qa')
+                property 'xgeneration.magikEchoQA', 'true'
+                args '--width', '1024', '--height', '640'
+            }
             if (providers.gradleProperty('kreeQA').isPresent()) {
                 workingDirectory project.file('build/kree-qa')
                 property 'xgeneration.kreeQA', 'true'
@@ -52,6 +67,11 @@ minecraft {
             if (providers.gradleProperty('scarletWitchQA').isPresent()) {
                 workingDirectory project.file('build/scarlet-witch-qa')
                 property 'xgeneration.scarletWitchQA', 'true'
+                args '--width', '1080', '--height', '680'
+            }
+            if (providers.gradleProperty('stormQA').isPresent()) {
+                workingDirectory project.file('build/storm-qa')
+                property 'xgeneration.stormQA', 'true'
                 args '--width', '1080', '--height', '680'
             }
             if (providers.gradleProperty('magikQA').isPresent()) {
@@ -114,7 +134,7 @@ dependencies {
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('jar') {
     manifest.attributes('MixinConfigs': 'xgeneration.mixins.json', 'Implementation-Title': 'X世代', 'Implementation-Version': project.version)
-    exclude '**/KreeSmoke*.class', '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/BlackBoltSmoke*.class', '**/ScarletWitchSmoke*.class', '**/PhoenixFiveSmoke*.class', '**/MagikSmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
+    exclude '**/StormSmoke*.class', '**/KreeSmoke*.class', '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/BlackBoltSmoke*.class', '**/ScarletWitchSmoke*.class', '**/PhoenixFiveSmoke*.class', '**/MagikSmoke*.class', '**/MagikEchoSmoke*.class', '**/MagikEchoBuffSmoke*.class', '**/MagikEchoPhotonSmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
             '**/VenomTests*.class', '**/VenomClientTest*.class', '**/VenomDevourClientTest*.class',
             '**/DoomTests*.class', '**/DoomClientTest*.class',
             '**/UltronTests*.class', '**/UltronClientTest*.class',
