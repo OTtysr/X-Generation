@@ -1,5 +1,11 @@
 # @OTtysr
 
+## 2026-12-17 · alpha.27 整合核对
+
+- @OTtysr / ChatGPT / `codex/OTtysr/alpha27-audit` / 基线 `e383fad`。核对 @twelverusuo-liang 的 `0ab01d0` 与 @OTtysr 的 `1929a3d`。以 `c0d19d1` 做三方比较，检查五个共享 JSON 的键值和集合增删，复核注册、分析、凤凰测试及构建配置。保留原合并提交。
+- 更新 build.gradle、mods.toml、README、HANDOFF 和 CHANGELOG。JDK 17 执行 `gradlew.bat --offline build` 成功。候选包保留 GitHub alpha.26 的全部文件路径，野兽及野性目录内容一致。与本地合并包逐项比较，仅 MANIFEST.MF 和 mods.toml 不同，包内 JSON 均可解析。
+- 本地候选 `artifacts/chatgpt/alpha27-audit/X-Generation-1.0.0-alpha.27.jar`，SHA-256 `2ef5ab8df0fdc82c535ff00dc56084c2c25882e2944d2badc5d79a426f4936f7`。未发布，无 PR。未做同包实机、多人、光影和旧档测试。
+
 ## 2026-12-17（北京时间） / @OTtysr / 工具 Gemini · 合并 @twelverusuo-liang 野兽进化与秘客 Better Combat / 3D 特效至 main
 - **分支及基线提交**：`codex/OTtysr/magik-vfx-anim-fix`（`1929a3d`，基于 `8cbb55a`）与 `origin/codex/twelverusuo-liang/beast-feral-combat`（`0ab01d0` / `v1.0.0-alpha.26`）合并入 `main`（原基线 `c0d19d1`，合并提交 `25f934f`）。
 - **本次目标和涉及文件**：

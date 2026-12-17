@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-17 · 1.0.0-alpha.26 · 已整合野兽进化与秘客至 origin/main**
+**2026-12-17 · 1.0.0-alpha.27 · 本地整合候选，尚未发布**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -9,33 +9,18 @@
 2. 查看[自己的开发记录](docs/developers/README.md)、相关 PR 和近期 Git 日志。确认范围后再动手，避免同时改同一份资源。
 3. 任务交付随提交更新个人记录。整合人将已合入结果写到下方，保留来源、测试结论和遗留事项。新版本同时更新[版本记录](CHANGELOG.md)。
 
-## 本分支待整合
-
-- 秘客 `codex/OTtysr/magik-playable` 基于 `104a079`：新增可玩基因、双灵魂剑、地狱传送门、召唤恶魔/抓取和恶魔形态。艺术源与技能玩法见 [秘客交接](art/characters/magik/HANDOFF.md)。这是独立测试包，不是正式发布或主线合并。其后补齐双视角战斗动作和独立地狱恶魔，仍在同一测试分支。
-
-- 参考描线版火翼在 `codex/OTtysr/phoenix-reference-trace`（上一版 `788c617`）。直接从用户参考的左翼提取连续上缘、内勾圆弧和火纹，透明去除人物及红色背景，再投到有景深和振翅的模型；逐帧激光与裁缝桌不变。
-
-- 按 00:45 的参考图纠正，倒勾上方改为短水平边，并保持振翅中平直。勾下镂空、外层火尾和激光保持不变。
-
-- 金白烈焰翼在 `codex/OTtysr/phoenix-golden-fire-wings`，基线 `bf02fcf`。按补充参考图，只重做火翼的连续金白翼面、靠头侧向内回勾的尖端与实体镂空、分叉火尾、余烬和局部自发光。保留上一版逐帧激光、光影兼容与裁缝桌。
-
-- 新火翼与持续激光跟随在 `codex/OTtysr/phoenix-wings-live-aim`，基于光影修复 `83f5d46`（保留裁缝桌）。以用户火翼参考改为分层火羽；本机普通/愤怒持续激光改用当前画面瞄准并截断实心遮挡。蓄力炮发射后仍保持原方向；服务器伤害、射程、弹射和冷却不变。
-
-- 见[退役六名角色的开发记录](docs/developers/OTtysr.md)。本任务分支移除天启、万磁王、琴·葛蕾（含黑凤凰）、X 教授、快银、绯红女巫的玩法，建模、贴图和动画保留。当前可玩名单为镭射眼、金刚狼、黑蝠王、凤凰镭射眼。下方是既有主线/发布记录，不代表本分支待整合改动已发布。
-
-- 2026-12-16：按要求从 `codex/OTtysr/remove-tailoring-table` 移除试验裁缝台、衣柜界面及专用布料/颜料；恢复 37 个裁缝台之前已有的配方，不影响套装和 Palladium 战衣台。保留 `art/tailoring/` 下的 Blockbench 原稿和贴图。基于凤凰参考图分支 `a6f8db7`，不更改凤凰特效。
-  - 独立单人回归 25/25 通过。测试包：`artifacts/chatgpt/remove-tailoring-table/X-Generation-alpha.25-no-tailoring-table.jar`。未使用正式存档测试，未合并。
-
-- 凤凰镭射眼光影修复在 `codex/OTtysr/phoenix-shader-fix`，基于已交付的衣柜测试版 `c82a8f7`，保留裁缝桌。用独立缓冲绘制光束/火圈/火翼，限制近镜头和光影开启时的亮度叠加，不改伤害、判定或冷却。见[开发记录](docs/developers/OTtysr.md)。
-
 ## 当前基线
 
-- 十种角色能力（8 位变种人：天启、万磁王、琴·葛蕾、X 教授、镭射眼、快银、金刚狼、绯红女巫；1 位异人族：黑蝠王；1 位凤凰五使徒专属融合形态：凤凰镭射眼）、双槽人工基因编辑器、合金熔炉/注入舱、克里实验室与仅觉醒异人族的泰瑞根蜕变舱、X 基因筛选标签、经典/凤凰镭射眼装饰套装及 NPC 取样见[玩家说明](使用说明.md)。基因切换与旧档约束见[项目架构](docs/项目架构.md)。
-- 万磁王 NPC、编辑器头像与全身预览已共用资源。待在 Forge 单人世界复核面部、动作和预览，未报告实测通过。
+- GitHub 预发布标签 `v1.0.0-alpha.26` 指向 `d35e1de`，含野兽进化，未含秘客。主线合并 `25f934f` 已包含双方内容，旧本地合并包也标为 alpha.26。后续本地整合测试使用 alpha.27，保留旧标签和原校验值。
+- 当前八条可玩路线为镭射眼、凤凰镭射眼、金刚狼、黑蝠王、野兽、钢力士、夜行者、秘客。野兽的三种形态分别注册。天启、万磁王、琴·葛蕾、X 教授、快银和绯红女巫已退役。
+- 秘客、凤凰火翼与激光修订均已整合。试验裁缝台和衣柜已移除，原套装配方已恢复。详见[版本记录](CHANGELOG.md)及[个人记录](docs/developers/OTtysr.md)。
+- 待验证野兽和秘客同包实机联动、多人同步、光影及旧档迁移。测试前备份存档，同一实例仅安装一份 X 世代。
 - 本机已有的 dev/chatgpt 和 dev/gemini 工作区及未批准的审阅稿由原维护者保留。不要整条合入旧分支。旧目录与本地存档不会随克隆同步。
 - 保留原本机交付约定。@OTtysr 的本地归档根目录为 `D:\Chatgpt_Gemini`。开发产物放 artifacts 下按人员与任务分开，发布 JAR 放 releases，Git 仅保留校验清单。其他成员使用自己的克隆路径。
 
 ## 近期整合
+
+- 2026-12-17 · alpha.27 候选版已通过离线构建和 JAR 逐项比对。相对本地 alpha.26 合并包仅版本清单和模组简介发生变化。候选包校验见[开发记录](docs/developers/OTtysr.md)。
 
 - 2026-12-17（北京时间） · `alpha.26` 主线整合。@OTtysr 使用 Gemini 将 `@twelverusuo-liang` 的 `origin/codex/twelverusuo-liang/beast-feral-combat`（`0ab01d0` / `v1.0.0-alpha.26`：野兽进化与人形/灰形态、野性战斗反馈、战衣适配、实验室分析与 README 预览图）以及本端 `codex/OTtysr/magik-vfx-anim-fix`（`1929a3d`，含 `codex/OTtysr/magik-playable` 秘客实装、凤凰火翼与裁缝台移除、和平模式恶魔防消失、传送门前移 `1.55` 格防回传、Oculus 安全单层 3D 剑气/竖劈新月/传送门/符文特效，以及**仅秘客两把灵魂武器专属接入 Better Combat**）合并入 `main` 并推送至 `origin/main`。
   - JDK 17 离线全量构建（`.\gradlew.bat --offline build -x test`）通过，产物 `x-generation-forge-1.20.1-1.0.0-alpha.26.jar` SHA-256 为 `9341E02E2711E36DFC6921A45C676F12BD21F153294C97506CEBE1E37032E870`。合并后野兽+秘客同包实机联调、多人联机与旧存档迁移待测。详见[个人记录](docs/developers/OTtysr.md)。
@@ -64,3 +49,25 @@
 - 2026-12-14 · alpha.20 · `c016117`（@OTtysr · 整合 ChatGPT `codex/OTtysr/heavy-sentinel` + `codex/OTtysr/sentinel-factory` 与 Gemini `codex/OTtysr/sentinel-factory-polish` + `codex/OTtysr/mutant-exposure-alert`）。合入重型哨兵、可探索哨兵工厂、预置休眠守卫与胸口等离子光束反风筝、三态工业方块贴图、冒烟双烟囱、分层战利品，以及变种人暴露警报、磁屏信号干扰器、哨兵核心与重型哨兵轨道空投系统。JDK 17 离线构建与 Forge 单人实机测试通过（`-PalertQA` 7/7、`-PfactoryQA` 15/15、`-PsentinelQA` 10/10）；多人与光影未测。详见[个人记录](docs/developers/OTtysr.md)与[版本记录](CHANGELOG.md)。
 - 2026-12-14 · @OTtysr · ChatGPT · 文档基线 `658405e`。补全协作流程，拆分账号记录，旧手册归档。基线新克隆离线构建成功，无自动测试源码。未改游戏逻辑。详见[个人记录](docs/developers/OTtysr.md)。
 - 2026-12-14 · alpha.19 · `c7ed413`。万磁王模型与预览统一，打包与资源核对通过。相关验证范围见[版本记录](CHANGELOG.md)。
+
+<details>
+<summary>历史分支记录（已整合，以下状态与名单仅反映当时情况）</summary>
+
+- 秘客 `codex/OTtysr/magik-playable` 基于 `104a079`：新增可玩基因、双灵魂剑、地狱传送门、召唤恶魔/抓取和恶魔形态。艺术源与技能玩法见 [秘客交接](art/characters/magik/HANDOFF.md)。这是独立测试包，不是正式发布或主线合并。其后补齐双视角战斗动作和独立地狱恶魔，仍在同一测试分支。
+
+- 参考描线版火翼在 `codex/OTtysr/phoenix-reference-trace`（上一版 `788c617`）。直接从用户参考的左翼提取连续上缘、内勾圆弧和火纹，透明去除人物及红色背景，再投到有景深和振翅的模型；逐帧激光与裁缝桌不变。
+
+- 按 00:45 的参考图纠正，倒勾上方改为短水平边，并保持振翅中平直。勾下镂空、外层火尾和激光保持不变。
+
+- 金白烈焰翼在 `codex/OTtysr/phoenix-golden-fire-wings`，基线 `bf02fcf`。按补充参考图，只重做火翼的连续金白翼面、靠头侧向内回勾的尖端与实体镂空、分叉火尾、余烬和局部自发光。保留上一版逐帧激光、光影兼容与裁缝桌。
+
+- 新火翼与持续激光跟随在 `codex/OTtysr/phoenix-wings-live-aim`，基于光影修复 `83f5d46`（保留裁缝桌）。以用户火翼参考改为分层火羽；本机普通/愤怒持续激光改用当前画面瞄准并截断实心遮挡。蓄力炮发射后仍保持原方向；服务器伤害、射程、弹射和冷却不变。
+
+- 见[退役六名角色的开发记录](docs/developers/OTtysr.md)。本任务分支移除天启、万磁王、琴·葛蕾（含黑凤凰）、X 教授、快银、绯红女巫的玩法，建模、贴图和动画保留。当前可玩名单为镭射眼、金刚狼、黑蝠王、凤凰镭射眼。下方是既有主线/发布记录，不代表本分支待整合改动已发布。
+
+- 2026-12-16：按要求从 `codex/OTtysr/remove-tailoring-table` 移除试验裁缝台、衣柜界面及专用布料/颜料；恢复 37 个裁缝台之前已有的配方，不影响套装和 Palladium 战衣台。保留 `art/tailoring/` 下的 Blockbench 原稿和贴图。基于凤凰参考图分支 `a6f8db7`，不更改凤凰特效。
+  - 独立单人回归 25/25 通过。测试包：`artifacts/chatgpt/remove-tailoring-table/X-Generation-alpha.25-no-tailoring-table.jar`。未使用正式存档测试，未合并。
+
+- 凤凰镭射眼光影修复在 `codex/OTtysr/phoenix-shader-fix`，基于已交付的衣柜测试版 `c82a8f7`，保留裁缝桌。用独立缓冲绘制光束/火圈/火翼，限制近镜头和光影开启时的亮度叠加，不改伤害、判定或冷却。见[开发记录](docs/developers/OTtysr.md)。
+
+</details>

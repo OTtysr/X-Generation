@@ -6,8 +6,8 @@ license="All rights reserved"
 modId="xgeneration"
 version="${file.jarVersion}"
 displayName="X世代"
-description='''独立 Palladium 附属：天启、万磁王、琴·葛蕾与黑凤凰。
-Standalone Palladium addon featuring Apocalypse, Magneto, and Jean Grey / Dark Phoenix.'''
+description='''探索克里实验室，分析变种人样本，解锁野兽进化、凤凰融合和秘客的地狱边境能力。
+Explore Kree labs, analyse mutant samples and unlock Beast evolution, Phoenix fusion and Magik's Limbo abilities.'''
 
 [[dependencies.xgeneration]]
 modId="forge"
