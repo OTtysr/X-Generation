@@ -39,6 +39,7 @@ public final class GeneSurvey {
         CYCLOPS("cyclops",Items.REDSTONE,Items.AMETHYST_SHARD,false),
         MAGIK("magik",Items.ENDER_PEARL,Items.AMETHYST_SHARD,false),
         ICEMAN("iceman",Items.PACKED_ICE,Items.SNOWBALL,false),
+        SHADOWCAT("shadowcat",Items.CHORUS_FRUIT,Items.AMETHYST_SHARD,false),
         QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER,false),
         BLACK_BOLT("black_bolt",Items.IRON_INGOT,Items.AMETHYST_SHARD,true),
         SCARLET_WITCH("scarlet_witch",Items.REDSTONE,Items.GLOWSTONE_DUST,false);

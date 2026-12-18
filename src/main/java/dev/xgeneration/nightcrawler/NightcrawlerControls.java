@@ -1,5 +1,6 @@
 package dev.xgeneration.nightcrawler;
 
+import dev.xgeneration.HudEnergyAnchor;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -92,8 +93,9 @@ public final class NightcrawlerControls {
         boolean left=pos==AbilityBarRenderer.Position.BOTTOM_LEFT||pos==AbilityBarRenderer.Position.TOP_LEFT;
         boolean top=pos==AbilityBarRenderer.Position.TOP_LEFT||pos==AbilityBarRenderer.Position.TOP_RIGHT;
         int sw=e.getWindow().getGuiScaledWidth(),sh=e.getWindow().getGuiScaledHeight();
-        int h=Math.min(61,sh-49),x=left?27:sw-33,y=top?29:sh-28-h,w=6;
+        int h=Math.min(61,sh-49),y=top?29:sh-28-h,w=6;
         if(h<10)return;
+        int x=left?27:1+HudEnergyAnchor.rightX(sw,sh,y-1,h+2,w+2,sw-34);
         var g=e.getGuiGraphics();
         g.fill(x-1,y-1,x+w+1,y+h+1,0xD087679D);
         g.fill(x,y,x+w,y+h,0xE0261833);

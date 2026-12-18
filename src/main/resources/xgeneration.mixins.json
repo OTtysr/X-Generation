@@ -6,6 +6,8 @@
   "refmap": "xgeneration.refmap.json",
   "mixins": [
     "IceWallCollisionMixin",
+    "ShadowcatHorizontalCollisionMixin",
+    "ShadowcatMovePacketMixin",
     "IceShieldCollisionMixin",
     "IceShieldProjectileMixin",
     "IceTrailFrictionMixin",
@@ -25,6 +27,9 @@
   },
   "client": [
     "WolverineHandMixin",
+    "ShadowcatCaveViewMixin",
+    "ShadowcatPlayerRendererMixin",
+    "ShadowcatLocalPlayerMixin",
     "FeralAttackPoseMixin",
     "IceSprayPoseMixin",
     "VanillaHandInvoker",

@@ -789,5 +789,21 @@
   "gui.xgeneration.iceman.blocked": "用冰挡下敌方投射物 %s/%s",
   "gui.xgeneration.iceman.projectiles": "额外挡住敌方投射物 %s/%s",
   "gui.xgeneration.iceman.frozen_targets": "聚焦冻住不同敌怪 %s/%s",
-  "gui.xgeneration.iceman.complete": "已解锁强化冰体"
+  "gui.xgeneration.iceman.complete": "已解锁强化冰体",
+  "suit.xgeneration.shadowcat": "幻影猫",
+  "ability.xgeneration.shadowcat.phase": "虚化",
+  "ability.xgeneration.shadowcat.phase.desc": "短按切换虚化；长按虚化，松开恢复。虚化时潜行并低头可从普通地面下潜，身处方块内时按跳跃键上浮。能量耗尽会退出，若仍在方块内则退回安全位置。一级被动：实体状态下地面移速提高 5%，普通摔落伤害降低 20%。",
+  "ability.xgeneration.shadowcat.escort": "携手穿墙 · 二级",
+  "ability.xgeneration.shadowcat.escort.desc": "二级解锁：你先虚化，再按住潜行，主手快速右键同一个附近玩家两次即可带上。对方可按潜行脱离。每带一人，你每秒多消耗 8 点体力。二级被动：实体状态下地面移速提高 10%，生命上限增加 1 颗心，普通摔落伤害降低 35%。",
+  "gui.xgeneration.shadowcat.mastery": "幻影猫专精 · 等级 %s/2",
+  "gui.xgeneration.shadowcat.sites": "完整穿过不同墙体位置：%s/%s",
+  "gui.xgeneration.shadowcat.goal": "二级：多人穿墙 · 上限 200 · 单人耗 8/秒",
+  "gui.xgeneration.shadowcat.unlocked": "已解锁多人穿墙 · 上限 200 · 每位队友多耗 8/秒",
+  "item.xgeneration.shadowcat_suit_classic_chestplate": "幻影猫·经典黑黄上衣",
+  "item.xgeneration.shadowcat_suit_classic_leggings": "幻影猫·经典黑黄长裤",
+  "item.xgeneration.shadowcat_suit_classic_boots": "幻影猫·经典黑黄战靴",
+  "item.xgeneration.shadowcat_suit_ninja_helmet": "幻影猫·蓝黑忍者兜帽围巾",
+  "item.xgeneration.shadowcat_suit_ninja_chestplate": "幻影猫·蓝黑忍者无袖上衣",
+  "item.xgeneration.shadowcat_suit_ninja_leggings": "幻影猫·蓝黑忍者长裤",
+  "item.xgeneration.shadowcat_suit_ninja_boots": "幻影猫·蓝黑忍者裹脚靴"
 }

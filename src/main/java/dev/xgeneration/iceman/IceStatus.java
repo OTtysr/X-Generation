@@ -1,6 +1,7 @@
 
 package dev.xgeneration.iceman;
 
+import dev.xgeneration.HudEnergyAnchor;
 import dev.xgeneration.XGeneration;
 import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
@@ -361,9 +362,9 @@ public final class IceStatus {
             boolean left=pos==AbilityBarRenderer.Position.BOTTOM_LEFT||pos==AbilityBarRenderer.Position.TOP_LEFT;
             boolean top=pos==AbilityBarRenderer.Position.TOP_LEFT||pos==AbilityBarRenderer.Position.TOP_RIGHT;
             int sw=event.getWindow().getGuiScaledWidth(), sh=event.getWindow().getGuiScaledHeight();
-            // Same dimensions and anchors as the Colossus meter, including custom ability-bar corners.
-            int h=Math.min(77,sh-52), w=6, x=left?27:sw-33, y=top?30:sh-29-h;
+            int h=Math.min(77,sh-52), w=6, y=top?30:sh-29-h;
             if(h<10)return;
+            int x=left?27:HudEnergyAnchor.rightX(sw,sh,y,h,w,sw-33);
             var g=event.getGuiGraphics();
             boolean iceForm=Iceman.iceForm(mc.player);
             int bodyCapacity=(packed&256)!=0 && iceForm && mc.player.isAlive()

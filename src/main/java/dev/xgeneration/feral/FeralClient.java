@@ -2,6 +2,7 @@ package dev.xgeneration.feral;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.xgeneration.HudEnergyAnchor;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -71,7 +72,8 @@ public final class FeralClient {
             || pos==net.threetag.palladium.client.screen.AbilityBarRenderer.Position.TOP_LEFT;
         boolean top=pos==net.threetag.palladium.client.screen.AbilityBarRenderer.Position.TOP_LEFT
             || pos==net.threetag.palladium.client.screen.AbilityBarRenderer.Position.TOP_RIGHT;
-        int x=left?27:width-33, y=top?29:height-137, h=110, w=5;
+        int y=top?29:height-137, h=110, w=5;
+        int x=left?27:HudEnergyAnchor.rightX(width,height,y-1,h+2,w+2,width-34)+1;
         g.fill(x-1,y-1,x+w+1,y+h+1,0xd5786247);
         g.fill(x,y,x+w,y+h,0xd32d251d);
         if(recovery>0){

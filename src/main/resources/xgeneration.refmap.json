@@ -1,5 +1,18 @@
 {
   "mappings": {
+    "dev/xgeneration/mixin/ShadowcatCaveViewMixin": {
+      "needsFullRenderChunkUpdate": "Lnet/minecraft/client/renderer/LevelRenderer;f_194300_:Z",
+      "renderLevel": "Lnet/minecraft/client/renderer/LevelRenderer;m_109599_(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+      "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_194338_(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"
+    },
+    "dev/xgeneration/mixin/ShadowcatHorizontalCollisionMixin": {
+      "collide": "Lnet/minecraft/world/entity/Entity;m_20272_(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"
+    },
+    "dev/xgeneration/mixin/ShadowcatMovePacketMixin": {
+      "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
+      "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/server/level/ServerPlayer;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
+      "isPlayerCollidingWithAnythingNew": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_288208_(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/phys/AABB;DDD)Z"
+    },
     "dev/xgeneration/mixin/IceWallCollisionMixin": {
       "canCollideWith": "Lnet/minecraft/world/entity/Entity;m_7337_(Lnet/minecraft/world/entity/Entity;)Z"
     },
@@ -74,6 +87,19 @@
   },
   "data": {
     "searge": {
+      "dev/xgeneration/mixin/ShadowcatCaveViewMixin": {
+        "needsFullRenderChunkUpdate": "Lnet/minecraft/client/renderer/LevelRenderer;f_194300_:Z",
+        "renderLevel": "Lnet/minecraft/client/renderer/LevelRenderer;m_109599_(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+        "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_194338_(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"
+      },
+      "dev/xgeneration/mixin/ShadowcatHorizontalCollisionMixin": {
+        "collide": "Lnet/minecraft/world/entity/Entity;m_20272_(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"
+      },
+      "dev/xgeneration/mixin/ShadowcatMovePacketMixin": {
+        "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
+        "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/server/level/ServerPlayer;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
+        "isPlayerCollidingWithAnythingNew": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_288208_(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/phys/AABB;DDD)Z"
+      },
       "dev/xgeneration/mixin/IceWallCollisionMixin": {
         "canCollideWith": "Lnet/minecraft/world/entity/Entity;m_7337_(Lnet/minecraft/world/entity/Entity;)Z"
       },

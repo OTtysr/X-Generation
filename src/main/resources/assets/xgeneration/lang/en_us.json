@@ -789,5 +789,21 @@
   "gui.xgeneration.iceman.blocked": "Block a hostile projectile with ice %s/%s",
   "gui.xgeneration.iceman.projectiles": "Block additional hostile projectiles %s/%s",
   "gui.xgeneration.iceman.frozen_targets": "Freeze distinct hostile mobs with focus %s/%s",
-  "gui.xgeneration.iceman.complete": "Reinforced Ice Form unlocked"
+  "gui.xgeneration.iceman.complete": "Reinforced Ice Form unlocked",
+  "suit.xgeneration.shadowcat": "Shadowcat",
+  "ability.xgeneration.shadowcat.phase": "Phase",
+  "ability.xgeneration.shadowcat.phase.desc": "Tap to toggle phasing, or hold to phase until you release. While phased, sneak and look down to sink into ordinary ground. Hold Jump while inside blocks to rise. Running out of energy ends phasing and returns you to safety if still inside a block. Level 1 passive: 5% faster on the ground while solid and 20% less damage from ordinary falls.",
+  "ability.xgeneration.shadowcat.escort": "Phase Escort · Level 2",
+  "ability.xgeneration.shadowcat.escort.desc": "While phased, hold Sneak and quickly use your main hand twice on the same nearby player to take them along. They can press Sneak to let go. Each companion costs you an extra 8 stamina per second. Level 2 passive: 10% faster on the ground while solid, 1 extra heart of max health, and 35% less damage from ordinary falls.",
+  "gui.xgeneration.shadowcat.mastery": "Shadowcat Mastery · Level %s/2",
+  "gui.xgeneration.shadowcat.sites": "Distinct wall locations crossed: %s/%s",
+  "gui.xgeneration.shadowcat.goal": "Lv. 2: Group escort · 200 max · 8/s solo",
+  "gui.xgeneration.shadowcat.unlocked": "Group escort unlocked · 200 max · +8/s per companion",
+  "item.xgeneration.shadowcat_suit_classic_chestplate": "Shadowcat · Classic Black & Gold Top",
+  "item.xgeneration.shadowcat_suit_classic_leggings": "Shadowcat · Classic Black & Gold Pants",
+  "item.xgeneration.shadowcat_suit_classic_boots": "Shadowcat · Classic Black & Gold Boots",
+  "item.xgeneration.shadowcat_suit_ninja_helmet": "Shadowcat · Blue & Black Ninja Hood & Scarf",
+  "item.xgeneration.shadowcat_suit_ninja_chestplate": "Shadowcat · Blue & Black Ninja Sleeveless Top",
+  "item.xgeneration.shadowcat_suit_ninja_leggings": "Shadowcat · Blue & Black Ninja Pants",
+  "item.xgeneration.shadowcat_suit_ninja_boots": "Shadowcat · Blue & Black Ninja Wrap Boots"
 }
