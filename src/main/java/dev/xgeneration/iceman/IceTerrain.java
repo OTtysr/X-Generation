@@ -869,35 +869,42 @@ public final class IceTerrain {
     }
 
     @Nullable
-    static IceWallEntity placeRoundShield(ServerPlayer player,Vec3 feet,Vec3 center,Vec3 normal,double radius) {
-        if (!roundShieldOpen(player,feet,center,normal,radius,null,0,true) ||
-                !roundShieldOpen(player,feet,center,normal,radius,null,0,false)) return null;
+    static IceWallEntity placeRoundShield(ServerPlayer player,Vec3 feet,Vec3 center,Vec3 normal,double radius,boolean lifted) {
+        if (!roundShieldOpen(player,feet,center,normal,radius,null,0,true,lifted) ||
+                !roundShieldOpen(player,feet,center,normal,radius,null,0,false,lifted)) return null;
         IceWallEntity wall=IceWallEntity.TYPE.get().create(player.serverLevel());
         if (wall==null) return null;
         wall.initializeRoundShield(player.getUUID(),center,normal,radius);
         return player.serverLevel().addFreshEntity(wall) ? wall : null;
     }
 
-    static boolean growRoundShield(ServerPlayer player,Vec3 feet,IceWallEntity wall,double radius) {
+    static boolean growRoundShield(ServerPlayer player,Vec3 feet,IceWallEntity wall,double radius,boolean lifted) {
         long now=player.serverLevel().getGameTime();
         if (wall.isRemoved() || wall.level()!=player.serverLevel() || !wall.isOwner(player) ||
                 !wall.mayGrowRoundShield(now) || radius-wall.shieldRadius()<.0005) return false;
         Vec3 center=wall.position(), normal=wall.shieldNormal();
         double previous=wall.shieldRadius();
-        if (!roundShieldOpen(player,feet,center,normal,radius,wall,previous,true) ||
-                !roundShieldOpen(player,feet,center,normal,radius,wall,previous,false)) return false;
+        if (!roundShieldOpen(player,feet,center,normal,radius,wall,previous,true,lifted) ||
+                !roundShieldOpen(player,feet,center,normal,radius,wall,previous,false,lifted)) return false;
         wall.growRoundShield(radius,now);
         return true;
     }
 
     private static boolean roundShieldOpen(ServerPlayer player,Vec3 feet,Vec3 center,Vec3 normal,double radius,
-                                           @Nullable IceWallEntity self,double previous,boolean permissions) {
+                                           @Nullable IceWallEntity self,double previous,boolean permissions,boolean lifted) {
         if (!canBuild(player) || !Double.isFinite(center.x+center.y+center.z+radius) ||
-                radius<=0 || radius>1.67 || normal.horizontalDistanceSqr()<.99 ||
-                center.distanceToSqr(feet)>13) return false;
+                radius<=0 || radius>1.67 || !Double.isFinite(normal.lengthSqr()) ||
+                Math.abs(normal.lengthSqr()-1)>.0001 || center.distanceToSqr(player.getEyePosition())>2.7*2.7 ||
+                player.position().distanceToSqr(feet)>2.25) return false;
         ServerLevel level=player.serverLevel();
-        Double support=arcSurface(player,feet,center,normal);
-        if (support==null || Double.isFinite(support)) return false;
+        if (!lifted) {
+            Vec3 bearing=new Vec3(normal.x,0,normal.z);
+            if (bearing.lengthSqr()<1e-9) bearing=Vec3.directionFromRotation(0,player.getYRot());
+            else bearing=bearing.normalize();
+            // Gate on the original forward footprint, not the tilted disc's center.
+            Double support=arcSurface(player,feet,feet.add(bearing.scale(IceCombat.ARC_DEPTH)),bearing);
+            if (support==null || Double.isFinite(support)) return false;
+        }
         AABB bounds=RoundShieldGeometry.bounds(center,normal,radius);
         var border=level.getWorldBorder();
         if (bounds.minX<border.getMinX() || bounds.maxX>border.getMaxX() ||
@@ -968,7 +975,19 @@ public final class IceTerrain {
     }
 
     static boolean arcFooting(ServerPlayer player, Vec3 anchor) {
-        return canBuild(player) && strokeGround(player, anchor);
+        if (!canBuild(player)) return false;
+        if (strokeGround(player,anchor)) return true;
+        // Top of a dry walkable trail is 1/8 above the native floor. Check that the
+        // anchored feet actually touch the sheet and the sheet is still backed here.
+        double half=player.getBbWidth()*.5-.001;
+        AABB soles=new AABB(anchor.x-half,anchor.y-.018,anchor.z-half,
+                anchor.x+half,anchor.y+.005,anchor.z+half);
+        for (IceTrailEntity sheet:player.serverLevel().getEntitiesOfClass(IceTrailEntity.class,soles)) {
+            double gap=anchor.y-sheet.getBoundingBox().maxY;
+            if (gap>=-.005 && gap<=.018 && backedDryTrail(player,sheet) &&
+                    strokeGround(player,new Vec3(anchor.x,sheet.getY(),anchor.z))) return true;
+        }
+        return false;
     }
 
     private static boolean strokeGround(ServerPlayer player, Vec3 point) {
@@ -1011,6 +1030,10 @@ public final class IceTerrain {
                 || level.getBlockCollisions(player, volume).iterator().hasNext()) return false;
         for (Entity occupant : level.getEntities(player, volume, IceTerrain::spaceOccupant)) {
             if (occupant == self) continue;
+            // A dry sheet sharing the wall's real supporting plane is floor dressing.
+            // Do not exempt water sheets, floating ice or a sheet on a different level.
+            if (occupant instanceof IceTrailEntity sheet && Math.abs(sheet.getY()-center.y)<.011 &&
+                    backedDryTrail(player,sheet)) continue;
             if (!(occupant instanceof IceWallEntity wall) || !wall.stroke() || !wall.isOwner(player)) return false;
             Vec3 adjacent = wall.strokeDelta();
             if (!strokePlanarOverlap(center, delta, wall.position(), adjacent)) continue;

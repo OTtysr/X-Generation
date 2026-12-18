@@ -6,33 +6,75 @@ import java.util.Optional;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** Shared geometry for an upright, stationary disc. */
-final class RoundShieldGeometry {
+/** Shared geometry for a stationary disc oriented to the original casting ray. */
+public final class RoundShieldGeometry {
     private static final double EPS=1e-9;
 
     private RoundShieldGeometry() {}
 
-    static Vec3 tangent(Vec3 normal) { return new Vec3(-normal.z,0,normal.x); }
-
-    static AABB bounds(Vec3 center,Vec3 normal,double radius) {
-        double half=IceWallEntity.SHIELD_HALF_DEPTH;
-        double hx=Math.abs(normal.z)*radius+Math.abs(normal.x)*half;
-        double hz=Math.abs(normal.x)*radius+Math.abs(normal.z)*half;
-        return new AABB(center.x-hx,center.y-radius,center.z-hz,
-                center.x+hx,center.y+radius,center.z+hz);
+    /** Unit screen-right and in-plane up. A canonical tie-break keeps exact vertical casts finite. */
+    public static Vec3 right(Vec3 normal) {
+        double h=normal.horizontalDistanceSqr();
+        return h<1e-12 ? new Vec3(1,0,0) : new Vec3(normal.z,0,-normal.x).scale(1/Math.sqrt(h));
     }
 
-    /** Safe conservative clearance: broad boxes in an empty corner do not obstruct the disc. */
+    public static Vec3 up(Vec3 normal) { return normal.cross(right(normal)).normalize(); }
+
+    static AABB bounds(Vec3 center,Vec3 normal,double radius) {
+        double hx=extent(normal.x,radius), hy=extent(normal.y,radius), hz=extent(normal.z,radius);
+        return new AABB(center.x-hx,center.y-hy,center.z-hz,center.x+hx,center.y+hy,center.z+hz);
+    }
+
+    private static double extent(double n,double radius) {
+        return radius*Math.sqrt(Math.max(0,1-n*n))+Math.abs(n)*IceWallEntity.SHIELD_HALF_DEPTH;
+    }
+
+    // Number each box corner by three coordinate bits. Clip each face to the thin
+    // axial slab, then test the edges of that projected convex body against the rim.
+    private static final int[][] FACES={{0,2,6,4},{1,3,7,5},{0,1,5,4},{2,3,7,6},{0,1,3,2},{4,5,7,6}};
+
     static boolean touches(Vec3 center,Vec3 normal,double radius,AABB box) {
         if (radius<=0) return false;
+        double h=IceWallEntity.SHIELD_HALF_DEPTH;
         Vec3 d=box.getCenter().subtract(center);
-        double hx=box.getXsize()*.5, hz=box.getZsize()*.5;
-        if (Math.abs(d.dot(normal))>=IceWallEntity.SHIELD_HALF_DEPTH+hx*Math.abs(normal.x)+hz*Math.abs(normal.z))
-            return false;
-        Vec3 t=tangent(normal);
-        double u=Math.max(0,Math.abs(d.dot(t))-hx*Math.abs(t.x)-hz*Math.abs(t.z));
-        double y=Math.max(0,Math.abs(d.y)-box.getYsize()*.5);
-        return u*u+y*y<radius*radius-EPS;
+        double reach=(box.getXsize()*Math.abs(normal.x)+box.getYsize()*Math.abs(normal.y)
+                +box.getZsize()*Math.abs(normal.z))*.5;
+        if (Math.abs(d.dot(normal))>=h+reach-EPS) return false;
+        if (d.lengthSqr() < EPS || (Math.abs(d.dot(normal))<=h && d.cross(normal).lengthSqr()<radius*radius))
+            return true;
+        Vec3 a=center.subtract(normal.scale(h)), b=center.add(normal.scale(h));
+        if (box.contains(a) || box.contains(b) || box.clip(a,b).isPresent()) return true;
+        Vec3[] corners=new Vec3[8];
+        for (int i=0;i<8;i++) corners[i]=new Vec3((i&1)==0?box.minX:box.maxX,
+                (i&2)==0?box.minY:box.maxY,(i&4)==0?box.minZ:box.maxZ).subtract(center);
+        for (int[] face:FACES) {
+            List<Vec3> poly=List.of(corners[face[0]],corners[face[1]],corners[face[2]],corners[face[3]]);
+            poly=withinPlane(withinPlane(poly,normal,h),normal.scale(-1),h);
+            if (poly.isEmpty()) continue;
+            Vec3 last=poly.get(poly.size()-1).cross(normal);
+            for (Vec3 vertex:poly) {
+                Vec3 next=vertex.cross(normal), edge=next.subtract(last);
+                double t=edge.lengthSqr()<EPS*EPS ? 0 : Math.max(0,Math.min(1,-last.dot(edge)/edge.lengthSqr()));
+                if (last.add(edge.scale(t)).lengthSqr()<radius*radius-EPS) return true;
+                last=next;
+            }
+        }
+        return false;
+    }
+
+    private static List<Vec3> withinPlane(List<Vec3> polygon,Vec3 n,double limit) {
+        if (polygon.isEmpty()) return polygon;
+        var result=new ArrayList<Vec3>(polygon.size()+2);
+        Vec3 last=polygon.get(polygon.size()-1);
+        double before=last.dot(n)-limit;
+        for (Vec3 next:polygon) {
+            double after=next.dot(n)-limit;
+            if ((before<=0)!=(after<=0)) result.add(last.lerp(next,before/(before-after)));
+            if (after<=0) result.add(next);
+            last=next;
+            before=after;
+        }
+        return result;
     }
 
     /**
@@ -42,8 +84,9 @@ final class RoundShieldGeometry {
      */
     static List<AABB> chordBoxes(Vec3 center,Vec3 normal,double radius) {
         if (radius<=0) return List.of();
+        if (Math.abs(normal.y)>1e-8) return tiltedBoxes(center,normal,radius);
         var boxes=new ArrayList<AABB>();
-        Vec3 tangent=tangent(normal);
+        Vec3 tangent=right(normal);
         double axes=Math.abs(normal.x)+Math.abs(normal.z);
         int rows=Math.max(4,(int)Math.ceil(radius*2/.135));
         double row=radius*2/rows;
@@ -64,20 +107,60 @@ final class RoundShieldGeometry {
         return List.copyOf(boxes);
     }
 
+    /**
+     * Voxelize an oblique disc along its dominant axis. Every box corner must lie
+     * in both the slab and the circular rim; taking the common interval of its
+     * four projected corner rays leaves no invisible axis-aligned cage.
+     */
+    private static List<AABB> tiltedBoxes(Vec3 center,Vec3 normal,double radius) {
+        double[] n={normal.x,normal.y,normal.z};
+        int k=Math.abs(n[0])>=Math.abs(n[1])?0:1;
+        if (Math.abs(n[2])>Math.abs(n[k])) k=2;
+        int u=(k+1)%3, v=(k+2)%3;
+        double hu=extent(n[u],radius), hv=extent(n[v],radius);
+        double step=Math.min(.13,radius*.33);
+        int cols=Math.max(1,(int)Math.ceil(2*hu/step)), rows=Math.max(1,(int)Math.ceil(2*hv/step));
+        double[] lo=new double[3], hi=new double[3];
+        var boxes=new ArrayList<AABB>();
+        for (int i=0;i<cols;i++) for (int j=0;j<rows;j++) {
+            lo[u]=-hu+2*hu*i/cols; hi[u]=-hu+2*hu*(i+1)/cols;
+            lo[v]=-hv+2*hv*j/rows; hi[v]=-hv+2*hv*(j+1)/rows;
+            double lower=Double.NEGATIVE_INFINITY, upper=Double.POSITIVE_INFINITY;
+            for (int mask=0;mask<4 && lower<upper;mask++) {
+                double a=(mask&1)==0 ? lo[u]:hi[u], b=(mask&2)==0 ? lo[v]:hi[v];
+                double s=n[u]*a+n[v]*b, nk=n[k], depth=IceWallEntity.SHIELD_HALF_DEPTH/Math.abs(nk);
+                lower=Math.max(lower,-s/nk-depth); upper=Math.min(upper,-s/nk+depth);
+                // |p|² - (p·n)² <= r², solved for p[k].
+                double qa=n[u]*n[u]+n[v]*n[v], qb=-s*nk, qc=a*a+b*b-s*s-radius*radius;
+                if (qa<1e-12) { if (qc>0) lower=Double.POSITIVE_INFINITY; }
+                else {
+                    double det=qb*qb-qa*qc;
+                    if (det<0) { lower=Double.POSITIVE_INFINITY; break; }
+                    double root=Math.sqrt(det);
+                    lower=Math.max(lower,(-qb-root)/qa); upper=Math.min(upper,(-qb+root)/qa);
+                }
+            }
+            if (upper-lower<1e-6) continue;
+            lo[k]=lower; hi[k]=upper;
+            boxes.add(new AABB(center.x+lo[0],center.y+lo[1],center.z+lo[2],
+                    center.x+hi[0],center.y+hi[1],center.z+hi[2]));
+        }
+        return List.copyOf(boxes);
+    }
+
     static AABB projectileBox(Vec3 center,Vec3 normal,double radius) {
         return new ProjectileDisc(bounds(center,normal,radius),center,normal,radius);
     }
 
     /** Retain vanilla hit candidate ordering and replace only this entity's ray primitive. */
     private static final class ProjectileDisc extends AABB {
-        private final Vec3 center, normal, tangent;
+        private final Vec3 center, normal;
         private final double radius;
 
         ProjectileDisc(AABB broad,Vec3 center,Vec3 normal,double radius) {
             super(broad.minX,broad.minY,broad.minZ,broad.maxX,broad.maxY,broad.maxZ);
             this.center=center;
             this.normal=normal;
-            this.tangent=tangent(normal);
             this.radius=radius;
         }
 
@@ -88,9 +171,8 @@ final class RoundShieldGeometry {
 
         @Override public boolean contains(double x,double y,double z) {
             Vec3 d=new Vec3(x-center.x,y-center.y,z-center.z);
-            double u=d.dot(tangent);
             return Math.abs(d.dot(normal))<=IceWallEntity.SHIELD_HALF_DEPTH+EPS &&
-                    u*u+d.y*d.y<=radius*radius+EPS;
+                    d.cross(normal).lengthSqr()<=radius*radius+EPS;
         }
 
         @Override public Optional<Vec3> clip(Vec3 from,Vec3 to) {
@@ -105,8 +187,8 @@ final class RoundShieldGeometry {
                 high=Math.min(high,Math.max(first,second));
                 if (low>high) return Optional.empty();
             }
-            double u=d.dot(tangent), du=velocity.dot(tangent), dy=velocity.y;
-            double a=du*du+dy*dy, b=u*du+d.y*dy, c=u*u+d.y*d.y-radius*radius;
+            Vec3 side=d.cross(normal), speed=velocity.cross(normal);
+            double a=speed.lengthSqr(), b=side.dot(speed), c=side.lengthSqr()-radius*radius;
             if (a<EPS) {
                 if (c>EPS) return Optional.empty();
             } else {

@@ -25,10 +25,14 @@ import net.minecraft.world.phys.Vec3;
 final class IceCombat {
     static final byte PRESS = 0, RELEASE = 1, KEEP = 2, CANCEL = 3, FOCUS = 4;
     private static final int WINDUP=8, MAX_HOLD=160, LEASE=32;
+    private static final float SHELL_FOCUS_LIMIT=20f, ELITE_FOCUS_TAPER=.55f, ELITE_DAMAGE_BONUS=.22f;
+    private static final int ELITE_CHILL_BONUS=7;
     private static final int ARC_GATHER=6, ARC_DURATION=46, ARC_COST=14, ARC_COOLDOWN=45;
     private static final int ARC_EXTRA_COST=5, ARC_MAX_SHIELDS=3, AIM_STEADY=2;
-    private static final double ARC_DEPTH=2.55, ARC_SEED=.19, ARC_RADIUS=1.66, ARC_STEP=.115;
+    static final double ARC_DEPTH=2.55;
+    private static final double ARC_SEED=.19, ARC_RADIUS=1.66, ARC_STEP=.115;
     private static final int WALL_STAGES=7;
+    private static final double LIFT_DEPTH=ARC_DEPTH-.70;
     private static final double WALL_HALF_WIDTH=2.40, WALL_CURVE=.83, WALL_HEIGHT=1.96;
     private static final double WALL_BAND=1.16, WALL_SEED_HALF=.08;
     private static final double JOIN_REACH=2.65, QUICK_JOIN_REACH=.83;
@@ -41,10 +45,10 @@ final class IceCombat {
         int focus=40;
         int sprayColdCarry; // hundredths, retained across spray releases
         float currentFocus=40;
-        Arc arc;
+        Arc arc, resting;
     }
 
-    private record ShieldAim(Vec3 center,Vec3 normal,double surface) {
+    private record ShieldAim(Vec3 center,Vec3 normal,double surface,boolean lifted) {
         boolean grounded() { return Double.isFinite(surface); }
 
         Vec3 wallPoint(double across) {
@@ -99,14 +103,18 @@ final class IceCombat {
                 double inv=1/Math.sqrt(horizontal);
                 heading=new Vec3(look.x*inv,0,look.z*inv);
             }
+            // Test the actual pitch, not the quantised sine in getLookAngle(). Even a
+            // slight upward tilt aims a disc; its fixed plane is perpendicular to the ray.
+            // Its own sight and clearance checks are authoritative, not the floor below.
+            if (p.getXRot()<0f)
+                return new ShieldAim(p.getEyePosition().add(look.scale(LIFT_DEPTH)),look,Double.NaN,true);
             Vec3 footprint=feet.add(heading.scale(ARC_DEPTH));
             Double supported=IceTerrain.arcSurface(p,feet,footprint,heading);
             if (supported==null) return null;
             if (Double.isFinite(supported))
-                return new ShieldAim(new Vec3(footprint.x,supported+WALL_BAND,footprint.z),heading,supported);
-            // Air-only disc. Pitch shifts its center modestly without turning it flat.
-            double level=Mth.clamp(1.70+look.y*1.18,1.69,2.28);
-            return new ShieldAim(footprint.add(0,level,0),heading,Double.NaN);
+                return new ShieldAim(new Vec3(footprint.x,supported+WALL_BAND,footprint.z),heading,supported,false);
+            // A gap has no wall base. Freeze the disc on the original gaze ray as well.
+            return new ShieldAim(p.getEyePosition().add(look.scale(ARC_DEPTH)),look,Double.NaN,false);
         }
     }
 
@@ -139,6 +147,7 @@ final class IceCombat {
         // A fresh press is required after either input is released. The old spray must
         // not take over a still-held right button when the crouched cast ends.
         s.maintaining=false;
+        s.resting=null;
         s.pressed=s.arcArmed=-1;
     }
 
@@ -187,7 +196,22 @@ final class IceCombat {
         }
         if (s.arcArmed>=0) {
             if (!p.isShiftKeyDown()) stop(p,s,now);
-            else if (s.maintaining) maintainShield(p,s,now);
+            else if (s.maintaining) {
+                Arc resting=s.resting;
+                // One held cast may change mode or aim a new disc after the first finishes.
+                // Looking back at an existing site repairs it rather than rearming the cast.
+                if (resting!=null && (now-resting.started>=ARC_DURATION || resting.level!=p.serverLevel() ||
+                        p.position().distanceToSqr(resting.feet)>.0025)) s.resting=resting=null;
+                ShieldAim next=resting==null ? null : resting.aim(p);
+                if (next!=null && resting.active!=null && (!next.grounded() || !resting.active.aim.grounded()) &&
+                        leaving(resting.active.aim,next) && !usedSite(resting,next) &&
+                        resting.sites.size()<ARC_MAX_SHIELDS && p.onGround() && canBrace(p,resting.feet)) {
+                    s.arc=resting;
+                    s.resting=null;
+                    s.maintaining=false;
+                    tickArc(p,s,now);
+                } else maintainShield(p,s,now);
+            }
             else if (now-s.arcArmed>=WINDUP) tickArc(p,s,now);
             return false; // The independent wall state owns both-hand posture, not spray.
         }
@@ -260,7 +284,7 @@ final class IceCombat {
         if (age>=4 && (age&1)==0) arcJets(p,arc,aim);
 
         Formation formation=arc.active;
-        if (formation!=null && leaving(formation.aim,aim,formation.paid)) {
+        if (formation!=null && leaving(formation.aim,aim)) {
             // Mid-cast changes only redirect new material. Neither a grounded
             // band nor an airy disc is moved or raised again after we leave it.
             if (formation.aim.grounded() && aim.grounded() && !formation.panels.isEmpty()) {
@@ -281,8 +305,7 @@ final class IceCombat {
                 arc.pending=aim;
                 arc.pendingSince=arc.retryJoinAt=now;
             }
-            if (age<ARC_GATHER || now-arc.pendingSince<AIM_STEADY || (age&1)!=0 ||
-                    arc.sites.stream().anyMatch(site->site.center.subtract(aim.center).horizontalDistanceSqr()<.70*.70)) return;
+            if (age<ARC_GATHER || now-arc.pendingSince<AIM_STEADY || (age&1)!=0 || usedSite(arc,aim)) return;
             List<Link> join=List.of();
             if (aim.grounded() && !arc.joinFrom.isEmpty()) {
                 if (now<arc.retryJoinAt) return;
@@ -315,11 +338,17 @@ final class IceCombat {
         }
     }
 
-    private static boolean leaving(ShieldAim from,ShieldAim to,boolean formed) {
+    private static boolean usedSite(Arc arc,ShieldAim aim) {
+        return arc.sites.stream().anyMatch(site->site.grounded()==aim.grounded() &&
+                (aim.grounded() ? site.center.subtract(aim.center).horizontalDistanceSqr() :
+                        site.center.distanceToSqr(aim.center))<.70*.70);
+    }
+
+    private static boolean leaving(ShieldAim from,ShieldAim to) {
         if (from.normal.dot(to.normal)<RETARGET_COS) return true;
-        if (from.grounded()!=to.grounded())
-            return !formed || from.center.subtract(to.center).horizontalDistanceSqr()>.26*.26;
-        return !from.grounded() && Math.abs(from.center.y-to.center.y)>.48;
+        if (from.grounded()!=to.grounded()) return true;
+        // Raising the same airborne aim a little farther must not abandon a paid seed.
+        return !from.grounded() && !from.lifted && !to.lifted && Math.abs(from.center.y-to.center.y)>.48;
     }
 
     private static boolean firstMaterial(ServerPlayer p,Input s,Arc arc,Formation formation,
@@ -342,7 +371,7 @@ final class IceCombat {
         if (formation.disc==null) {
             if (((now-formation.started)&1)!=0) return;
             ShieldAim aim=formation.aim;
-            IceWallEntity shield=IceTerrain.placeRoundShield(p,arc.feet,aim.center,aim.normal,ARC_SEED);
+            IceWallEntity shield=IceTerrain.placeRoundShield(p,arc.feet,aim.center,aim.normal,ARC_SEED,aim.lifted);
             if (shield==null || !firstMaterial(p,s,arc,formation,shield,now,cost)) return;
             formation.disc=shield;
             IceAttackVisuals.shieldFlash(arc.level,aim.center,aim.normal,(float)ARC_SEED,p.getId());
@@ -350,7 +379,7 @@ final class IceCombat {
         }
         IceWallEntity disc=formation.disc;
         double radius=Math.min(ARC_RADIUS,disc.shieldRadius()+ARC_STEP);
-        if (IceTerrain.growRoundShield(p,arc.feet,disc,radius)) formation.lastProgress=now;
+        if (IceTerrain.growRoundShield(p,arc.feet,disc,radius,formation.aim.lifted)) formation.lastProgress=now;
         if (disc.isRemoved() || disc.shieldRadius()>=ARC_RADIUS-.002 || now-formation.lastProgress>10) {
             finishFormation(p,s,now);
         }
@@ -463,10 +492,10 @@ final class IceCombat {
 
     private static void finishFormation(ServerPlayer p,Input s,long now) {
         s.arcReady=now+ARC_COOLDOWN;
+        s.resting=s.arc;
         s.arc=null;
         IceStatus.channelArc(p,false);
-        // Same held buttons may repair a visible owned disc, but do not start a new
-        // shape or continue the movement lock once the build has finished.
+        // Same held buttons may repair; a deliberate change of mode can resume this cast.
         s.maintaining=true;
         s.nextRepair=now;
     }
@@ -564,7 +593,9 @@ final class IceCombat {
         var world = player.serverLevel();
         double slope = Math.tan(Math.toRadians(IceStatus.focusHalfAngle(focus)));
         float spread = focus / 100;
-        float power = Mth.lerp(spread,5.5f,2f);
+        int level = Iceman.level(player);
+        float power = sprayPower(level,spread);
+        float eliteFocus = eliteFocus(level,spread);
         int limit = 1 + Mth.floor(4*spread+.0001f);
         Vec3 far = eye.add(aim.scale(range));
         AABB bounds = new AABB(eye,far).inflate(range*slope+.75);
@@ -596,9 +627,9 @@ final class IceCombat {
                     !player.getUUID().equals(wall.ownerId()),target.distance);
             if (screen != null) continue;
             if (target.target.hurt(player.damageSources().playerAttack(player),power)) {
-                if (chill(target.target,spread)) IceAttackVisuals.freeze(world,point);
-                if (focus<=20 && target.target.isAlive() && target.target.canFreeze()) {
-                    IceShatter.coat(player,target.target);
+                if (chill(target.target,spread,eliteFocus)) IceAttackVisuals.freeze(world,point);
+                if (focus<=SHELL_FOCUS_LIMIT && target.target.isAlive() && target.target.canFreeze()) {
+                    IceShatter.coatFromSpray(player,target.target,level>=3);
                     Iceman.recordFocusedShell(player,target.target);
                 }
                 IceAttackVisuals.impact(world,point,true);
@@ -612,11 +643,20 @@ final class IceCombat {
                 (!(target instanceof net.minecraft.world.entity.player.Player other) || p.canHarmPlayer(other));
     }
 
+    /** Mastery rewards aim without increasing the wide cone's crowd control. */
+    private static float eliteFocus(int level,float spread) {
+        return level>=3 ? 1f-Mth.clamp(spread/ELITE_FOCUS_TAPER,0f,1f) : 0f;
+    }
+
+    static float sprayPower(int level,float spread) {
+        return Mth.lerp(spread,5.5f,2f)*(1f+ELITE_DAMAGE_BONUS*eliteFocus(level,spread));
+    }
+
     /** Wider frost focuses on group control instead of single-target damage. */
-    private static boolean chill(LivingEntity e, float spread) {
+    private static boolean chill(LivingEntity e, float spread,float eliteFocus) {
         int amplifier = spread >= .85f ? 2 : spread >= .55f ? 1 : 0;
         e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN,
-            Math.round(Mth.lerp(spread,20,64)),amplifier));
+            Math.round(Mth.lerp(spread,20,64) + ELITE_CHILL_BONUS*eliteFocus),amplifier));
         if (!e.canFreeze() || spread < .32f) return false;
         int before=e.getTicksFrozen(), threshold=e.getTicksRequiredToFreeze();
         int gain=Math.round(Mth.lerp((spread-.32f)/.68f,6,62));

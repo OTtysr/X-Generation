@@ -21,9 +21,9 @@ final class IceBodyGuard {
     // The real shield capacity for a hit is the selected tier times that saved fraction.
     static final float FULL=18f;
     private static final Tier NOVICE=new Tier(0,0,0,0);
-    private static final Tier TRAINED=new Tier(11f,.25f,.15,0);
-    private static final Tier MASTER=new Tier(18f,.45f,.35,4);
-    private record Tier(float capacity,float reduction,double stagger,double vitality) {}
+    private static final Tier TRAINED=new Tier(11,.25f,.15,0);
+    private static final Tier MASTER=new Tier(18,.45f,.35,4);
+    private record Tier(int capacity,float reduction,double stagger,double vitality) {}
     static final String INTEGRITY="body_integrity", REBUILDING="body_rebuilding", NEXT_PATCH="body_next_patch";
     private static final UUID ANCHOR=UUID.fromString("ecf17b6d-86fe-4af6-9266-a780e950ef2e");
     private static final UUID VITALITY=UUID.fromString("736a4143-8fb7-4587-a457-24fc9b2f25f1");
@@ -33,9 +33,19 @@ final class IceBodyGuard {
 
     private static long now(ServerPlayer p) { return p.server.overworld().getGameTime(); }
 
-    private static Tier tier(ServerPlayer p) {
-        int level=Iceman.level(p);
+    private static Tier tier(int level) {
         return level>=3 ? MASTER : level>=2 ? TRAINED : NOVICE;
+    }
+
+    static int durabilityCapacity(int level) { return tier(level).capacity(); }
+
+    static int missingDurabilityTenths(ServerPlayer p,int level) {
+        var tier=tier(level);
+        return Math.round((tier.capacity()-remaining(Iceman.guardRead(p),tier))*10);
+    }
+
+    private static float remaining(CompoundTag data,Tier tier) {
+        return tier.capacity()*(integrity(data)/FULL);
     }
 
     private static float integrity(CompoundTag data) {
@@ -56,7 +66,7 @@ final class IceBodyGuard {
     }
 
     static void setAnchored(ServerPlayer p,boolean active) {
-        Tier tier=active ? tier(p) : NOVICE;
+        Tier tier=active ? tier(Iceman.level(p)) : NOVICE;
         var data=Iceman.guardRead(p);
         updateVitality(p,active && !data.getBoolean(REBUILDING) ? tier.vitality() : 0);
         var attr=p.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
@@ -139,13 +149,13 @@ final class IceBodyGuard {
     static void defend(LivingDamageEvent e) {
         if(!(e.getEntity() instanceof ServerPlayer p) || !p.isAlive() || !Iceman.iceForm(p) ||
                 !Iceman.powered(p) || !combat(e.getSource())) return;
-        var tier=tier(p);
+        var tier=tier(Iceman.level(p));
         float incoming=e.getAmount();
         if(tier.capacity()<=0 || !Float.isFinite(incoming) || incoming<=0)return;
         var data=Iceman.guardData(p);
         boolean rebuilding=data.getBoolean(REBUILDING);
         long now=now(p);
-        float left=tier.capacity()*(integrity(data)/FULL);
+        float left=remaining(data,tier);
         float blocked=Math.min(left,incoming*tier.reduction()*stability(data));
         e.setAmount(incoming-blocked);
         float remainder=left-blocked;

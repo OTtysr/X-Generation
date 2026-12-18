@@ -19,16 +19,24 @@ import net.minecraftforge.event.TickEvent;
 
 /** Authoritative ownership/expiry for breaking the temporary, non-status frost coating. */
 public final class IceShatter {
-    static final int LIFE = 38;
+    static final int LIFE = 38, ELITE_SPRAY_LIFE = 52;
     private static final float BONUS = 2.0f;
     private static final Map<LivingEntity,Coat> COATS = new WeakHashMap<>();
     private record Coat(UUID owner,ResourceKey<Level> world,long expires) {}
     private IceShatter() {}
 
     static void coat(ServerPlayer caster,LivingEntity target) {
+        coat(caster,target,LIFE);
+    }
+
+    static void coatFromSpray(ServerPlayer caster,LivingEntity target,boolean elite) {
+        coat(caster,target,elite ? ELITE_SPRAY_LIFE : LIFE);
+    }
+
+    private static void coat(ServerPlayer caster,LivingEntity target,int duration) {
         var world=target.level();
-        COATS.put(target,new Coat(caster.getUUID(),world.dimension(),world.getGameTime()+LIFE));
-        IceStatus.freezeShell(target,LIFE);
+        COATS.put(target,new Coat(caster.getUUID(),world.dimension(),world.getGameTime()+duration));
+        IceStatus.freezeShell(target,duration);
     }
 
     static void tick(TickEvent.ServerTickEvent e) {

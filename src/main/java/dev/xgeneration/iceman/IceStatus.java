@@ -35,7 +35,7 @@ public final class IceStatus {
     private record FistCharge() {}
     private record IcedFist(int actor,int ticks) {}
     private record FreezeShell(int target,int duration) {}
-    private record FlightToggle() {}
+    private record FlightStart() {}
     private record IceGlide(int actor, boolean active) {}
     private record Update(int packed) {}
     private record CombatInput(byte phase, int focus) {}
@@ -99,10 +99,10 @@ public final class IceStatus {
                 c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->Client.glideChanged(u.actor(),u.active())));
                 c.setPacketHandled(true);
             },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(7,FlightToggle.class,(u,b)->{},b->new FlightToggle(),(u,ctx)->{
+        CHANNEL.registerMessage(7,FlightStart.class,(u,b)->{},b->new FlightStart(),(u,ctx)->{
             var c=ctx.get();
             var sender=c.getSender();
-            if(sender!=null)c.enqueueWork(()->Iceman.toggleFlightGesture(sender));
+            if(sender!=null)c.enqueueWork(()->Iceman.startFlightGesture(sender));
             c.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(8,FreezeShell.class,(u,b)->{b.writeVarInt(u.target());b.writeByte(u.duration());},
@@ -195,9 +195,10 @@ public final class IceStatus {
     public static boolean clientGliding(Player player) {
         return player.level().isClientSide && Client.glideActive(player);
     }
-    public static boolean clientFlightArmed() { return (Client.packed & 2048) != 0; }
+    public static int clientFlightStarts() { return Client.flightStarts; }
+    public static boolean clientFlightActive() { return (Client.packed & 2048) != 0; }
     public static void sendFlightInput(boolean held) { CHANNEL.sendToServer(new FlightInput(held)); }
-    public static void sendFlightToggle() { CHANNEL.sendToServer(new FlightToggle()); }
+    public static void sendFlightStart() { CHANNEL.sendToServer(new FlightStart()); }
 
     public static void sendCombat(byte phase, int focus) {
         CHANNEL.sendToServer(new CombatInput(phase,Mth.clamp(focus,0,100)));
@@ -214,12 +215,14 @@ public final class IceStatus {
     static void send(ServerPlayer p,int packed) {
         CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new Update(packed));
     }
-    // The existing V15 VarInt keeps bits 0..12; mastery uses previously unused high bits.
-    static int packMastery(Player p) {
+    // Keep the V15 VarInt layout through bit 23. The upper byte is missing ice-body durability,
+    // in tenths, owner-only. Zero also means full for a server that sends only the old fields.
+    static int packOwnerDetails(ServerPlayer p,int level,boolean form) {
         return (Mth.clamp(Iceman.masteryTrailSteps(p),0,15)<<13)
             | (Iceman.masteryWallBlocked(p)?1<<17:0)
             | (Mth.clamp(Iceman.eliteProjectileBlocks(p),0,3)<<18)
-            | (Mth.clamp(Iceman.eliteFrozenTargets(p),0,15)<<20);
+            | (Mth.clamp(Iceman.eliteFrozenTargets(p),0,15)<<20)
+            | (form ? Mth.clamp(IceBodyGuard.missingDurabilityTenths(p,level),0,255)<<24 : 0);
     }
     public static int clientTrailSteps() { return (Client.packed>>>13)&15; }
     public static boolean clientProjectileBlocked() { return (Client.packed&(1<<17))!=0; }
@@ -280,7 +283,7 @@ public final class IceStatus {
         private static boolean glideActive(Player p) {
             if(p.level()!=glideWorld || !p.isAlive() || !Iceman.iceForm(p)) return false;
             var mc=net.minecraft.client.Minecraft.getInstance();
-            if(p==mc.player && (mc.screen!=null || !mc.options.keyShift.isDown() || !clientFlightArmed())) return false;
+            if(p==mc.player && (mc.screen!=null || !mc.options.keyShift.isDown() || !dev.xgeneration.iceman.client.IceFlightClient.flightRequested() || !clientFlightActive())) return false;
             return GLIDE_UNTIL.getOrDefault(p.getId(),Long.MIN_VALUE)>p.level().getGameTime();
         }
         private static final java.util.Map<Integer,Long> PUNCHES=new java.util.HashMap<>();
@@ -342,7 +345,11 @@ public final class IceStatus {
             var mc=net.minecraft.client.Minecraft.getInstance();
             return player == mc.player ? spraying() : dev.xgeneration.iceman.client.IcePhoton.isSpraying(player.getId());
         }
-        private static void accept(int update) { packed=update; }
+        private static int flightStarts;
+        private static void accept(int update) {
+            if((packed&2048)==0 && (update&2048)!=0) flightStarts++;
+            packed=update;
+        }
         private static int currentLevel() { return Math.max(1,(packed>>9)&3); }
         private static int currentCold() { return packed==0?100:packed&255; }
         @SubscribeEvent public static void hud(RenderGuiOverlayEvent.Post event) {
@@ -358,17 +365,54 @@ public final class IceStatus {
             int h=Math.min(77,sh-52), w=6, x=left?27:sw-33, y=top?30:sh-29-h;
             if(h<10)return;
             var g=event.getGuiGraphics();
+            boolean iceForm=Iceman.iceForm(mc.player);
+            int bodyCapacity=(packed&256)!=0 && iceForm && mc.player.isAlive()
+                ? IceBodyGuard.durabilityCapacity(currentLevel()) : 0;
             int cold=currentCold();
             g.fill(x-1,y-1,x+w+1,y+h+1,0xD0667487);
             g.fill(x,y,x+w,y+h,0xE01B2330);
             int full=Math.round(h*cold/(float)Iceman.maxCold(mc.player));
             if(full>0){
                 int head=y+h-full;
-                g.fillGradient(x,head,x+w,y+h,Iceman.iceForm(mc.player)?0xFFE3FBFF:0xFFABEAFF,0xFF367DAF);
+                g.fillGradient(x,head,x+w,y+h,iceForm?0xFFE3FBFF:0xFFABEAFF,0xFF367DAF);
                 g.fill(x,head,x+w,head+1,0xFFCFF8FF);
             }
             var label=Component.literal(cold+"/"+Iceman.maxCold(mc.player));
-            g.drawString(mc.font,label,left?x+9:x-3-mc.font.width(label),y+h-9,0xFFCFE6F5,true);
+            int labelSide=left ? x+9 : x-3;
+            if(bodyCapacity>0) {
+                int bodyX=left ? x+w+4 : x-8;
+                labelSide=left ? bodyX+7 : bodyX-3;
+                drawBodyMeter(g,mc.font,bodyX,y,h,bodyCapacity,left,labelSide);
+            }
+            g.drawString(mc.font,label,left?labelSide:labelSide-mc.font.width(label),y+h-9,0xFFCFE6F5,true);
+        }
+
+        private static void drawBodyMeter(net.minecraft.client.gui.GuiGraphics g,net.minecraft.client.gui.Font font,
+                int x,int y,int h,int capacity,boolean left,int labelSide) {
+            int width=4, maxTenths=capacity*10;
+            int tenths=Math.max(0,maxTenths-(packed>>>24));
+            boolean low=tenths<=maxTenths/4;
+            int rim=low ? 0xFF9F8FC8 : 0xFF7FCCBC;
+            int bright=low ? 0xFFE5D8FF : 0xFFD9FFF9;
+            int deep=low ? 0xFF6554AB : 0xFF398F88;
+            g.fill(x-1,y-1,x+width+1,y+h+1,0xD04A686D);
+            g.fill(x,y,x+width,y+h,0xE018282D);
+            int full=tenths==0 ? 0 : Math.max(1,Math.round(h*tenths/(float)maxTenths));
+            if(full>0) {
+                int head=y+h-full;
+                g.fillGradient(x,head,x+width,y+h,bright,deep);
+                g.fill(x,head,x+width,head+1,bright);
+            }
+
+            // A small ice crystal distinguishes body durability from the cold supply.
+            g.fill(x+1,y-8,x+3,y-2,rim);
+            g.fill(x,y-7,x+4,y-3,bright);
+            g.fill(x-1,y-6,x+5,y-4,rim);
+            g.fill(x+1,y-7,x+3,y-4,bright);
+            String value=Integer.toString(tenths/10);
+            if(tenths%10!=0) value+="."+(tenths%10);
+            var label=Component.literal(value+"/"+capacity);
+            g.drawString(font,label,left?labelSide:labelSide-font.width(label),y+h-20,bright,true);
         }
     }
 }

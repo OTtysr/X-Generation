@@ -1,5 +1,7 @@
 # @twelverusuo-liang
 
+- 2026-12-18 · @twelverusuo-liang 使用 Codex 在 PR #6（基线 `d0be3a0`）补交冰人更新。调整圆盾朝向、裂纹和喷冰修复，更新冰体耐久、喷冰强化和御冰滑行。Java 17 离线构建通过，本批玩法待实测。
+
 ## 2026-12-18 · 冰人、化石线索与战衣（北京时间）
 
 - @twelverusuo-liang 使用 Codex 验证并上传，分支 `codex/twelverusuo-liang/iceman-fossils-suits`，基线 `bfcb804`。

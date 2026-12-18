@@ -52,6 +52,13 @@ final class IceAttackVisuals {
                 net.minecraft.sounds.SoundEvents.GLASS_HIT,net.minecraft.sounds.SoundSource.BLOCKS,.45f,1.1f);
     }
 
+    static void shieldCrack(ServerLevel level, Vec3 center, Vec3 normal, float radius, int stage) {
+        IceStatus.sendFX(level,18,center,center.add(normal),true,0,radius);
+        level.playSound(null,net.minecraft.core.BlockPos.containing(center),
+                net.minecraft.sounds.SoundEvents.GLASS_HIT,net.minecraft.sounds.SoundSource.BLOCKS,
+                .38f+.08f*stage,1.34f-.12f*stage);
+    }
+
     static void shieldShatter(ServerLevel level, Vec3 center, Vec3 normal, float radius, int caster) {
         IceStatus.sendFX(level,9,center,center.add(normal),true,caster,radius);
         level.playSound(null,net.minecraft.core.BlockPos.containing(center),

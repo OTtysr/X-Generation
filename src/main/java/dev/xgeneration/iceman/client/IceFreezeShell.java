@@ -63,7 +63,8 @@ public final class IceFreezeShell {
         long until = now + Math.min(180,durationTicks);
         Mark mark = MARKS.get(entityId);
         if (mark != null && now < mark.until && (mark.target == null || mark.target == target)) {
-            mark.until = Math.max(mark.until,until);
+            // A weaker spray or ice fist can replace a mastered shell with a shorter coat.
+            mark.until = until;
             if (target instanceof LivingEntity living) mark.target = living;
             return;
         }

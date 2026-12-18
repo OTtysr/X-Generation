@@ -55,6 +55,7 @@ public final class Iceman extends Ability {
     public static final int MAX_COLD = 100, MASTER_COLD = 200, TRAIL_MASTERY = 12, WALL_COST = 12;
     public static final int ELITE_PROJECTILE_MASTERY=3, ELITE_SHELL_MASTERY=8;
     private static final double ELITE_FLIGHT_SCALE = 1.15;
+    private static final int FLIGHT_HOLD_LEASE_TICKS = 12;
     public static final int PUNCH_IMPACT = 7, PUNCH_DURATION = 18;
     private static final String DATA = "xgeneration.iceman", COLD = "cold", STEPS = "trail_steps", BLOCKED = "wall_blocked";
     private static final String ELITE_SHOTS="mastery_iii_projectiles", ELITE_TARGETS="mastery_iii_shells";
@@ -66,9 +67,9 @@ public final class Iceman extends Ability {
         UUID.fromString("c6051f40-ef7d-47f8-88ef-7909aeb51189"), "Iceman ice glide", .36, AttributeModifier.Operation.MULTIPLY_TOTAL);
     private static final Map<ServerPlayer, State> ACTIVE = new WeakHashMap<>();
     private static final class State {
-        boolean form, flying, gliding, hadMayfly, hadFlying, spraying;
+        boolean form, gliding, hadMayfly, hadFlying, spraying;
         long wallReady, formReady, flightRiseUntil, flightInputUntil = -1;
-        long punchStart=-1, flightGestureReady, landedAt=-10;
+        long punchStart=-1, landedAt=-10;
         float landedDistance;
         Vec3 landedPos;
         boolean punchPending;
@@ -266,13 +267,10 @@ public final class Iceman extends Ability {
             }
         } else if (iceForm(p)) stopForm(p,s);
         IceBodyGuard.tick(p,s.form && iceForm(p));
-        if (s.flying) {
-            if (!s.form || p.isPassenger() || p.isSleeping() || p.isFallFlying() ||
-                    p.isInLava() || cold(p) <= 0 || !IceBodyGuard.complete(p)) {
+        if (s.gliding) {
+            if (!canContinueFlight(p,s) || time > s.flightInputUntil) {
                 stopFlight(p,s);
-            } else if (s.flightInputUntil >= time && !groundPunching(p) &&
-                    !IceCombat.formingWall(p)) {
-                if (!s.gliding) startPush(p,s,time);
+            } else {
                 driveFlight(p,p.onGround() || p.isInWater() || time < s.flightRiseUntil);
                 if (!p.getAbilities().flying) {
                     p.getAbilities().flying=true;
@@ -284,8 +282,6 @@ public final class Iceman extends Ability {
                     s.flightPoint = pos;
                 }
                 p.resetFallDistance();
-            } else {
-                stopPush(p,s);
             }
         }
         // One continuous meter clock: a single point per second while gliding,
@@ -461,9 +457,10 @@ public final class Iceman extends Ability {
         for (IceWallEntity wall:world.getEntitiesOfClass(IceWallEntity.class,area,
                 s->s.roundShield() && s.isAlive())) {
             Vec3 delta=at.subtract(wall.position()), normal=wall.shieldNormal();
-            double depth=Math.max(0,Math.abs(delta.dot(normal))-IceWallEntity.SHIELD_HALF_DEPTH);
-            Vec3 tangent=new Vec3(-normal.z,0,normal.x);
-            double edge=Math.max(0,Math.hypot(delta.dot(tangent),delta.y)-wall.shieldRadius());
+            double axial=delta.dot(normal);
+            double depth=Math.max(0,Math.abs(axial)-IceWallEntity.SHIELD_HALF_DEPTH);
+            double inPlane=Math.sqrt(Math.max(0,delta.lengthSqr()-axial*axial));
+            double edge=Math.max(0,inPlane-wall.shieldRadius());
             double distance=Math.hypot(depth,edge);
             if (distance>=6.5) continue;
             double pressure=30.0 * Math.min(1,Math.max(0,(6.5-distance)/3.1));
@@ -495,7 +492,9 @@ public final class Iceman extends Ability {
     }
     private static void sync(ServerPlayer p,State s) {
         if(p.connection==null)return;
-        int status = (level(p)<<9) | (s.form?256:0) | (s.flying?2048:0) | (s.spraying?4096:0) | cold(p) | IceStatus.packMastery(p);
+        int level = level(p);
+        int status = (level<<9) | (s.form?256:0) | (s.gliding?2048:0) | (s.spraying?4096:0) | cold(p)
+            | IceStatus.packOwnerDetails(p,level,s.form);
         if (status!=s.lastStatus) {
             s.lastStatus=status;
             IceStatus.send(p,status);
@@ -507,29 +506,35 @@ public final class Iceman extends Ability {
         if (sliding && speed.getModifier(SLIDE.getId())==null) speed.addTransientModifier(SLIDE);
         else if (!sliding) speed.removeModifier(SLIDE.getId());
     }
-    static void toggleFlightGesture(ServerPlayer p) {
-        if (!valid(p) || !iceForm(p) || level(p)<2) return;
-        var s=state(p);
+    private static boolean canContinueFlight(ServerPlayer p, State s) {
+        return s.form && iceForm(p) && level(p)>=2 && IceBodyGuard.complete(p) && cold(p)>0 &&
+            !p.isPassenger() && !p.isSleeping() && !p.isFallFlying() && !p.isInLava() &&
+            !groundPunching(p) && !IceCombat.formingWall(p);
+    }
+
+    /** This packet represents both space taps within one physical crouch hold. */
+    static void startFlightGesture(ServerPlayer p) {
+        if (!valid(p) || !p.isShiftKeyDown()) return;
+        var s=ACTIVE.get(p);
+        if (s==null || s.gliding || cold(p)<8 || !canContinueFlight(p,s)) return;
         long now=p.level().getGameTime();
-        if (!s.form || now<s.flightGestureReady) return;
-        s.flightGestureReady=now+8;
-        if (s.flying) {
-            stopFlight(p,s);
-            IceAttackVisuals.skillCue(p,5);
-        } else {
-            if (p.isPassenger() || p.isSleeping() || p.isFallFlying() || p.isInLava()) return;
-            if (!IceBodyGuard.complete(p)) return;
-            if (cold(p)<8) return;
-            s.flying=true;
-            s.flightInputUntil=-1;
-        }
+        s.flightInputUntil=now+FLIGHT_HOLD_LEASE_TICKS;
+        startPush(p,s,now);
         sync(p,s);
     }
 
     static void flightInput(ServerPlayer p, boolean held) {
         var s=ACTIVE.get(p);
-        if (s==null || !s.flying) return;
-        s.flightInputUntil=held ? p.level().getGameTime()+12 : -1;
+        if (s==null || !s.gliding) return;
+        long now=p.level().getGameTime();
+        // Vanilla's fly-down input is suppressed during ice flight, so use the
+        // physical crouch heartbeat. It can extend a live session, never start one.
+        if (!held || now>s.flightInputUntil) {
+            stopFlight(p,s);
+            sync(p,s);
+        } else {
+            s.flightInputUntil=now+FLIGHT_HOLD_LEASE_TICKS;
+        }
     }
 
     /** Propulsion along the complete look vector; no manual strafe, jump or fly-down. */
@@ -558,7 +563,8 @@ public final class Iceman extends Ability {
         IceAttackVisuals.skillCue(p,2);
     }
 
-    private static void stopPush(ServerPlayer p, State s) {
+    private static void stopFlight(ServerPlayer p, State s) {
+        s.flightInputUntil=-1;
         if (!s.gliding) return;
         s.gliding=false;
         s.flightPoint=null;
@@ -574,11 +580,6 @@ public final class Iceman extends Ability {
         }
     }
 
-    private static void stopFlight(ServerPlayer p, State s) {
-        s.flying=false;
-        s.flightInputUntil=-1;
-        stopPush(p,s);
-    }
     static void breakIceBody(ServerPlayer p) {
         var s=state(p);
         IceCombat.forget(p);

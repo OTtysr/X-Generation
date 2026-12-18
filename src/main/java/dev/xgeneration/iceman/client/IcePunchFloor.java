@@ -1,9 +1,14 @@
 package dev.xgeneration.iceman.client;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.iceman.IceWallEntity;
+import dev.xgeneration.iceman.IceTrailEntity;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -248,6 +253,92 @@ public final class IcePunchFloor {
         }
     }
 
+    // A water core, a wall coat and an airborne ribbon must never disappear when a stomp is nearby.
+    // This compositor changes only submitted vertices; the trail entity and its expiry remain authoritative.
+    private static final int ALPHA_GRID=128;
+    private static volatile byte[] glazeAlpha;
+
+    static void reloadCoverage(ResourceManager resources) {
+        try (var input=resources.open(TEXTURE); NativeImage img=NativeImage.read(input)) {
+            byte[] tex=new byte[ALPHA_GRID*ALPHA_GRID];
+            for (int z=0; z<ALPHA_GRID; z++) for (int x=0; x<ALPHA_GRID; x++)
+                tex[x+ALPHA_GRID*z]=(byte)(img.getPixelRGBA((2*x+1)*img.getWidth()/(2*ALPHA_GRID),
+                        (2*z+1)*img.getHeight()/(2*ALPHA_GRID)) >>> 24);
+            glazeAlpha=tex;
+        } catch (java.io.IOException | RuntimeException ignored) {
+            glazeAlpha=null; // Fall back to a soft radial edge if the resource pack provides no readable PNG.
+        }
+    }
+
+    static final class TrailCover {
+        final float[] cover = new float[81]; // Shared boundary vertices of 8x8 subtiles, not whole block toggles.
+        float remaining(double u, double v) {
+            double x=Mth.clamp(u*8,0,8), z=Mth.clamp(v*8,0,8);
+            int i=Math.min(7,(int)x), j=Math.min(7,(int)z), k=i+9*j;
+            return 1f-(float)Mth.lerp2(x-i,z-j,cover[k],cover[k+1],cover[k+9],cover[k+10]);
+        }
+        long hidden() {
+            long bits=0;
+            for (int z=0; z<8; z++) for (int x=0; x<8; x++) {
+                int k=x+9*z;
+                if (cover[k]>=1 && cover[k+1]>=1 && cover[k+9]>=1 && cover[k+10]>=1)
+                    bits|=1L<<(x+8*z);
+            }
+            return bits;
+        }
+    }
+
+    static long trailMask(IceTrailEntity sheet,float partial) {
+        TrailCover cover=trailCover(sheet,partial);
+        return cover==null ? 0L : cover.hidden();
+    }
+
+    static TrailCover trailCover(IceTrailEntity sheet,float partial) {
+        if (PATCHES.isEmpty() || sheet.level()!=world || sheet.water() || sheet.flight() || sheet.wallFrost()) return null;
+        AABB tile=sheet.getBoundingBox();
+        double base=sheet.frost() ? tile.maxY-.018 : tile.minY;
+        long key=ChunkPos.asLong(Mth.floor(sheet.getX()),Mth.floor(sheet.getZ()));
+        double time=world.getGameTime()+partial;
+        Vec3 camera=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        TrailCover mask=null;
+        for (Patch p : PATCHES) {
+            if (Math.abs(base-p.center.y)>1.04 || camera.distanceToSqr(p.center)>62*62) continue;
+            var faces=p.columns.get(key);
+            if (faces==null) continue;
+            double age=time-p.start;
+            if (age<0 || age>=IceWallEntity.LIFE) continue;
+            double wave=Mth.lerp(smooth(age/8.8),.28,p.radius+.32);
+            if (distanceSqr(p.center.x,p.center.z,tile.minX,tile.minZ,tile.maxX,tile.maxZ)>=wave*wave) continue;
+            double fade=smooth((IceWallEntity.LIFE-age)/17);
+            for (Face f : faces) {
+                if (Math.abs(f.y-base)>.025) continue; // No hiding on another storey or unsupported terrain.
+                for (int j=0; j<=8; j++) for (int i=0; i<=8; i++) {
+                    double x=Mth.lerp(i*.125,tile.minX,tile.maxX), z=Mth.lerp(j*.125,tile.minZ,tile.maxZ);
+                    if (x<f.x0-1e-6 || x>f.x1+1e-6 || z<f.z0-1e-6 || z>f.z1+1e-6) continue;
+                    double dx=x-p.center.x,dz=z-p.center.z,d=Math.sqrt(dx*dx+dz*dz);
+                    double edge=smooth((wave-d)/.29);
+                    if (edge<=0) continue;
+                    double u=.5+dx/(2*p.radius), v=.5+dz/(2*p.radius), a;
+                    byte[] tex=glazeAlpha;
+                    if (tex==null) a=smooth((p.radius-d)/(.16*p.radius));
+                    else {
+                        double tu=switch(p.rotation){case 1->v;case 2->1-u;case 3->1-v;default->u;};
+                        double tv=switch(p.rotation){case 1->1-u;case 2->1-v;case 3->u;default->v;};
+                        int ix=Mth.clamp((int)(tu*ALPHA_GRID),0,ALPHA_GRID-1), iz=Mth.clamp((int)(tv*ALPHA_GRID),0,ALPHA_GRID-1);
+                        a=(tex[ix+ALPHA_GRID*iz]&255)/255.;
+                    }
+                    float take=(float)smooth(a*edge*fade/.52);
+                    if (take>0) {
+                        if (mask==null) mask=new TrailCover();
+                        int k=i+9*j;
+                        mask.cover[k]=Math.max(take,mask.cover[k]);
+                    }
+                }
+            }
+        }
+        return mask;
+    }
+
     private static double smooth(double v) {
         double t = Mth.clamp(v, 0, 1);
         return t*t*(3-2*t);
@@ -281,6 +372,7 @@ public final class IcePunchFloor {
         final long start;
         long nextRefresh;
         List<Face> faces = List.of();
+        final Long2ObjectOpenHashMap<List<Face>> columns=new Long2ObjectOpenHashMap<>();
 
         Patch(Vec3 center, double radius, long start, int source) {
             this.center = center;
@@ -294,6 +386,13 @@ public final class IcePunchFloor {
 
         void refresh(ClientLevel level, long now) {
             faces = sample(level, this);
+            columns.clear();
+            for (Face f : faces) {
+                long key=ChunkPos.asLong(Mth.floor((f.x0+f.x1)*.5),Mth.floor((f.z0+f.z1)*.5));
+                var list=columns.get(key);
+                if (list==null) { list=new ArrayList<>(); columns.put(key,list); }
+                list.add(f);
+            }
             nextRefresh = now + RESAMPLE_PERIOD;
         }
     }

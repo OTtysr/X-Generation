@@ -31,6 +31,8 @@ public final class IceWallRenderer extends EntityRenderer<IceWallEntity> {
     private static final RenderType CRYSTALS = RenderType.entityTranslucentCull(CRYSTAL_TEXTURE);
     private static final RenderType DISC_RIME = RenderType.entityTranslucentCull(
             XGeneration.id("textures/fx/ice_trail_rime.png"));
+    private static final RenderType DISC_FRACTURES = RenderType.entityTranslucentCull(
+            XGeneration.id("textures/fx/ice_shield_fractures.png"));
     private static final Direction[] FACES = Direction.values();
     private static final double SHEET_TILE = 2.0;
 
@@ -69,7 +71,14 @@ public final class IceWallRenderer extends EntityRenderer<IceWallEntity> {
         int light=wall.level().hasChunkAt(surface) ? LevelRenderer.getLightColor(wall.level(),surface) : packedLight;
 
         if (wall.roundShield()) {
-            roundShield(wall,partial,poses.last(),buffers,fade,light);
+            Vec3 normal = wall.shieldNormal();
+            if (normal.lengthSqr() > .95) {
+                // Place every layer of the disc in its fixed creation plane, not the camera plane.
+                poses.pushPose();
+                poses.mulPose(ShieldPlane.of(normal).rotation());
+                roundShield(wall,partial,poses.last(),buffers,fade,light);
+                poses.popPose();
+            }
         } else if (wall.radial()) {
             radialSpikes(wall, partial, poses.last(), buffers, fade, light);
         } else if (wall.arcStroke()) {
@@ -107,43 +116,18 @@ public final class IceWallRenderer extends EntityRenderer<IceWallEntity> {
     private static void roundShield(IceWallEntity wall, float partial, PoseStack.Pose pose,
                                     MultiBufferSource buffers, float fade, int light) {
         double radius = Math.min(wall.shieldRadius(),wall.shieldRadius(partial));
-        Vec3 normal = wall.shieldNormal();
-        if (!(radius > .005) || normal.horizontalDistanceSqr() < .95) return;
-        // The dispatcher already positions us at this stationary entity's center.
-        // Use only the synchronized shield coordinates, never the viewer's camera.
-        DiscFrame frame = new DiscFrame(normal.x,normal.z,normal.z,-normal.x,radius);
-        VertexConsumer out = buffers.getBuffer(SHEET);
-
-        for (int side=1;side>=-1;side-=2) {
-            for (int band=0;band<DISC_BANDS.length-1;band++) {
-                for (int j=0;j<DISC_SIDES;j++) {
-                    for (int corner=0;corner<4;corner++) {
-                        int c = side > 0 ? corner : 3-corner;
-                        int index = j + (c >= 2 ? 1 : 0);
-                        int ring = band + (c == 1 || c == 2 ? 1 : 0);
-                        double r = DISC_BANDS[ring], u = radius*r*DISC_U[index], v = radius*r*DISC_V[index];
-                        float frost = (float)Mth.clamp((r-.72)*3.8,0,1);
-                        // A lightly scalloped glaze without making a jagged polygon edge.
-                        float glint = (float)(r*(.5 + .5*DISC_V[(index*5+8) % DISC_SIDES]));
-                        int red = Math.round(204 + 42*frost + 8*glint);
-                        int green = Math.round(241 + 12*frost + 2*glint);
-                        int alpha = Math.round(DISC_OPACITY[ring] * fade);
-                        discFacePoint(out,pose,frame,index,r,side,0,
-                                (float)(.5+u*.63),(float)(.5-v*.63),red,green,255,alpha,light);
-                    }
-                }
-            }
-        }
+        if (!(radius > .005)) return;
+        // The pose already maps local X/Y to the disc and local Z to its normal.
+        discFaces(buffers.getBuffer(SHEET),pose,radius,0,fade,light);
 
         // A real .1-block icy side lip is visible even if the shield is viewed edge-on.
-        out = buffers.getBuffer(CRYSTALS);
+        VertexConsumer out = buffers.getBuffer(CRYSTALS);
         for (int j=0;j<DISC_SIDES;j++) for (int c=0;c<4;c++) {
             int index = j + (c >= 2 ? 1 : 0);
             int side = c == 1 || c == 2 ? -1 : 1;
             double u = radius*DISC_U[index], v = radius*DISC_V[index];
-            float nx=(float)(frame.tx*DISC_U[index]), ny=(float)DISC_V[index], nz=(float)(frame.tz*DISC_U[index]);
-            discPoint(out,pose,frame,u,v,side*discDepth(1),(float)(index/16.0),side > 0 ? 0 : .29f,
-                    nx,ny,nz,215,247,255,Math.round(213*fade),light);
+            discPoint(out,pose,u,v,side*discDepth(1),(float)(index/16.0),side > 0 ? 0 : .29f,
+                    (float)DISC_U[index],(float)DISC_V[index],0,215,247,255,Math.round(213*fade),light);
         }
 
         // Frost flakes trace the edge rather than an opaque luminous force-field ring.
@@ -154,39 +138,77 @@ public final class IceWallRenderer extends EntityRenderer<IceWallEntity> {
                 int index = j + (c >= 2 ? 1 : 0);
                 boolean outer = c == 1 || c == 2;
                 double fraction = outer ? .997 : .922;
-                discFacePoint(out,pose,frame,index,fraction,side,.002,
+                discFacePoint(out,pose,radius,index,fraction,side,.002,
                         index/16f,outer ? 0 : 1,238,251,255,
                         Math.round((outer ? 211 : 149)*fade),light);
             }
         }
+        int fractureStage = wall.shieldFractureStage();
+        if (fractureStage > 0) {
+            discFaces(buffers.getBuffer(DISC_FRACTURES),pose,radius,fractureStage,fade,light);
+        }
     }
 
-    private record DiscFrame(double nx,double nz,double tx,double tz,double radius) {}
+    private static void discFaces(VertexConsumer out, PoseStack.Pose pose, double radius,
+                                  int fractureStage, float fade, int light) {
+        int crackAlpha = Math.round(245*fade);
+        for (int side=1;side>=-1;side-=2) {
+            for (int band=0;band<DISC_BANDS.length-1;band++) {
+                for (int j=0;j<DISC_SIDES;j++) {
+                    for (int corner=0;corner<4;corner++) {
+                        int c = side > 0 ? corner : 3-corner;
+                        int index = j + (c >= 2 ? 1 : 0);
+                        int ring = band + (c == 1 || c == 2 ? 1 : 0);
+                        double r = DISC_BANDS[ring], u = r*DISC_U[index], v = r*DISC_V[index];
+                        if (fractureStage > 0) {
+                            // Four cumulative 64px masks. Half-texel padding keeps the other
+                            // stages out; both sides share one fracture on the same ice sheet.
+                            float texU = (float)((32+31.5*u)/64);
+                            float texV = (float)((fractureStage-1+(32-31.5*v)/64)
+                                    /IceWallEntity.SHIELD_FRACTURE_STAGES);
+                            discFacePoint(out,pose,radius,index,r,side,.004,
+                                    texU,texV,255,255,255,crackAlpha,light);
+                        } else {
+                            float frost = (float)Mth.clamp((r-.72)*3.8,0,1);
+                            // A lightly scalloped glaze without making a jagged polygon edge.
+                            float glint = (float)(r*(.5 + .5*DISC_V[(index*5+8) % DISC_SIDES]));
+                            int red = Math.round(204 + 42*frost + 8*glint);
+                            int green = Math.round(241 + 12*frost + 2*glint);
+                            int alpha = Math.round(DISC_OPACITY[ring] * fade);
+                            discFacePoint(out,pose,radius,index,r,side,0,
+                                    (float)(.5+u*radius*.63),(float)(.5-v*radius*.63),
+                                    red,green,255,alpha,light);
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     /** Bowed at the front/back only within the physical slab thickness. */
     private static double discDepth(double fraction) {
         return IceWallEntity.SHIELD_HALF_DEPTH * (.46 + .53*(1-fraction*fraction));
     }
 
-    private static void discFacePoint(VertexConsumer out, PoseStack.Pose pose, DiscFrame frame,
+    private static void discFacePoint(VertexConsumer out, PoseStack.Pose pose, double shieldRadius,
                                       int index, double fraction, int side, double offset, float u, float v,
                                       int red, int green, int blue, int alpha, int light) {
         double cx = DISC_U[index], cy = DISC_V[index];
-        double radius = frame.radius*fraction;
-        // Use slight diffuse translucency on the upright face; preserve actual geometry.
-        double slope = 1.06*IceWallEntity.SHIELD_HALF_DEPTH*fraction/Math.max(.16,frame.radius);
-        float nx = (float)(side*frame.nx + frame.tx*cx*slope);
+        double radius = shieldRadius*fraction;
+        double slope = 1.06*IceWallEntity.SHIELD_HALF_DEPTH*fraction/Math.max(.16,shieldRadius);
+        float nx = (float)(cx*slope);
+        // Keep the original soft rime highlight in the same place on the sheet as it tilts.
         float ny = (float)(.24 + cy*slope);
-        float nz = (float)(side*frame.nz + frame.tz*cx*slope);
+        float nz = side;
         float length = Mth.sqrt(nx*nx+ny*ny+nz*nz);
-        discPoint(out,pose,frame,radius*cx,radius*cy,side*(discDepth(fraction)+offset),u,v,
+        discPoint(out,pose,radius*cx,radius*cy,side*(discDepth(fraction)+offset),u,v,
                 nx/length,ny/length,nz/length,red,green,blue,alpha,light);
     }
 
-    private static void discPoint(VertexConsumer out, PoseStack.Pose pose, DiscFrame frame, double x,double y,
+    private static void discPoint(VertexConsumer out, PoseStack.Pose pose, double x,double y,
                                   double depth, float u,float v,float nx,float ny,float nz,
                                   int red,int green,int blue,int alpha,int light) {
-        out.vertex(pose.pose(),(float)(frame.tx*x+frame.nx*depth),(float)y,(float)(frame.tz*x+frame.nz*depth))
+        out.vertex(pose.pose(),(float)x,(float)y,(float)depth)
                 .color(red,green,blue,alpha).uv(u,v).overlayCoords(OverlayTexture.NO_OVERLAY)
                 .uv2(light).normal(pose.normal(),nx,ny,nz).endVertex();
     }
@@ -256,7 +278,7 @@ public final class IceWallRenderer extends EntityRenderer<IceWallEntity> {
         int columns = wall.advanced() ? 5 : 3;
         int rows = roof ? columns : wall.advanced() ? 3 : 2;
         double du = (uMax - uMin) / columns, dv = (vMax - vMin) / rows;
-        double elapsed = IceWallEntity.LIFE - wall.remainingTicks() + partial;
+        double elapsed = wall.lifetimeTicks() - wall.remainingTicks() + partial;
         long seed = Double.doubleToLongBits(wall.getX()) ^ Long.rotateLeft(Double.doubleToLongBits(wall.getZ()), 17)
                 ^ Long.rotateLeft(Double.doubleToLongBits(wall.getY()), 31) ^ outward.ordinal() * 376613L;
         Vec3 origin = wall.position();

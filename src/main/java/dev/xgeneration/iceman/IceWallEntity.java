@@ -42,7 +42,7 @@ import java.util.UUID;
 /** Temporary collision and rendering, without a placed block or an item. */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class IceWallEntity extends Entity {
-    public static final int LIFE = 120;
+    public static final int LIFE = 120, GROUND_WALL_LIFE = 180;
     public static final int CRYSTAL_BUILD_TICKS = 8, STROKE_SEED_TICKS = 3, RADIAL_RISE_TICKS = 9;
     public static final double STROKE_HALF_THICKNESS = .08, STROKE_INITIAL_HEIGHT = .24;
     static final double STROKE_HEIGHT_STEP = .16;
@@ -50,6 +50,7 @@ public final class IceWallEntity extends Entity {
     public static final double SHIELD_SPIKE_PROTRUSION = .40;
     public static final double SHIELD_HALF_DEPTH=.11;
     public static final int MAX_SHIELD_DURABILITY=20;
+    public static final int SHIELD_FRACTURE_STAGES=4;
     public static final float MAX_GROUND_WALL_HEALTH=8f;
     private static final Map<Level,Integer> ROUND_SHIELDS=new WeakHashMap<>();
     private static final int AXIS_X = 1, ADVANCED = 2, AXIS_Y = 4, SHORT_EDGE = 8, SEGMENT = 16, STROKE = 32;
@@ -80,6 +81,9 @@ public final class IceWallEntity extends Entity {
             SynchedEntityData.defineId(IceWallEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Integer> SHIELD_DURABILITY =
             SynchedEntityData.defineId(IceWallEntity.class,EntityDataSerializers.INT);
+    // The original X/Z+radius field remains intact. Zero means the original upright disc.
+    private static final EntityDataAccessor<Float> SHIELD_NORMAL_Y =
+            SynchedEntityData.defineId(IceWallEntity.class,EntityDataSerializers.FLOAT);
     private float groundWallHealth=MAX_GROUND_WALL_HEALTH;
     private boolean countedShield;
     @Nullable private List<AABB> shieldChords;
@@ -120,11 +124,12 @@ public final class IceWallEntity extends Entity {
         entityData.define(ARC_SPAN, new Vector3f(-1, 0, 0));
         entityData.define(ROUND_SHIELD, new Vector3f());
         entityData.define(SHIELD_DURABILITY, MAX_SHIELD_DURABILITY);
+        entityData.define(SHIELD_NORMAL_Y, 0f);
     }
 
     void initialize(UUID owner, Direction.Axis normal, boolean advanced, double x, double y, double z) {
         prepare(normal, advanced, false, 0, x, y, z);
-        activate(owner, level().getGameTime() + LIFE);
+        activate(owner, level().getGameTime() + lifetimeTicks());
     }
 
     /** Compact one-grid-edge profile used when drawing with a beam. */
@@ -132,7 +137,7 @@ public final class IceWallEntity extends Entity {
         entityData.set(LAYOUT, (byte) (SEGMENT | (normal == Direction.Axis.X ? AXIS_X : 0)
                 | (advanced ? ADVANCED : 0)));
         setPos(x, y, z);
-        activate(owner, level().getGameTime() + LIFE);
+        activate(owner, level().getGameTime() + lifetimeTicks());
     }
 
     void initializeStroke(UUID owner, boolean advanced, Vec3 center, Vec3 delta) {
@@ -141,7 +146,7 @@ public final class IceWallEntity extends Entity {
         int axis = Math.abs(delta.z) > Math.abs(delta.x) ? AXIS_X : 0;
         entityData.set(LAYOUT, (byte) (SEGMENT | STROKE | axis | (advanced ? ADVANCED : 0)));
         setPos(center);
-        activate(owner, level().getGameTime() + LIFE);
+        activate(owner, level().getGameTime() + lifetimeTicks());
     }
 
     void initializeArcStroke(UUID owner, boolean advanced, Vec3 center, Vec3 delta, double bottom, double top) {
@@ -160,6 +165,7 @@ public final class IceWallEntity extends Entity {
 
     private void setShieldProfile(Vec3 normal,double radius,long now) {
         lastStrokeRaise=now;
+        entityData.set(SHIELD_NORMAL_Y,(float)normal.y);
         entityData.set(ROUND_SHIELD,new Vector3f((float)normal.x,(float)radius,(float)normal.z));
     }
 
@@ -173,7 +179,7 @@ public final class IceWallEntity extends Entity {
         entityData.set(RADIAL_DELAY, (byte) delay);
         entityData.set(RADIAL_PROFILE, new Vector3f((float) outward.x, height, (float) outward.z));
         setPos(center);
-        activate(owner, level().getGameTime() + LIFE);
+        activate(owner, level().getGameTime() + lifetimeTicks());
     }
 
     void prepareShield(Direction outward, boolean advanced, boolean shortEdge, double x, double y, double z) {
@@ -257,13 +263,28 @@ public final class IceWallEntity extends Entity {
 
     public int shieldDurability() { return roundShield() ? entityData.get(SHIELD_DURABILITY) : 0; }
 
+    /** Derived on both sides from the existing synced durability, not a separate damage state. */
+    public int shieldFractureStage() { return fractureStage(shieldDurability()); }
+
+    private static int fractureStage(int durability) {
+        int lost=MAX_SHIELD_DURABILITY-durability;
+        return lost<=0 || durability<=0 ? 0 : 1+(lost-1)*SHIELD_FRACTURE_STAGES/MAX_SHIELD_DURABILITY;
+    }
+
     /** Only explicitly approved gameplay damage wears down a round shield. */
     public boolean damageRoundShield(float amount) {
         if (!(level() instanceof ServerLevel level) || !roundShield() || isRemoved() || remainingTicks()==0 ||
                 !Float.isFinite(amount) || amount<=0) return false;
-        int remaining=Math.max(0,shieldDurability()-(int)Math.ceil(amount));
+        int previous=shieldDurability();
+        int remaining=Math.max(0,previous-(int)Math.ceil(amount));
         entityData.set(SHIELD_DURABILITY,remaining);
-        if (remaining>0) return false;
+        if (remaining>0) {
+            int stage=fractureStage(remaining);
+            if (stage>fractureStage(previous)) {
+                IceAttackVisuals.shieldCrack(level,position(),shieldNormal(),(float)shieldRadius(),stage);
+            }
+            return false;
+        }
         IceAttackVisuals.shieldShatter(level,position(),shieldNormal(),(float)shieldRadius(),0);
         discard();
         return true;
@@ -290,7 +311,7 @@ public final class IceWallEntity extends Entity {
 
     public Vec3 shieldNormal() {
         Vector3f profile=entityData.get(ROUND_SHIELD);
-        return new Vec3(profile.x,0,profile.z).normalize();
+        return new Vec3(profile.x,entityData.get(SHIELD_NORMAL_Y),profile.z).normalize();
     }
 
     public AABB shieldProjectileBox() {
@@ -339,7 +360,7 @@ public final class IceWallEntity extends Entity {
     public double radialHeight(float partialTick) {
         long expiry = entityData.get(EXPIRY);
         if (!radial() || expiry == 0) return 0;
-        double age = level().getGameTime() - (expiry - LIFE) + partialTick - entityData.get(RADIAL_DELAY);
+        double age = level().getGameTime() - (expiry - lifetimeTicks()) + partialTick - entityData.get(RADIAL_DELAY);
         double t = net.minecraft.util.Mth.clamp(age / RADIAL_RISE_TICKS, 0, 1);
         return radialFullHeight() * t * t * (3 - 2 * t);
     }
@@ -356,7 +377,7 @@ public final class IceWallEntity extends Entity {
     public double strokeHeight() {
         if (arcStroke()) return arcTop()-arcBottom();
         long expiry = entityData.get(EXPIRY);
-        if (!stroke() || expiry == 0 || level().getGameTime() - (expiry - LIFE) < STROKE_SEED_TICKS) return 0;
+        if (!stroke() || expiry == 0 || level().getGameTime() - (expiry - lifetimeTicks()) < STROKE_SEED_TICKS) return 0;
         return entityData.get(STROKE_HEIGHT);
     }
 
@@ -381,9 +402,14 @@ public final class IceWallEntity extends Entity {
         return other.getUUID().equals(ownerId());
     }
 
+    public int lifetimeTicks() {
+        return roundShield() || radial() || shieldFace()!=null ? LIFE : GROUND_WALL_LIFE;
+    }
+
     public int remainingTicks() {
         long expiry = entityData.get(EXPIRY);
-        return expiry == 0 ? LIFE : (int) Math.max(0, Math.min(LIFE, expiry - level().getGameTime()));
+        int life=lifetimeTicks();
+        return expiry == 0 ? life : (int) Math.max(0, Math.min(life, expiry - level().getGameTime()));
     }
 
     static AABB bounds(double x, double y, double z, Direction.Axis normal, boolean advanced) {
@@ -507,7 +533,7 @@ public final class IceWallEntity extends Entity {
         double height = advanced() ? 3 : 2;
         if (!segment()) return height;
         long expiry = entityData.get(EXPIRY);
-        double elapsed = expiry == 0 ? 0 : level().getGameTime() - (expiry - LIFE) + partialTick;
+        double elapsed = expiry == 0 ? 0 : level().getGameTime() - (expiry - lifetimeTicks()) + partialTick;
         double t = net.minecraft.util.Mth.clamp(elapsed / CRYSTAL_BUILD_TICKS, 0, 1);
         return .0625 + (height - .0625) * t * t * (3 - 2 * t);
     }
@@ -539,6 +565,7 @@ public final class IceWallEntity extends Entity {
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
         if (ARC_SPAN.equals(accessor)) syncArcVisual();
+        if (SHIELD_NORMAL_Y.equals(accessor)) shieldChords=null;
         if (ROUND_SHIELD.equals(accessor)) {
             shieldChords=null;
             if (level().isClientSide) {
@@ -548,7 +575,7 @@ public final class IceWallEntity extends Entity {
             }
             countRoundShield();
         }
-        if (ROUND_SHIELD.equals(accessor) || LAYOUT.equals(accessor) || ((segment() || radial()) && EXPIRY.equals(accessor))
+        if (ROUND_SHIELD.equals(accessor) || SHIELD_NORMAL_Y.equals(accessor) || LAYOUT.equals(accessor) || ((segment() || radial()) && EXPIRY.equals(accessor))
                 || RADIAL_PROFILE.equals(accessor) || (radial() && RADIAL_DELAY.equals(accessor))
                 || (stroke() && (STROKE_DELTA.equals(accessor) || STROKE_HEIGHT.equals(accessor) || ARC_SPAN.equals(accessor)))) {
             setBoundingBox(makeBoundingBox());
@@ -630,7 +657,12 @@ public final class IceWallEntity extends Entity {
         if (remaining == 0) {
             AABB b = getBoundingBox();
             var mid = b.getCenter();
-            world.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,mid.x,
+            if (roundShield()) {
+                for (int i=0;i<3;i++) {
+                    Vec3 at=discDrop();
+                    world.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,at.x,at.y,at.z,1,.04,.04,.04,.013);
+                }
+            } else world.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,mid.x,
                     normalAxis()==Direction.Axis.Y?b.minY-.12:b.minY+.16,mid.z,
                     3, b.getXsize()*.19, .055, b.getZsize()*.19,.013);
             discard();
@@ -772,7 +804,23 @@ public final class IceWallEntity extends Entity {
         return Math.max(p,Math.max(q,r)) < center-extent-1e-9 || Math.min(p,Math.min(q,r)) > center+extent+1e-9;
     }
 
+    private Vec3 discDrop() {
+        Vec3 n=shieldNormal();
+        double angle=random.nextDouble()*Math.PI*2, r=shieldRadius()*Math.sqrt(random.nextDouble());
+        // Droplets start on the underside when the disc is above the caster.
+        return position().add(RoundShieldGeometry.right(n).scale(Math.cos(angle)*r))
+                .add(RoundShieldGeometry.up(n).scale(Math.sin(angle)*r))
+                .add(n.scale((n.y>=0?-1:1)*SHIELD_HALF_DEPTH));
+    }
+
     private void meltDrips(ServerLevel world) {
+        if (roundShield()) {
+            for (int i=0;i<3;i++) {
+                Vec3 at=discDrop();
+                world.sendParticles(net.minecraft.core.particles.ParticleTypes.FALLING_WATER,at.x,at.y,at.z,1,0,0,0,0);
+            }
+            return;
+        }
         AABB b=getBoundingBox();
         boolean ceiling=normalAxis()==Direction.Axis.Y;
         // Cosmetic only: use falling particles, never place a water block.

@@ -66,6 +66,11 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
         event.registerEntityRenderer(IceTrailEntity.TYPE.get(), IceTrailRenderer::new);
     }
 
+    @SubscribeEvent
+    public static void reload(net.minecraftforge.client.event.RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) IcePunchFloor::reloadCoverage);
+    }
+
     @Override
     public boolean shouldRender(IceTrailEntity sheet, Frustum frustum, double x,double y,double z) {
         if (super.shouldRender(sheet,frustum,x,y,z)) return true;
@@ -118,24 +123,33 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
             compactWater(sheet,box,partial,m,buffers,y,reveal*melt,light);
             return;
         }
+        IcePunchFloor.TrailCover stomp=IcePunchFloor.trailCover(sheet,partial);
+        long hidden=stomp==null ? 0L : stomp.hidden();
+        if (hidden==-1L) return;
         int neighbors=connections(sheet,box);
         double[] x=cuts(box.minX,box.maxX,EDGE), z=cuts(box.minZ,box.maxZ,EDGE);
         double uBase=Math.floor(box.minX/TILE)*TILE, vBase=Math.floor(box.minZ/TILE)*TILE;
         var out=buffers.getBuffer(ICE);
         int red=groundFrost ? 219 : 230, green=groundFrost ? 249 : 244;
-        for (int row=0;row<3;row++) for (int col=0;col<3;col++) {
+        int cells=stomp==null ? 3 : 8;
+        for (int row=0;row<cells;row++) for (int col=0;col<cells;col++) {
+            if (stomp!=null && (hidden & (1L<<(col+8*row)))!=0) continue;
             for (int i=0;i<4;i++) {
                 int gx=col+(i==1 || i==2 ? 1 : 0), gz=row+(i<2 ? 1 : 0);
-                int alpha=Math.round(opacity*coverage(neighbors,gx,gz));
-                sheetVertex(out,m,p,x[gx],z[gz],y,(float)((x[gx]-uBase)/TILE),
-                        (float)((z[gz]-vBase)/TILE),red,green,255,alpha,light);
+                double vx=stomp==null ? x[gx] : Mth.lerp(gx*.125,box.minX,box.maxX);
+                double vz=stomp==null ? z[gz] : Mth.lerp(gz*.125,box.minZ,box.maxZ);
+                int sideX=gx==0 ? 0 : gx==cells ? 3 : 1, sideZ=gz==0 ? 0 : gz==cells ? 3 : 1;
+                float visible=stomp==null ? 1 : 1-stomp.cover[gx+9*gz];
+                int alpha=Math.round(opacity*coverage(neighbors,sideX,sideZ)*visible);
+                sheetVertex(out,m,p,vx,vz,y,(float)((vx-uBase)/TILE),
+                        (float)((vz-vBase)/TILE),red,green,255,alpha,light);
             }
         }
         int rimAlpha=Math.round(opacity*(groundFrost ? .89f : .82f));
-        rimeBorder(buffers,m,neighbors,p,new Vec3(0,y,0),FLOOR_U,FLOOR_V,FLOOR_NORMAL,rimAlpha,light);
+        rimeBorder(buffers,m,neighbors,p,new Vec3(0,y,0),FLOOR_U,FLOOR_V,FLOOR_NORMAL,rimAlpha,light,stomp);
         // Dry sprayed ground grows little crystals, just as an existing frosted wall does.
         // Walkable trails, water glaze and flight still keep their smooth silhouettes.
-        if (groundFrost) frostCrystals(sheet,Direction.UP,1,0,y,partial,tail,m,buffers,light);
+        if (groundFrost) frostCrystals(sheet,Direction.UP,1,0,y,partial,tail,m,buffers,light,stomp);
         super.render(sheet,yaw,partial,poses,buffers,packedLight);
     }
 
@@ -183,8 +197,8 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
             }
         }
         rimeBorder(buffers,pose,neighbors,center,Vec3.ZERO,new Vec3(rightX,0,rightZ),FLOOR_NORMAL,
-                new Vec3(face.getStepX(),0,face.getStepZ()),Math.round(alpha*.78f),light);
-        frostCrystals(sheet,face,rightX,rightZ,0,partial,tail,pose,buffers,light);
+                new Vec3(face.getStepX(),0,face.getStepZ()),Math.round(alpha*.78f),light,null);
+        frostCrystals(sheet,face,rightX,rightZ,0,partial,tail,pose,buffers,light,null);
     }
 
     // A scattered face-wide layout, not a ring around the impact.
@@ -201,7 +215,7 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
 
     /** Attached bevels and sharply pointed tips that grow along the actual outward normal. */
     private static void frostCrystals(IceTrailEntity sheet, Direction face, int rightX, int rightZ, float surfaceY,
-                                      float partial, float tail, PoseStack.Pose pose, MultiBufferSource buffers, int light) {
+                                      float partial, float tail, PoseStack.Pose pose, MultiBufferSource buffers, int light, IcePunchFloor.TrailCover stomp) {
         long seed = Math.round(sheet.getX()*2) * 73428767L
                 ^ Math.round(sheet.getY()*2) * 912931L
                 ^ Math.round(sheet.getZ()*2) * 16991283L ^ face.get3DDataValue() * 7949L;
@@ -233,7 +247,9 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
             float aspect = .73f+.34f*shardNoise(seed,key+8);
             float shoulder = length*(.31f+.24f*shardNoise(seed,key+9));
             int coreAlpha = floor ? (tall ? 238 : 227) : (tall ? 221 : 207);
-            int alpha = Math.round(coreAlpha * tail * (.49f+.51f*grow));
+            float visible=stomp==null ? 1 : stomp.remaining(.5+u,.5-v);
+            int alpha = Math.round(coreAlpha * tail * (.49f+.51f*grow)*visible);
+            if (alpha==0) continue;
 
             ShardPoint[] base = new ShardPoint[5], ridge = new ShardPoint[5];
             for (int j = 0; j < 5; j++) {
@@ -309,32 +325,34 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
     /** A broken white glint painted just inside an exposed edge, never at an internal join. */
     private static void rimeBorder(MultiBufferSource buffers, PoseStack.Pose pose, int neighbors,
                                    Vec3 worldCenter, Vec3 localCenter, Vec3 uAxis, Vec3 vAxis,
-                                   Vec3 normal, int opacity, int light) {
+                                   Vec3 normal, int opacity, int light, IcePunchFloor.TrailCover stomp) {
         boolean south = (neighbors & bit(0,1)) == 0, north = (neighbors & bit(0,-1)) == 0;
         boolean east = (neighbors & bit(1,0)) == 0, west = (neighbors & bit(-1,0)) == 0;
         if (!(north || south || east || west) || opacity <= 0) return;
         var out = buffers.getBuffer(RIME);
         double uPhase = worldCenter.dot(uAxis), vPhase = worldCenter.dot(vAxis);
-        if (north) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,true,-1,-.5,.5,uPhase,opacity,light);
-        if (south) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,true,1,-.5,.5,uPhase,opacity,light);
+        if (north) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,true,-1,-.5,.5,uPhase,opacity,light,stomp);
+        if (south) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,true,1,-.5,.5,uPhase,opacity,light,stomp);
         // Longitudinal edges trim where the crosswise strip already occupies that corner.
         double start = north ? -.418 : -.5, finish = south ? .418 : .5;
-        if (west) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,false,-1,start,finish,vPhase,opacity,light);
-        if (east) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,false,1,start,finish,vPhase,opacity,light);
+        if (west) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,false,-1,start,finish,vPhase,opacity,light,stomp);
+        if (east) rimeEdge(out,pose,localCenter,uAxis,vAxis,normal,false,1,start,finish,vPhase,opacity,light,stomp);
     }
 
     private static void rimeEdge(com.mojang.blaze3d.vertex.VertexConsumer out, PoseStack.Pose pose, Vec3 center,
                                  Vec3 uAxis, Vec3 vAxis, Vec3 normal, boolean alongU, int sign,
-                                 double start, double finish, double phase, int alpha, int light) {
+                                 double start, double finish, double phase, int alpha, int light, IcePunchFloor.TrailCover stomp) {
         double base = Math.floor((phase+start)/TILE)*TILE;
-        for (int i = 0; i < 4; i++) {
-            double along = i == 1 || i == 2 ? finish : start;
+        int sections=stomp==null ? 1 : 8;
+        for (int seg=0; seg<sections; seg++) for (int i = 0; i < 4; i++) {
+            double along = Mth.lerp((seg+(i==1 || i==2 ? 1 : 0))/(double)sections,start,finish);
             boolean inner = i >= 2;
             double across = sign*(inner ? .418 : .499);
             double u = alongU ? along : across, v = alongU ? across : along;
             Vec3 point = center.add(uAxis.scale(u)).add(vAxis.scale(v)).add(normal.scale(.0019));
+            int visibleAlpha=stomp==null ? alpha : Math.round(alpha*stomp.remaining(.5+u,.5+v));
             out.vertex(pose.pose(),(float)point.x,(float)point.y,(float)point.z)
-                    .color(249,254,255,alpha).uv((float)((phase+along-base)/TILE),inner ? 1f : 0f)
+                    .color(249,254,255,visibleAlpha).uv((float)((phase+along-base)/TILE),inner ? 1f : 0f)
                     .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
                     .normal(pose.normal(),(float)normal.x,(float)normal.y,(float)normal.z).endVertex();
         }

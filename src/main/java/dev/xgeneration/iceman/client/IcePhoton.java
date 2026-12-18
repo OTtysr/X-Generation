@@ -53,6 +53,7 @@ public final class IcePhoton {
     private static final ResourceLocation POWDER = XGeneration.id("textures/fx/ice_cracked_spray_powder.png");
     private static final ResourceLocation GRAINS = XGeneration.id("textures/fx/ice_cracked_spray_grains.png");
     private static final ResourceLocation SHARD = XGeneration.id("textures/fx/ice_cracked_spray_shard.png");
+    private static final ResourceLocation SHIELD_PLATE = XGeneration.id("textures/fx/ice_shield_plate.png");
     private static final ResourceLocation MIST = XGeneration.id("textures/fx/ice_pixel_hit_mist.png");
     private static final Vec3 UP = new Vec3(0,1,0), ACROSS = new Vec3(1,0,0);
     private static final int MAX_SPRAYS = 24, MAX_GLIDE_JETS = 10, MAX_BURSTS = 72;
@@ -111,6 +112,7 @@ public final class IcePhoton {
                 IceCushionPose.begin(sourceId);
                 emergencyFall(level,from,finite(to) ? to : null,sourceId,focus);
             }
+            case 18 -> { if (finite(to)) shieldCrack(level,from,to.subtract(from),focus); }
             default -> { }
         }
     }
@@ -677,26 +679,33 @@ public final class IcePhoton {
 
     private static void arcHands(ClientLevel level, Vec3 handsCenter, Vec3 target, int sourceId) {
         Vec3 forward = target.subtract(handsCenter);
-        if (forward.horizontalDistanceSqr() < .04 || forward.lengthSqr() > 36) return;
+        if (forward.lengthSqr() < .04 || forward.lengthSqr() > 36) return;
         var mc = Minecraft.getInstance();
         Vec3 normal=forward.normalize();
-        Vec3 side=new Vec3(-normal.z,0,normal.x).normalize();
+        Vec3 side;
+        if (normal.horizontalDistanceSqr()<.0001 && level.getEntity(sourceId) instanceof LivingEntity caster) {
+            // Directly overhead: keep left and right attached to the caster's yaw.
+            Vec3 heading=Vec3.directionFromRotation(0,caster.getViewYRot(mc.getFrameTime()));
+            side=new Vec3(-heading.z,0,heading.x);
+        } else {
+            side=ShieldPlane.of(normal).right().scale(-1);
+        }
+        Vec3 targetSide=side;
         if (mc.player!=null && mc.player.getId()==sourceId && mc.options.getCameraType().isFirstPerson()) {
             // Match the rendered first-person palms; the wall's world position still comes from the server.
             Vec3 view=mc.player.getViewVector(mc.getFrameTime()).normalize();
-            Vec3 lateral=new Vec3(-view.z,0,view.x).normalize();
-            if (lateral.horizontalDistanceSqr()>.3) {
-                Vec3 up=lateral.cross(view).normalize();
-                Vec3 origin=mc.player.getEyePosition(mc.getFrameTime()).add(view.scale(.72)).subtract(up.scale(.25));
-                if (origin.distanceToSqr(handsCenter)<1.10 && origin.distanceToSqr(target)>.14) {
-                    handsCenter=origin;
-                    side=lateral;
-                }
+            Vec3 heading=Vec3.directionFromRotation(0,mc.player.getViewYRot(mc.getFrameTime()));
+            Vec3 lateral=new Vec3(-heading.z,0,heading.x);
+            Vec3 up=lateral.cross(view).normalize();
+            Vec3 origin=mc.player.getEyePosition(mc.getFrameTime()).add(view.scale(.72)).subtract(up.scale(.25));
+            if (origin.distanceToSqr(handsCenter)<1.10 && origin.distanceToSqr(target)>.14) {
+                handsCenter=origin;
+                side=lateral;
             }
         }
         for (int i : new int[]{-1,1}) {
             Vec3 hand=handsCenter.add(side.scale(i*.28));
-            Vec3 meet=target.add(new Vec3(-normal.z,0,normal.x).normalize().scale(i*.10));
+            Vec3 meet=target.add(targetSide.scale(i*.10));
             Vec3 axis=meet.subtract(hand);
             if (axis.lengthSqr()<.09) continue;
             float speed=(float) Mth.clamp(axis.length()*2.45,2.2,6.4);
@@ -727,13 +736,13 @@ public final class IcePhoton {
 
     /** One planar pulse as a new shield appears; the actual round body grows independently. */
     private static void shieldFlash(ClientLevel level, Vec3 center, Vec3 direction, float radius) {
-        if (!Float.isFinite(radius) || direction.horizontalDistanceSqr()<.01) return;
-        Vec3 normal=new Vec3(direction.x,0,direction.z).normalize();
-        Vec3 side=new Vec3(-normal.z,0,normal.x);
+        if (!Float.isFinite(radius) || direction.lengthSqr()<.01) return;
+        ShieldPlane plane=ShieldPlane.of(direction);
+        Vec3 normal=plane.normal();
         float rim=Mth.clamp(radius,.16f,.90f);
         for (int i=0;i<10;i++) {
             double angle=2*Math.PI*i/10;
-            Vec3 radial=side.scale(Math.cos(angle)).add(0,Math.sin(angle),0);
+            Vec3 radial=plane.radial(angle);
             Vec3 at=center.add(radial.scale(rim*.84)).add(normal.scale(-.025));
             var spark=burst("xgeneration_ice_round_rim_flash",SHARD,3,5,9,
                     .042f,.11f,1.25f,2.05f,0xFFF4FDFF,0xCE9BDBFF,0x0058A4D0,false);
@@ -752,19 +761,38 @@ public final class IcePhoton {
         EMISSIONS[8]++;
     }
 
+    /** Chip off a few small fragments only when a new fracture stage appears. */
+    private static void shieldCrack(ClientLevel level, Vec3 center, Vec3 direction, float radius) {
+        if (!Float.isFinite(radius) || direction.lengthSqr()<.01) return;
+        ShieldPlane plane=ShieldPlane.of(direction);
+        float size=Mth.clamp(radius,.16f,1.70f);
+        var chips=burst("xgeneration_ice_round_crack",SHARD,9,5,9,
+                .032f,.082f,.62f,1.7f,0xDCEBFAFF,0xAC9FD5F3,0x005C87A8,false);
+        chips.config.shape.setShape(new Box());
+        chips.config.shape.setScale(new NumberFunction3(size,size*.85f,.10f));
+        chips.config.physics.setEnable(true);
+        chips.config.physics.setHasCollision(false);
+        chips.config.physics.setGravity(new Constant(.16f));
+        submit(level,chips,center,plane.rotation());
+        EMISSIONS[18]++;
+    }
+
     /** Large bright chunks leave the struck plate, then fall and dissolve. */
     private static void shieldShatter(ClientLevel level, Vec3 center, Vec3 direction, float radius) {
-        if (!Float.isFinite(radius) || direction.horizontalDistanceSqr()<.01) return;
-        Vec3 normal=new Vec3(direction.x,0,direction.z).normalize();
-        Vec3 side=new Vec3(-normal.z,0,normal.x);
+        if (!Float.isFinite(radius) || direction.lengthSqr()<.01) return;
+        ShieldPlane plane=ShieldPlane.of(direction);
+        Vec3 normal=plane.normal();
         float outer=Mth.clamp(radius,.16f,1.70f);
         for (int i=0;i<7;i++) {
             double angle=2*Math.PI*i/7+.24;
-            Vec3 radial=side.scale(Math.cos(angle)).add(0,Math.sin(angle),0);
+            Vec3 radial=plane.radial(angle);
             float offset=outer*(.41f+.11f*(i%4));
             Vec3 at=center.add(radial.scale(offset));
-            ParticleEmitter chunk=burst("xgeneration_ice_round_shatter",SHARD,5,8,15,
-                    .09f,.23f,1.78f,4.2f,0xFFF3FCFF,0xD5AFDEFC,0x00618EAE,false);
+            boolean plate=i%2==0;
+            float scale=.48f+.52f*Math.min(1,outer);
+            ParticleEmitter chunk=burst("xgeneration_ice_round_shatter",plate?SHIELD_PLATE:SHARD,plate?3:6,
+                    plate?10:7,plate?18:12,(plate?.17f:.05f)*scale,(plate?.34f:.14f)*scale,
+                    1.78f,4.2f,0xFFF3FCFF,0xD5AFDEFC,0x00618EAE,false);
             Cone fan=new Cone();
             fan.setRadius(.095f);
             fan.setAngle(31);
