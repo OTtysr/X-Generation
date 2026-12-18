@@ -77,6 +77,7 @@ public final class FeralClawVfx {
             var ctx=supplier.get();
             var p=ctx.getSender();
             if(p!=null)ctx.enqueueWork(()->{
+                if(dev.xgeneration.storm.StormParalysis.active(p))return;
                 boolean beast=dev.xgeneration.beast.Beast.appearance(p);
                 if((beast?!dev.xgeneration.beast.Beast.usesBareSlash(p):!FeralAbility.clawsOut(p))
                     || !p.getOffhandItem().isEmpty() || p.isUsingItem() ||

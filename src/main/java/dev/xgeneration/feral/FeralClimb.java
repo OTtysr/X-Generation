@@ -116,6 +116,7 @@ public final class FeralClimb {
             var ctx=supplier.get();
             var p=ctx.getSender();
             if (p!=null) ctx.enqueueWork(() -> {
+                if(dev.xgeneration.storm.StormParalysis.active(p) && message.mode!=0)return;
                 var prior=GRIPS.get(p);
                 boolean finishing=message.mode==5 && prior!=null && (prior.mode!=5 || p.tickCount<prior.pullUntil) && FeralWallMotion.eligible(p) && !FeralDowned.isDown(p);
                 var wall=contact(p);

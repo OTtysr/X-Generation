@@ -154,7 +154,7 @@ final class FeralPounce {
         private static void handle(Intent m,java.util.function.Supplier<NetworkEvent.Context> supplier){
             var ctx=supplier.get();
             var p=ctx.getSender();
-            if(p!=null)ctx.enqueueWork(()->start(p,m.yaw,m.pitch));
+            if(p!=null)ctx.enqueueWork(()->{if(!dev.xgeneration.storm.StormParalysis.active(p))start(p,m.yaw,m.pitch);});
             ctx.setPacketHandled(true);
         }
     }

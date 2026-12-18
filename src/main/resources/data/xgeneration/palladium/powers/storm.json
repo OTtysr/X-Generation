@@ -24,6 +24,36 @@
           }
         ]
       }
+    },
+    "thunder_infusion": {
+      "type": "xgeneration:storm_weather",
+      "title": { "translate": "ability.xgeneration.storm.thunder_infusion" },
+      "description": { "translate": "ability.xgeneration.storm.thunder_infusion.desc" },
+      "icon": "minecraft:amethyst_shard",
+      "list_index": 1,
+      "conditions": {
+        "enabling": [{ "type": "palladium:held", "key_type": "key_bind" }]
+      }
+    },
+    "thunder_recharge": {
+      "type": "xgeneration:storm_weather",
+      "title": { "translate": "ability.xgeneration.storm.recharge" },
+      "description": { "translate": "ability.xgeneration.storm.recharge.desc" },
+      "icon": "minecraft:glowstone_dust",
+      "list_index": 2,
+      "conditions": {
+        "enabling": [{ "type": "palladium:held", "key_type": "key_bind" }]
+      }
+    },
+    "storm_avatar": {
+      "type": "xgeneration:storm_weather",
+      "title": { "translate": "ability.xgeneration.storm.avatar" },
+      "description": { "translate": "ability.xgeneration.storm.avatar.desc" },
+      "icon": "minecraft:nether_star",
+      "list_index": 3,
+      "conditions": {
+        "enabling": [{ "type": "palladium:held", "key_type": "key_bind" }]
+      }
     }
   }
 }

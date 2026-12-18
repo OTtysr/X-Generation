@@ -1,0 +1,424 @@
+package dev.xgeneration.storm;
+
+import com.lowdragmc.photon.client.fx.IEffect;
+import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting;
+import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
+import com.lowdragmc.photon.client.gameobject.emitter.data.material.BlendMode;
+import com.lowdragmc.photon.client.gameobject.emitter.data.material.TextureMaterial;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.Constant;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.NumberFunction3;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.RandomConstant;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.color.Color;
+import com.lowdragmc.photon.client.gameobject.emitter.data.shape.Sphere;
+import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleConfig;
+import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+
+@Mod.EventBusSubscriber(modid = "xgeneration", bus = Mod.EventBusSubscriber.Bus.MOD)
+public final class StormRightFx {
+    private static final String PROTOCOL = "1";
+    private static final double VIEW_DISTANCE = 72;
+    private static SimpleChannel channel;
+    private static final int BLIZZARD = 0, TORNADO = 1, CHARGE = 2, STRIKE = 3, SHATTER = 4, THROW = 5;
+
+    private StormRightFx() {}
+
+    @SubscribeEvent
+    public static void setup(FMLCommonSetupEvent ignored) {
+        channel = NetworkRegistry.newSimpleChannel(new ResourceLocation("xgeneration", "storm_right_fx"),
+                () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
+        channel.registerMessage(0, Message.class, Message::encode, Message::decode, (msg, context) -> {
+            var ctx = context.get();
+            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Client.accept(msg)));
+            ctx.setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    static void emit(ServerLevel level, int kind, Vec3 pos, float size) {
+        if (channel == null || kind < BLIZZARD || kind > THROW || !finite(pos) || !Float.isFinite(size)) return;
+        float radius = clampSize(kind, size);
+        channel.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                pos.x, pos.y, pos.z, VIEW_DISTANCE, level.dimension())),
+                new Message(level.dimension().location(), kind, pos, radius));
+    }
+
+    private static float clampSize(int kind, float size) {
+        // Blizzard particles and spirals use the server field radius, not the narrower bounds of other effects.
+        return Mth.clamp(size, .3f, kind == BLIZZARD ? 12f : 8f);
+    }
+
+    private static boolean finite(Vec3 v) {
+        return Double.isFinite(v.x) && Double.isFinite(v.y) && Double.isFinite(v.z);
+    }
+
+    private record Message(ResourceLocation dimension, int kind, Vec3 pos, float size) {
+        static void encode(Message msg, FriendlyByteBuf buf) {
+            buf.writeResourceLocation(msg.dimension);
+            buf.writeByte(msg.kind).writeDouble(msg.pos.x).writeDouble(msg.pos.y).writeDouble(msg.pos.z).writeFloat(msg.size);
+        }
+
+        static Message decode(FriendlyByteBuf buf) {
+            return new Message(buf.readResourceLocation(), buf.readUnsignedByte(),
+                    new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()), buf.readFloat());
+        }
+    }
+
+    // Registered independently on the client; no common event handler loads client classes on a server.
+    @Mod.EventBusSubscriber(modid = "xgeneration", value = Dist.CLIENT)
+    public static final class Client {
+        private static final ResourceLocation PHOTON_TAIL = ResourceLocation.tryParse("photon:textures/particle/kila_tail.png");
+        private static final ParticleOptions ICE = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ICE.defaultBlockState());
+        private static final ParticleOptions LEAF = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OAK_LEAVES.defaultBlockState());
+        private static final ParticleOptions STONE = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.GRAVEL.defaultBlockState());
+        private static final ParticleOptions FROST = new DustParticleOptions(new Vector3f(.66f, .9f, 1f), .75f);
+        private static final ParticleOptions WIND = new DustParticleOptions(new Vector3f(.43f, .88f, .76f), .78f);
+        private static final ParticleOptions STATIC = new DustParticleOptions(new Vector3f(.66f, .58f, .97f), .85f);
+        private static final ArrayDeque<Pulse> pulses = new ArrayDeque<>();
+        private static final int MAX_PULSES = 30, MAX_PARTICLES = 72, MAX_EMITTERS = 3;
+        private static ClientLevel world;
+        private static long budgetTick = Long.MIN_VALUE;
+        private static int particles, emitters;
+
+        private record Pulse(Message msg, long tick, int life, long seed) {}
+
+        private static void useLevel(ClientLevel level) {
+            if (world == level) return;
+            world = level;
+            pulses.clear();
+            budgetTick = Long.MIN_VALUE;
+        }
+
+        private static void accept(Message msg) {
+            Minecraft mc = Minecraft.getInstance();
+            useLevel(mc.level);
+            if (world == null || mc.player == null || !world.dimension().location().equals(msg.dimension)
+                    || msg.kind < BLIZZARD || msg.kind > THROW || !finite(msg.pos) || !Float.isFinite(msg.size)
+                    || mc.player.distanceToSqr(msg.pos) > VIEW_DISTANCE * VIEW_DISTANCE) return;
+            long time = world.getGameTime();
+            if (budgetTick != time) {
+                budgetTick = time;
+                particles = 0;
+                emitters = 0;
+            }
+            Message m = new Message(msg.dimension, msg.kind, msg.pos, clampSize(msg.kind, msg.size));
+            int life = switch (m.kind) {
+                case BLIZZARD -> 6;
+                case TORNADO -> 4;
+                case CHARGE -> 5;
+                case STRIKE -> 8;
+                default -> 7;
+            };
+            long seed = time * 1237L + Double.doubleToLongBits(m.pos.x * .31 + m.pos.z * .17) + m.kind;
+            if (pulses.size() == MAX_PULSES) pulses.removeFirst();
+            pulses.addLast(new Pulse(m, time, life, seed));
+            spawn(m, time, new Random(seed));
+        }
+
+        private static void particle(ParticleOptions kind, Vec3 p, Vec3 v) {
+            if (particles >= MAX_PARTICLES) return;
+            ++particles;
+            world.addParticle(kind, p.x, p.y, p.z, v.x, v.y, v.z);
+        }
+
+        private static void spawn(Message m, long time, Random rng) {
+            float r = m.size;
+            Vec3 p = m.pos;
+            double spin = time * .34;
+            switch (m.kind) {
+                case BLIZZARD -> {
+                    // Thin drifting snow along the edge shows the enlarged field without suggesting an ice prison.
+                    for (int i = 0; i < 20; ++i) {
+                        boolean rim = i >= 14;
+                        double a = spin + (rim ? (i - 14) * Math.PI / 3 : i * 2.4);
+                        double rr = r * (rim ? .98 : .16 + .70 * Math.sqrt((i + .5) / 14.0));
+                        double h = rim ? .16 : (i % 7) * .25;
+                        Vec3 at = p.add(Math.cos(a) * rr, .16 + h, Math.sin(a) * rr);
+                        Vec3 v = new Vec3(-Math.sin(a) * .09, .012 + .008 * i % .05, Math.cos(a) * .09);
+                        particle(!rim && i % 3 == 0 ? FROST : ParticleTypes.SNOWFLAKE, at, v);
+                    }
+                }
+                case TORNADO -> {
+                    Vec3 foot = foot(p);
+                    boolean grounded = grounded(foot);
+                    for (int i = 0; i < 22 && particles < MAX_PARTICLES; i++) {
+                        boolean dust = grounded && i < 5;
+                        double u = dust ? rng.nextDouble() * .12 : i >= 18 ? .95 + rng.nextDouble() * .05 : rng.nextDouble();
+                        double a = spin + i * 2.4 + rng.nextDouble() * .5;
+                        double radius = dust ? r * (.25 + rng.nextDouble() * .53)
+                                : funnelRadius(r,u) * (.55 + rng.nextDouble() * .55);
+                        Vec3 at = axis(foot,r,u,time).add(radius*Math.cos(a),0,radius*Math.sin(a));
+                        Vec3 speed = new Vec3(-Math.sin(a),0,Math.cos(a)).scale(.09 + u*.08)
+                                .add(-Math.cos(a)*.055,dust?.055:.10, -Math.sin(a)*.055);
+                        if (i % 6 == 0 && grounded) {
+                            particle(i == 0 ? STONE : LEAF,at,speed);
+                            continue;
+                        }
+                        particles++;
+                        var cloud = Minecraft.getInstance().particleEngine.createParticle(ParticleTypes.CLOUD,
+                                at.x,at.y,at.z,speed.x,speed.y,speed.z);
+                        if (cloud != null) {
+                            float shade = .33f + rng.nextFloat()*.28f;
+                            cloud.setColor(shade,dust?shade*.87f:shade*1.13f,dust?shade*.69f:shade*1.26f);
+                            cloud.scale((float)(dust?1.65:1.25+u*2.3));
+                            cloud.setLifetime(dust?10:14);
+                        }
+                    }
+                }
+                case CHARGE -> {
+                    for (int i = 0; i < 10; ++i) {
+                        double a = rng.nextDouble() * Math.PI * 2, rr = Math.sqrt(rng.nextDouble()) * r * .8;
+                        Vec3 at = p.add(Math.cos(a) * rr, cloudHeight(r) + rng.nextDouble() * .6, Math.sin(a) * rr);
+                        particle(i % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.LARGE_SMOKE,
+                                at, new Vec3(Math.cos(a) * .02, .014, Math.sin(a) * .02));
+                    }
+                }
+                case STRIKE, SHATTER, THROW -> {
+                    int count = m.kind == STRIKE ? 12 : 10;
+                    for (int i = 0; i < count; ++i) {
+                        double a = rng.nextDouble() * Math.PI * 2, speed = .07 + rng.nextDouble() * .15;
+                        ParticleOptions type = m.kind == SHATTER ? (i % 2 == 0 ? ICE : FROST)
+                                : m.kind == THROW ? (i % 3 == 0 ? LEAF : WIND) : i % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : STATIC;
+                        particle(type, p.add(Math.cos(a) * .38, .1 + rng.nextDouble() * .5, Math.sin(a) * .38),
+                                new Vec3(Math.cos(a) * speed, .08 + rng.nextDouble() * .12, Math.sin(a) * speed));
+                    }
+                    photon(p.add(0, .2, 0), m.kind);
+                }
+                default -> { }
+            }
+        }
+
+        private static void photon(Vec3 p, int kind) {
+            if (emitters >= MAX_EMITTERS) return;
+            ++emitters;
+            ParticleEmitter emitter = new ParticleEmitter();
+            ParticleConfig c = emitter.config;
+            c.setDuration(6);
+            c.setLooping(false);
+            c.setMaxParticles(8);
+            c.setStartLifetime(new RandomConstant(5, 9, false));
+            c.setStartSpeed(new RandomConstant(.14f, .4f, true));
+            c.setStartSize(new NumberFunction3(.14f, .14f, .14f));
+            int argb = kind == SHATTER ? 0xbf71eaff : kind == THROW ? 0xa853ffd2 : 0xc28c9bff;
+            c.setStartColor(new Color(argb));
+            c.emission.setEmissionRate(new Constant(0));
+            EmissionSetting.Burst b = new EmissionSetting.Burst();
+            b.time = 0;
+            b.setCount(new Constant(6));
+            b.cycles = 1;
+            b.probability = 1;
+            c.emission.setBursts(List.of(b));
+            Sphere shape = new Sphere();
+            shape.setRadius(.23f);
+            c.shape.setShape(shape);
+            c.renderer.setBloomEffect(false);
+            c.renderer.setLayer(RendererSetting.Layer.Translucent);
+            c.lights.setEnable(true);
+            c.material.setMaterial(new TextureMaterial(PHOTON_TAIL));
+            c.material.setDepthTest(true);
+            c.material.setDepthMask(false);
+            c.material.setCull(false);
+            BlendMode bm = c.material.getBlendMode();
+            bm.setEnableBlend(true);
+            bm.setSrcColorFactor(GlStateManager.SourceFactor.SRC_ALPHA);
+            bm.setDstColorFactor(GlStateManager.DestFactor.ONE);
+            bm.setSrcAlphaFactor(GlStateManager.SourceFactor.ONE);
+            bm.setDstAlphaFactor(GlStateManager.DestFactor.ONE);
+            bm.setBlendFunc(BlendMode.BlendFuc.ADD);
+            ClientLevel effectWorld = world;
+            IEffect effect = () -> effectWorld;
+            emitter.emmit(effect, new Vector3f((float)p.x, (float)p.y, (float)p.z), null, null);
+        }
+
+        @SubscribeEvent
+        public static void render(RenderLevelStageEvent event) {
+            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+            Minecraft mc = Minecraft.getInstance();
+            useLevel(mc.level);
+            if (world == null || pulses.isEmpty()) return;
+            long time = world.getGameTime();
+            float pt = event.getPartialTick();
+            pulses.removeIf(p -> time - p.tick >= p.life);
+            if (pulses.isEmpty()) return;
+            var type = RenderType.lightning();
+            var buffers = mc.renderBuffers().bufferSource();
+            Draw draw = new Draw(buffers.getBuffer(type), event.getPoseStack().last().pose(), event.getCamera().getPosition());
+            for (Pulse p : pulses) {
+                if (p.msg.pos.distanceToSqr(draw.camera) <= VIEW_DISTANCE * VIEW_DISTANCE)
+                    draw.effect(p, time - p.tick + pt);
+            }
+            buffers.endBatch(type);
+        }
+
+        // Anchor the skirt to nearby terrain without stretching an airborne vortex to ground.
+        private static Vec3 foot(Vec3 p) {
+            var hit = world.clip(new net.minecraft.world.level.ClipContext(p,p.add(0,-2.5,0),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,null));
+            return hit.getType()==net.minecraft.world.phys.HitResult.Type.MISS ? p : hit.getLocation().add(0,.05,0);
+        }
+
+        private static boolean grounded(Vec3 p) {
+            return !world.isEmptyBlock(net.minecraft.core.BlockPos.containing(p.add(0,-.12,0)));
+        }
+
+        private static double funnelRadius(double r,double u) {
+            return r*(.105+.23*u+.32*u*u+.38*Math.pow(u,9));
+        }
+
+        private static Vec3 axis(Vec3 foot,double r,double u,double time) {
+            double bend = r*.12*Math.sin(u*Math.PI);
+            return foot.add(bend*Math.sin(time*.06+u*5),u*r*1.95,bend*Math.cos(time*.06+u*5));
+        }
+
+        private static double cloudHeight(float size) {
+            return 5 + size * .68;
+        }
+
+        private record Draw(VertexConsumer out, Matrix4f pose, Vec3 camera) {
+            private void point(Vec3 p, int rgb, int opacity) {
+                Vec3 q = p.subtract(camera);
+                out.vertex(pose, (float)q.x, (float)q.y, (float)q.z)
+                        .color(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, opacity).endVertex();
+            }
+
+            private void streak(Vec3 a, Vec3 b, double width, int rgb, int opacity) {
+                if (opacity <= 1 || a.distanceToSqr(camera) < .64 || b.distanceToSqr(camera) < .64) return;
+                Vec3 d = b.subtract(a);
+                Vec3 side = d.cross(a.subtract(camera)).normalize();
+                if (side.lengthSqr() < .01) side = d.cross(new Vec3(0, 1, 0)).normalize();
+                Vec3 s = side.scale(width);
+                point(a.add(s), rgb, opacity);
+                point(a.subtract(s), rgb, opacity);
+                point(b.subtract(s), rgb, opacity);
+                point(b.add(s), rgb, opacity);
+            }
+
+            private void tornado(Vec3 center,float r,double time,float fade) {
+                Vec3 base = foot(center);
+                boolean dust = grounded(base);
+                int steps = camera.distanceToSqr(base)>900 ? 28 : 54;
+                for(int n=0;n<(dust?22:17);n++) {
+                    boolean skirt=n>=17, cloud=n>=12 && !skirt, thin=n%3==0;
+                    Vec3 prev=null;
+                    for(int i=0;i<=steps;i++) {
+                        double v=i/(double)steps;
+                        double u=skirt?.015+.17*v:cloud?.84+.16*v:v;
+                        double a=n*2.4+time*(skirt?.32:cloud?.085:.19)+(skirt?4:cloud?5:13)*v;
+                        double radius=skirt?r*(.96-.81*v):funnelRadius(r,u)*(.88+.13*Math.sin(n*3.7)+.05*Math.sin(a*3+time*.1));
+                        if(thin) radius*=1.19;
+                        Vec3 next=axis(base,r,u,time).add(radius*Math.cos(a),.09*Math.sin(a*2+n),radius*Math.sin(a));
+                        if(prev!=null) {
+                            double taper=Math.sin(Math.PI*v);
+                            double width=thin?.023:skirt?.16:.10+.24*u;
+                            int color=skirt?0xcfb99c:thin?0x99ffe8:0xa0bdd0;
+                            streak(prev,next,width*taper,color,(int)((thin?127:36)*fade*taper));
+                        }
+                        prev=next;
+                    }
+                }
+            }
+
+            private void spiral(Vec3 p, float r, double t, float fade, long seed) {
+                for (int n = 0; n < 3; ++n) {
+                    Vec3 last = null;
+                    for (int i = 0; i <= 21; ++i) {
+                        double u = i / 21., theta = u * 6.2 + n * Math.PI * 2 / 3 + (seed % 29) * .018 + t * .17;
+                        double rr = r * (.17 + .83 * u);
+                        double y = .20 + u * 1.4 + Math.sin(theta * 2) * .13;
+                        Vec3 next = p.add(Math.cos(theta) * rr, y, Math.sin(theta) * rr);
+                        if (last != null) {
+                            int alpha = (int)(96 * fade * Math.sin(Math.PI * (u * .85 + .08)));
+                            streak(last, next, .033, 0xa7e7ff, alpha);
+                        }
+                        last = next;
+                    }
+                }
+            }
+
+            private void bolt(Vec3 from, Vec3 to, long seed, float fade, boolean fat) {
+                Random rng = new Random(seed);
+                Vec3 prev = from;
+                int steps = fat ? 14 : 8;
+                for (int i = 1; i <= steps; ++i) {
+                    Vec3 p = from.lerp(to, i / (double)steps);
+                    if (i < steps) {
+                        double amp = fat ? .61 : .37;
+                        p = p.add((rng.nextDouble() - .5) * amp, (rng.nextDouble() - .5) * amp,
+                                (rng.nextDouble() - .5) * amp);
+                    }
+                    streak(prev, p, fat ? .16 : .073, 0x745cff, (int)(94 * fade));
+                    streak(prev, p, fat ? .071 : .027, 0xa4bcff, (int)(212 * fade));
+                    streak(prev, p, fat ? .025 : .011, 0xf5faff, (int)(255 * fade));
+                    if (fat && i % 4 == 1 && i < steps) {
+                        Vec3 fork = p.add((rng.nextDouble()-.5)*2, -.5-rng.nextDouble(), (rng.nextDouble()-.5)*2);
+                        streak(p, fork, .035, 0x9bcbff, (int)(178 * fade));
+                    }
+                    prev = p;
+                }
+            }
+
+            private void effect(Pulse pulse, float t) {
+                Message m = pulse.msg;
+                float fade = Mth.clamp(1 - t / pulse.life, 0, 1);
+                double angle = pulse.seed % 71 * .13;
+                Vec3 p = m.pos;
+                switch (m.kind) {
+                    case BLIZZARD -> spiral(p, m.size, t, fade, pulse.seed);
+                    case TORNADO -> tornado(p, m.size, pulse.tick + (double)t, Math.min(t/2, 2-t/2));
+                    case CHARGE -> {
+                        Vec3 c = p.add(0, cloudHeight(m.size), 0);
+                        double spread = m.size * .68;
+                        Vec3 from = c.add(Math.cos(angle) * spread, 0, Math.sin(angle) * spread);
+                        Vec3 to = c.add(Math.cos(angle+2.2) * spread, -.55, Math.sin(angle+2.2) * spread);
+                        bolt(from, to, pulse.seed, fade * .78f, false);
+                    }
+                    case STRIKE -> bolt(p.add(.5*Math.cos(angle), cloudHeight(m.size) + 1.8, .5*Math.sin(angle)),
+                            p.add(0,.07,0), pulse.seed, fade * fade, true);
+                    case SHATTER, THROW -> {
+                        double r = Math.min(3, m.size) * (.16 + t * .18);
+                        Vec3 last = p.add(r, .13, 0);
+                        int rgb = m.kind == SHATTER ? 0xc3f8ff : 0x80e9ca;
+                        for (int i = 1; i <= 14; ++i) {
+                            double a = i * Math.PI * 2 / 14;
+                            Vec3 q = p.add(Math.cos(a)*r, .13 + .05*Math.sin(a*4), Math.sin(a)*r);
+                            streak(last, q,.04,rgb,(int)(154*fade));
+                            last = q;
+                        }
+                    }
+                    default -> { }
+                }
+            }
+        }
+    }
+}

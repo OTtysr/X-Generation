@@ -19,7 +19,12 @@ abstract class MagikGripAbilityMixin {
     @Inject(method="handle",at=@At("HEAD"),cancellable=true,remap=false)
     private void xgeneration$blockGrippedAbility(MessageContext context,CallbackInfo ci){
         var p=context.getPlayer();
-        if(!pressed||p==null||!Magik.gripped(p))return;
+        if(p==null)return;
+        if(dev.xgeneration.storm.StormParalysis.active(p) || dev.xgeneration.storm.StormChargeLock.active(p)) {
+            if(pressed)ci.cancel();
+            return;
+        }
+        if(!pressed||!Magik.gripped(p))return;
         // Leave key-up events alone so already-held actions can release. Teleport skills can break the grip.
         String ability=reference.abilityId().toLowerCase(java.util.Locale.ROOT);
         if(!(ability.contains("teleport")||ability.equals("blink")||ability.endsWith("_blink")))ci.cancel();

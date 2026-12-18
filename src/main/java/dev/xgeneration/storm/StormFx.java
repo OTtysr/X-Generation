@@ -12,10 +12,15 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.Optional;
 
 record StormFx(ResourceLocation dimension,Kind kind,int id,Vec3 a,Vec3 b) {
-    enum Kind { CHARGE,WIND,IMPACT,FOG,FROST,SHATTER,BLOOD }
+    enum Kind { CHARGE,WIND,IMPACT,FROST,SHATTER,BLOOD,FLIGHT,LAND,RIME }
     private static SimpleChannel channel;
 
     record Arc(ResourceLocation dimension,int caster,int[] path) {}
+
+    static void flight(ServerPlayer p,boolean flying) {
+        channel.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
+                new StormFx(p.level().dimension().location(),flying?Kind.FLIGHT:Kind.LAND,p.getId(),Vec3.ZERO,Vec3.ZERO));
+    }
 
     static void arc(ServerPlayer p,int[] path) {
         channel.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),

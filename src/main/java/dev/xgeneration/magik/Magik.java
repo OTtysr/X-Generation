@@ -172,7 +172,7 @@ public final class Magik {
     static int slashes(int ticks){return 9+Mth.clamp(ticks,0,MAX_CHARGE)/2;}
     static long now(ServerPlayer p){return p.getServer().overworld().getGameTime();}
     private static boolean usable(ServerPlayer p){
-        return powered(p)&&p.isAlive()&&!p.isSpectator()&&!p.isSleeping()&&!p.isPassenger()&&!p.isVehicle()&&!gripped(p);
+        return powered(p)&&p.isAlive()&&!p.isSpectator()&&!p.isSleeping()&&!p.isPassenger()&&!p.isVehicle()&&!gripped(p)&&!dev.xgeneration.storm.StormParalysis.active(p);
     }
     private static boolean mayTarget(ServerPlayer p,LivingEntity t){
         return t!=p&&t.isAlive()&&!t.isSpectator()&&!(t instanceof Demon)&&!p.isAlliedTo(t)

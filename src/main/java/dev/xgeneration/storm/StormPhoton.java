@@ -44,6 +44,8 @@ public final class StormPhoton {
     private static final Map<Integer,Rack> racks=new HashMap<>();
     private record Beam(int[] path,long pulse) {}
     private static final Map<Integer,Beam> beams=new HashMap<>();
+    private static final Map<Integer,Long> flight=new HashMap<>();
+    static boolean flying(int id) { return flight.containsKey(id); }
     private static final List<Fx> effects=new ArrayList<>();
     private static ClientLevel world;
     private record Rack(long start,long pulse) {}
@@ -54,6 +56,7 @@ public final class StormPhoton {
             world=level;
             racks.clear();
             beams.clear();
+            flight.clear();
             effects.clear();
         }
     }
@@ -73,6 +76,8 @@ public final class StormPhoton {
         long now=world.getGameTime();
         Vec3 a=msg.a(), b=msg.b();
         switch (msg.kind()) {
+            case FLIGHT -> { flight.put(msg.id(),now); return; }
+            case LAND -> { flight.remove(msg.id()); return; }
             case CHARGE -> {
                 int age=(int)b.x;
                 if (age<0) racks.remove(msg.id());
@@ -93,12 +98,15 @@ public final class StormPhoton {
                 burst(world,b,.85f,10,0xc367ffe6,true);
                 return;
             }
-            case FOG -> burst(world,b,1.35f,24,0x968aabcb,false);
-            case FROST -> burst(world,b,1.15f,18,0xcc43c9ff,true);
+            case FROST -> {
+                effects.removeIf(f->f.msg.kind()==Kind.FROST && f.msg.id()==msg.id());
+                if(b.x<0) return;
+            }
+            case RIME -> effects.removeIf(f->f.msg.kind()==Kind.RIME && f.msg.id()==msg.id());
             case SHATTER -> { burst(world,b,1.5f,32,0xdd71dbff,true); return; }
             case BLOOD -> { burst(world,b,.58f,8,0xdfff163e,true); return; }
         }
-        int life=switch(msg.kind()) { case WIND -> 22; case FROST -> 12; default -> 18; };
+        int life=switch(msg.kind()) { case WIND -> 22; case FROST -> 10; case RIME -> 13; default -> 18; };
         effects.add(new Fx(msg,now,life));
     }
 
@@ -107,6 +115,7 @@ public final class StormPhoton {
         reset(Minecraft.getInstance().level);
         if (world==null || Minecraft.getInstance().isPaused()) return;
         long now=world.getGameTime();
+        flight.entrySet().removeIf(e->now-e.getValue()>24 || world.getEntity(e.getKey())==null);
         beams.entrySet().removeIf(e->now-e.getValue().pulse>10 || world.getEntity(e.getKey())==null);
         if(now%4==0) for(Beam beam:beams.values()) {
             for(int id:beam.path) {
@@ -124,14 +133,25 @@ public final class StormPhoton {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null
-                || (racks.isEmpty() && effects.isEmpty() && beams.isEmpty())) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null) return;
+        var players=world.players();
+        if (racks.isEmpty() && effects.isEmpty() && beams.isEmpty() && flight.isEmpty()
+                && players.stream().noneMatch(StormControls::infused)) return;
         Vec3 camera=event.getCamera().getPosition();
         var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
         var type=RenderType.lightning();
         var draw=new Draw(buffers.getBuffer(type),event.getPoseStack().last().pose(),camera);
         float pt=event.getPartialTick();
         long now=world.getGameTime();
+        // One flight aura per player; infusion replaces the palette rather than stacking another aura.
+        for (var actor:players) {
+            if (!actor.isAlive() || actor.isInvisible() || StormControls.rechargeAction(actor)
+                    || actor.distanceToSqr(camera)>64*64) continue;
+            boolean infused=StormControls.infused(actor);
+            if (!infused && !flying(actor.getId())) continue;
+            boolean first=actor==event.getCamera().getEntity() && !event.getCamera().isDetached();
+            draw.aura(actor.getPosition(pt),actor.getId(),now,pt,first,infused);
+        }
         // Each caster owns one live path. Damage pulses never fade out the beam.
         beams.forEach((id,beam)->{
             var caster=world.getEntity(id);
@@ -156,45 +176,40 @@ public final class StormPhoton {
                 float progress=Mth.clamp((age-i*12.5f+5)/6,0,1);
                 if(progress<=0) continue;
                 Vec3 pos=Storm.rack(eye,yaw,i);
-                draw.blade(pos,goal.subtract(pos).normalize(),progress);
+                draw.drill(pos,goal.subtract(pos).normalize(),progress,now,pt,0);
             }
         });
         for(Fx f:effects) {
-            float t=now-f.birth+pt, fade=Math.max(0,1-t/f.life);
+            float t=now-f.birth+pt;
             Vec3 start=f.msg.a(),end=f.msg.b();
             if (f.msg.kind()==Kind.WIND) {
                 Vec3 center=start.add(end.scale(t));
                 Vec3 dir=end.normalize();
-                Vec3 axis=draw.blade(center,dir,1);
-                for(int k=-1;k<=1;k++) {
-                    Vec3 tail=center.add(axis.scale(.32*k));
-                    for(int j=0;j<7;j++) {
-                        double len=Math.min(t,1.1)/7;
-                        draw.line(tail.subtract(end.scale(j*len)),tail.subtract(end.scale((j+1)*len)),
-                                .026*(7-j)/7,0x43ffdd,16*(7-j));
-                    }
-                }
-            } else {
-                boolean ice=f.msg.kind()==Kind.FROST;
-                int rgb=ice?0x55dcff:0xb4d2ef;
-                Vec3 d=end.subtract(start).normalize();
-                Vec3 side=d.cross(UP).normalize(), up=side.cross(d);
-                for(int n=0;n<3;n++) {
-                    Vec3 last=start;
-                    for(int i=1;i<=25;i++) {
-                        double u=i/25.,angle=u*11+n*2.094+t*.32;
-                        double r=Math.sin(u*Math.PI)*(ice?.17:.36);
-                        Vec3 p=start.lerp(end,u).add(side.scale(Math.cos(angle)*r)).add(up.scale(Math.sin(angle)*r));
-                        draw.line(last,p,ice?.022:.07,rgb,(int)((ice?165:50)*fade));
-                        last=p;
-                    }
-                }
-                if(ice) for(int n=0;n<9;n++){
-                    double a=n*2.0944+n*.21;
-                    Vec3 p=end.add(Math.cos(a)*.58,-.92,Math.sin(a)*.58);
-                    Vec3 apex=p.add(.16*Math.cos(a),Math.min(1,t/4)*(1.15+.4*Math.sin(n)),.16*Math.sin(a));
-                    draw.line(p,apex,.13,rgb,(int)(160*fade));
-                    draw.line(p,apex,.032,0xffffff,(int)(240*fade));
+                draw.drill(center,dir,1,now,pt,Math.min(t,1)*.52);
+            } else if(f.msg.kind()==Kind.FROST) {
+                var actor=world.getEntity(f.msg.id());
+                var victim=world.getEntity((int)end.x);
+                if(!(actor instanceof net.minecraft.world.entity.player.Player caster) || victim==null || !victim.isAlive()) continue;
+                Vec3 right=Vec3.directionFromRotation(0,caster.getViewYRot(pt)).cross(UP);
+                double sign=caster.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT?1:-1;
+                Vec3 hand=caster.getEyePosition(pt).add(0,-.30,0).add(right.scale(.34*sign));
+                Vec3 goal=victim.getPosition(pt).add(0,victim.getBbHeight()*.54,0);
+                draw.wave(hand,goal,now%2400+pt,(end.y+t+1)*Storm.FROST_SPEED);
+            } else if(f.msg.kind()==Kind.RIME) {
+                var target=world.getEntity(f.msg.id());
+                if(!(target instanceof net.minecraft.world.entity.LivingEntity living) || !target.isAlive()
+                        || target.isInvisible() || target.distanceToSqr(camera)>48*48
+                        || (target==event.getCamera().getEntity() && !event.getCamera().isDetached())) continue;
+                double yaw=Math.toRadians(Mth.rotLerp(pt,living.yBodyRotO,living.yBodyRot));
+                double w=target.getBbWidth(), h=target.getBbHeight();
+                Vec3 feet=target.getPosition(pt);
+                int tier=Mth.clamp((int)end.x,1,4);
+                for(int n=0;n<tier*9;n++) {
+                    double y=.08+.83*((n*13+19)%37)/37.;
+                    double angle=n*2.4+yaw;
+                    double size=Math.min(.13,w*.16)*(.65+.35*Math.cos(n*5));
+                    Vec3 patch=feet.add(Math.cos(angle)*w*.51,y*h,Math.sin(angle)*w*.51);
+                    draw.flake(patch,size,n*1.3,Math.min(210,115+tier*22));
                 }
             }
         }
@@ -216,39 +231,130 @@ public final class StormPhoton {
             point(b.add(s),color,opacity);
         }
 
-        Vec3 blade(Vec3 center,Vec3 normal,float scale) {
-            Vec3 tangent=normal.cross(UP).normalize();
-            if(tangent.lengthSqr()<.01) tangent=new Vec3(1,0,0);
-            Vec3 ridge=tangent.cross(normal).scale(.055*scale);
-            // Tapered crescent with a bright edge, translucent belly and two slipstreams.
-            for(int layer=0;layer<5;layer++) {
-                double width=switch(layer){case 0->.29;case 1->.16;case 2->.042;default->.018;};
-                int alpha=switch(layer){case 0->42;case 1->155;case 2->255;default->125;};
-                int rgb=layer==2?0xeaffff:layer==1?0x31ffbc:0x37fada;
-                Vec3 last=null,inside=null;
-                for(int k=0;k<=24;k++){
-                    double u=k/12.-1, taper=1-u*u;
-                    double depth=.18-.42*u*u-(layer>=3?(layer-2)*.24:0);
-                    Vec3 edge=center.add(tangent.scale(u*.53*scale)).add(normal.scale(depth*scale));
-                    Vec3 inner=edge.subtract(normal.scale(width*taper*scale)).add(ridge.scale(taper*width/.29));
-                    if(last!=null) {
-                        // Lightning culls back faces. Give the crescent and both wakes
-                        // a reverse winding too, without changing global render state.
-                        point(last,rgb,alpha);point(inside,rgb,alpha);point(inner,rgb,alpha);point(edge,rgb,alpha);
-                        point(edge,rgb,alpha);point(inner,rgb,alpha);point(inside,rgb,alpha);point(last,rgb,alpha);
-                        // Preserve a thin teal profile when looking along the blade plane.
-                        if(layer==1 || layer>=3) {
-                            double mid=(k-.5)/12.-1;
-                            double radius=(1-mid*mid)*scale*(layer==1?.036:.008);
-                            line(last.lerp(inside,.65),edge.lerp(inner,.65),radius,rgb,layer==1?92:70);
-                        }
-                        if(layer==2) line(last,edge,.017*scale,rgb,190);
-                    }
-                    last=edge;
-                    inside=inner;
+        void wave(Vec3 hand,Vec3 goal,double time,double reach) {
+            Vec3 axis=goal.subtract(hand).normalize();
+            Vec3 side=axis.cross(UP).normalize();
+            if(side.lengthSqr()<.01) side=new Vec3(1,0,0);
+            Vec3 up=side.cross(axis);
+            double length=Math.min(reach,hand.distanceTo(goal));
+            int steps=Math.max(8,(int)Math.ceil(length*6));
+            // The wave envelope travels towards the target, independently of packet cadence.
+            for(int n=0;n<9;n++) {
+                Vec3 prev=hand;
+                for(int i=1;i<=steps;i++) {
+                    double d=length*i/steps, u=d/length;
+                    double phase=d*2.5-time*Math.PI/5;
+                    double swell=.70+.30*Math.sin(phase);
+                    double width=(.06+.29*Math.min(1,d/3))*swell;
+                    double a=n*2.4+.65*Math.cos(phase+n)+time*Math.PI/24;
+                    Vec3 next=hand.add(axis.scale(d))
+                            .add(side.scale(width*Math.cos(a)*(.5+n*.085)))
+                            .add(up.scale(width*(.68*Math.sin(a)+.42*Math.sin(phase))));
+                    double fade=Math.min(1,d*2)*(1-.55*u*u);
+                    line(prev,next,.058*swell,0x62bfff,(int)(32*fade));
+                    line(prev,next,.012*swell,0xb4edff,(int)(105*fade));
+                    prev=next;
                 }
             }
-            return tangent;
+            int count=100;
+            for(int i=0;i<count;i++) {
+                double d=(i*.34+time*.25)%34;
+                if(d>length || d<.4) continue;
+                double angle=i*2.4+time*Math.PI/16;
+                Vec3 p=hand.add(axis.scale(d)).add(side.scale(.23*Math.cos(angle))).add(up.scale(.18*Math.sin(angle)));
+                flake(p,.045+.024*(i%3),angle,145);
+            }
+        }
+
+        void flake(Vec3 pos,double size,double spin,int alpha) {
+            Vec3 view=pos.subtract(camera);
+            if(view.lengthSqr()<.20) return;
+            Vec3 normal=view.normalize();
+            Vec3 side=normal.cross(UP).normalize();
+            if(side.lengthSqr()<.01) side=new Vec3(1,0,0);
+            Vec3 up=side.cross(normal);
+            for(int i=0;i<6;i++) {
+                double a=spin+i*Math.PI/3;
+                Vec3 arm=side.scale(Math.cos(a)*size).add(up.scale(Math.sin(a)*size));
+                Vec3 tip=pos.add(arm);
+                line(pos,tip,size*.115,0x51baff,alpha/3);
+                line(pos,tip,size*.047,0xe5fbff,alpha);
+                Vec3 branch=pos.add(arm.scale(.53));
+                Vec3 fork=arm.cross(normal).scale(.23);
+                Vec3 end=pos.add(arm.scale(.76));
+                line(branch,end.add(fork),size*.037,0xacf1ff,alpha);
+                line(branch,end.subtract(fork),size*.037,0xacf1ff,alpha);
+            }
+        }
+
+        void ribbon(Vec3 a,Vec3 b,Vec3 left,Vec3 right,double width,int rgb,int alpha) {
+            Vec3 s=left.scale(width), e=right.scale(width);
+            point(a.add(s),rgb,alpha);
+            point(a.subtract(s),rgb,alpha);
+            point(b.subtract(e),rgb,alpha);
+            point(b.add(e),rgb,alpha);
+        }
+
+        void drill(Vec3 center,Vec3 axis,float scale,long tick,float pt,double wake) {
+            Vec3 side=axis.cross(UP).normalize();
+            if(side.lengthSqr()<.01) side=new Vec3(1,0,0);
+            Vec3 up=side.cross(axis);
+            // World time keeps the vortex rotating through release. Positive u runs aft.
+            double phase=(tick%12+pt)*Math.PI/6;
+            Vec3 tip=center.add(axis.scale(.68*scale));
+            for(int strand=0;strand<3;strand++) {
+                boolean outer=strand==2;
+                Vec3 prev=tip;
+                Vec3 offset=Vec3.ZERO;
+                for(int k=1;k<=64;k++) {
+                    double u=k/64.;
+                    double angle=phase+strand*2.094395+u*(outer?10:16);
+                    double radius=scale*u*(outer?.40:.305);
+                    double depth=scale*1.32*u+wake*u*u*u;
+                    Vec3 next=tip.subtract(axis.scale(depth))
+                            .add(side.scale(radius*Math.cos(angle)))
+                            .add(up.scale(radius*Math.sin(angle)));
+                    double fade=Math.min(1,(1-u)*5);
+                    double width=scale*(.012+.022*Math.sin(u*Math.PI))*fade;
+                    Vec3 edge=next.subtract(prev).cross(next.subtract(camera)).normalize().scale(width);
+                    ribbon(prev,next,offset,edge,outer?1:2.4,0x28ebbe,(int)(fade*(outer?55:48)));
+                    ribbon(prev,next,offset,edge,outer?.25:1,0x74ffdf,(int)(fade*(outer?125:175)));
+                    if(!outer) ribbon(prev,next,offset,edge,.37,0xf0ffff,(int)(fade*235));
+                    offset=edge;
+                    prev=next;
+                }
+            }
+        }
+
+        void aura(Vec3 base,int id,long tick,float pt,boolean first,boolean infused) {
+            int halo=infused?0x65bcff:0xc7d8ff;
+            int core=infused?0xb9eaff:0xffffff;
+            // Stagger the flashes so the whole field never blinks at once.
+            for(int k=0;k<4;k++) {
+                long clock=tick+k*3L+id;
+                double age=(clock%9+pt)/9;
+                double fade=Math.sin(age*Math.PI);
+                Random rng=new Random(id*739L+k*137L+clock/9*997L);
+                double angle=k*2.4+(tick%360+pt)*Math.PI/36+rng.nextDouble()*.55;
+                double h=first?.1+rng.nextDouble()*.3:.28+rng.nextDouble()*.99;
+                Vec3 prev=null;
+                for(int i=0;i<=6;i++) {
+                    double t=i/6., a=angle+t*.49;
+                    double r=(h<.65?.27:.47)+rng.nextDouble()*.17;
+                    Vec3 point=base.add(Math.cos(a)*r,h+t*.37+rng.nextDouble()*.1,Math.sin(a)*r);
+                    if(prev!=null) {
+                        double f=fade*Math.sin((i-.5)*Math.PI/6);
+                        line(prev,point,.017,halo,(int)(70*f));
+                        line(prev,point,.006,core,(int)(255*f));
+                        if (i==3) {
+                            Vec3 fork=point.add(.09*Math.cos(a),.02,.09*Math.sin(a));
+                            line(point,fork,.004,core,(int)(210*f));
+                            line(fork,fork.add(-.04,.11,.04),.003,core,(int)(160*f));
+                        }
+                    }
+                    prev=point;
+                }
+            }
         }
 
         void bolt(Vec3 from,Vec3 to,long seed,float fade) {

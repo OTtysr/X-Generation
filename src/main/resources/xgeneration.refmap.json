@@ -6,8 +6,24 @@
     "dev/xgeneration/mixin/NightcrawlerPinnedMobMixin": {
       "serverAiStep": "Lnet/minecraft/world/entity/Mob;m_6140_()V"
     },
+    "dev/xgeneration/mixin/StormParalysisPacketMixin": {
+      "handlePlayerAction": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7502_(Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket;)V",
+      "handleContainerClick": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5914_(Lnet/minecraft/network/protocol/game/ServerboundContainerClickPacket;)V",
+      "handleSetCreativeModeSlot": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5964_(Lnet/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket;)V"
+    },
     "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
+    },
+    "dev/xgeneration/mixin/StormNativeCloudFogMixin": {
+      "renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253054_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V",
+      "Lcom/mojang/blaze3d/vertex/VertexBuffer;drawWithShader(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V": "Lcom/mojang/blaze3d/vertex/VertexBuffer;m_253207_(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V"
+    },
+    "dev/xgeneration/mixin/PalladiumEntityDataJoinMixin": {
+      "handleSetEntityData(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V": "Lnet/minecraft/client/multiplayer/ClientPacketListener;m_6455_(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V"
+    },
+    "dev/xgeneration/mixin/StormOvercastSkyMixin": {
+      "getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_171660_(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;",
+      "getCloudColor(F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_104808_(F)Lnet/minecraft/world/phys/Vec3;"
     },
     "dev/xgeneration/mixin/StormDamageAccessor": {
       "lastHurt": "Lnet/minecraft/world/entity/LivingEntity;f_20898_:F"
@@ -68,8 +84,24 @@
       "dev/xgeneration/mixin/NightcrawlerPinnedMobMixin": {
         "serverAiStep": "Lnet/minecraft/world/entity/Mob;m_6140_()V"
       },
+      "dev/xgeneration/mixin/StormParalysisPacketMixin": {
+        "handlePlayerAction": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7502_(Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket;)V",
+        "handleContainerClick": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5914_(Lnet/minecraft/network/protocol/game/ServerboundContainerClickPacket;)V",
+        "handleSetCreativeModeSlot": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5964_(Lnet/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket;)V"
+      },
       "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
+      },
+      "dev/xgeneration/mixin/StormNativeCloudFogMixin": {
+        "renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253054_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V",
+        "Lcom/mojang/blaze3d/vertex/VertexBuffer;drawWithShader(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V": "Lcom/mojang/blaze3d/vertex/VertexBuffer;m_253207_(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V"
+      },
+      "dev/xgeneration/mixin/PalladiumEntityDataJoinMixin": {
+        "handleSetEntityData(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V": "Lnet/minecraft/client/multiplayer/ClientPacketListener;m_6455_(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V"
+      },
+      "dev/xgeneration/mixin/StormOvercastSkyMixin": {
+        "getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_171660_(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;",
+        "getCloudColor(F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_104808_(F)Lnet/minecraft/world/phys/Vec3;"
       },
       "dev/xgeneration/mixin/StormDamageAccessor": {
         "lastHurt": "Lnet/minecraft/world/entity/LivingEntity;f_20898_:F"

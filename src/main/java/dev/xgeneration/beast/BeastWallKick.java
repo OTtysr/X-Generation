@@ -52,7 +52,7 @@ public final class BeastWallKick {
         CHANNEL.registerMessage(0, Kick.class, (message, buffer) -> {}, buffer -> new Kick(),
             (message, context) -> {
                 var ctx = context.get();
-                ctx.enqueueWork(() -> kick(ctx.getSender()));
+                ctx.enqueueWork(() -> {var p=ctx.getSender();if(p!=null && !dev.xgeneration.storm.StormParalysis.active(p))kick(p);});
                 ctx.setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(1,Motion.class,(m,b)->{
@@ -70,7 +70,7 @@ public final class BeastWallKick {
             },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(3,Pounce.class,(m,b)->{},b->new Pounce(),(m,context)->{
             var ctx=context.get();
-            ctx.enqueueWork(()->{var p=ctx.getSender();if(p!=null)Beast.pounce(p);});
+            ctx.enqueueWork(()->{var p=ctx.getSender();if(p!=null && !dev.xgeneration.storm.StormParalysis.active(p))Beast.pounce(p);});
             ctx.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(2,Impact.class,(m,b)->b.writeByte(m.strength()),b->new Impact(b.readUnsignedByte()),(m,context)->{

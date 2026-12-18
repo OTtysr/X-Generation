@@ -14,12 +14,17 @@
     "NightcrawlerPinnedMoveMixin",
     "NightcrawlerPinnedPacketMixin",
     "StormDamageAccessor",
-    "MagikGripAbilityMixin"
+    "MagikGripAbilityMixin",
+    "StormParalysisPacketMixin",
+    "StormParalysisOffhandMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
+    "PalladiumEntityDataJoinMixin",
+    "StormOvercastSkyMixin",
+    "StormNativeCloudFogMixin",
     "MagikBladeTrailMixin",
     "WolverineHandMixin",
     "FeralAttackPoseMixin",

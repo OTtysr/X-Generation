@@ -41,7 +41,7 @@ public final class ColossusCombatNetwork {
             var ctx=supplier.get();
             ctx.enqueueWork(()->{
                 var p=ctx.getSender();
-                if(p!=null)Colossus.tryPunch(p);
+                if(p!=null && !dev.xgeneration.storm.StormParalysis.active(p))Colossus.tryPunch(p);
             });
             ctx.setPacketHandled(true);
         }

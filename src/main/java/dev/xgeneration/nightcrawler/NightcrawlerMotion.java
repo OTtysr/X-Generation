@@ -28,7 +28,7 @@ public final class NightcrawlerMotion {
             (m,s)->{
                 var ctx=s.get();
                 ctx.enqueueWork(()->{
-                    var p=ctx.getSender();if(p==null)return;
+                    var p=ctx.getSender();if(p==null || dev.xgeneration.storm.StormParalysis.active(p))return;
                     if(m.action==RUSH)NightcrawlerRush.start(p);
                     else if(m.action==WALL_JUMP)NightcrawlerAgility.wallKick(p);
                 });

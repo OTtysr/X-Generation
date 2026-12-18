@@ -250,3 +250,78 @@
 - 更新项目首页、协作约定、个人记录模板、主线交接、玩家说明、环境与架构指南。未改游戏代码。
 - 从 GitHub 新克隆基线，在 Windows 使用本机 JDK 17 和 Gradle 缓存执行 `.\gradlew.bat build --offline` 成功。test 为 NO-SOURCE。未测空缓存下载、游戏客户端和另一账号登录。
 - 文档可整合。另一位开发者首次加入时自行按登录名建档。
+
+## 2026-12-18 · 寒冰刺骨余效
+
+- @OTtysr / Dot，Windows 本地分支 codex/OTtysr/storm-no-fog，基线 c4f8fbf。左键寒流与右键暴风雪统一在最后一次命中后保留 40 游戏刻；持续命中刷新，不重置伤害脉冲或成长。停手不再给新目标施加。
+- Gradle 离线 build 成功，Forge 独立单人暴风雪/寒流专项 20/20 通过。伤害成长、减速与减攻速/挖掘减益维持原有规则。未替换正式 Prism 整合包或存档。
+- 测试包：artifacts/chatgpt/storm-frostbite-2s/X-Generation-alpha.27-storm-frostbite-2s-test.jar，SHA-256：60C0F9A7EB8E60759B3E4725D020043C5892A140ED3AF2B4C641956A0CACF69E。
+
+## 2026-12-18 · 雷霆注入与气象能量
+
+- @OTtysr / Dot（6 个 GPT-6.2 Sol · xhigh）/ Windows 本地 codex/OTtysr/storm-no-fog / 基线 c4f8fbf。不启动 Codex/Work，不推送。
+- 气象能量上限 100，停耗约 1 秒后每秒恢复 8 点。第二个 Palladium 技能位切换雷霆注入，开启耗 15 点，退出恢复原气象。注入期间仅雷霆/附雷可选，浅蓝气场复用飞行特效。附雷左键最多额外连锁一个目标；持武器普攻也可加伤。
+- 空手右键蓄力松开后持续耗能冲刺，每刻读取当前准星的横向和纵向方向。蹲下、耗尽、撞墙或正面接触实体停止；命中加伤与麻痹 30 刻。麻痹拦截持物攻击、物品使用、丢弃、Palladium 技能键和本模组自定义主动技能入口，保留空手攻击。
+- Forge 1.20.1 离线构建；独立单人雷霆专项 35/35（含准星转向爬升、持剑加伤），暴风雪与寒冰刺骨 20/20。未测联机或光影；未替换正式整合包，不动正式存档。
+- artifacts/chatgpt/storm-thunder-infusion 下有 JAR、实机截图和两组日志。JAR SHA-256：69F526A0DCA9C409CFE721C84078B058BAD8DAF160A727D536EEFA0293DE9C28。
+
+## 2026-12-18 · 雷霆冲刺姿态与附雷普攻
+
+- @OTtysr / Dot（6 个 GPT-6.2 Sol · xhigh）/ 本地 codex/OTtysr/storm-no-fog / c4f8fbf。第三人称冲刺全身随准星前倾，双臂后收、双腿错开，约 2 刻起势、4 刻恢复；不改第一人称或冲刺物理。姿态联网同步，协议 storm_input 升到 8。
+- 附雷改为原版近战，不再远程施法。支持空手与武器，按住左键按原版攻速反复挥击，松手停止。满力主目标额外 3 点、最多一名次目标额外 1.5 点，按蓄力强度缩放；附雷成功扣 3 点，能量不足时只保留普通攻击。
+- 离线构建、Forge 单人专项 41/41。实测长按 5 次、总扣 15 能量、松手停止；确认屏幕实际应用前倾和撞停恢复。未实测联机和光影，不替换正式整合包或存档。
+- 本地测试 JAR、冲刺/恢复截图、日志在 artifacts/chatgpt/storm-dash-pose-melee；SHA-256 6025D88C31D08F747EDCF3D6D5F1A4EC20D2C8EBA4E03A30E14A1F63E48511AA。
+
+## 2026-12-18 · 雷霆注入三维攻击特效（无圆环）
+
+- @OTtysr / Dot（6 个 GPT-6.2 Sol · xhigh）/ Windows 本地 codex/OTtysr/storm-no-fog / 基线 c4f8fbf。依次制作注入起势、近战电刃、单跳连锁、直线雷矛、冲刺起步/尾迹/撞击、天罚蓄力/分叉落雷。移除闭合光环、地面图案和法阵；冰封碎裂用碎屑代替旧碎冰圆环。未改数值、施法、耗能、冲刺移动判定。
+- 独立全亮着色缓冲、正常透明混合、深度遮挡、近镜头淡出、场景计数和每帧图元上限；没有整屏闪白。storm_input 网络协议 9。
+- Forge 独立单人最终 48/48，9 种事件和 8 张默认截图全收齐。完整整合包副本实际启用 Oculus + Complementary Unbound r5.10，确认了 6 个画面；冲刺段时序、尾迹/直线雷矛捕获断言未全过，不宣称光影整套回归通过。光影图为同款画面在补旧冰封视觉边界前的记录。
+- 测试包及两组截图、日志在 artifacts/chatgpt/storm-infusion-cinematic。未替换正式整合包、不动存档、不推送。SHA-256：13FD8BDD316AC1F910A3F744525D9D0C7CB6732CC2FB14E0003C53F12F012189。
+
+## 2026-12-18 · 暴风女云层聚气
+
+- @OTtysr / Dot（6 个 GPT-6.2 Sol · xhigh）/ Windows 本地 codex/OTtysr/storm-no-fog / c4f8fbf。取消自然回能，能量跨重登及重生保留；Palladium 第三技能位（正式实例现有绑定为 C），只在有主世界云层效果的维度、Y=176–208 内且脚下无方块支撑时有效。
+- 按住引雷回能，约 25 点/秒；雷光不伤玩家。聚气时悬停，锁位移、攻击、物品和主动技能，保留原飞行能力和镜头。姿态屈膝、双拳收腰；无圆环或法阵。松手、满能、断心跳或离开条件即结束。Storm 通道协议 10。
+- Forge 独立单人专项 68/68；覆盖地面/高处平台/高度带上下方拒绝、云层悬停、真实松键包、旧附雷与碎冰回归。正式实例未替换，未测试多人或光影。
+- 测试 JAR、截图和日志在 artifacts/chatgpt/storm-cloud-recharge。SHA-256：3A42D2942FA393DB428DBA3646B3845A4D496F1ABE8FAC9FC7C801C4B2A687B6。
+
+## 2026-12-18 · 云下双掌引雷和右侧能量条
+
+- @OTtysr / Dot（6 个 GPT-6.2 Sol · xhigh）/ Windows 本地 codex/OTtysr/storm-no-fog / c4f8fbf。云下悬空聚气范围收窄至主世界 Y184–188，周围有支撑的高台不允许。雷电从原版云层 Y192.6 起，分成蓝白两股追随双手的实际渲染掌心，聚气期间隐藏描边、气场和额外粒子。保留悬停、攻移锁、无自伤和原能量数值。
+- HUD 沿用金刚狼的右侧 5×110 窄竖条，蓝色，由下向上填充。真实掌心高度、两处落点、实际 HUD 像素布局和输入都经过 Forge 单人回归，共 72/72。协议 storm_input 11，未复测多人或第三方光影。
+- artifacts/chatgpt/storm-under-clouds-dual-palm 下有测试 JAR、实机截图和日志；正式整合包未替换。SHA-256：FA1AB6545F7166790F1051F930FED9E6017249399A3FD4A770096BD6479D3E51。
+
+## 2026-12-18 · 聚气乌云与密集双掌落雷
+
+- @OTtysr / Dot / Windows 本地 codex/OTtysr/storm-no-fog / c4f8fbf。聚气下移到主世界 Y180–184；先让局部方块乌云从侧边飘入，再从真实的云底起雷，0.6 秒后开始引雷及回能。保留悬停和金刚狼式右侧竖条；不加粒子、法阵、全屏闪光或改变世界天气。
+- 七个云底锚点分两波引出蓝白雷柱，左右分流后汇入双掌；实机最密帧为 7 道雷柱和 19 条分支。Forge 1.20.1 独立单人 77/77。 独立测试未开第三方光影，未测联机。未更换正式整合包或修改正式存档，无提交或推送。
+- 本地归档 artifacts/chatgpt/storm-cloud-lightning-storm 含实机乌云进场、密集引雷两张截图、日志和测试 JAR。JAR SHA-256：F1C6A9765635BB2DDFAFA2DBA41D885A507A27255FC591A3D1CA407781FF670B。
+
+## 2026-12-18 · 雷霆聚气改用原版云层
+
+- @OTtysr / ChatGPT / 本地 codex/OTtysr/storm-no-fog / c4f8fbf。保留现有工作区和主世界 Y180–184 聚气规则。StormRechargeCloud 从原版 clouds.png 选择三片连通云区，StormNativeCloudFogMixin 在原版云层绘制阶段移动选区，约 0.8 秒聚拢、1.1 秒归位。StormOvercastClient 同步调暗天空，不修改世界天气。
+- StormRechargeFx、StormCorona、StormInfusionVisuals 让七个起雷点跟随云底，分流至双掌，聚气时在原版云层绘制后叠加电光。同步更新中英文说明与 StormSmoke 验证。
+- JAVA_TOOL_OPTIONS 设置为 -Dxgeneration.stormThunderInfusionQA=true -Dxgeneration.captureRecharge=true 后执行 .\gradlew.bat --offline build runClient -PstormQA。Forge 1.20.1 单人精美云 78/78 通过。未测联机、第三方光影与替换原版云渲染的模组。关闭原版云时看不到云层聚拢。
+- 本地候选和实机录像在 artifacts/chatgpt/storm-native-gather。测试包包含当前工作区，未替换正式实例、未提交或推送。SHA-256 D7CD1F78453277D62A88F75D721B77E1B4EB69316DCDB5831D573DDBE20E680E。
+
+## 2026-12-18 · 雷霆聚气增加并行雷柱与云底电弧
+
+- @OTtysr / ChatGPT / 本地 codex/OTtysr/storm-no-fog / c4f8fbf。StormRechargeCloud、StormRechargeFx、StormInfusionVisuals、StormCorona 在三片原版云上分布 25 个起雷点。落雷前沿云底闪出电弧，落雷时多路粗细雷柱错峰增强，远处简化分支。保留原有技能判定与回能时序。
+- StormSmoke 增加预热电弧检查，并提高同帧密度门槛。设置 JAVA_TOOL_OPTIONS 为 -Dxgeneration.stormThunderInfusionQA=true -Dxgeneration.captureRecharge=true 后执行 .\gradlew.bat --offline build runClient -PstormQA。Forge 1.20.1 单人精美云 79/79 通过，实测峰值 25 道雷柱、79 条分支。未测联机与第三方光影。
+- 双视角录像和含当前工作区改动的候选包在 artifacts/chatgpt/storm-dense-lightning。未替换正式实例，未提交或推送。SHA-256 6F1FBE771AB823B47BA6F61613A8F36708974D00DE35ABCCB622D61796D067BF。
+
+- 2026-12-18 @OTtysr / ChatGPT / codex/OTtysr/storm-no-fog / c4f8fbf。雷霆聚气改用浅冰蓝，原版云聚拢前摇 1.5 秒，第 30 刻才落雷回能。Forge 单人 82/82 通过，联机和光影未测。录像与候选包在 artifacts/chatgpt/storm-iceblue，未安装或推送。 验证沿用上条命令，加入提前取消与第 30 刻回能检查。
+## 2026-12-18 · 暴风女聚气自动飞往云层
+
+- @OTtysr / Dot / Windows 本地 codex/OTtysr/storm-no-fog / c4f8fbf。按住聚气（默认 C），在主世界高度带外沿竖直路径飞到 Y182；原版三片云从飞行开始聚拢。达到 Y180–184 且前摇满 30 刻后才落雷和回能。已在有效区间时仍原地悬停聚气。
+- 按住期间由服务端每步检测障碍；松键、撞到障碍或状态失效即取消。沿用暴风女原有飞行权限和悬停，不授予新的飞行权限。客户端 HUD 区分飞行和聚气，Storm 通道协议 12。
+- JDK 17 离线构建、Forge 独立单人 93/93。覆盖真实 C 键、升空先聚云、到达才回能、取消及障碍。联机和 Complementary 光影下的聚云未验证；正式 Prism 仍是浅冰蓝版，没有替换或更改画质。
+- 候选 JAR 与测试日志：artifacts/chatgpt/storm-auto-ascent。SHA-256：2BA7C3EC341E6A46C55AD26BC20A63F15F097BD66CFC8EAA9707BB10036F80B3。
+
+## 2026-12-18 · 暴风女复用原版云层
+
+- @OTtysr / Dot / Windows 本地 codex/OTtysr/storm-no-fog / c4f8fbf。头顶已有实际绘制的原版云就直接从云底引雷；只有没云才移动附近云层。松手停雷，移来的云在本次世界会话里继续按原版风速漂移，不消散、不归位，不写入存档。
+- 保留自动飞到 Y182、30 刻前摇、浅冰蓝密集落雷、双掌和能量条；未改服务端回能或协议。不再为关闭或被替代的原版云绘制伪造雷源。
+- Forge 默认单人 96/96。Complementary Unbound r5.10 隔离实测云底引雷、搬移和松手保留；光影单独测试没有选到原位云位置，该分支仅在默认 Forge 验证通过。隔离实例使用光影 Vanilla 云、开启游戏原版云并关闭 Embeddium 替代云渲染；正式整合包和画质未修改。
+- 候选、日志、截图：artifacts/chatgpt/storm-native-cloud-reuse。 SHA-256：A23BDBDF257508017E18EB252B40A2BD93762A80C1D44A6B123009AC3D5FE5B8。

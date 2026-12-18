@@ -12,6 +12,10 @@ import net.minecraft.world.phys.Vec3;
 abstract class NightcrawlerPinnedMoveMixin {
     @Inject(method="move",at=@At("HEAD"),cancellable=true)
     private void xgeneration$pauseTailPinnedMovement(MoverType type,Vec3 delta,CallbackInfo ci){
-        if((Object)this instanceof LivingEntity living&&!living.level().isClientSide&&(NightcrawlerSting.locked(living)||dev.xgeneration.magik.Magik.gripped(living)))ci.cancel();
+        if((Object)this instanceof LivingEntity living
+                && (dev.xgeneration.storm.StormChargeLock.freezeMovement(living)
+                || (!living.level().isClientSide && (dev.xgeneration.storm.StormAvatar.pinned(living)
+                       || NightcrawlerSting.locked(living)
+                       || dev.xgeneration.magik.Magik.gripped(living))))) ci.cancel();
     }
 }
