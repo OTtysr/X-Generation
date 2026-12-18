@@ -32,7 +32,7 @@ public final class StormAvatarFx {
     private static final RenderType DUST=RenderType.entityTranslucent(
             XGeneration.id("textures/vfx/storm_avatar_dust.png"),false);
     private static final MultiBufferSource.BufferSource BUFFERS=MultiBufferSource.immediate(new BufferBuilder(65536));
-    private static final int[] EARTH={0x695b4a,0x73604a,0x806958,0x554b3e,0x62594f};
+    private static final int[] DUST_GRAYS={0x686868,0x737373,0x7e7e7e,0x575757,0x636363};
     private static final Map<Integer,Eye> EYES=new HashMap<>();
     private static WeakReference<ClientLevel> world=new WeakReference<>(null);
     private static int lastMeshPanels,lastDustPanels;
@@ -183,7 +183,7 @@ public final class StormAvatarFx {
                 double alpha=visibility*proximity*view*envelope*(.27+.07*pulseLift);
                 double width=.54+noise(seed+8)*.88+life*.72;
                 double tall=.26+noise(seed+9)*.42+life*.17;
-                int rgb=EARTH[i%EARTH.length];
+                int rgb=DUST_GRAYS[i%DUST_GRAYS.length];
                 Vec3 tangent=new Vec3(-v,0,u).scale(width*.84);
                 Vec3 lower=point.add(0,-tall*.48,0),upper=point.add(u*.17,tall*.72,v*.17);
                 quad(out,pose,camera,lower.subtract(tangent),lower.add(tangent),upper.add(tangent.scale(.73)),

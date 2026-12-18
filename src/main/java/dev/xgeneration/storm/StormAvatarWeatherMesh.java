@@ -83,7 +83,7 @@ final class StormAvatarWeatherMesh {
         if(layer==2)falloff*=smooth((t-.48)/.14);
         double outerScale=switch(layer) { case 0 -> .69; case 1 -> 1.00; default -> 1.16; };
         double coverage=switch(layer) { case 0 -> .98; case 1 -> .87; default -> .40; };
-        int dark=switch(layer) { case 0 -> 0x20242a; case 1 -> 0x3d4249; default -> 0x62666c; };
+        int dark=switch(layer) { case 0 -> 0x383838; case 1 -> 0x636363; default -> 0x909090; };
 
         for(int j=0;j<=slices;j++) {
             double theta=j*TAU/slices;

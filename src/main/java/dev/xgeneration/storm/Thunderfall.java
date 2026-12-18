@@ -60,8 +60,6 @@ final class Thunderfall {
         final Vec3 sightOrigin;
         final float radius;
         final float damage;
-        final boolean infusedVisual;
-        final float visualCharge;
         final Map<UUID, Integer> hits = new HashMap<>();
         int remaining;
 
@@ -71,9 +69,6 @@ final class Thunderfall {
             sightOrigin = center.add(p.getEyePosition().subtract(center).normalize().scale(.15)).add(0, .12, 0);
             radius = radius(age);
             damage = 7f + 3f * age / MAX_CHARGE;
-            // Keep a released storm's visual identity even when its caster toggles form.
-            infusedVisual = Storm.infused(p);
-            visualCharge = age / (float) MAX_CHARGE;
             remaining = 3 + age / 15;
         }
     }
@@ -102,10 +97,7 @@ final class Thunderfall {
         long now = level.getGameTime();
         if (now < state.nextChargeFx) return;
         state.nextChargeFx = now + CHARGE_FX_INTERVAL;
-        if (Storm.infused(p)) {
-            StormInfusionFx.emit(level, StormInfusionFx.Kind.SKY_CHARGE, p.getId(),
-                    center, p.getEyePosition(), clampAge(age) / (float) MAX_CHARGE);
-        } else StormRightFx.emit(level, 2, center, radius(age));
+        StormRightFx.emit(level, 2, center, radius(age));
     }
 
     static void cast(ServerPlayer p, Vec3 center, int age) {
@@ -176,10 +168,7 @@ final class Thunderfall {
                 .findFirst().orElse(null);
 
         Vec3 impact = victim == null ? emptyImpact(level, zone) : victim.position();
-        if (zone.infusedVisual) {
-            StormInfusionFx.emit(level, StormInfusionFx.Kind.SKY_STRIKE, p.getId(),
-                    impact, zone.center, zone.visualCharge);
-        } else StormRightFx.emit(level, 3, impact, 1f);
+        StormRightFx.emit(level, 3, impact, 1f);
         level.playSound(null, impact.x, impact.y, impact.z, SoundEvents.TRIDENT_THUNDER,
                 SoundSource.PLAYERS, .55f, .95f + level.random.nextFloat() * .2f);
         if (victim == null) return;
@@ -189,10 +178,10 @@ final class Thunderfall {
         float damage = zone.damage * Math.max(.25f, (float) Math.pow(.65, prior));
         if (victim.hurt(p.damageSources().indirectMagic(p, p), damage)) {
             zone.hits.put(id, prior + 1);
-            if (victim.isAlive() && WeatherEffects.shatterNow(victim,!zone.infusedVisual)) {
+            if (victim.isAlive() && WeatherEffects.shatterNow(victim,true)) {
                 Vec3 at = victim.getBoundingBox().getCenter();
-                if(!zone.infusedVisual) StormRightFx.emit(level, 4, at, (float) SHATTER_RADIUS);
-                shatterNearby(p, level, victim, at,!zone.infusedVisual);
+                StormRightFx.emit(level, 4, at, (float) SHATTER_RADIUS);
+                shatterNearby(p, level, victim, at);
             }
         }
     }
@@ -202,7 +191,7 @@ final class Thunderfall {
                 ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS;
     }
 
-    private static void shatterNearby(ServerPlayer p, ServerLevel level, LivingEntity victim, Vec3 center,boolean legacyRing) {
+    private static void shatterNearby(ServerPlayer p, ServerLevel level, LivingEntity victim, Vec3 center) {
         int remaining = MAX_SECONDARY_SHATTERS;
         var targets = level.getEntitiesOfClass(LivingEntity.class, new AABB(center, center).inflate(SHATTER_RADIUS),
                 e -> e != victim && Storm.valid(p, e) && e.distanceToSqr(center) <= SHATTER_RADIUS * SHATTER_RADIUS
@@ -212,7 +201,7 @@ final class Thunderfall {
         int seen = 0;
         for (LivingEntity target : targets) {
             if (++seen > MAX_VISIBILITY_CHECKS || remaining == 0) break;
-            if (!visible(level, p, center, target) || !WeatherEffects.shatterNow(target,legacyRing)) continue;
+            if (!visible(level, p, center, target) || !WeatherEffects.shatterNow(target,true)) continue;
             --remaining;
         }
     }

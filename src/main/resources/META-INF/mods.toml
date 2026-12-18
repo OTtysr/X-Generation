@@ -9,6 +9,10 @@ displayName="X世代"
 description='''探索克里实验室，分析变种人样本，解锁野兽进化、凤凰融合和秘客的地狱边境能力。
 Explore Kree labs, analyse mutant samples and unlock Beast evolution, Phoenix fusion and Magik's Limbo abilities.'''
 
+# Embeddium otherwise replaces the vanilla cloud draw Storm recharge uses.
+[mods."sodium:options"]
+"mixin.features.render.world.clouds"=false
+
 [[dependencies.xgeneration]]
 modId="forge"
 mandatory=true

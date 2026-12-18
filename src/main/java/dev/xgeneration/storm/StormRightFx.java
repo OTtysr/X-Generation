@@ -97,6 +97,7 @@ public final class StormRightFx {
     // Registered independently on the client; no common event handler loads client classes on a server.
     @Mod.EventBusSubscriber(modid = "xgeneration", value = Dist.CLIENT)
     public static final class Client {
+        private static final double THUNDER_VISUAL_SCALE = 1.5;
         private static final ResourceLocation PHOTON_TAIL = ResourceLocation.tryParse("photon:textures/particle/kila_tail.png");
         private static final ParticleOptions ICE = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.ICE.defaultBlockState());
         private static final ParticleOptions LEAF = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OAK_LEAVES.defaultBlockState());
@@ -197,7 +198,7 @@ public final class StormRightFx {
                 }
                 case CHARGE -> {
                     for (int i = 0; i < 10; ++i) {
-                        double a = rng.nextDouble() * Math.PI * 2, rr = Math.sqrt(rng.nextDouble()) * r * .8;
+                        double a = rng.nextDouble() * Math.PI * 2, rr = Math.sqrt(rng.nextDouble()) * r * .8 * THUNDER_VISUAL_SCALE;
                         Vec3 at = p.add(Math.cos(a) * rr, cloudHeight(r) + rng.nextDouble() * .6, Math.sin(a) * rr);
                         particle(i % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.LARGE_SMOKE,
                                 at, new Vec3(Math.cos(a) * .02, .014, Math.sin(a) * .02));
@@ -205,11 +206,12 @@ public final class StormRightFx {
                 }
                 case STRIKE, SHATTER, THROW -> {
                     int count = m.kind == STRIKE ? 12 : 10;
+                    double burstScale = m.kind == STRIKE ? THUNDER_VISUAL_SCALE : 1;
                     for (int i = 0; i < count; ++i) {
                         double a = rng.nextDouble() * Math.PI * 2, speed = .07 + rng.nextDouble() * .15;
                         ParticleOptions type = m.kind == SHATTER ? (i % 2 == 0 ? ICE : FROST)
                                 : m.kind == THROW ? (i % 3 == 0 ? LEAF : WIND) : i % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : STATIC;
-                        particle(type, p.add(Math.cos(a) * .38, .1 + rng.nextDouble() * .5, Math.sin(a) * .38),
+                        particle(type, p.add(Math.cos(a) * .38 * burstScale, .1 + rng.nextDouble() * .5 * burstScale, Math.sin(a) * .38 * burstScale),
                                 new Vec3(Math.cos(a) * speed, .08 + rng.nextDouble() * .12, Math.sin(a) * speed));
                     }
                     photon(p.add(0, .2, 0), m.kind);
@@ -373,16 +375,17 @@ public final class StormRightFx {
                 for (int i = 1; i <= steps; ++i) {
                     Vec3 p = from.lerp(to, i / (double)steps);
                     if (i < steps) {
-                        double amp = fat ? .61 : .37;
+                        double amp = (fat ? .61 : .37) * THUNDER_VISUAL_SCALE;
                         p = p.add((rng.nextDouble() - .5) * amp, (rng.nextDouble() - .5) * amp,
                                 (rng.nextDouble() - .5) * amp);
                     }
-                    streak(prev, p, fat ? .16 : .073, 0x745cff, (int)(94 * fade));
-                    streak(prev, p, fat ? .071 : .027, 0xa4bcff, (int)(212 * fade));
-                    streak(prev, p, fat ? .025 : .011, 0xf5faff, (int)(255 * fade));
+                    streak(prev, p, (fat ? .16 : .073) * THUNDER_VISUAL_SCALE, 0x745cff, (int)(94 * fade));
+                    streak(prev, p, (fat ? .071 : .027) * THUNDER_VISUAL_SCALE, 0xa4bcff, (int)(212 * fade));
+                    streak(prev, p, (fat ? .025 : .011) * THUNDER_VISUAL_SCALE, 0xf5faff, (int)(255 * fade));
                     if (fat && i % 4 == 1 && i < steps) {
-                        Vec3 fork = p.add((rng.nextDouble()-.5)*2, -.5-rng.nextDouble(), (rng.nextDouble()-.5)*2);
-                        streak(p, fork, .035, 0x9bcbff, (int)(178 * fade));
+                        Vec3 fork = p.add(new Vec3((rng.nextDouble()-.5)*2, -.5-rng.nextDouble(), (rng.nextDouble()-.5)*2)
+                                .scale(THUNDER_VISUAL_SCALE));
+                        streak(p, fork, .035 * THUNDER_VISUAL_SCALE, 0x9bcbff, (int)(178 * fade));
                     }
                     prev = p;
                 }
@@ -398,12 +401,13 @@ public final class StormRightFx {
                     case TORNADO -> tornado(p, m.size, pulse.tick + (double)t, Math.min(t/2, 2-t/2));
                     case CHARGE -> {
                         Vec3 c = p.add(0, cloudHeight(m.size), 0);
-                        double spread = m.size * .68;
+                        double spread = m.size * .68 * THUNDER_VISUAL_SCALE;
                         Vec3 from = c.add(Math.cos(angle) * spread, 0, Math.sin(angle) * spread);
                         Vec3 to = c.add(Math.cos(angle+2.2) * spread, -.55, Math.sin(angle+2.2) * spread);
                         bolt(from, to, pulse.seed, fade * .78f, false);
                     }
-                    case STRIKE -> bolt(p.add(.5*Math.cos(angle), cloudHeight(m.size) + 1.8, .5*Math.sin(angle)),
+                    case STRIKE -> bolt(p.add(new Vec3(.5*Math.cos(angle), cloudHeight(m.size) + 1.8,
+                                    .5*Math.sin(angle)).scale(THUNDER_VISUAL_SCALE)),
                             p.add(0,.07,0), pulse.seed, fade * fade, true);
                     case SHATTER, THROW -> {
                         double r = Math.min(3, m.size) * (.16 + t * .18);

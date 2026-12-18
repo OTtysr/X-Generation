@@ -546,8 +546,6 @@ public final class Storm {
                 if (!StormEnergy.spend(p,4)) { stop(p,state); return; }
                 state.next=now+mode.delay;
                 level.playSound(null,target.blockPosition(),mode.sound,SoundSource.PLAYERS,.38f,1.2f);
-                if(state.infused)StormInfusionFx.emit(level,StormInfusionFx.Kind.THUNDER_LANCE,p.getId(),
-                        p.getEyePosition().add(0,-.35,0),target.getBoundingBox().getCenter(),.8f);
             }
             if (strike || state.arc[0]!=target.getId()) state.arc=chain(p,target,strike,5);
             state.pulse=now;
