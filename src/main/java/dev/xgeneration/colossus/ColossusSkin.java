@@ -16,16 +16,17 @@ import org.lwjgl.opengl.GL11;
 /** Steel body with shorts; preserve the original facial and hair shapes in monochrome. */
 public final class ColossusSkin {
     private record Variant(AbstractTexture source,int gl,ResourceLocation location){}
-    private record SkinKey(ResourceLocation original,int palette){}
+    private record SkinKey(ResourceLocation original,int palette,int stage){}
     private static final Map<SkinKey,Variant> CACHE=new LinkedHashMap<>(32,.75f,true);
     private static int serial;
     private ColossusSkin(){}
 
-    public static ResourceLocation steel(ResourceLocation original){return variant(original,0);}
-    public static ResourceLocation nightcrawler(ResourceLocation original,boolean slim){return variant(original,slim?2:1);}
+    public static ResourceLocation steel(ResourceLocation original){return variant(original,0,0);}
+    public static ResourceLocation nightcrawler(ResourceLocation original,boolean slim){return variant(original,slim?2:1,0);}
+    public static ResourceLocation ice(ResourceLocation original,boolean slim,int stage){return stage<=0?original:variant(original,slim?4:3,stage);}
 
-    private static ResourceLocation variant(ResourceLocation original,int palette){
-        var key=new SkinKey(original,palette);
+    private static ResourceLocation variant(ResourceLocation original,int palette,int stage){
+        var key=new SkinKey(original,palette,stage);
         if(!RenderSystem.isOnRenderThread())return original;
         var tm=Minecraft.getInstance().getTextureManager();
         var tex=tm.getTexture(original,null);
@@ -44,7 +45,7 @@ public final class ColossusSkin {
             if(w<64||h<64||w>512||h!=w||w%64!=0)return original;
             buffer=new NativeImage(w,h,false);
             buffer.downloadTexture(0,false);
-            if(!(palette==0?recolor(buffer):recolorBlue(buffer,palette==2))){
+            if(!(palette>=3?dev.xgeneration.iceman.client.IceAppearance.recolor(buffer,palette==4,stage):palette==0?recolor(buffer):recolorBlue(buffer,palette==2))){
                 add(key,new Variant(tex,gl,original));
                 return original;
             }

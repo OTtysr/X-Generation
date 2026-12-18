@@ -3,6 +3,7 @@ package dev.xgeneration.cyclops;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.SuitRig;
+import dev.xgeneration.HudEnergyAnchor;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -183,8 +184,9 @@ public final class CyclopsClient {
         boolean top = pos == AbilityBarRenderer.Position.TOP_LEFT || pos == AbilityBarRenderer.Position.TOP_RIGHT;
         int h = Math.min(110, sh - 43), w = 5;
         if (h < 48) return;
-        int x = left ? 27 : sw - 33;
         int y = top ? 29 : sh - 27 - h;
+        // Include the existing heat readout above/below the thermometer in its vertical footprint.
+        int x = left ? 27 : HudEnergyAnchor.rightX(sw,sh,top?y-1:y-12,h+14,w+2,sw-34)+1;
         int bottom = y + h;
 
         // A narrow thermometer next to the ability icons, filling upward with visor heat.

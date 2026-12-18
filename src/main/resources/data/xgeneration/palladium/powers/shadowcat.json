@@ -1,0 +1,51 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.shadowcat"
+  },
+  "primary_color": "#68538c",
+  "secondary_color": "#f9cf62",
+  "abilities": {
+    "phase": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.shadowcat.phase"
+      },
+      "description": {
+        "translate": "ability.xgeneration.shadowcat.phase.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/shadowcat/phase.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "escort": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.shadowcat.escort"
+      },
+      "description": {
+        "translate": "ability.xgeneration.shadowcat.escort.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/shadowcat/escort.png"
+      },
+      "list_index": 1,
+      "hidden_in_bar": true
+    }
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/shadowcat/icon.png"
+  }
+}

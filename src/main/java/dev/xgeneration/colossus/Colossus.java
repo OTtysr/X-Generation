@@ -1,6 +1,7 @@
 package dev.xgeneration.colossus;
 
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.iceman.IceWallEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -34,6 +35,7 @@ import net.threetag.palladium.util.property.IntegerProperty;
 
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -64,8 +66,8 @@ public final class Colossus extends Ability {
         int lastEnergy=-1;
         long lastLandingImpact=Long.MIN_VALUE;
         int charge,breakBudget;
-        Vec3 direction;
-        final HashSet<Integer> hit=new HashSet<>();
+        Vec3 direction,punchPreviousFeet;
+        final HashSet<Integer> hit=new HashSet<>(), shieldHits=new HashSet<>();
     }
     private static final class Steel extends MobEffect {
         Steel(){
@@ -186,7 +188,7 @@ public final class Colossus extends Ability {
         if(slot==1){
             if(!p.onGround()||p.isPassenger()||s.stompAt!=0||s.charge>0||!spend(p,s,CHARGE_COST))return false;
             s.direction=Vec3.directionFromRotation(0,p.getYRot());
-            s.hit.clear();s.charge=CHARGE_TICKS;s.breakBudget=6;
+            s.hit.clear();s.shieldHits.clear();s.charge=CHARGE_TICKS;s.breakBudget=6;
             ColossusCombatNetwork.pose(p,ColossusCombatNetwork.CHARGE_START);
             p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.IRON_GOLEM_STEP,SoundSource.PLAYERS,1,.65f);
             return true;
@@ -246,6 +248,7 @@ public final class Colossus extends Ability {
         long now=p.level().getGameTime();
         if(now<s.punchReadyAt||s.punchAt>=0||s.stompAt!=0||s.charge>0||!spend(p,s,PUNCH_COST))return false;
         s.punchAt=now;s.punchReadyAt=now+22;
+        s.punchPreviousFeet=p.position();
         s.direction=Vec3.directionFromRotation(0,p.getYRot()).normalize();
         p.fallDistance=0;
         velocity(p,s.direction.scale(.34).add(0,.43,0));
@@ -266,11 +269,17 @@ public final class Colossus extends Ability {
     }
     private static void tickPunch(ServerPlayer p,State s){
         long age=p.level().getGameTime()-s.punchAt;
-        if(!p.isAlive()||!steel(p)||p.isPassenger()||p.horizontalCollision||p.isInWaterOrBubble()
-            ||!p.getMainHandItem().isEmpty()||(age>2&&p.onGround())){
+        boolean landed=age>2&&p.onGround();
+        if(!p.isAlive()||!steel(p)||p.isPassenger()||p.isInWaterOrBubble()
+            ||!p.getMainHandItem().isEmpty()||(landed&&age<PUNCH_RELEASE)){
             stopPunch(p,s);return;
         }
         if(age>=PUNCH_END){s.punchAt=-1;return;}
+        Vec3 feet=p.position(), previous=s.punchPreviousFeet;
+        s.punchPreviousFeet=feet;
+        if(previous==null||previous.distanceToSqr(feet)>2.25)previous=feet;
+        if(p.horizontalCollision&&wallPunchContact(p,feet,previous,s.direction,1.10,
+                Double.POSITIVE_INFINITY)==null){stopPunch(p,s);return;}
         if(age<PUNCH_RELEASE)return;
         Vec3 d=s.direction;
         var world=p.serverLevel();
@@ -295,16 +304,61 @@ public final class Colossus extends Ability {
                 best=distance;target=candidate;contact=hit;
             }
         }
-        if(target==null)return;
-        if(!target.hurt(p.damageSources().playerAttack(p),12))return;
-        liftPunchedTarget(target,d);
+        var panel=wallPunchContact(p,feet,previous,d,2.10,best);
+        if(panel!=null){
+            if(!panel.wall().damageGroundWall(12))return;
+            contact=panel.point();
+        } else {
+            if(landed){stopPunch(p,s);return;}
+            if(target==null||!target.hurt(p.damageSources().playerAttack(p),12))return;
+            liftPunchedTarget(target,d);
+        }
         velocity(p,d.scale(.085).add(0,Math.min(-.08,p.getDeltaMovement().y),0));
-        world.playSound(null,target.blockPosition(),SoundEvents.IRON_GOLEM_ATTACK,SoundSource.PLAYERS,1.05f,.72f);
-        world.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_KNOCKBACK,SoundSource.PLAYERS,.92f,.76f);
+        var impact=net.minecraft.core.BlockPos.containing(contact);
+        world.playSound(null,impact,SoundEvents.IRON_GOLEM_ATTACK,SoundSource.PLAYERS,1.05f,.72f);
+        world.playSound(null,impact,SoundEvents.PLAYER_ATTACK_KNOCKBACK,SoundSource.PLAYERS,.92f,.76f);
         world.sendParticles(ParticleTypes.CRIT,contact.x,contact.y,contact.z,18,.30,.21,.30,.27);
         world.sendParticles(ParticleTypes.ELECTRIC_SPARK,contact.x,contact.y,contact.z,12,.23,.18,.23,.13);
         s.punchAt=-1;
         ColossusCombatNetwork.pose(p,1);
+    }
+
+    private static GroundPanelHit wallPunchContact(ServerPlayer p,Vec3 feet,Vec3 previous,Vec3 facing,
+                                                    double reach,double limit){
+        GroundPanelHit bestHit=null;
+        // A large steel forearm sweeps down during the hop. These coplanar traces cover
+        // height changes between ticks without widening into the neighboring wall panels.
+        Vec3 middle=previous.lerp(feet,.5);
+        double chest=p.getBbHeight()*.58;
+        for(Vec3 step:List.of(feet,middle,previous)){
+            for(int plane=0;plane<3;plane++){
+                double height=plane==0?chest:plane==1?Math.max(.76,chest-.32):.73;
+                double drop=plane==0?.28:plane==1?.44:.51;
+                Vec3 a=step.add(0,height,0),b=a.add(facing.scale(reach)).add(0,-drop,0);
+                var hit=findGroundPanel(p,a,b,limit);
+                if(hit==null)continue;
+                double distance=a.distanceToSqr(hit.point());
+                if(distance<limit){limit=distance;bestHit=hit;}
+            }
+        }
+        return bestHit;
+    }
+
+    private record GroundPanelHit(IceWallEntity wall,Vec3 point){}
+    private static GroundPanelHit findGroundPanel(ServerPlayer p,Vec3 from,Vec3 to,double limit){
+        var world=p.serverLevel();
+        var blocked=world.clip(new net.minecraft.world.level.ClipContext(from,to,
+            net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
+        Vec3 tip=blocked.getLocation();
+        GroundPanelHit hit=null;
+        for(var candidate:world.getEntitiesOfClass(IceWallEntity.class,
+                new net.minecraft.world.phys.AABB(from,tip).inflate(.001),v->v.arcStroke()&&!v.roundShield())){
+            var point=candidate.groundWallContact(from,tip);
+            if(point.isEmpty())continue;
+            double distance=from.distanceToSqr(point.get());
+            if(distance<limit){limit=distance;hit=new GroundPanelHit(candidate,point.get());}
+        }
+        return hit;
     }
 
     private static void liftPunchedTarget(LivingEntity target,Vec3 direction){
@@ -390,6 +444,7 @@ public final class Colossus extends Ability {
         var w=p.serverLevel();
         var hull=p.getBoundingBox().deflate(.023);
         boolean burst=false;
+        boolean roundShields=IceWallEntity.hasRoundShields(w);
         for(int i=1;i<=5;i++){
             var ahead=hull.move(movement.scale(i/5.0));
             var contacts=new java.util.ArrayList<net.minecraft.core.BlockPos>();
@@ -420,6 +475,21 @@ public final class Colossus extends Ability {
                     var sound=state.getSoundType(w,pos,p);
                     w.playSound(null,pos,sound.getBreakSound(),SoundSource.BLOCKS,.94f,.77f);
                     ColossusCombatNetwork.pose(p,ColossusCombatNetwork.CHARGE_HIT);
+                }
+            }
+            if (roundShields) {
+                // Only the real .67-block movement threatens the disc, not the .82-block
+                // preflight used for breaking terrain. An unbreakable block returned above.
+                var impactHull=hull.move(movement.scale(Math.min(i/5.0,.67/.82)));
+                var shapes=new java.util.ArrayList<net.minecraft.world.phys.shapes.VoxelShape>();
+                for(var shield:w.getEntitiesOfClass(IceWallEntity.class,impactHull,
+                        v->v.roundShield()&&!v.isRemoved()&&v.remainingTicks()>0)){
+                    shapes.clear();
+                    shield.appendShieldCollisions(impactHull,shapes);
+                    if(!shapes.isEmpty()&&s.shieldHits.add(shield.getId())&&shield.damageRoundShield(24f)&&!burst){
+                        burst=true;
+                        ColossusCombatNetwork.pose(p,ColossusCombatNetwork.CHARGE_HIT);
+                    }
                 }
             }
         }

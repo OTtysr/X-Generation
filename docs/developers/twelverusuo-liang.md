@@ -1,5 +1,15 @@
 # @twelverusuo-liang
 
+- 2026-12-18 · @twelverusuo-liang 使用 Codex 在 PR #6 补交幻影猫的虚化、携手穿墙、战衣和技能栏体力条，基于 `07c61ea`。Java 17 离线构建与 Forge 47.4.29 正式 JAR 启动和纹理加载通过，穿墙和多人联动待实测。
+
+- 2026-12-18 · @twelverusuo-liang 使用 Codex 在 PR #6（基线 `d0be3a0`）补交冰人更新。调整圆盾朝向、裂纹和喷冰修复，更新冰体耐久、喷冰强化和御冰滑行。Java 17 离线构建通过，本批玩法待实测。
+
+## 2026-12-18 · 冰人、化石线索与战衣（北京时间）
+
+- @twelverusuo-liang 使用 Codex 验证并上传，分支 `codex/twelverusuo-liang/iceman-fossils-suits`，基线 `bfcb804`。
+- 新增冰人和战衣，调整化石生成与地表线索，更新钢力士、镭射眼等角色的战衣和文档。
+- 补齐五个冰人 Mixin 的正式版映射。Java 17 离线构建通过，Forge 47.4.29 正式 JAR 启动与纹理加载通过，进世界和技能待实测。
+
 - 2026-12-17 · @twelverusuo-liang 使用 Codex 更新 PR #5 的 README 角色预览，基于 `d35e1de`。核对了钢力士和镭射眼的缩略图及原图路径，两张新 PNG 均为 336 × 400 像素。
 
 - 2026-12-17 · @twelverusuo-liang 委托 Codex 从 PR #5 的 `7af2039` 构建 alpha.26 预发布包。Java 17 离线构建通过，正式 JAR 在 Forge 47.4.29 下通过客户端启动和资源加载。自动入世界检查停在测试存档的 LDLib 注册项提示，委托人确认可进入世界。

@@ -1,0 +1,1 @@
+{"type":"minecraft:crafting_shaped","category":"equipment","pattern":["L L","PAP","LPL"],"key":{"L":{"item":"minecraft:leather"},"P":{"item":"minecraft:black_wool"},"A":{"item":"minecraft:yellow_wool"}},"result":{"item":"xgeneration:shadowcat_suit_classic_chestplate"}}

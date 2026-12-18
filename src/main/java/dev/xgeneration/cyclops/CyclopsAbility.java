@@ -1,6 +1,7 @@
 package dev.xgeneration.cyclops;
 
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.iceman.IceWallEntity;
 import dev.xgeneration.xavier.XavierAbility;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -692,11 +693,31 @@ public final class CyclopsAbility extends Ability {
             s.visorTorrentTicks--;
             Vec3 from = beamOrigin(p);
             Vec3 dir = p.getLookAngle().normalize();
-            Vec3 to = traceSolid(p, from, from.add(dir.scale(52.0))).getLocation();
-            CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.VISOR_OFF, List.of(from, to), 1.55f, 3, 100);
+            Vec3 eye = p.getEyePosition();
+            BlockHitResult stop = traceSolid(p, eye, from.add(dir.scale(52.0)));
+            Vec3 to = stop.getLocation();
+            IceWallEntity shieldHit = null;
+            if (IceWallEntity.hasRoundShields(p.level())) {
+                double nearest = eye.distanceToSqr(to) + (stop.getType() == HitResult.Type.MISS ? 1e-8 : -1e-8);
+                for (var shield : p.serverLevel().getEntitiesOfClass(IceWallEntity.class,
+                        new AABB(eye,to).inflate(.001), v -> v.roundShield() && !v.isRemoved() && v.remainingTicks() > 0)) {
+                    var contact = shield.shieldProjectileBox().clip(eye, stop.getLocation());
+                    if (contact.isEmpty()) continue;
+                    double distance = eye.distanceToSqr(contact.get());
+                    if (distance >= nearest) continue;
+                    nearest = distance;
+                    shieldHit = shield;
+                    to = contact.get();
+                }
+                if (shieldHit != null) shieldHit.damageRoundShield(24f);
+            }
+            // Trace from the eyes, not the visual muzzle, so close solid cover still wins.
+            if (to.subtract(from).dot(dir) > .015)
+                CyclopsFx.broadcastBeam(p, CyclopsFx.Kind.VISOR_OFF, List.of(from, to), 1.55f, 3, 100);
             if (s.visorTorrentTicks % 4 == 0) {
                 p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 1.0f, 0.60f);
-                damageAlongSegment(p, s, from, to, 1.60, 16.0f, 1.55f, true, true, true);
+                if (shieldHit == null && to.subtract(from).dot(dir) > .015)
+                    damageAlongSegment(p, s, from, to, 1.60, 16.0f, 1.55f, true, true, true);
                 spawnImpactSparks(p.serverLevel(), to, 1.6f);
             }
             // Heavy kinetic recoil slide during ultimate!

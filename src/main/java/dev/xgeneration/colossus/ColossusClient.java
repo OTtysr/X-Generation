@@ -1,6 +1,7 @@
 package dev.xgeneration.colossus;
 
 import com.mojang.math.Axis;
+import dev.xgeneration.HudEnergyAnchor;
 import dev.xgeneration.XGeneration;
 import java.util.HashMap;
 import java.util.Map;
@@ -84,8 +85,9 @@ public final class ColossusClient {
         boolean left=pos==AbilityBarRenderer.Position.BOTTOM_LEFT||pos==AbilityBarRenderer.Position.TOP_LEFT;
         boolean top=pos==AbilityBarRenderer.Position.TOP_LEFT||pos==AbilityBarRenderer.Position.TOP_RIGHT;
         int sw=e.getWindow().getGuiScaledWidth(),sh=e.getWindow().getGuiScaledHeight();
-        int h=Math.min(77,sh-52),w=6,x=left?27:sw-33,y=top?30:sh-29-h;
+        int h=Math.min(77,sh-52),w=6,y=top?30:sh-29-h;
         if(h<10)return;
+        int x=left?27:HudEnergyAnchor.rightX(sw,sh,y-1,h+2,w+2,sw-34)+1;
         var g=e.getGuiGraphics();
         g.fill(x-1,y-1,x+w+1,y+h+1,0xD0667487);
         g.fill(x,y,x+w,y+h,0xE01B2330);

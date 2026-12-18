@@ -63,7 +63,7 @@ public final class GeneticsClientSmoke {
             && java.util.Arrays.stream(GeneSurvey.Lineage.values()).allMatch(gene->
                 !ForgeRegistries.ENTITY_TYPES.containsKey(XGeneration.id("wild_"+gene.id))
                 && !ForgeRegistries.ITEMS.containsKey(XGeneration.id("wild_"+gene.id+"_spawn_egg"))));
-        check("exactly one surface fossil feature is attached to plains",plains.getGenerationSettings().features().stream()
+        check("exactly one paired fossil feature is attached to plains",plains.getGenerationSettings().features().stream()
            .flatMap(net.minecraft.core.HolderSet::stream).filter(h->h.unwrapKey().map(k->k.location().equals(XGeneration.id("mutant_fossil"))).orElse(false)).count()==1);
         var generated=level.registryAccess().registryOrThrow(Registries.PLACED_FEATURE);
         check("native configured and placed fossil data loaded",generated.get(XGeneration.id("mutant_fossil"))!=null);
@@ -147,11 +147,15 @@ public final class GeneticsClientSmoke {
             for(int u=0;u<16;u++)for(int v=0;v<16;v++){
                 int y=c.getHeight(Heightmap.Types.WORLD_SURFACE,u,v);
                 BlockPos pos=new BlockPos(c.getPos().getMinBlockX()+u,y,c.getPos().getMinBlockZ()+v);
-                if(pos.equals(fossil)||pos.equals(magnetoFossil))continue;
-                if(c.getBlockState(pos).is(GeneSurvey.FOSSIL.get()))count++;scanned++;
+                if(c.getBlockState(pos).is(GeneSurvey.FOSSIL_CLUE.get())){
+                    for(int depth=2;depth<=4;depth++){
+                        if(c.getBlockState(pos.below(depth)).is(GeneSurvey.FOSSIL.get())){count++;break;}
+                    }
+                }
+                scanned++;
             }
         }
         System.out.println("[SURVEY-QA] observed natural fossils="+count+" columns="+scanned);
-        check("explored natural world generates at least one fossil at the surface",count>0);
+        check("explored natural world generates a clue above a buried fossil",count>0);
     }
 }

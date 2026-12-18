@@ -1,11 +1,4 @@
 {
-  "type": "minecraft:simple_block",
-  "config": {
-    "to_place": {
-      "type": "minecraft:simple_state_provider",
-      "state": {
-        "Name": "xgeneration:mutant_fossil"
-      }
-    }
-  }
+  "type": "xgeneration:buried_mutant_fossil",
+  "config": {}
 }

@@ -2,6 +2,7 @@ package dev.xgeneration.mixin;
 
 import dev.xgeneration.colossus.ColossusSkin;
 import dev.xgeneration.colossus.Colossus;
+import dev.xgeneration.iceman.client.IceMorphClient;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,7 +15,9 @@ abstract class ColossusSkinMixin {
     @Inject(method="getSkinTextureLocation",at=@At("RETURN"),cancellable=true)
     private void xgeneration$steelSkin(CallbackInfoReturnable<ResourceLocation> ci){
         var player=(AbstractClientPlayer)(Object)this;
-        if(Colossus.form(player,1)>=.20f)
+        if(dev.xgeneration.iceman.Iceman.iceForm(player))
+            ci.setReturnValue(ColossusSkin.ice(ci.getReturnValue(),"slim".equals(player.getModelName()),IceMorphClient.stage(player)));
+        else if(Colossus.form(player,1)>=.20f)
             ci.setReturnValue(ColossusSkin.steel(ci.getReturnValue()));
         else if(dev.xgeneration.beast.Beast.appearance(player))
             ci.setReturnValue(dev.xgeneration.beast.BeastBruises.skin(player));
