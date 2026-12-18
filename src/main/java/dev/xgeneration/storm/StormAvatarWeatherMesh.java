@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 /** Layered, depth-tested cloud volume for the travelling storm: no additive outlines or flat discs. */
 final class StormAvatarWeatherMesh {
     private static final double TAU=2*Math.PI;
-    // This vanilla pass is sorted, depth-tested and color-write-only. Charcoal
+    // This vanilla pass is sorted, depth-tested and color-write-only. Neutral
     // vertex colors keep it non-luminous even though no world lightmap is sampled.
     private static final RenderType CLOUD=RenderType.entityTranslucentEmissive(
             XGeneration.id("textures/vfx/storm_avatar_vortex.png"),false);
@@ -83,7 +83,7 @@ final class StormAvatarWeatherMesh {
         if(layer==2)falloff*=smooth((t-.48)/.14);
         double outerScale=switch(layer) { case 0 -> .69; case 1 -> 1.00; default -> 1.16; };
         double coverage=switch(layer) { case 0 -> .98; case 1 -> .87; default -> .40; };
-        int dark=switch(layer) { case 0 -> 0x383838; case 1 -> 0x636363; default -> 0x909090; };
+        int dark=switch(layer) { case 0 -> 0x909090; case 1 -> 0xbdbdbd; default -> 0xd5d5d5; };
 
         for(int j=0;j<=slices;j++) {
             double theta=j*TAU/slices;

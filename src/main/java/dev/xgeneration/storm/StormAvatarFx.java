@@ -32,7 +32,7 @@ public final class StormAvatarFx {
     private static final RenderType DUST=RenderType.entityTranslucent(
             XGeneration.id("textures/vfx/storm_avatar_dust.png"),false);
     private static final MultiBufferSource.BufferSource BUFFERS=MultiBufferSource.immediate(new BufferBuilder(65536));
-    private static final int[] DUST_GRAYS={0x686868,0x737373,0x7e7e7e,0x575757,0x636363};
+    private static final int[] DUST_GRAYS={0x969696,0xa6a6a6,0xb8b8b8,0x858585,0x929292};
     private static final Map<Integer,Eye> EYES=new HashMap<>();
     private static WeakReference<ClientLevel> world=new WeakReference<>(null);
     private static int lastMeshPanels,lastDustPanels;
