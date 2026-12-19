@@ -25,8 +25,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -47,7 +49,7 @@ public final class StormGroundFogFx {
     private static ClientLevel world;
 
     private record Zone(int owner, Vec3 center, Vec3 anchor, long castId, long end, long seen,
-                        double radius, int duration, boolean cold) {}
+                        double radius, int duration, boolean cold, boolean hostile) {}
     private record Sheet(Vec3 center, Vec3 across, Vec3 up, double rx, double ry,
                          double drift, double gain, int red, int green, int blue) {}
 
@@ -78,7 +80,7 @@ public final class StormGroundFogFx {
         // A renewal confirms the same stationary field and never restarts its gathering motion.
         if (previous != null && previous.castId == cue.castId()) {
             ZONES.put(cue.owner(), new Zone(previous.owner, previous.center, previous.anchor, previous.castId,
-                    previous.end, now, previous.radius, previous.duration, previous.cold));
+                    previous.end, now, previous.radius, previous.duration, previous.cold, cue.hostile()));
         } else {
             // Sample the fixed cast site, not the observer or the caster after they have moved.
             Vec3 eye=center.add(0,1.62,0);
@@ -86,7 +88,7 @@ public final class StormGroundFogFx {
                 eye=caster.getEyePosition();
             boolean cold=StormColdGust.local(world,BlockPos.containing(center),BlockPos.containing(eye));
             ZONES.put(cue.owner(), new Zone(cue.owner(), center, anchor, cue.castId(), now + cue.ticksLeft(), now,
-                    cue.radius(), cue.duration(), cold));
+                    cue.radius(), cue.duration(), cold, cue.hostile()));
         }
     }
 
@@ -141,6 +143,30 @@ public final class StormGroundFogFx {
             density = Math.max(density, contour * lifetime(zone, now));
         }
         return density;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void hideEnemyFogNames(RenderNameTagEvent event) {
+        var mc = Minecraft.getInstance();
+        var viewer = mc.player;
+        if (viewer == null || viewer.isSpectator() || !viewer.isAlive()
+                || !(event.getEntity() instanceof net.minecraft.world.entity.player.Player target)
+                || target == viewer || world == null || mc.level != world || ZONES.isEmpty()) return;
+        // Coverage follows the viewer's eye, not the displaced third-person camera or target.
+        double partial = event.getPartialTick();
+        if (enemyFogCovers(viewer.getEyePosition((float)partial), world.getGameTime() + partial, viewer.getId())) {
+            event.setResult(Event.Result.DENY);
+        }
+    }
+
+    private static boolean enemyFogCovers(Vec3 eye, double now, int viewerId) {
+        for (Zone zone : ZONES.values()) {
+            if (!zone.hostile || zone.owner == viewerId || now >= zone.end || now - zone.seen >= LEASE
+                    || now < zone.end - zone.duration + GATHER_TICKS) continue;
+            double y = eye.y - zone.center.y;
+            if (y > 0 && y < HEIGHT && radial(eye, zone.center) < zone.radius) return true;
+        }
+        return false;
     }
 
     private static boolean cameraEligible(Camera camera) {

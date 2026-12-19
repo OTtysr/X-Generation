@@ -1,5 +1,7 @@
 # @twelverusuo-liang
 
+- 2026-12-19 · @twelverusuo-liang 使用 Codex 从 `b4e5b17` 补交 PR #7。更新合金熔炉岩浆加注、基因编辑器相关逻辑及冰人和暴风女的技能表现，按开发者要求直接上传。
+
 ## 2026-12-19 · 暴风女气象战斗、飞行和云电（北京时间）
 
 - @twelverusuo-liang 使用 Codex 协助上传，分支 `codex/twelverusuo-liang/storm-combat-level-one`，基线 `c9aaac9`。

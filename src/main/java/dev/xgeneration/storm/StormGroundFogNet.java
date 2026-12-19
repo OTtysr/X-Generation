@@ -25,7 +25,7 @@ public final class StormGroundFogNet {
 
     static double radius(boolean elite) { return elite ? ELITE_RADIUS : RADIUS; }
 
-    public record Cue(ResourceLocation dimension,int owner,Vec3 center,Vec3 anchor,long castId,int ticksLeft,boolean elite) {
+    public record Cue(ResourceLocation dimension,int owner,Vec3 center,Vec3 anchor,long castId,int ticksLeft,boolean elite,boolean hostile) {
         int duration() { return StormGroundFogNet.duration(elite); }
 
         double radius() { return StormGroundFogNet.radius(elite); }
@@ -38,11 +38,12 @@ public final class StormGroundFogNet {
             buf.writeVarLong(msg.castId);
             buf.writeVarInt(msg.ticksLeft);
             buf.writeBoolean(msg.elite);
+            buf.writeBoolean(msg.hostile);
         }
 
         private static Cue decode(FriendlyByteBuf buf) {
             return new Cue(buf.readResourceLocation(),buf.readVarInt(),
-                    readPoint(buf),readPoint(buf),buf.readVarLong(),buf.readVarInt(),buf.readBoolean());
+                    readPoint(buf),readPoint(buf),buf.readVarLong(),buf.readVarInt(),buf.readBoolean(),buf.readBoolean());
         }
 
         private boolean valid() {
@@ -76,9 +77,16 @@ public final class StormGroundFogNet {
 
     static void emit(ServerLevel level,int owner,Vec3 center,Vec3 anchor,long castId,int ticksLeft,boolean elite) {
         if (channel==null) return;
-        Cue cue=new Cue(level.dimension().location(),owner,center,anchor,castId,ticksLeft,elite);
-        if (!cue.valid()) return;
-        channel.send(PacketDistributor.NEAR.with(()->new PacketDistributor.TargetPoint(
-                center.x,center.y,center.z,VIEW_RANGE,level.dimension())),cue);
+        Cue ordinary=new Cue(level.dimension().location(),owner,center,anchor,castId,ticksLeft,elite,false);
+        if (!ordinary.valid()) return;
+        Cue hostile=new Cue(ordinary.dimension(),owner,center,anchor,castId,ticksLeft,elite,true);
+        // Resolve permissions on the server, even if the caster has left a viewer's tracking range.
+        var caster=level.getEntity(owner) instanceof net.minecraft.server.level.ServerPlayer p ? p : null;
+        for (var viewer : level.players()) {
+            if (viewer.distanceToSqr(center) > VIEW_RANGE * VIEW_RANGE) continue;
+            boolean hides=ticksLeft>0 && caster!=null && caster!=viewer && !viewer.isSpectator()
+                && !caster.isAlliedTo(viewer) && !viewer.isAlliedTo(caster) && caster.canHarmPlayer(viewer);
+            channel.send(PacketDistributor.PLAYER.with(()->viewer),hides ? hostile : ordinary);
+        }
     }
 }

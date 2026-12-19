@@ -57,7 +57,7 @@ abstract class WolverineHandMixin {
             dev.xgeneration.iceman.client.IcemanSuitClient.hand(pose, buffers, light, player, hand, right);
             dev.xgeneration.shadowcat.client.ShadowcatSuitClient.hand(pose, buffers, light, player, hand, right);
             dev.xgeneration.iceman.client.IceFistAppearance.firstPerson(pose, buffers, light, player, hand, right);
-            FeralClient.firstPersonClaws(pose, buffers, player, hand, right);
+            FeralClient.firstPersonClaws(pose, buffers, light, player, hand, right);
         } finally {
             WolverineHandRenderScope.end();
         }

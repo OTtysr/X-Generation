@@ -102,6 +102,8 @@ final class IceBodyGuard {
             Mth.clamp(4+(int)(8*integrity(data)/FULL),4,11):12;
     }
 
+    static int visualStage(ServerPlayer p) {return stage(Iceman.guardRead(p));}
+
     static void formStarted(ServerPlayer p) {
         setAnchored(p,true);
         broadcast(p,true);

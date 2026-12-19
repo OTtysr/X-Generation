@@ -99,7 +99,10 @@ public final class Iceman extends Ability {
         forge.addListener(EventPriority.LOWEST, Iceman::projectile);
         forge.addListener(EventPriority.LOWEST, Iceman::shieldBlast);
         forge.addListener(Iceman::logout);
+        forge.addListener(Iceman::login);
+        forge.addListener(Iceman::respawn);
         forge.addListener(Iceman::changeDimension);
+        forge.addListener(Iceman::trackForm);
         IceStatus.register();
     }
     public static boolean powered(Player player) {
@@ -238,6 +241,7 @@ public final class Iceman extends Ability {
                 IceBodyGuard.formStarted(p);
                 setCold(p,cold-5);
                 IceAttackVisuals.skillCue(p,1);
+                IceStatus.bodyForm(p,BODY.get(),p.getEffect(BODY.get()),null);
                 sync(p,s);
                 return true;
             }
@@ -263,7 +267,10 @@ public final class Iceman extends Ability {
         if (s.form) {
             if (!iceForm(p) || cold(p) <= 0) stopForm(p,s);
             else {
-                if (time % 20 == 0 && iceForm(p)) p.addEffect(new MobEffectInstance(BODY.get(),60,0,false,false,false));
+                if (time % 20 == 0) {
+                    p.addEffect(new MobEffectInstance(BODY.get(),60,0,false,false,false));
+                    IceStatus.bodyForm(p,BODY.get(),p.getEffect(BODY.get()),null);
+                }
             }
         } else if (iceForm(p)) stopForm(p,s);
         IceBodyGuard.tick(p,s.form && iceForm(p));
@@ -587,26 +594,47 @@ public final class Iceman extends Ability {
         sync(p,s);
     }
     private static void stopForm(ServerPlayer p,State s) {
+        boolean wasVisible=s.form || iceForm(p);
         IceBodyGuard.setAnchored(p,false);
         stopFlight(p, s);
         s.spraying=false;
         s.form=false;
         if(iceForm(p))p.removeEffect(BODY.get());
+        if(wasVisible) IceStatus.bodyForm(p,BODY.get(),null,null);
         speed(p,false);
     }
     private static void forget(ServerPlayer p,boolean notify) {
         IceBodyGuard.setAnchored(p,false);
         IceCombat.forget(p);
         State s = ACTIVE.remove(p);
+        boolean wasVisible=(s!=null && s.form) || iceForm(p);
         if (s != null) stopFlight(p, s);
         if (iceForm(p)) p.removeEffect(BODY.get());
+        if(wasVisible) IceStatus.bodyForm(p,BODY.get(),null,null);
         speed(p,false);
         if (notify && p.connection!=null) IceStatus.send(p,0);
     }
+    private static void trackForm(PlayerEvent.StartTracking event) {
+        if (!(event.getEntity() instanceof ServerPlayer observer) || !(event.getTarget() instanceof ServerPlayer target)
+                || observer==target || observer.connection==null || observer.serverLevel()!=target.serverLevel()) return;
+        State s=ACTIVE.get(target);
+        // The vanilla spawn bundle precedes the tracking event. Send the real effect as-is,
+        // not a new morph cue or an effect mutation that would reset body recovery.
+        MobEffectInstance effect=s!=null && s.form && valid(target) ? target.getEffect(BODY.get()) : null;
+        if (effect==null && s==null && !iceForm(target)) return;
+        IceStatus.bodyForm(target,BODY.get(),effect,observer);
+        if(effect!=null) IceStatus.bodyIntegrityFor(observer,target,IceBodyGuard.visualStage(target));
+    }
     private static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && ACTIVE.containsKey(p)) forget(p,false);
+        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,false);
+    }
+    private static void login(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,true);
+    }
+    private static void respawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,true);
     }
     private static void changeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && ACTIVE.containsKey(p)) forget(p,true);
+        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,true);
     }
 }

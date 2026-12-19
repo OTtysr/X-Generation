@@ -48,7 +48,7 @@ import java.util.Random;
 
 @Mod.EventBusSubscriber(modid = "xgeneration", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class StormRightFx {
-    private static final String PROTOCOL = "16";
+    private static final String PROTOCOL = "17";
     private static final double VIEW_DISTANCE = 72;
     private static SimpleChannel channel;
     private static final int BLIZZARD = 0, TORNADO = 1, CHARGE = 2, STRIKE = 3, SHATTER = 4, THROW = 5;
