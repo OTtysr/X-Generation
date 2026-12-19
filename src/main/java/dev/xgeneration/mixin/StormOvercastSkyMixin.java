@@ -18,18 +18,18 @@ abstract class StormOvercastSkyMixin {
             method = "getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;",
             at = @At("RETURN"), cancellable = true)
     private void xgeneration$overcastSky(Vec3 pos, float partialTicks, CallbackInfoReturnable<Vec3> cir) {
-        xgeneration$blendOvercast(partialTicks, .64, cir);
+        xgeneration$blendOvercast(partialTicks,.64,.37,cir);
     }
 
     @Inject(
             method = "getCloudColor(F)Lnet/minecraft/world/phys/Vec3;",
             at = @At("RETURN"), cancellable = true)
     private void xgeneration$overcastClouds(float partialTicks, CallbackInfoReturnable<Vec3> cir) {
-        xgeneration$blendOvercast(partialTicks, .32, cir);
+        xgeneration$blendOvercast(partialTicks,.32,.225,cir);
     }
 
     @Unique
-    private void xgeneration$blendOvercast(float partialTicks, double shade, CallbackInfoReturnable<Vec3> cir) {
+    private void xgeneration$blendOvercast(float partialTicks,double shade,double localShade,CallbackInfoReturnable<Vec3> cir) {
         ClientLevel level = (ClientLevel)(Object)this;
         if (!level.dimensionType().hasSkyLight()
                 || level.effects().skyType() != DimensionSpecialEffects.SkyType.NORMAL) return;
@@ -41,7 +41,8 @@ abstract class StormOvercastSkyMixin {
         // Desaturate and dim relative to the already-adjusted vanilla color. No fixed minimum
         // that might turn a night, thunderstorm, or naturally dark sky brighter.
         double luminance = original.x * .2126 + original.y * .7152 + original.z * .0722;
-        double gray = Mth.clamp(luminance * shade, 0, 1);
+        float storm=StormOvercastClient.localStorm(partialTicks);
+        double gray = Mth.clamp(luminance * Mth.lerp(storm,shade,localShade),0,1);
         Vec3 slate = new Vec3(gray * .98, gray, gray * 1.024);
         cir.setReturnValue(original.lerp(slate, Mth.clamp(strength, 0, 1) * .92));
     }

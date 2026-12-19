@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -37,6 +38,16 @@ public final class IceShatter {
         var world=target.level();
         COATS.put(target,new Coat(caster.getUUID(),world.dimension(),world.getGameTime()+duration));
         IceStatus.freezeShell(target,duration);
+    }
+
+    /** Other cold powers may borrow the visual without creating a shatter or mastery coat. */
+    public static void showBriefShell(LivingEntity target,int duration) {
+        if (!(target.level() instanceof ServerLevel world) || !target.isAlive() || duration<=0) return;
+        Coat existing=COATS.get(target);
+        // Every normal Iceman shell is backed by a live coat. Do not send a shortening packet.
+        if (existing!=null && world.dimension().equals(existing.world()) && world.getGameTime()<existing.expires())
+            return;
+        IceStatus.freezeShell(target,Math.min(duration,LIFE-1));
     }
 
     static void tick(TickEvent.ServerTickEvent e) {

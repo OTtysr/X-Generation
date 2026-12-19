@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.xgeneration.feral.WolverineSuitClient;
 import dev.xgeneration.feral.FeralClient;
 import dev.xgeneration.feral.WolverineHandRenderScope;
+import dev.xgeneration.storm.StormLightningHandPose;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -45,6 +46,7 @@ abstract class WolverineHandMixin {
             ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
         try {
             boolean right = hand == ((PlayerRenderer)(Object)this).getModel().rightArm;
+            StormLightningHandPose.captureNativeHand(pose, player, hand, right);
             dev.xgeneration.colossus.ColossusMuscles.hand(pose,buffers,light,player,hand,right);
             dev.xgeneration.beast.BeastFur.hand(pose,buffers,light,player,hand,right);
             dev.xgeneration.beast.BeastSuitsClient.hand(pose,buffers,light,player,hand,right);
