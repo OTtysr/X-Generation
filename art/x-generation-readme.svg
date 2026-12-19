@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-labelledby="title desc">
+  <title id="title">X-Generation</title>
+  <desc id="desc">A teal mutant field-guide cover on a dark violet technical grid, with a large X insignia.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#111124"/><stop offset="1" stop-color="#092a32"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#b9fae4"/><stop offset="1" stop-color="#42d6c2"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 0H24M0 0V24" fill="none" stroke="#8cd9d2" stroke-width="1" opacity=".19"/></pattern>
+    <pattern id="ticks" width="20" height="12" patternUnits="userSpaceOnUse"><path d="M0 0v6" stroke="#64baaf" opacity=".5"/></pattern>
+  </defs>
+  <rect width="1200" height="360" rx="16" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="358" rx="16" fill="none" stroke="#447a80"/>
+  <path d="M772 1h412q16 0 16 16v326q0 16-16 16H654z" fill="url(#grid)" opacity=".75"/>
+  <path d="M772 1 654 359M803 1 685 359" stroke="#62c7be" stroke-opacity=".25"/>
+  <path d="M34 58V35h23m1086 0h23v23M34 302v23h23m1086 0h23v-23" fill="none" stroke="#95ddd0" stroke-width="2"/>
+  <rect x="72" y="79" width="24" height="4" rx="2" fill="#7df6d8"/>
+  <text x="110" y="85" fill="#a5e7dc" font-family="monospace" font-size="16" letter-spacing="2.5">MUTANT FIELD FILE / 01</text>
+  <text x="67" y="183" fill="#f4fcfb" font-family="system-ui, Arial, sans-serif" font-size="86" font-weight="800" letter-spacing="-3">X-GENERATION</text>
+  <text x="74" y="227" fill="#c4d9e2" font-family="system-ui, Arial, sans-serif" font-size="24" font-weight="500" letter-spacing="1">MUTANT SURVIVAL IN MINECRAFT</text>
+  <path d="M74 265h470" stroke="#4aa99f" stroke-opacity=".7"/>
+  <text x="74" y="291" fill="#a1dbd0" font-family="monospace" font-size="15" letter-spacing="1.4">JAVA 1.20.1  /  FORGE  /  PALLADIUM</text>
+  <rect x="74" y="311" width="410" height="7" fill="url(#ticks)"/>
+  <g transform="translate(953 180)">
+    <path d="M-143-94v-43h43m200 0h43v43m0 188v43h-43m-200 0h-43v-43" fill="none" stroke="#90f2d9" stroke-width="2" stroke-opacity=".55"/>
+    <circle r="121" fill="#10222c" stroke="#5ba49f" stroke-width="1.5" stroke-opacity=".78"/>
+    <circle r="104" fill="none" stroke="#73c9b5" stroke-width="12" stroke-opacity=".16"/>
+    <circle r="97" fill="#10232a" stroke="#91ead1" stroke-width="2"/>
+    <path d="m-53-62 53 48 53-48 21 22-52 49 52 48-21 22-53-48-53 48-21-22 52-48-52-49z" fill="url(#accent)" stroke="#d5fff0" stroke-opacity=".6"/>
+    <path d="M-138 0h15m246 0h15M0-138v15m0 246v15" stroke="#9ce2d3" stroke-width="2"/>
+  </g>
+</svg>

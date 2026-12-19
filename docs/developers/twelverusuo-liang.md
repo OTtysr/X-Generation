@@ -1,5 +1,7 @@
 # @twelverusuo-liang
 
+- 2026-12-20 · @twelverusuo-liang 使用 Codex 从 `1b5037a` 补交 PR #7。更新 README 的实机演示、角色图鉴、探索和安装说明，并加入封面 SVG。
+
 - 2026-12-19 · @twelverusuo-liang 使用 Codex 从 `d9e8440` 补交 PR #7。冰人使用冰拳冲刺攻击前同步冲刺状态。按开发者要求直接上传。
 
 - 2026-12-19 · @twelverusuo-liang 使用 Codex 从 `b4e5b17` 补交 PR #7。更新合金熔炉岩浆加注、基因编辑器相关逻辑及冰人和暴风女的技能表现，按开发者要求直接上传。
