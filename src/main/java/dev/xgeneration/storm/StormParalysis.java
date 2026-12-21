@@ -1,6 +1,12 @@
 package dev.xgeneration.storm;
 
 import dev.xgeneration.XGeneration;
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
+import net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket;
+import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
@@ -13,6 +19,7 @@ import net.minecraft.world.entity.projectile.EvokerFangs;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -28,6 +35,7 @@ import net.minecraftforge.registries.RegistryObject;
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class StormParalysis {
     private static final int DURATION = 30;
+    private static final Set<LivingEntity> REPLICATED=Collections.newSetFromMap(new WeakHashMap<>());
     private static final DeferredRegister<MobEffect> EFFECTS =
             DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, XGeneration.ID);
     private static final RegistryObject<MobEffect> EFFECT =
@@ -49,10 +57,40 @@ public final class StormParalysis {
         return entity != null && EFFECT.isPresent() && entity.hasEffect(EFFECT.get());
     }
 
+    static int visualTicks(LivingEntity entity) {
+        if (!EFFECT.isPresent()) return 0;
+        MobEffectInstance instance=entity.getEffect(EFFECT.get());
+        return instance==null ? 0 : instance.isInfiniteDuration() ? DURATION : Math.max(0,instance.getDuration());
+    }
+
     static void apply(LivingEntity target) {
-        if (target.level().isClientSide() || !target.isAlive()) return;
-        target.addEffect(new MobEffectInstance(EFFECT.get(), DURATION, 0, false, true, true));
+        apply(target,DURATION);
+    }
+
+    static void apply(LivingEntity target,int duration) {
+        if (duration<=0 || target.level().isClientSide() || !target.isAlive()) return;
+        var current=target.getEffect(EFFECT.get());
+        boolean refreshed=(current==null || current.getDuration()>=0 && current.getDuration()<duration)
+                && target.addEffect(new MobEffectInstance(EFFECT.get(),duration,0,false,true,true));
+        if (refreshed && target.level() instanceof ServerLevel level) {
+            MobEffectInstance accepted=target.getEffect(EFFECT.get());
+            if (accepted!=null) {
+                // Vanilla updates the affected player and passengers, not ordinary tracking viewers.
+                // Use the existing effect packet, without echoing to the affected player's own connection.
+                level.getChunkSource().broadcast(target,new ClientboundUpdateMobEffectPacket(target.getId(),accepted));
+                REPLICATED.add(target);
+            }
+        }
         if (active(target) && target.isUsingItem()) target.stopUsingItem();
+    }
+
+    @SubscribeEvent
+    public static void clearVisualOnEarlyRemoval(LivingEvent.LivingTickEvent event) {
+        LivingEntity target=event.getEntity();
+        if (target.level() instanceof ServerLevel level && REPLICATED.contains(target) && !active(target)) {
+            REPLICATED.remove(target);
+            level.getChunkSource().broadcast(target,new ClientboundRemoveMobEffectPacket(target.getId(),EFFECT.get()));
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

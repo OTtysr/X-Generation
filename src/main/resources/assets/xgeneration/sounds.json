@@ -1,0 +1,13 @@
+{
+  "storm.lightning_loop": {
+    "subtitle": "subtitles.xgeneration.storm.lightning_loop",
+    "sounds": [
+      {
+        "name": "minecraft:mob/guardian/attack_loop",
+        "type": "file",
+        "stream": false,
+        "attenuation_distance": 18
+      }
+    ]
+  }
+}

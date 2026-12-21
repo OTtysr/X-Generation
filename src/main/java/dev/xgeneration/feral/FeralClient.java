@@ -7,20 +7,22 @@ import dev.xgeneration.XGeneration;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix4f;
 
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class FeralClient {
     static final int CLAWS_PER_HAND = 3;
+    private static final RenderType CLAW_MESH = RenderType.entityCutoutNoCull(XGeneration.id("textures/misc/feral_pixel.png"));
     private static int recovery = -1;
     private static boolean recovering;
     private static final java.util.Map<AbstractClientPlayer,BladeMotion> BLADES = new java.util.WeakHashMap<>();
@@ -96,6 +98,15 @@ public final class FeralClient {
     @SubscribeEvent
     public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) { MATERIALS.clear(); HEATED.clear(); BLADES.clear(); FeralCombatClient.reset(); FeralDowned.clearClient(); FeralBurn.clearClient(); FeralImpact.clearClient(); syncRecovery(-1,false); }
 
+    private static int bladeLight(AbstractClientPlayer player, int packedLight) {
+        var material = MATERIALS.get(player.getUUID());
+        if (material != null && HEATED.contains(player.getUUID())) {
+            String id = material.getPath();
+            if (id.contains("adamantium") || id.contains("admantium")) return LightTexture.FULL_BRIGHT;
+        }
+        return packedLight;
+    }
+
     static int pigment(AbstractClientPlayer player) {
         var id = MATERIALS.get(player.getUUID());
         if (id == null) return 0xe3d5b3;
@@ -165,13 +176,13 @@ public final class FeralClient {
                 if (!limb.visible || limb.skipDraw) continue;
                 pose.pushPose();
                 limb.translateAndRotate(pose);
-                draw(pose, buffers, arm, "slim".equals(player.getModelName()), pigment(player),extension,!MATERIALS.containsKey(player.getUUID()));
+                draw(pose, buffers, arm, "slim".equals(player.getModelName()), pigment(player),extension,!MATERIALS.containsKey(player.getUUID()),bladeLight(player,light));
                 pose.popPose();
             }
         }
     }
 
-    public static void firstPersonClaws(PoseStack pose, MultiBufferSource buffers, AbstractClientPlayer player,
+    public static void firstPersonClaws(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
                                        ModelPart hand, boolean right) {
         HumanoidArm arm = right ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
         if (player.isInvisible() || (arm != player.getMainArm() && !player.getOffhandItem().isEmpty())) return;
@@ -180,7 +191,7 @@ public final class FeralClient {
         pose.pushPose();
         hand.translateAndRotate(pose);
         draw(pose, buffers, arm, WolverineSuitClient.slim(player), pigment(player), extension,
-             !MATERIALS.containsKey(player.getUUID()));
+             !MATERIALS.containsKey(player.getUUID()), bladeLight(player,light));
         pose.popPose();
     }
 
@@ -190,29 +201,30 @@ public final class FeralClient {
     static float clawDepth(int index) { return (index - (CLAWS_PER_HAND - 1) * .5f) * 1.02f; }
 
     // Arm-local coordinates, in model pixels. Each claw has a bright and a shaded face.
-    private static void draw(PoseStack pose, MultiBufferSource buffers, HumanoidArm arm, boolean slim, int color, float extension, boolean bone) {
+    private static void draw(PoseStack pose, MultiBufferSource buffers, HumanoidArm arm, boolean slim, int color, float extension, boolean bone, int light) {
         pose.scale(1 / 16f, 1 / 16f, 1 / 16f);
         int side = arm == HumanoidArm.RIGHT ? -1 : 1;
         // The outside wall is at x=-3/3 on classic arms and -2/2 on slim arms.
         // Mirror the mounting side per arm; space the blades along the wrist depth.
         pose.translate(side * wristSide(slim), wristEnd(slim), 0);
-        Matrix4f matrix = pose.last().pose();
-        VertexConsumer mesh = buffers.getBuffer(RenderType.debugQuads());
+        PoseStack.Pose transform = pose.last();
+        VertexConsumer mesh = buffers.getBuffer(CLAW_MESH);
         for (int i = 0; i < CLAWS_PER_HAND; i++) {
             float centered = i - (CLAWS_PER_HAND - 1) * .5f;
             float depth = clawDepth(i);
             float tip = (8.7f - Math.abs(centered) * 1.25f)*extension;
             if(bone){
-                bone(mesh,matrix,side,i,depth,extension,color);
+                bone(mesh,transform,side,i,depth,extension,color,light);
                 continue;
             }
             for (int face = -1; face <= 1; face += 2) {
                 float edge = depth + face * .29f;
                 int shade = face == side ? tone(color,.58f,0) : tone(color,1f,0);
-                mesh.vertex(matrix, side * .12f, -1.4f*extension, edge).color(tone(color,.47f,0)).endVertex();
-                mesh.vertex(matrix, side * .74f, tip * .65f, edge * 1.08f).color(shade).endVertex();
-                mesh.vertex(matrix, side * .52f, tip, depth * 1.16f).color(tone(color,1f,54)).endVertex();
-                mesh.vertex(matrix, side * .42f, -.6f*extension, depth).color(tone(color,1f,18)).endVertex();
+                float nx = side * .20f, nz = face * .98f;
+                vertex(mesh,transform,side * .12f,-1.4f*extension,edge,tone(color,.47f,0),light,nx,nz);
+                vertex(mesh,transform,side * .74f,tip * .65f,edge * 1.08f,shade,light,nx,nz);
+                vertex(mesh,transform,side * .52f,tip,depth * 1.16f,tone(color,1f,54),light,nx,nz);
+                vertex(mesh,transform,side * .42f,-.6f*extension,depth,tone(color,1f,18),light,nx,nz);
             }
         }
     }
@@ -230,12 +242,12 @@ public final class FeralClient {
     private static final float[] BONE_TONE={.62f,.86f,.80f,1.03f,1.14f};
     private static final float[] FACET={.76f,1f,.88f,.64f};
 
-    private static void bone(VertexConsumer mesh,Matrix4f matrix,int side,int digit,float depth,float extension,int color){
+    private static void bone(VertexConsumer mesh,PoseStack.Pose transform,int side,int digit,float depth,float extension,int color,int light){
         for(int ring=0;ring<4;ring++)for(int face=0;face<4;face++){
-            bonePoint(mesh,matrix,side,digit,depth,extension,color,ring,face,face);
-            bonePoint(mesh,matrix,side,digit,depth,extension,color,ring,(face+1)%4,face);
-            bonePoint(mesh,matrix,side,digit,depth,extension,color,ring+1,(face+1)%4,face);
-            bonePoint(mesh,matrix,side,digit,depth,extension,color,ring+1,face,face);
+            bonePoint(mesh,transform,side,digit,depth,extension,color,light,ring,face,face);
+            bonePoint(mesh,transform,side,digit,depth,extension,color,light,ring,(face+1)%4,face);
+            bonePoint(mesh,transform,side,digit,depth,extension,color,light,ring+1,(face+1)%4,face);
+            bonePoint(mesh,transform,side,digit,depth,extension,color,light,ring+1,face,face);
         }
     }
 
@@ -243,15 +255,24 @@ public final class FeralClient {
         return BONE_LIFT[ring]+(digit-1)*ring*.025f;
     }
 
-    private static void bonePoint(VertexConsumer mesh,Matrix4f matrix,int side,int i,float depth,
-            float extension,int color,int ring,int vertex,int face){
+    private static void bonePoint(VertexConsumer mesh,PoseStack.Pose transform,int side,int i,float depth,
+            float extension,int color,int light,int ring,int vertex,int face){
         float rt=ring*.25f;
         float bulge=vertex==1?1:vertex==3?-1:0;
         float edge=vertex==0?-1:vertex==2?1:0;
         // Positive starts outside the arm. Negative at the point bends back toward the hand, not away.
         float x=(boneInset(i,ring)+bulge*BONE_THICK[ring])*extension;
         float z=depth*(1-rt*.12f)+edge*BONE_WIDTH[ring]*(.65f+.35f*extension)+(i==1?.19f:0)*rt*rt;
-        mesh.vertex(matrix,side*x,BONE_LENGTHS[i][ring]*extension,z)
-            .color(tone(color,BONE_TONE[ring]*FACET[face],0)).endVertex();
+        float nx = side * (face < 2 ? .7071f : -.7071f);
+        float nz = (face == 0 || face == 3) ? -.7071f : .7071f;
+        vertex(mesh,transform,side*x,BONE_LENGTHS[i][ring]*extension,z,
+            tone(color,BONE_TONE[ring]*FACET[face],0),light,nx,nz);
+    }
+
+    private static void vertex(VertexConsumer mesh,PoseStack.Pose transform,float x,float y,float z,
+            int argb,int light,float nx,float nz) {
+        mesh.vertex(transform.pose(),x,y,z).color(argb).uv(.5f,.5f)
+            .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+            .normal(transform.normal(),nx,0,nz).endVertex();
     }
 }

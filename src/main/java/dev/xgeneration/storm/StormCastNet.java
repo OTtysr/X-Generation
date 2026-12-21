@@ -24,10 +24,12 @@ public final class StormCastNet {
     private static final String PROTOCOL = "2";
     private static final int START = 0, HELD = 1, RELEASE = 2, CANCEL = 3;
     private static final int LEFT_START = 4, LEFT_TAP = 8;
+    static final int VORTEX_ANIM_START=9, VORTEX_ANIM_HOLD=10, VORTEX_ANIM_RELEASE=11, VORTEX_ANIM_CANCEL=12;
     private static final int HEARTBEAT_TICKS = 16;
     // Weak keys and independent ledgers so ending one input never silences the other.
     private static final Map<ServerPlayer, Long> RIGHT_CUES = new WeakHashMap<>();
     private static final Map<ServerPlayer, Long> LEFT_CUES = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Long> VORTEX_CUES = new WeakHashMap<>();
     private static SimpleChannel channel;
 
     private StormCastNet() {}
@@ -51,8 +53,9 @@ public final class StormCastNet {
         // A frost tap has neither an active hold nor an end phase. Keep its accepted rate
         // unchanged and leave both hold ledgers intact.
         if (phase != LEFT_TAP) {
-            boolean left = phase >= LEFT_START;
-            if (!acceptTransition(p, left ? LEFT_CUES : RIGHT_CUES, left ? phase - LEFT_START : phase)) return;
+            boolean vortex=phase>=VORTEX_ANIM_START, left=phase>=LEFT_START;
+            if (!acceptTransition(p, vortex ? VORTEX_CUES : left ? LEFT_CUES : RIGHT_CUES,
+                    vortex ? phase-VORTEX_ANIM_START : left ? phase-LEFT_START : phase)) return;
         }
         channel.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p),
                 new Motion(p.serverLevel().dimension().location(), p.getId(), phase));
@@ -78,7 +81,7 @@ public final class StormCastNet {
     }
 
     private static boolean validPhase(int phase) {
-        return phase >= START && phase <= LEFT_TAP;
+        return phase >= START && phase <= VORTEX_ANIM_CANCEL;
     }
 
     private record Motion(ResourceLocation dimension, int entityId, int phase) {
@@ -97,8 +100,13 @@ public final class StormCastNet {
         private static void accept(Motion msg) {
             var level = Minecraft.getInstance().level;
             if (level == null || !level.dimension().location().equals(msg.dimension)) return;
-            StormCastAnimation.receive(msg.entityId, msg.phase);
-            StormOvercastClient.accept(msg.entityId, msg.phase);
+            if (msg.phase>=VORTEX_ANIM_START) {
+                // The wind action has a separate continuous pose; packet IDs and cast timing stay unchanged.
+                StormCastAnimation.receiveVortex(msg.entityId,msg.phase-VORTEX_ANIM_START);
+            } else {
+                StormCastAnimation.receive(msg.entityId,msg.phase);
+                StormOvercastClient.accept(msg.entityId,msg.phase);
+            }
         }
     }
 }

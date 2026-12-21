@@ -15,16 +15,40 @@ record StormFx(ResourceLocation dimension,Kind kind,int id,Vec3 a,Vec3 b) {
     enum Kind { CHARGE,WIND,IMPACT,FROST,SHATTER,BLOOD,FLIGHT,LAND,RIME }
     private static SimpleChannel channel;
 
-    record Arc(ResourceLocation dimension,int caster,int[] path) {}
+    /** Nonempty path: entity chain; empty with end: visual aim; empty without end: release. */
+    record Arc(ResourceLocation dimension,int caster,int[] path,Vec3 end,boolean strike,boolean sparking) {
+        Arc(ResourceLocation dimension,int caster,int[] path) {
+            this(dimension,caster,path,null,false,false);
+        }
+
+        Arc(ResourceLocation dimension,int caster,int[] path,Vec3 end,boolean strike) {
+            this(dimension,caster,path,end,strike,false);
+        }
+    }
+
+    static boolean sparkingLightning(ServerPlayer player) {
+        return Storm.sparkingTicks(player)>0 && StormProgression.isLevelThree(player);
+    }
 
     static void flight(ServerPlayer p,boolean flying) {
         channel.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
                 new StormFx(p.level().dimension().location(),flying?Kind.FLIGHT:Kind.LAND,p.getId(),Vec3.ZERO,Vec3.ZERO));
     }
 
-    static void arc(ServerPlayer p,int[] path) {
+    static void arc(ServerPlayer p,int[] path) { arc(p,path,null,false); }
+
+    static void arc(ServerPlayer p,int[] path,Vec3 end) { arc(p,path,end,false); }
+
+    static void arc(ServerPlayer p,int[] path,Vec3 end,boolean strike) {
+        if (channel==null) return;
+        if (path.length>0 || !finite(end)) end=null;
         channel.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-                new Arc(p.level().dimension().location(),p.getId(),path));
+                new Arc(p.level().dimension().location(),p.getId(),path,end,strike && path.length>0,
+                        (path.length>0 || end!=null) && sparkingLightning(p)));
+    }
+
+    static boolean finite(Vec3 value) {
+        return value!=null && Double.isFinite(value.x) && Double.isFinite(value.y) && Double.isFinite(value.z);
     }
 
     static void register(SimpleChannel net) {
@@ -33,7 +57,16 @@ record StormFx(ResourceLocation dimension,Kind kind,int id,Vec3 a,Vec3 b) {
             out.writeResourceLocation(m.dimension);
             out.writeVarInt(m.caster);
             out.writeVarIntArray(m.path);
-        },in->new Arc(in.readResourceLocation(),in.readVarInt(),in.readVarIntArray(6)),
+            out.writeBoolean(m.end!=null);
+            if (m.end!=null) write(out,m.end);
+            out.writeBoolean(m.strike).writeBoolean(m.sparking);
+        },in->{
+            ResourceLocation dimension=in.readResourceLocation();
+            int caster=in.readVarInt();
+            int[] path=in.readVarIntArray(6);
+            Vec3 end=in.readBoolean()?read(in):null;
+            return new Arc(dimension,caster,path,end,in.readBoolean(),in.readBoolean());
+        },
         (msg,ctx)->{
             var c=ctx.get();
             c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->StormPhoton.arc(msg)));

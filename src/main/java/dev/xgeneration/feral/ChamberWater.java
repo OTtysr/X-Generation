@@ -12,12 +12,28 @@ import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.FluidUtil;
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 
-final class ChamberWater {
+public final class ChamberWater {
     static final int BUCKET = 1000;
     private static final TagKey<Item> REUSABLE =
         TagKey.create(Registries.ITEM, new ResourceLocation(XGeneration.ID, "implant_water_sources"));
 
-    record Transfer(int amount, ItemStack container) {}
+    public record Transfer(int amount, ItemStack container) {}
+
+    public static boolean acceptsContainer(ItemStack item, int needed) {
+        if (needed <= 0 || item.isEmpty()) return false;
+        if (item.is(Items.WATER_BUCKET)) return needed >= BUCKET;
+        var handler = FluidUtil.getFluidHandler(item.copyWithCount(1)).orElse(null);
+        if (handler == null) return false;
+        var water = handler.drain(request(needed), FluidAction.SIMULATE);
+        return !water.isEmpty() && water.getFluid() == Fluids.WATER && water.getAmount() <= Math.min(BUCKET, needed);
+    }
+
+    public static Transfer drainContainer(ItemStack item, int needed) {
+        if (item.isEmpty() || needed <= 0) return null;
+        if (item.is(Items.WATER_BUCKET))
+            return needed >= BUCKET ? new Transfer(BUCKET, new ItemStack(Items.BUCKET)) : null;
+        return drainCapability(item, needed);
+    }
 
     static boolean accepts(ItemStack item, int needed) {
         if (needed <= 0 || item.isEmpty()) return false;
@@ -31,6 +47,11 @@ final class ChamberWater {
         int amount = Math.min(BUCKET, needed);
         if (item.is(REUSABLE)) return new Transfer(amount, item);
         if (item.is(Items.WATER_BUCKET)) return new Transfer(amount, new ItemStack(Items.BUCKET));
+        return drainCapability(item, needed);
+    }
+
+    private static Transfer drainCapability(ItemStack item, int needed) {
+        int amount = Math.min(BUCKET, needed);
         var handler = FluidUtil.getFluidHandler(item.copyWithCount(1)).orElse(null);
         if (handler == null) return null;
         var simulated = handler.drain(request(needed), FluidAction.SIMULATE);

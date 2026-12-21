@@ -4,8 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import dev.xgeneration.storm.StormOvercastClient;
+import dev.xgeneration.storm.StormLevelTwoWeatherFx;
+import org.objectweb.asm.Opcodes;
 import dev.xgeneration.storm.StormRechargeCloud;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.DimensionSpecialEffects;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.ShaderInstance;
@@ -18,6 +21,38 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 /** Preserve both native cloud passes while gathering banks and tinting overcast fog. */
 @Mixin(LevelRenderer.class)
 abstract class StormNativeCloudFogMixin {
+    @Redirect(
+            method = "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F"),
+            require = 0)
+    private float xgeneration$localStormCelestialOpacity(ClientLevel level,float partialTicks) {
+        // This one call determines the optical brightness of sun/moon and stars during SKY rendering.
+        return StormOvercastClient.skyOnlyRainLevel(level,partialTicks);
+    }
+
+    @Redirect(
+            method = "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/DimensionSpecialEffects;getSunriseColor(FF)[F"),
+            require = 0)
+    private float[] xgeneration$localStormSunrise(DimensionSpecialEffects effects,float time,float partialTicks) {
+        float[] colors=effects.getSunriseColor(time,partialTicks);
+        float storm=StormOvercastClient.localStorm(partialTicks);
+        if (colors==null || colors.length<4 || storm<.002f) return colors;
+        // Vanilla can reuse this array, so do not mutate its dimension-owned palette.
+        float[] local=colors.clone();
+        local[3]*=1-.83f*storm;
+        return local;
+    }
+
+    @Redirect(
+            method = "renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V",
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/LevelRenderer;ticks:I",
+                    opcode = Opcodes.GETFIELD),
+            require = 0)
+    private int xgeneration$localStormCloudPhase(LevelRenderer renderer) {
+        return StormLevelTwoWeatherFx.Client.nativeCloudTicks(renderer.getTicks());
+    }
+
     @Redirect(
             method = "renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V",
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/VertexBuffer;drawWithShader(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V"),

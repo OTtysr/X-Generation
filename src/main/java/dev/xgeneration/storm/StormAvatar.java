@@ -151,7 +151,8 @@ public final class StormAvatar {
             if(!StormEnergy.spend(p,ENERGY_PER_TICK)) {
                 // Remove a fractional remainder without granting an unpaid gameplay tick.
                 double remaining=StormEnergy.available(p);
-                if(remaining>0 && remaining<=ENERGY_PER_TICK)StormEnergy.spend(p,remaining);
+                if(remaining>0 && remaining<=StormEnergy.quote(p,ENERGY_PER_TICK))
+                    StormEnergy.spendExact(p,remaining);
                 clear(p);
                 return;
             }
@@ -171,7 +172,7 @@ public final class StormAvatar {
         if(age%PULL_INTERVAL==0) pullAndDamage(p,avatar,center,age);
         avatar.debris.tick(p,center,OUTER_RADIUS);
         if(age>0 && age%FX_INTERVAL==0)emit(p,avatar,StormInfusionFx.Kind.AVATAR_PULSE,
-                (float)(StormEnergy.available(p)/StormEnergy.MAX));
+                (float)(StormEnergy.available(p)/StormEnergy.capacity(p)));
     }
 
     private static void pullAndDamage(ServerPlayer owner,Avatar avatar,Vec3 center,int age) {

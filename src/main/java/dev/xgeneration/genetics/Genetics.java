@@ -2,6 +2,7 @@ package dev.xgeneration.genetics;
 
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.feral.FeralImplants;
+import dev.xgeneration.feral.ChamberWater;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -278,6 +279,7 @@ public final class Genetics {
         private boolean wasViewed, brewLabOutfit;
         private int brewDuration=BREW_TICKS;
         private int queuedWater;
+        private boolean waterSlotSpent;
         public int energyStored(){return charge.getEnergyStored();}
         public int energyAvailable(){return charge.available();}
         public boolean online(){return powered&&boot==0;}
@@ -349,12 +351,16 @@ public final class Genetics {
                 setChanged();dirtyDisplay=true;
                 if(queuedWater==0)sync();
             }
-            if(online()&&queuedWater==0&&waterMb<=WATER_CAPACITY-WATER_BUCKET_MB&&cells.get(WATER_BAY).is(Items.WATER_BUCKET)){
-                queuedWater=WATER_BUCKET_MB;
-                cells.set(WATER_BAY,new ItemStack(Items.BUCKET));
-                sync();
-                level.playSound(null,worldPosition,net.minecraft.sounds.SoundEvents.BUCKET_EMPTY,
-                    net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.07f);
+            if(online()&&queuedWater==0&&!waterSlotSpent){
+                var pour=ChamberWater.drainContainer(cells.get(WATER_BAY),WATER_CAPACITY-waterMb);
+                if(pour!=null){
+                    queuedWater=pour.amount();
+                    cells.set(WATER_BAY,pour.container());
+                    waterSlotSpent=!pour.container().isEmpty();
+                    sync();
+                    level.playSound(null,worldPosition,net.minecraft.sounds.SoundEvents.BUCKET_EMPTY,
+                        net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.07f);
+                }
             }
             if(boot>0){
                 boot--;setChanged();
@@ -406,13 +412,13 @@ public final class Genetics {
         @Override public boolean isEmpty(){return cells.stream().allMatch(ItemStack::isEmpty);}
         @Override public ItemStack removeItem(int i,int count){
             var removed=ContainerHelper.removeItem(cells,i,count);
-            if(!removed.isEmpty())sync();
+            if(!removed.isEmpty()){if(i==WATER_BAY)waterSlotSpent=false;sync();}
             return removed;
         }
-        @Override public ItemStack removeItemNoUpdate(int i){return cells.set(i,ItemStack.EMPTY);}
-        @Override public void setItem(int i,ItemStack stack){cells.set(i,stack);sync();}
+        @Override public ItemStack removeItemNoUpdate(int i){if(i==WATER_BAY)waterSlotSpent=false;return cells.set(i,ItemStack.EMPTY);}
+        @Override public void setItem(int i,ItemStack stack){if(i==WATER_BAY)waterSlotSpent=false;cells.set(i,stack);sync();}
         @Override public boolean stillValid(Player p){return Container.stillValidBlockEntity(this,p);}
-        @Override public void clearContent(){cells.clear();sync();}
+        @Override public void clearContent(){cells.clear();waterSlotSpent=false;sync();}
         private void sync(){
             dirtyDisplay=false;
             setChanged();
@@ -432,6 +438,7 @@ public final class Genetics {
             scanTicks=Math.max(0,Math.min(SCAN_TICKS-1,tag.getInt("ScanProgress")));
             waterMb=Math.max(0,Math.min(WATER_CAPACITY,tag.getInt("SpecimenWaterMb")));
             queuedWater=Math.max(0,Math.min(WATER_CAPACITY-waterMb,tag.getInt("SpecimenPourMb")));
+            waterSlotSpent=tag.getBoolean("SpecimenWaterSlotSpent")&&!cells.get(WATER_BAY).isEmpty();
             waterSnapshotAt=tag.getLong("SpecimenWaterAt");
             charge.restore(tag.getInt("ForgeEnergy"),tag.getInt("PendingActionFE"));powered=tag.getBoolean("ConsoleOn");
             boot=Math.max(0,Math.min(BOOT_TICKS,tag.getInt("BootTicks")));
@@ -454,6 +461,7 @@ public final class Genetics {
             }
             tag.putInt("SpecimenWaterMb",waterMb);
             tag.putInt("SpecimenPourMb",queuedWater);
+            if(waterSlotSpent)tag.putBoolean("SpecimenWaterSlotSpent",true);
             tag.putLong("SpecimenWaterAt",level==null?waterSnapshotAt:level.getGameTime());
             tag.putInt("PendingActionFE",charge.reserved());
             tag.putInt("ForgeEnergy",energyStored());tag.putBoolean("ConsoleOn",powered);tag.putInt("BootTicks",boot);
@@ -527,7 +535,7 @@ public final class Genetics {
                 @Override public boolean mayPickup(Player p){return !storageMode;}
                 @Override public int getMaxStackSize(){return 1;}
                 @Override public boolean mayPlace(ItemStack stack){
-                    return !storageMode&&powered()&&machineData.get(5)==0&&waterMb()<=WATER_CAPACITY-WATER_BUCKET_MB&&stack.is(Items.WATER_BUCKET);
+                    return !storageMode&&powered()&&machineData.get(5)==0&&ChamberWater.acceptsContainer(stack,WATER_CAPACITY-waterMb());
                 }
             });
             for(int row=0;row<3;row++)for(int col=0;col<9;col++)
@@ -567,7 +575,7 @@ public final class Genetics {
                 if(!moveItemStackTo(stack,LAB_BAY,LAB_BAY+1,false))return ItemStack.EMPTY;
             }else if(!storageMode&&stack.is(Items.GLASS_BOTTLE)){
                 if(!moveItemStackTo(stack,BOTTLE_BAY,BOTTLE_BAY+1,false))return ItemStack.EMPTY;
-            }else if(!storageMode&&stack.is(Items.WATER_BUCKET)){
+            }else if(!storageMode&&getSlot(WATER_BAY).mayPlace(stack)){
                 if(!moveItemStackTo(stack,WATER_BAY,WATER_BAY+1,false))return ItemStack.EMPTY;
             }else return ItemStack.EMPTY;
             if(stack.isEmpty())slot.set(ItemStack.EMPTY);else slot.setChanged();

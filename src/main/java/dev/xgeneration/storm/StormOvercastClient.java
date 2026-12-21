@@ -4,10 +4,16 @@ import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.DimensionSpecialEffects;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -131,7 +137,43 @@ public final class StormOvercastClient {
         if (mc.level == null || mc.level != observedLevel || mc.player == null) return 0;
         float value = Math.max(StormRechargeCloud.cover(partialTicks),
                 Mth.lerp(Mth.clamp(partialTicks, 0f, 1f), previous, current));
+        value = Math.max(value, StormRollingCloudFx.Client.overcast(partialTicks));
+        value = Math.max(value, StormReverseVortexFx.Client.overcast(partialTicks));
+        value = Math.max(value, StormLevelTwoWeatherFx.Client.overcast(partialTicks));
         return value * value * (3f - 2f * value);
+    }
+
+    /** Stronger cloud-front shading only for an accepted local weather field, not for casts/effects. */
+    public static float localStorm(float partialTicks) {
+        if (!Float.isFinite(partialTicks)) return 0;
+        var level=Minecraft.getInstance().level;
+        if (level==null || !level.dimensionType().hasSkyLight()
+                || level.effects().skyType()!=DimensionSpecialEffects.SkyType.NORMAL) return 0;
+        float raw=Mth.clamp(StormLevelTwoWeatherFx.Client.overcast(Mth.clamp(partialTicks,0f,1f)),0f,1f);
+        return raw*raw*(3f-2f*raw);
+    }
+
+    /** Used exclusively by the vanilla SKY draw; vanilla weather remains unchanged elsewhere. */
+    public static float skyOnlyRainLevel(ClientLevel level,float partialTicks) {
+        float original=level.getRainLevel(partialTicks);
+        if (level!=Minecraft.getInstance().level) return original;
+        return Math.max(original,.92f*localStorm(partialTicks));
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOW)
+    public static void localStormFog(ViewportEvent.ComputeFogColor event) {
+        // Above the native cloud deck the still-bright vanilla biome haze made the local storm
+        // look clear again. Tint the existing fog color, without changing any fog distance.
+        if (event.getCamera().getFluidInCamera()!=FogType.NONE) return;
+        if (event.getCamera().getEntity() instanceof LivingEntity viewer
+                && (viewer.hasEffect(MobEffects.BLINDNESS) || viewer.hasEffect(MobEffects.DARKNESS))) return;
+        float strength=localStorm((float)event.getPartialTick());
+        if (strength<.002f) return;
+        float light=event.getRed()*.2126f+event.getGreen()*.7152f+event.getBlue()*.0722f;
+        float gray=Mth.clamp(light*.54f,0,1), mix=.62f*strength;
+        event.setRed(Mth.lerp(mix,event.getRed(),gray*.96f));
+        event.setGreen(Mth.lerp(mix,event.getGreen(),gray));
+        event.setBlue(Mth.lerp(mix,event.getBlue(),gray*1.055f));
     }
 
     static boolean activeOrLingering() {

@@ -1,5 +1,17 @@
 # @twelverusuo-liang
 
+- 2026-12-20 · @twelverusuo-liang 使用 Codex 从 `1b5037a` 补交 PR #7。更新 README 的实机演示、角色图鉴、探索和安装说明，并加入封面 SVG。
+
+- 2026-12-19 · @twelverusuo-liang 使用 Codex 从 `d9e8440` 补交 PR #7。冰人使用冰拳冲刺攻击前同步冲刺状态。按开发者要求直接上传。
+
+- 2026-12-19 · @twelverusuo-liang 使用 Codex 从 `b4e5b17` 补交 PR #7。更新合金熔炉岩浆加注、基因编辑器相关逻辑及冰人和暴风女的技能表现，按开发者要求直接上传。
+
+## 2026-12-19 · 暴风女气象战斗、飞行和云电（北京时间）
+
+- @twelverusuo-liang 使用 Codex 协助上传，分支 `codex/twelverusuo-liang/storm-combat-level-one`，基线 `c9aaac9`。
+- 扩展气象技能、飞行、云电吸收和三级过载，更新特效、资源和玩法说明。
+- 开发者确认可以进入游戏，本次按要求直接上传。
+
 - 2026-12-18 · @twelverusuo-liang 使用 Codex 在 PR #6 补交幻影猫的虚化、携手穿墙、战衣和技能栏体力条，基于 `07c61ea`。Java 17 离线构建与 Forge 47.4.29 正式 JAR 启动和纹理加载通过，穿墙和多人联动待实测。
 
 - 2026-12-18 · @twelverusuo-liang 使用 Codex 在 PR #6（基线 `d0be3a0`）补交冰人更新。调整圆盾朝向、裂纹和喷冰修复，更新冰体耐久、喷冰强化和御冰滑行。Java 17 离线构建通过，本批玩法待实测。

@@ -310,15 +310,15 @@ public final class IcePhoton {
             float t=Mth.clamp((level.getGameTime()-started+partial+.45f)*.17f,0,1);
             double extend=t*t*(3-2*t);
             Vec3 left;
-            if (near(rider.getId())) {
-                // Fixed anatomical left, independent of the account's main-arm setting.
-                left=rider.getEyePosition(partial)
-                        .subtract(right.scale(Mth.lerp(extend,.71,.375)))
-                        .subtract(up.scale(Mth.lerp(extend,.52,.46)))
-                        .add(forward.scale(Mth.lerp(extend,1.10,.99)));
+            if (near(rider.getId()) && Minecraft.getInstance().getCameraEntity() == rider) {
+                left=glidePalm(rider.getEyePosition(partial),forward,right,up,extend,true,
+                        rider.getMainArm() == HumanoidArm.RIGHT);
             } else {
-                left=feet.subtract(right.scale(Mth.lerp(extend,.35,.23)))
-                        .add(heading.scale(Mth.lerp(extend,.024,.20))).add(0,.83,0);
+                // The rendered arm belongs to the torso; a turn of the head cannot put it behind the hip.
+                float bodyYaw=Mth.rotLerp(partial,rider.yBodyRotO,rider.yBodyRot);
+                Vec3 bodyForward=Vec3.directionFromRotation(0,bodyYaw);
+                Vec3 bodyRight=new Vec3(-bodyForward.z,0,bodyForward.x);
+                left=glidePalm(feet,bodyForward,bodyRight,UP,extend,false,false);
             }
             Vec3 delta=deck.subtract(left);
             double length=delta.length();
@@ -356,6 +356,20 @@ public final class IcePhoton {
         }
     }
 
+    /** The glide nozzle always sits just below the anatomical left wrist, never the lead boot. */
+    static Vec3 glidePalm(Vec3 origin, Vec3 forward, Vec3 right, Vec3 up,
+                         double extend, boolean firstPerson, boolean offhand) {
+        if (firstPerson) {
+            // IceSurfPose raises the offhand from farther down on a right-handed player.
+            double lower=Mth.lerp(extend,.52,.505)+(offhand ? .61*(1-extend) : 0);
+            return origin.subtract(right.scale(Mth.lerp(extend,.71,.393)))
+                    .subtract(up.scale(lower)).add(forward.scale(Mth.lerp(extend,1.10,1.058)));
+        }
+        return origin.subtract(right.scale(Mth.lerp(extend,.35,.286)))
+                .add(up.scale(Mth.lerp(extend,.78,.73)))
+                .add(forward.scale(Mth.lerp(extend,.024,.197)));
+    }
+
     private static final class Spray implements IEffect {
         final ClientLevel level;
         final int id;
@@ -366,7 +380,7 @@ public final class IcePhoton {
         long until;
         float focus;
         float configuredRange = -1, configuredFocus = -1;
-        boolean configuredNear;
+        boolean configuredNear, configuredEmission;
 
         Spray(ClientLevel level, int id, boolean advanced, Vec3 from, Vec3 to, float focus, long now) {
             this.level = level;
@@ -413,18 +427,22 @@ public final class IcePhoton {
         private void adjust(Outlet outlet) {
             boolean first = near(id);
             float range = outlet.range;
-            if (first == configuredNear && Math.abs(range-configuredRange) < .11f
+            boolean emit = range > .024f;
+            if (emit == configuredEmission && first == configuredNear && Math.abs(range-configuredRange) < .11f
                     && Math.abs(focus-configuredFocus) < .001f) return;
             int plumeLife = 8 + Math.round(focus*5);
             int flowLife = 14 + Math.round(focus*4);
             int shardLife = 10 + Math.round(focus*3);
-            if (Math.abs(focus-configuredFocus) >= .001f) {
+            if (emit != configuredEmission || Math.abs(focus-configuredFocus) >= .001f) {
                 // Narrow focus travels as a pressurized stream. At wide focus use more,
                 // slower grains that hang in the expanded cone for a thicker frost cloud.
                 charge(plume,(advanced ? 9 : 8)+Math.round(4*focus),6,plumeLife);
                 charge(flow,(advanced ? 15 : 13)+Math.round(10*focus),8,flowLife);
                 charge(shards,(advanced ? 5 : 4)+Math.round(4*focus),6,shardLife);
             }
+            if (!emit) for (ParticleEmitter emitter : emitters)
+                emitter.config.emission.setEmissionRate(new Constant(0));
+            configuredEmission = emit;
             configuredNear = first;
             configuredRange = range;
             configuredFocus = focus;
@@ -445,25 +463,16 @@ public final class IcePhoton {
         }
 
         private Outlet pose(float partial) {
-            Vec3 hand = from;
-            if (near(id) && level.getEntity(id) instanceof LivingEntity owner) {
-                Vec3 eye = owner.getEyePosition(partial);
-                Vec3 aim = to.subtract(eye);
-                double length = aim.length();
-                if (length > .15) {
-                    Vec3 look = owner.getViewVector(partial).normalize();
-                    Vec3 right = look.cross(Math.abs(look.y) > .95 ? ACROSS : UP).normalize();
-                    Vec3 up = right.cross(look);
-                    double scale = Math.min(1,length/.95);
-                    double side = owner.getMainArm() == HumanoidArm.LEFT ? -.268 : .268;
-                    hand = eye.add(aim.scale(Math.min(.56,length*.44)/length))
-                        .add(right.scale(side*scale)).subtract(up.scale(.246*scale));
-                }
-            }
+            if (!(level.getEntity(id) instanceof Player owner) || !owner.isAlive())
+                return new Outlet(from,UP,0);
+            Vec3 eye = owner.getEyePosition(partial);
+            Vec3 look = owner.getViewVector(partial).normalize();
+            boolean first = near(id) && Minecraft.getInstance().getCameraEntity() == owner;
+            Vec3 hand = forwardSprayOutlet(eye,look,IceSprayPose.outlet(owner,partial,first),to);
+            if (hand == null) return new Outlet(eye,look,0);
             Vec3 d = to.subtract(hand);
             double length = d.length();
-            Vec3 axis = length < .03 ? from.subtract(to).normalize().scale(-1) : d.scale(1/length);
-            return new Outlet(hand,axis,(float)length);
+            return new Outlet(hand,d.scale(1/length),(float)length);
         }
 
         @Override public Level getLevel() { return level; }
@@ -478,9 +487,26 @@ public final class IcePhoton {
 
         private void place(IFXObject object, float partial) {
             Outlet outlet = pose(partial);
+            if (object == plume) adjust(outlet);
             object.updatePos(outlet.at.toVector3f());
             object.updateRotation(new Quaternionf().rotationTo(UP.toVector3f(),outlet.axis.toVector3f()));
         }
+    }
+
+    /** A late endpoint can't draw the jet sideways or backward through the player. */
+    static Vec3 forwardSprayOutlet(Vec3 eye, Vec3 look, Vec3 palm, Vec3 end) {
+        if (!finite(eye) || !finite(look) || !finite(palm) || !finite(end)) return null;
+        Vec3 forward = look.normalize(), delta = end.subtract(eye);
+        double ahead = delta.dot(forward);
+        if (ahead <= .035 || ahead*ahead < delta.lengthSqr()*.70) return null;
+        Vec3 offset = palm.subtract(eye);
+        double depth = offset.dot(forward);
+        // When the wall is closer than the wrist, move the nozzle inward but keep the accepted impact.
+        double safeDepth = ahead - Math.min(.12,ahead*.35);
+        Vec3 start = depth <= .025 || offset.lengthSqr() > 4
+            ? eye.add(forward.scale(Math.min(.08,safeDepth)))
+            : eye.add(offset.scale(Math.min(1,safeDepth/depth)));
+        return end.subtract(start).dot(forward) > .012 ? start : null;
     }
 
     private record Outlet(Vec3 at, Vec3 axis, float range) {}

@@ -6,6 +6,7 @@ import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.api.layered.ModifierLayer;
 import dev.kosmx.playerAnim.api.layered.modifier.AbstractFadeModifier;
+import dev.kosmx.playerAnim.api.layered.modifier.MirrorModifier;
 import dev.kosmx.playerAnim.core.util.Ease;
 import dev.kosmx.playerAnim.core.util.Vec3f;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
@@ -15,6 +16,7 @@ import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -51,7 +53,7 @@ final class StormCastAnimation {
 
     static int animationPhase(AbstractClientPlayer player) {
         PlayerTrack track = trackFor(player);
-        return track == null ? IDLE : track.phase;
+        return track == null ? IDLE : track.vortex.active() ? track.vortex.animationPhase() : track.phase;
     }
 
     // Called by the client packet handler after validating packet dimension, on the client thread.
@@ -62,15 +64,34 @@ final class StormCastAnimation {
         if (track != null) track.receive(phase);
     }
 
+    static void receiveVortex(int entityId,int motion) {
+        var level=Minecraft.getInstance().level;
+        if (level==null || !(level.getEntity(entityId) instanceof AbstractClientPlayer player)) return;
+        PlayerTrack track=trackFor(player);
+        if (track!=null) track.receiveVortex(motion);
+    }
+
     private static final class PlayerTrack extends ModifierLayer<IAnimation> {
         private final AbstractClientPlayer owner;
+        private final MirrorModifier mirror = new MirrorModifier(false);
+        private final StormVortexGesture vortex = new StormVortexGesture();
         private int phase = IDLE;
         private int age;
         // Retain the arm mask through fade-out, after phase has returned to IDLE.
-        private boolean rightArmOnly;
+        private boolean rightArmOnly, mirroredLightning;
 
         PlayerTrack(AbstractClientPlayer owner) {
             this.owner = owner;
+            addModifierLast(mirror);
+        }
+
+        private void updateLightningHand() {
+            // Storm's left input normally uses a right-arm clip. Only a live lightning beam
+            // mirrors that clip; right-click attacks and existing wind gestures stay authored.
+            if ((phase == LEFT_START || phase == LEFT_HOLD) && StormPhoton.channeling(owner.getId())) {
+                mirroredLightning = owner.getMainArm() == HumanoidArm.LEFT;
+                mirror.setEnabled(mirroredLightning);
+            }
         }
 
         private boolean eligible(boolean leftCast) {
@@ -80,7 +101,15 @@ final class StormCastAnimation {
 
         private boolean rightDominates() {
             // Finish both-arm poses and their short fade before adopting a one-arm pose.
-            return !rightArmOnly && (phase != IDLE || super.isActive());
+            return vortex.active() || !rightArmOnly && (phase != IDLE || super.isActive());
+        }
+
+        void receiveVortex(int motion) {
+            if (!eligible(false)) {
+                vortex.cancel();
+                return;
+            }
+            if (vortex.receive(motion) && motion!=CANCEL) fadeToBase();
         }
 
         void receive(int motion) {
@@ -91,6 +120,7 @@ final class StormCastAnimation {
             if (motion >= LEFT_START && motion <= LEFT_PULSE && rightDominates()) return;
             switch (motion) {
                 case START -> {
+                    vortex.cancel();
                     if (phase != START && !play(START, START_CLIP, 2)) play(HOLD, HOLD_CLIP, 2);
                 }
                 case HOLD -> {
@@ -125,10 +155,16 @@ final class StormCastAnimation {
         private boolean play(int motion, ResourceLocation clipId, int fadeTicks) {
             var clip = PlayerAnimationRegistry.getAnimation(clipId);
             if (clip == null) return false;
+            if (motion != LEFT_RELEASE) {
+                mirroredLightning = (motion == LEFT_START || motion == LEFT_HOLD) && StormPhoton.channeling(owner.getId())
+                        && owner.getMainArm() == HumanoidArm.LEFT;
+                mirror.setEnabled(mirroredLightning);
+            }
             var animation = new KeyframeAnimationPlayer(clip).setFirstPersonMode(FirstPersonMode.VANILLA);
             replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fadeTicks, Ease.OUTSINE), animation);
             phase = motion;
             rightArmOnly = motion >= LEFT_START;
+            updateLightningHand();
             age = 0;
             return true;
         }
@@ -144,12 +180,16 @@ final class StormCastAnimation {
         public boolean isActive() {
             // The authored clip can finish one tick before our scheduled phase transition.
             // Keep the track ticking until the transition, even if that clip is inactive.
-            return phase != IDLE || super.isActive();
+            return vortex.active() || phase != IDLE || super.isActive();
         }
 
         @Override
         public void tick() {
             super.tick();
+            if (vortex.active()) {
+                if (!eligible(false)) vortex.cancel();
+                vortex.tick();
+            }
             if (phase == IDLE) return;
             if (!eligible(rightArmOnly)) {
                 fadeToBase();
@@ -174,11 +214,16 @@ final class StormCastAnimation {
 
         @Override
         public Vec3f get3DTransform(String part, TransformType type, float delta, Vec3f base) {
-            // Only rotate the upper arms; keep shoulder positions, crouch pivots, the
-            // head/camera and lower-body locomotion from vanilla and lower-priority layers.
-            if (FirstPersonMode.isFirstPersonPass() || type != TransformType.ROTATION
-                    || !("rightArm".equals(part) || (!rightArmOnly && "leftArm".equals(part)))) return base;
-            return super.get3DTransform(part, type, delta, base);
+            // Keep the lower body, shoulder placement, camera and first person untouched.
+            if (FirstPersonMode.isFirstPersonPass()) return base;
+            boolean right = "rightArm".equals(part), left = "leftArm".equals(part);
+            if (!right && !left) return base;
+            if (type == TransformType.ROTATION) {
+                updateLightningHand();
+                if (!rightArmOnly || (mirroredLightning ? left : right))
+                    base=super.get3DTransform(part,type,delta,base);
+            } else if (type!=TransformType.BEND) return base;
+            return vortex.transform(left,type,delta,base);
         }
     }
 }

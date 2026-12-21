@@ -24,6 +24,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -47,7 +48,7 @@ import java.util.Random;
 
 @Mod.EventBusSubscriber(modid = "xgeneration", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class StormRightFx {
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "17";
     private static final double VIEW_DISTANCE = 72;
     private static SimpleChannel channel;
     private static final int BLIZZARD = 0, TORNADO = 1, CHARGE = 2, STRIKE = 3, SHATTER = 4, THROW = 5;
@@ -63,6 +64,45 @@ public final class StormRightFx {
             ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Client.accept(msg)));
             ctx.setPacketHandled(true);
         }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        channel.registerMessage(1, Gust.class, Gust::encode, Gust::decode, (msg, context) -> {
+            var ctx = context.get();
+            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> Client.acceptGust(msg)));
+            ctx.setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        StormReturningBladeFx.register(channel);
+        StormGroundFogNet.register(channel);
+        StormReverseVortexFx.register(channel);
+        StormConductiveRainFx.register(channel);
+    }
+
+    static void emitGust(ServerPlayer owner, Vec3 origin, Vec3 direction, float visualRange, boolean hit) {
+        emitGust(owner,origin,direction,visualRange,hit,false);
+    }
+
+    static void emitGust(ServerPlayer owner, Vec3 origin, Vec3 direction, float visualRange, boolean hit, boolean cold) {
+        if (channel == null || !finite(origin) || !finite(direction) || direction.lengthSqr() < .01
+                || !Float.isFinite(visualRange)) return;
+        ServerLevel level = owner.serverLevel();
+        channel.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                origin.x, origin.y, origin.z, VIEW_DISTANCE, level.dimension())),
+                new Gust(level.dimension().location(), owner.getId(), origin, direction.normalize(),
+                        Mth.clamp(visualRange, .08f, 8.3f), hit, cold));
+    }
+
+    private record Gust(ResourceLocation dimension, int owner, Vec3 origin, Vec3 direction, float range, boolean hit, boolean cold) {
+        static void encode(Gust msg, FriendlyByteBuf buf) {
+            buf.writeResourceLocation(msg.dimension);
+            buf.writeVarInt(msg.owner);
+            buf.writeDouble(msg.origin.x).writeDouble(msg.origin.y).writeDouble(msg.origin.z);
+            buf.writeFloat((float) msg.direction.x).writeFloat((float) msg.direction.y).writeFloat((float) msg.direction.z);
+            buf.writeFloat(msg.range).writeBoolean(msg.hit).writeBoolean(msg.cold);
+        }
+
+        static Gust decode(FriendlyByteBuf buf) {
+            return new Gust(buf.readResourceLocation(), buf.readVarInt(),
+                    new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
+                    new Vec3(buf.readFloat(), buf.readFloat(), buf.readFloat()), buf.readFloat(), buf.readBoolean(), buf.readBoolean());
+        }
     }
 
     static void emit(ServerLevel level, int kind, Vec3 pos, float size) {
@@ -71,6 +111,10 @@ public final class StormRightFx {
         channel.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
                 pos.x, pos.y, pos.z, VIEW_DISTANCE, level.dimension())),
                 new Message(level.dimension().location(), kind, pos, radius));
+    }
+
+    static int thunderTier(float visualSize) {
+        return visualSize>=5.5f ? 3 : visualSize>=3.5f ? 2 : 1;
     }
 
     private static float clampSize(int kind, float size) {
@@ -105,6 +149,7 @@ public final class StormRightFx {
         private static final ParticleOptions FROST = new DustParticleOptions(new Vector3f(.66f, .9f, 1f), .75f);
         private static final ParticleOptions WIND = new DustParticleOptions(new Vector3f(.43f, .88f, .76f), .78f);
         private static final ParticleOptions STATIC = new DustParticleOptions(new Vector3f(.66f, .58f, .97f), .85f);
+        private static final ParticleOptions GOLD_STATIC = new DustParticleOptions(new Vector3f(1f,.72f,.22f), .88f);
         private static final ArrayDeque<Pulse> pulses = new ArrayDeque<>();
         private static final int MAX_PULSES = 30, MAX_PARTICLES = 72, MAX_EMITTERS = 3;
         private static ClientLevel world;
@@ -120,6 +165,17 @@ public final class StormRightFx {
             budgetTick = Long.MIN_VALUE;
         }
 
+        private static void acceptGust(Gust msg) {
+            Minecraft mc = Minecraft.getInstance();
+            var level = mc.level;
+            if (level == null || mc.player == null || !level.dimension().location().equals(msg.dimension)
+                    || msg.owner < 0 || !finite(msg.origin) || !finite(msg.direction)
+                    || msg.direction.lengthSqr() < .01 || !Float.isFinite(msg.range)
+                    || mc.player.distanceToSqr(msg.origin) > VIEW_DISTANCE * VIEW_DISTANCE) return;
+            StormWindShoveFx.accept(level, msg.owner, msg.origin, msg.direction.normalize(),
+                    Mth.clamp(msg.range, .08f, 8.3f), msg.hit, msg.cold);
+        }
+
         private static void accept(Message msg) {
             Minecraft mc = Minecraft.getInstance();
             useLevel(mc.level);
@@ -132,12 +188,14 @@ public final class StormRightFx {
                 particles = 0;
                 emitters = 0;
             }
+            if (msg.kind == CHARGE) StormLightningMarker.lock(world,msg.pos,thunderTier(msg.size));
+            else if (msg.kind == STRIKE) StormLightningMarker.strike(world,msg.pos,thunderTier(msg.size));
             Message m = new Message(msg.dimension, msg.kind, msg.pos, clampSize(msg.kind, msg.size));
             int life = switch (m.kind) {
                 case BLIZZARD -> 6;
                 case TORNADO -> 4;
                 case CHARGE -> 5;
-                case STRIKE -> 8;
+                case STRIKE -> thunderTier(m.size)==3 ? 13 : 11;
                 default -> 7;
             };
             long seed = time * 1237L + Double.doubleToLongBits(m.pos.x * .31 + m.pos.z * .17) + m.kind;
@@ -197,20 +255,24 @@ public final class StormRightFx {
                     }
                 }
                 case CHARGE -> {
-                    for (int i = 0; i < 10; ++i) {
+                    int tier=thunderTier(r);
+                    for (int i=0;i<(tier==3?17:tier==2?13:10);++i) {
                         double a = rng.nextDouble() * Math.PI * 2, rr = Math.sqrt(rng.nextDouble()) * r * .8 * THUNDER_VISUAL_SCALE;
                         Vec3 at = p.add(Math.cos(a) * rr, cloudHeight(r) + rng.nextDouble() * .6, Math.sin(a) * rr);
-                        particle(i % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.LARGE_SMOKE,
+                        particle(tier==3 && i%4==1 ? GOLD_STATIC
+                                        : i%3==0 ? ParticleTypes.ELECTRIC_SPARK : ParticleTypes.LARGE_SMOKE,
                                 at, new Vec3(Math.cos(a) * .02, .014, Math.sin(a) * .02));
                     }
                 }
                 case STRIKE, SHATTER, THROW -> {
-                    int count = m.kind == STRIKE ? 12 : 10;
-                    double burstScale = m.kind == STRIKE ? THUNDER_VISUAL_SCALE : 1;
+                    int tier=m.kind==STRIKE ? thunderTier(r) : 1;
+                    int count=m.kind==STRIKE ? (tier==3?34:tier==2?24:18) : 10;
+                    double burstScale=m.kind==STRIKE ? THUNDER_VISUAL_SCALE*(tier==3?1.60:tier==2?1.22:1) : 1;
                     for (int i = 0; i < count; ++i) {
                         double a = rng.nextDouble() * Math.PI * 2, speed = .07 + rng.nextDouble() * .15;
                         ParticleOptions type = m.kind == SHATTER ? (i % 2 == 0 ? ICE : FROST)
-                                : m.kind == THROW ? (i % 3 == 0 ? LEAF : WIND) : i % 3 == 0 ? ParticleTypes.ELECTRIC_SPARK : STATIC;
+                                : m.kind==THROW ? (i%3==0 ? LEAF : WIND)
+                                : tier==3 && i%4==1 ? GOLD_STATIC : i%3==0 ? ParticleTypes.ELECTRIC_SPARK : STATIC;
                         particle(type, p.add(Math.cos(a) * .38 * burstScale, .1 + rng.nextDouble() * .5 * burstScale, Math.sin(a) * .38 * burstScale),
                                 new Vec3(Math.cos(a) * speed, .08 + rng.nextDouble() * .12, Math.sin(a) * speed));
                     }
@@ -262,8 +324,9 @@ public final class StormRightFx {
             emitter.emmit(effect, new Vector3f((float)p.x, (float)p.y, (float)p.z), null, null);
         }
 
+        // Forge uses the nested class's simple name when generating its event listener.
         @SubscribeEvent
-        public static void render(RenderLevelStageEvent event) {
+        public static void renderRightCastEffects(RenderLevelStageEvent event) {
             if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
             Minecraft mc = Minecraft.getInstance();
             useLevel(mc.level);
@@ -368,26 +431,48 @@ public final class StormRightFx {
                 }
             }
 
-            private void bolt(Vec3 from, Vec3 to, long seed, float fade, boolean fat) {
+            private void bolt(Vec3 from,Vec3 to,long seed,float fade,boolean fat,int tier,boolean gold) {
                 Random rng = new Random(seed);
+                double gain=tier==3?1.78:tier==2?1.26:1.0;
+                if (gold) gain*=.82;
+                int halo=gold?0xb76819:0x745cff, trace=gold?0xffc343:0xa4bcff, core=gold?0xffeeaa:0xf5faff;
                 Vec3 prev = from;
                 int steps = fat ? 14 : 8;
                 for (int i = 1; i <= steps; ++i) {
                     Vec3 p = from.lerp(to, i / (double)steps);
                     if (i < steps) {
-                        double amp = (fat ? .61 : .37) * THUNDER_VISUAL_SCALE;
+                        double amp=(fat?.61:.37)*THUNDER_VISUAL_SCALE*Math.sqrt(gain);
                         p = p.add((rng.nextDouble() - .5) * amp, (rng.nextDouble() - .5) * amp,
                                 (rng.nextDouble() - .5) * amp);
                     }
-                    streak(prev, p, (fat ? .16 : .073) * THUNDER_VISUAL_SCALE, 0x745cff, (int)(94 * fade));
-                    streak(prev, p, (fat ? .071 : .027) * THUNDER_VISUAL_SCALE, 0xa4bcff, (int)(212 * fade));
-                    streak(prev, p, (fat ? .025 : .011) * THUNDER_VISUAL_SCALE, 0xf5faff, (int)(255 * fade));
+                    streak(prev,p,(fat?.16:.073)*THUNDER_VISUAL_SCALE*gain,halo,(int)(94*fade));
+                    streak(prev,p,(fat?.071:.027)*THUNDER_VISUAL_SCALE*gain,trace,(int)(212*fade));
+                    streak(prev,p,(fat?.025:.011)*THUNDER_VISUAL_SCALE*gain,core,(int)(255*fade));
                     if (fat && i % 4 == 1 && i < steps) {
                         Vec3 fork = p.add(new Vec3((rng.nextDouble()-.5)*2, -.5-rng.nextDouble(), (rng.nextDouble()-.5)*2)
                                 .scale(THUNDER_VISUAL_SCALE));
-                        streak(p, fork, .035 * THUNDER_VISUAL_SCALE, 0x9bcbff, (int)(178 * fade));
+                        streak(p,fork,.035*THUNDER_VISUAL_SCALE*gain,tier==3 && i%8==1?0xffd476:0x9bcbff,(int)(178*fade));
                     }
                     prev = p;
+                }
+            }
+
+            private void impactAfterarcs(Vec3 contact,double size,double time,double angle,double fade,int tier) {
+                // Quickly kick out jagged spokes at the impact point, then let the sparks die before a second flash.
+                double spread=Math.min(size,tier==3?5.6:tier==2?3.9:3)*(.13+.54*(1-Math.pow(1-Mth.clamp(time/7,0,1),2)));
+                Vec3 center=contact.add(0,.10,0);
+                double strength=fade*fade;
+                int spokes=contact.distanceToSqr(camera)>28*28 ? (tier==3?8:5) : tier==3?13:tier==2?10:8;
+                double width=tier==3?1.36:tier==2?1.15:1.0;
+                for (int i=0;i<spokes;i++) {
+                    double a=angle+i*Math.PI*2/spokes+.17*Math.sin(7.1*i+angle);
+                    double length=spread*(.72+.28*Math.cos(i*1.91+angle));
+                    Vec3 bend=center.add(Math.cos(a)*length*.46,.04+.16*(i%3)/3.0,Math.sin(a)*length*.46);
+                    double zig=a+(i%2==0?.25:-.25);
+                    Vec3 tip=center.add(Math.cos(zig)*length,.01,Math.sin(zig)*length);
+                    streak(center,bend,.095*width,tier==3 && i%3==1?0xcf7d23:0x9670ff,(int)(140*strength));
+                    streak(center,bend,.036*width,0xfff1cf,(int)(228*strength));
+                    streak(bend,tip,.033*width,i%2==0?0xb3bfff:0xffd98b,(int)(182*strength));
                 }
             }
 
@@ -404,11 +489,30 @@ public final class StormRightFx {
                         double spread = m.size * .68 * THUNDER_VISUAL_SCALE;
                         Vec3 from = c.add(Math.cos(angle) * spread, 0, Math.sin(angle) * spread);
                         Vec3 to = c.add(Math.cos(angle+2.2) * spread, -.55, Math.sin(angle+2.2) * spread);
-                        bolt(from, to, pulse.seed, fade * .78f, false);
+                        int tier=thunderTier(m.size);
+                        bolt(from,to,pulse.seed,fade*.78f,false,tier,false);
+                        if (tier==3) bolt(c.add(0,.14,0),to.add(0,.26,0),pulse.seed+829L,fade*.62f,false,tier,true);
                     }
-                    case STRIKE -> bolt(p.add(new Vec3(.5*Math.cos(angle), cloudHeight(m.size) + 1.8,
-                                    .5*Math.sin(angle)).scale(THUNDER_VISUAL_SCALE)),
-                            p.add(0,.07,0), pulse.seed, fade * fade, true);
+                    case STRIKE -> {
+                        int tier=thunderTier(m.size);
+                        float boltLife=Mth.clamp(1-t/(tier==3?8f:7f),0,1);
+                        double height=(cloudHeight(m.size)+1.8)*THUNDER_VISUAL_SCALE;
+                        if (boltLife>0) {
+                            float strength=boltLife*boltLife;
+                            bolt(p.add(.75*Math.cos(angle),height,.75*Math.sin(angle)),p.add(0,.07,0),
+                                    pulse.seed,strength,true,tier,false);
+                            if (tier>=2) {
+                                Vec3 root=p.add(Math.cos(angle+1.67)*(tier==3?2.50:1.42),height*.81,
+                                        Math.sin(angle+1.67)*(tier==3?2.50:1.42));
+                                bolt(root,p.add(0,.76,0),pulse.seed+758L,strength*(tier==3?.78f:.52f),false,tier,tier==3);
+                            }
+                            if (tier==3) {
+                                Vec3 root=p.add(Math.cos(angle-1.16)*2.07,height*.68,Math.sin(angle-1.16)*2.07);
+                                bolt(root,p.add(0,.34,0),pulse.seed+2371L,strength*.67f,false,tier,false);
+                            }
+                        }
+                        impactAfterarcs(p,m.size,t,angle,fade,tier);
+                    }
                     case SHATTER, THROW -> {
                         double r = Math.min(3, m.size) * (.16 + t * .18);
                         Vec3 last = p.add(r, .13, 0);

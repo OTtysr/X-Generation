@@ -6,6 +6,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Inventory;
@@ -18,11 +19,20 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.extensions.IForgeMenuType;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.Event;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.registries.*;
 
@@ -60,8 +70,31 @@ public final class AlloyFurnace {
     static final int ALIEN_IN=0, IRON_IN=1, VIB_IN=2, FUEL=3, OUT=4, SIZE=5, TIME=320, YIELD=2;
     static final int LAVA_BUCKET_MB=1000, LAVA_CAPACITY=4*LAVA_BUCKET_MB;
     private static final net.minecraft.resources.ResourceLocation VIBRANIUM = new net.minecraft.resources.ResourceLocation("palladium","vibranium_ingot");
+    private static final ResourceLocation VOLCANITE = new ResourceLocation("projecte","volcanite_amulet");
     private AlloyFurnace(){}
-    public static void register(IEventBus bus){ BLOCKS.register(bus); ITEMS.register(bus); ENTITIES.register(bus); MENUS.register(bus); }
+    public static void register(IEventBus bus){
+        BLOCKS.register(bus); ITEMS.register(bus); ENTITIES.register(bus); MENUS.register(bus);
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST,AlloyFurnace::volcaniteUse);
+    }
+
+    private static void volcaniteUse(PlayerInteractEvent.RightClickBlock event){
+        var level=event.getLevel();
+        var pos=event.getPos();
+        if(!VOLCANITE.equals(ForgeRegistries.ITEMS.getKey(event.getItemStack().getItem()))
+                || !level.getBlockState(pos).is(BLOCK.get())) return;
+        if(event.getEntity().isSpectator() || event.getUseItem()==Event.Result.DENY
+                || event.getUseBlock()==Event.Result.DENY
+                || !level.isClientSide && (!(level.getBlockEntity(pos) instanceof Furnace f) || !f.canTakeWholeBucket())){
+            // ProjectE spends EMC before trying to fill, and spills lava if there is no handler.
+            // Don't invoke the item at all unless there is a real full bucket of capacity.
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+            return;
+        }
+        // Use the real item's interaction, including ProjectE's permissions and EMC charge.
+        // Client tanks aren't a reliable source of room/busy state until their menu is open.
+        event.setUseBlock(Event.Result.DENY);
+    }
     public static void fillTab(CreativeModeTab.Output out){out.accept(FURNACE_ITEM.get());out.accept(ORE_ITEM.get());out.accept(ALIEN.get());out.accept(ADAMANTIUM_BLOCK_ITEM.get());}
 
     private static boolean matches(int slot,ItemStack item){
@@ -69,7 +102,7 @@ public final class AlloyFurnace {
             case ALIEN_IN -> item.is(ALIEN.get());
             case IRON_IN -> item.is(Items.IRON_INGOT);
             case VIB_IN -> VIBRANIUM.equals(ForgeRegistries.ITEMS.getKey(item.getItem()));
-            case FUEL -> item.is(Items.LAVA_BUCKET);
+            case FUEL -> AlloyLava.acceptsContainer(item);
             default -> false;
         };
     }
@@ -125,7 +158,43 @@ public final class AlloyFurnace {
         static final int SMELT_UNITS_PER_TICK=CAPACITY_UNITS/TIME;
         int remaining, lavaUnits, pendingPour, exported;
         private boolean prepaidBatch;
+        private final IFluidHandler lavaIntake=new IFluidHandler(){
+            @Override public int getTanks(){return 1;}
+            @Override public FluidStack getFluidInTank(int tank){
+                return tank!=0 || lavaMb()==0 ? FluidStack.EMPTY : new FluidStack(Fluids.LAVA,lavaMb());
+            }
+            @Override public int getTankCapacity(int tank){return tank==0 ? LAVA_CAPACITY : 0;}
+            @Override public boolean isFluidValid(int tank,FluidStack stack){return tank==0 && AlloyLava.isLava(stack);}
+            @Override public int fill(FluidStack resource,FluidAction action){
+                if(isRemoved() || getLevel()==null || !AlloyLava.isLava(resource)) return 0;
+                int accepted=Math.min(pourRoom(),resource.getAmount());
+                if(action.execute()){
+                    if(getLevel().isClientSide || accepted==0) return 0;
+                    pendingPour=accepted*UNITS_PER_MB;
+                    setChanged();
+                }
+                return accepted;
+            }
+            @Override public FluidStack drain(FluidStack resource,FluidAction action){return FluidStack.EMPTY;}
+            @Override public FluidStack drain(int maxDrain,FluidAction action){return FluidStack.EMPTY;}
+        };
+        private LazyOptional<IFluidHandler> lavaCapability=LazyOptional.of(()->lavaIntake);
+
         int lavaMb(){return lavaUnits/UNITS_PER_MB;}
+        private boolean canQueueLava(){return remaining==0 && pendingPour==0 && lavaUnits<CAPACITY_UNITS;}
+        private boolean canTakeWholeBucket(){return !isRemoved() && canQueueLava() && CAPACITY_UNITS-lavaUnits>=FE_PER_LAVA_BUCKET;}
+        private int pourRoom(){
+            // Round up the final partial mB from standalone FE use. The existing queued
+            // remainder is conserved and can finish pouring as the next batch consumes lava.
+            return canQueueLava() ? Math.min(LAVA_BUCKET_MB,LAVA_CAPACITY-lavaMb()) : 0;
+        }
+
+        @Override public <T> LazyOptional<T> getCapability(Capability<T> capability,Direction side){
+            if(!isRemoved() && capability==ForgeCapabilities.FLUID_HANDLER) return lavaCapability.cast();
+            return super.getCapability(capability,side);
+        }
+        @Override public void invalidateCaps(){super.invalidateCaps();lavaCapability.invalidate();}
+        @Override public void reviveCaps(){super.reviveCaps();lavaCapability=LazyOptional.of(()->lavaIntake);}
         Furnace(BlockPos pos,BlockState state){
             super(FURNACE.get(),pos,state);
             items.addListener(c -> setChanged());
@@ -142,10 +211,13 @@ public final class AlloyFurnace {
             final int previousExport=f.exported;
             f.exported=0;
             boolean changed=false;
-            if(f.remaining==0&&f.pendingPour==0&&f.lavaUnits<CAPACITY_UNITS&&matches(FUEL,f.items.getItem(FUEL))){
-                f.pendingPour=FE_PER_LAVA_BUCKET;
-                f.items.setItem(FUEL,new ItemStack(Items.BUCKET));
-                changed=true;
+            if(f.canQueueLava()){
+                var transfer=AlloyLava.drainContainer(f.items.getItem(FUEL),f.pourRoom());
+                if(transfer!=null){
+                    f.pendingPour=transfer.amount()*UNITS_PER_MB;
+                    f.items.setItem(FUEL,transfer.container());
+                    changed=true;
+                }
             }
             int incoming=Math.min(POUR_UNITS_PER_TICK,Math.min(f.pendingPour,CAPACITY_UNITS-f.lavaUnits));
             if(incoming>0){

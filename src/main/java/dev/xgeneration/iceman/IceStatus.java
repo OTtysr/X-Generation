@@ -7,6 +7,11 @@ import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket;
+import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
@@ -145,6 +150,19 @@ public final class IceStatus {
     }
     static void freezeShell(net.minecraft.world.entity.LivingEntity target,int duration) {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->target),new FreezeShell(target.getId(),duration));
+    }
+
+    /** Vanilla only delivers Player effect refreshes to the owner, not entity trackers. */
+    static void bodyForm(ServerPlayer p,MobEffect body,MobEffectInstance active,ServerPlayer observer) {
+        Packet<?> packet=active==null ? new ClientboundRemoveMobEffectPacket(p.getId(),body)
+            : new ClientboundUpdateMobEffectPacket(p.getId(),active);
+        if(observer==null) p.serverLevel().getChunkSource().broadcast(p,packet);
+        else if(observer!=p && observer.connection!=null && observer.serverLevel()==p.serverLevel())
+            observer.connection.send(packet);
+    }
+
+    static void bodyIntegrityFor(ServerPlayer observer,ServerPlayer p,int stage) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(()->observer),new BodyIntegrity(p.getId(),stage));
     }
 
     static void bodyIntegrity(ServerPlayer p,int stage) {
