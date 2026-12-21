@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-21 · 1.0.0-alpha.28 主线整合（暴风女改版 PR #7 + 太阳黑子 + 西装 + 红坦克）**
+**2026-12-21 · 1.0.0-alpha.29 · 预发布（暴风女改版 PR #7 + 太阳黑子 + 西装 + 红坦克 + ETF/飞行动作修复 PR #8）**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -10,6 +10,11 @@
 3. 任务交付随提交更新个人记录。整合人将已合入结果写到下方，保留来源、测试结论和遗留事项。新版本同时更新[版本记录](CHANGELOG.md)。
 
 ## 当前基线
+
+- **2026-12-21（北京时间） · `1.0.0-alpha.29` 预发布（`@OTtysr` / Gemini · [PR #8](https://github.com/OTtysr/X-Generation/pull/8)）**：
+  - 新增 `HandRenderScopeMixin`（`priority=2000`）并精简 `WolverineHandMixin` / 增补 `WolverineHandRenderScope.reset()`，修复 ETF（`entity_texture_features-7.2.8`）取消 `renderHand` 造成第三人称动作全失的问题；`SunspotFlightPose.Limbs` 避让 `SolarCombatClient.actionActive(player)`。
+  - 版本升至 `1.0.0-alpha.29`（`build.gradle`），发布包 `X-Generation-1.0.0-alpha.29.jar`（`5788241` 字节）SHA-256：`39fa1d6187bc4e32d145004edebe46e172928e158aaae10d0285856d0e3b77f5`（详见 `releases/SHA256SUMS.txt` 与 `CHANGELOG.md`）。旧撤下标签 `v1.0.0-alpha.29`（`9b082e1`）保留未强推。
+  - **未测项**：`alpha.29` 新包尚未启动游戏实机联调（含 ETF 皮肤下的地面/飞行第三人称 `X/C/V/G` 与喷火、冰人/金刚狼/野兽动作恢复、红坦克模型与技能、暴风女改版、熔炉岩浆、多人同步、`Oculus` 光影与 `Starlight`）；ETF 取消 `renderHand` 跳过第一人称袖套/掌心采样/狼爪挂钩仍待另行兼容。
 
 - **2026-12-21（北京时间） · `@OTtysr` / Gemini 整合 `codex/OTtysr/merge-sunspot-juggernaut` 至 `main`（基于 `c9aaac9`）**：
   - **PR #7（`@twelverusuo-liang` · `e408ada`）**：暴风女采用对方改版（扩展气象战斗、飞行、云电成长与天穹雾效，`StormFlightLayer` 以对方为准），同步合入合金熔炉岩浆加注（`AlloyLava`）、冰人冰拳冲刺同步与 README 图鉴。

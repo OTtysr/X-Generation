@@ -2,6 +2,17 @@
 
 以下为已核对的近期主线版本。更早的开发过程见[历史交接](docs/历史交接.md)。未发布任务见[个人记录](docs/developers/README.md)。
 
+## 1.0.0-alpha.29 · 2026-12-21 · 预发布
+
+- **太阳黑子（Sunspot）**：吸光暗域线性变暗（支持原版与通用模组光源、无闪熄灭交接）、怪力重拳 / 擒抱压拳、陨星砸地、甩手拉弧、掌中黑日（元气弹）及纯方块直臂动作；同步新增商务西装套装。
+- **红坦克（Juggernaut）**：合入 `hulk/` 角色实现、`gamma.json` 与模型贴图并完成注册。
+- **暴风女改版与配套更新（[PR #7](https://github.com/OTtysr/X-Generation/pull/7) · @twelverusuo-liang）**：扩展气象战斗、飞行与云电成长、合金熔炉岩浆加注（`AlloyLava`）及冰人冰拳冲刺同步。
+- **第三人称动作修复（[PR #8](https://github.com/OTtysr/X-Generation/pull/8)）**：
+  - 新增 `HandRenderScopeMixin`（`priority=2000`）仅包裹 `PlayerRenderer#renderHand` 中的 `PlayerModel#setupAnim` 并在 `PlayerRenderer#render` HEAD 兜底 `reset()`，修复 **Entity Texture Features (ETF)** 取消 `renderHand` 导致 `WolverineHandRenderScope` 泄漏、太阳黑子（及冰人/金刚狼/野兽）第三人称动作全部失效的问题。
+  - 修复 `SunspotFlightPose.Limbs` 在飞行/悬停时覆盖 `SolarCombatClient.actionActive(player)` 技能动作的问题。
+- 校验：`X-Generation-1.0.0-alpha.29.jar` SHA-256 `39fa1d6187bc4e32d145004edebe46e172928e158aaae10d0285856d0e3b77f5`。仅完成离线构建、打包与元数据校验；本包尚未实机联调，联机请客户端和服务端一起更新。
+- 历史说明：2026-12-18 撤下的旧版标签 `v1.0.0-alpha.29`（`9b082e1`，原校验值 `bc8277dd...`）保留在 Git 历史中未强推覆盖，本预发布附件对应本次 `main` 构建源码。
+
 ## 1.0.0-alpha.28 · 2026-12-18 · 更新版
 
 - 化身风暴漏斗和烟尘提亮为中浅灰，形状、动效与判定不变。

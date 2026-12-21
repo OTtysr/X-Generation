@@ -18,7 +18,7 @@
   - 候选 JAR：`build/libs/x-generation-forge-1.20.1-1.0.0-alpha.28.jar`，SHA-256：`CD6D3801A48B5EC452705A20ECD1CAE4F85FA77FB70DA0D275067FD449CF15CC`。
 - **未测项目**：尚未启动游戏实机验证新包（含 ETF 皮肤下的地面/飞行第三人称 `X/C/V/G` 与喷火动作、冰人/金刚狼/野兽动作恢复、联机与 `Oculus` 光影开启状态）。
 - **附注（未改动）**：ETF 在 `setupAnim` 后取消 `renderHand` 仍会跳过 `WolverineHandMixin` 第一人称后续挂钩（掌心采样、西装/凤凰袖套与狼爪），如需第一人称兼容再单独处理。
-- **待处理事项 / 是否可合并**：已推送本人分支并向 `main` 发起草稿 PR，待实机验证后决定合并（未替换 Prism 正式实例、未改动 `main`）。
+- **待处理事项 / 是否可合并**：按委托人指令升版至 `1.0.0-alpha.29` 并发布 GitHub 预发布版 `v1.0.0-alpha.29`（保留旧撤下标签 `9b082e1` 未强推）；`X-Generation-1.0.0-alpha.29.jar`（`5788241` 字节）SHA-256：`39fa1d6187bc4e32d145004edebe46e172928e158aaae10d0285856d0e3b77f5`；通过 [PR #8](https://github.com/OTtysr/X-Generation/pull/8) 合入 `main`。
 
 ## 2026-12-21（北京时间） / @OTtysr / 工具 Gemini · 合并远端主线（alpha.28/Embeddium）、PR #7（暴风女改版）、太阳黑子与红坦克
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-sunspot-juggernaut`，分支 `codex/OTtysr/merge-sunspot-juggernaut`；先基于 `origin/main`（`c9aaac9`）提交本端 `d2e7b09`（太阳黑子、西装、红坦克），再 `git merge --no-ff` 合入 `@twelverusuo-liang` 的草稿 **PR #7**（`origin/codex/twelverusuo-liang/storm-combat-level-one`，`e408ada`）。原工作区 `D:\Chatgpt_Gemini`（`codex/OTtysr/sunspot-form`，`6627a76` + 未提交改动）保持完整未动作为备份。
