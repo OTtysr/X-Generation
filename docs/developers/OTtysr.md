@@ -1,5 +1,25 @@
 # @OTtysr
 
+## 2026-12-21（北京时间） / @OTtysr / 工具 Gemini · 修复 ETF 取消 renderHand 导致第三人称动作泄漏及飞行姿势覆盖
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-sunspot-juggernaut`，分支 `codex/OTtysr/fix-sunspot-etf-hand-scope`，基线 `0644501`（`origin/main`）。
+- **根因**：
+  1. Prism 实例启用 Entity Texture Features (`entity_texture_features-7.2.8`, `skinFeaturesEnabled: true`)，日志 `22:26:05.289` 确认 `MinMin_Moyer` 触发 ETF 皮肤特性。`MixinPlayerEntityRenderer.etf$redirectNicely` 在 `PlayerRenderer.renderHand` 的 `PlayerModel.setupAnim` 之后直接 `ci.cancel()`，跳过了原 `WolverineHandMixin` 位于 `ModelPart.render` / `TAIL` 的 `WolverineHandRenderScope.end()`，导致 `WolverineHandRenderScope.active()` 永久卡在 `true`，短路 `SolarCombatClient.applyModelPose`、`SolarFireClient.applySprayPose`（并波及冰人/金刚狼/野兽动作）。
+  2. `ColossusProportionsMixin` 在 `PlayerModel.setupAnim` 的 `@At("TAIL")` 早于 `player-animation-lib` 的 `PlayerModelMixin` 执行，而 `SunspotFlightPose.Limbs.get3DTransform` 未避让 `SolarCombatClient.actionActive(player)`，导致飞行/悬停时覆盖 `X/C/V/G` 技能姿势。
+- **涉及文件**：
+  - 新增 `src/main/java/dev/xgeneration/mixin/HandRenderScopeMixin.java`（`@Mixin(value = PlayerRenderer.class, priority = 2000)`）：仅包裹 `renderHand` 的 `PlayerModel.setupAnim` 前后，并在 `PlayerRenderer.render` `@At("HEAD")` 调用 `reset()` 兜底。
+  - `src/main/java/dev/xgeneration/feral/WolverineHandRenderScope.java`：新增 `reset()`。
+  - `src/main/java/dev/xgeneration/mixin/WolverineHandMixin.java`：移除原本位于 `HEAD` / `ModelPart.render` / `TAIL` 的 `begin()`/`end()`。
+  - `src/main/java/dev/xgeneration/sunspot/SunspotFlightPose.java`：`Limbs.get3DTransform` 避让 `SolarCombatClient.actionActive(player)`。
+  - `src/main/resources/xgeneration.mixins.json`、`src/main/resources/xgeneration.refmap.json`：登记 `HandRenderScopeMixin` 及其 `mappings` / `data.searge` SRG 映射（`m_7392_`、`m_117775_`、`m_6973_`）。
+- **验证命令与实际结果**：
+  - `.\gradlew.bat --offline build -x test`（JDK 17） -> `BUILD SUCCESSFUL in 23s`
+  - `tools/check-sunspot-flight-package.ps1` -> `PASS`（保留既有 QA 类提示）
+  - 校验包内 `xgeneration.mixins.json`（20 个客户端 Mixin）、`xgeneration.refmap.json`（34 条映射）及 `HandRenderScopeMixin.class` 均正常。
+  - 候选 JAR：`build/libs/x-generation-forge-1.20.1-1.0.0-alpha.28.jar`，SHA-256：`CD6D3801A48B5EC452705A20ECD1CAE4F85FA77FB70DA0D275067FD449CF15CC`。
+- **未测项目**：尚未启动游戏实机验证新包（含 ETF 皮肤下的地面/飞行第三人称 `X/C/V/G` 与喷火动作、冰人/金刚狼/野兽动作恢复、联机与 `Oculus` 光影开启状态）。
+- **附注（未改动）**：ETF 在 `setupAnim` 后取消 `renderHand` 仍会跳过 `WolverineHandMixin` 第一人称后续挂钩（掌心采样、西装/凤凰袖套与狼爪），如需第一人称兼容再单独处理。
+- **待处理事项 / 是否可合并**：已推送本人分支并向 `main` 发起草稿 PR，待实机验证后决定合并（未替换 Prism 正式实例、未改动 `main`）。
+
 ## 2026-12-21（北京时间） / @OTtysr / 工具 Gemini · 合并远端主线（alpha.28/Embeddium）、PR #7（暴风女改版）、太阳黑子与红坦克
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-sunspot-juggernaut`，分支 `codex/OTtysr/merge-sunspot-juggernaut`；先基于 `origin/main`（`c9aaac9`）提交本端 `d2e7b09`（太阳黑子、西装、红坦克），再 `git merge --no-ff` 合入 `@twelverusuo-liang` 的草稿 **PR #7**（`origin/codex/twelverusuo-liang/storm-combat-level-one`，`e408ada`）。原工作区 `D:\Chatgpt_Gemini`（`codex/OTtysr/sunspot-form`，`6627a76` + 未提交改动）保持完整未动作为备份。
 - **合并范围**：

@@ -10,5 +10,6 @@ public final class WolverineHandRenderScope {
         if(depth<=1)DEPTH.remove();
         else DEPTH.set(depth-1);
     }
+    public static void reset(){DEPTH.remove();}
     public static boolean active(){return DEPTH.get()>0;}
 }

@@ -243,7 +243,8 @@ public final class SunspotFlightPose {
         public void setupAnim(float delta){}
         public Vec3f get3DTransform(String name,TransformType type,float delta,Vec3f base){
             State s=STATES.get(player);
-            if(s==null || FirstPersonMode.isFirstPersonPass() || excluded(player))return base;
+            if(s==null || FirstPersonMode.isFirstPersonPass() || excluded(player)
+                    || SolarCombatClient.actionActive(player))return base;
             boolean arm=name.endsWith("Arm"),leg=name.endsWith("Leg");
             // The higher-priority spray layer owns only the firing arm. Keep a stable flight
             // base here so its release pulse can blend back to the flight pose, not vanilla.
