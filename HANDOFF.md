@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-18 · 1.0.0-alpha.28 · 更新版**
+**2026-12-21 · 1.0.0-alpha.28 主线整合（暴风女改版 PR #7 + 太阳黑子 + 西装 + 红坦克）**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -10,6 +10,13 @@
 3. 任务交付随提交更新个人记录。整合人将已合入结果写到下方，保留来源、测试结论和遗留事项。新版本同时更新[版本记录](CHANGELOG.md)。
 
 ## 当前基线
+
+- **2026-12-21（北京时间） · `@OTtysr` / Gemini 整合 `codex/OTtysr/merge-sunspot-juggernaut` 至 `main`（基于 `c9aaac9`）**：
+  - **PR #7（`@twelverusuo-liang` · `e408ada`）**：暴风女采用对方改版（扩展气象战斗、飞行、云电成长与天穹雾效，`StormFlightLayer` 以对方为准），同步合入合金熔炉岩浆加注（`AlloyLava`）、冰人冰拳冲刺同步与 README 图鉴。
+  - **太阳黑子与西装（`D:\Chatgpt_Gemini`）**：合入 `dev/xgeneration/sunspot/`（吸光暗域线性变暗 + 通用模组光源 + 无闪熄灭交接、怪力重拳/擒抱压拳、陨星砸地、甩手拉弧、掌中黑日/元气弹、纯方块直臂动作）、`SunspotBlocks`、`SunspotLightDimMixin`（含 `m_284436_` SRG refmap）、`client/PlayerHalo`、`clothing/BusinessSuit*`、`sunspot.json` 与 `x_gene.json`（`xgeneration:sunspot`）。
+  - **红坦克（`D:\Chatgpt_Gemini`）**：合入 `dev/xgeneration/hulk/`、`gamma.json`、`hulk.geo.json`、`hulk.animation.json`、`hulk_body.png` 与 `juggernaut_*.png`（`XGeneration.java` 已注册 `Hulk.init(bus)`）。
+  - **构建校验**：JDK 17 离线构建通过（合并提交 `35e4f7f`），`tools/check-sunspot-flight-package.ps1` -> `PASS`，产物 `x-generation-forge-1.20.1-1.0.0-alpha.28.jar` SHA-256：`8E4C2C34CBBD52E746034D45B7BF74F2398CB206DB269FB6CA481D08CF062E7A`。详见[开发记录](docs/developers/OTtysr.md)。
+  - **未测项**：四方合并包尚未部署或进游戏实机联调（暴风女改版、冰人/幻影猫/太阳黑子/红坦克同包兼容、熔炉岩浆加注、红坦克模型与技能、多人同步、Oculus 光影与 Starlight 兼容均待测）。
 
 - 暴风女后续补丁：化身风暴改中性灰；雷电气象统一普通/注入特效，右键画面放大 50%，原命中半径不变（满蓄 8 格）。在 Embeddium 0.3.31 中，启动时自动使用原版云渲染，不改玩家配置；体积云路径未验证。
 
