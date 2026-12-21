@@ -54,6 +54,8 @@ public final class FeralClient {
         return state.length*state.length*(3-2*state.length);
     }
 
+    public static boolean hasRecoveryMeter(){ return recovery>=0; }
+
     static void syncRecovery(int energy,boolean active) {
         recovery=energy;
         recovering=active;

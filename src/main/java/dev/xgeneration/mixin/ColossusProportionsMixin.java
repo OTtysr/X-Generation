@@ -22,8 +22,14 @@ abstract class ColossusProportionsMixin {
         PlayerModel<?> m=(PlayerModel<?>)(Object)this;
         return new ModelPart[]{m.head,m.hat,m.body,m.jacket,m.rightArm,m.rightSleeve,m.leftArm,m.leftSleeve,m.rightLeg,m.rightPants,m.leftLeg,m.leftPants};
     }
+    @Inject(method="setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",at=@At("TAIL"))
+    private void xgeneration$solarFireArms(LivingEntity e,float a,float b,float c,float d,float f,CallbackInfo ci){
+        dev.xgeneration.sunspot.SolarFireClient.applySprayPose((PlayerModel<?>)(Object)this,e);
+        dev.xgeneration.sunspot.SolarCombatClient.applyModelPose((PlayerModel<?>)(Object)this,e);
+    }
     @Inject(method="setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",at=@At("HEAD"))
     private void xgeneration$restoreForm(LivingEntity e,float a,float b,float c,float d,float f,CallbackInfo ci){
+        dev.xgeneration.sunspot.SolarCombatClient.resetPivots((PlayerModel<?>)(Object)this);
         if(xgeneration$beastSilhouette!=null){xgeneration$beastSilhouette.restore();xgeneration$beastSilhouette=null;}
         if(xgeneration$beastPose!=null){xgeneration$beastPose.restore();xgeneration$beastPose=null;}
         if(xgeneration$nightPose!=null){xgeneration$nightPose.restore();xgeneration$nightPose=null;}

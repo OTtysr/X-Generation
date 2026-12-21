@@ -25,6 +25,94 @@ public final class ColossusSkin {
     public static ResourceLocation nightcrawler(ResourceLocation original,boolean slim){return variant(original,slim?2:1,0);}
     public static ResourceLocation ice(ResourceLocation original,boolean slim,int stage){return stage<=0?original:variant(original,slim?4:3,stage);}
 
+    private static final Map<java.util.UUID,Form> FORMS=new LinkedHashMap<>(16,.75f,true);
+    private static final class Form {
+        final AbstractTexture source;
+        final int gl;
+        final int[] pixels;
+        final ResourceLocation id=XGeneration.id("dynamic/solar_skin/"+serial++);
+        final DynamicTexture texture;
+        int phase;
+        Form(AbstractTexture source,int gl,NativeImage image){
+            this.source=source;
+            this.gl=gl;
+            int w=image.getWidth();
+            pixels=new int[w*w];
+            for(int i=0;i<pixels.length;i++)pixels[i]=image.getPixelRGBA(i%w,i/w);
+            texture=new DynamicTexture(image);
+        }
+    }
+
+    // Read the original once and update one texture per wearer, including mid-transition reversals.
+    public static ResourceLocation blackForm(java.util.UUID owner,ResourceLocation original,int phase){
+        if(!RenderSystem.isOnRenderThread())return original;
+        var tm=Minecraft.getInstance().getTextureManager();
+        var tex=tm.getTexture(original,null);
+        if(tex==null || tex==MissingTextureAtlasSprite.getTexture())return original;
+        int gl=tex.getId();
+        Form form=FORMS.get(owner);
+        if(form!=null && form.source==tex && form.gl==gl && form.phase==phase)return form.id;
+        int previous=GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        try{
+            if(form==null || form.source!=tex || form.gl!=gl){
+                GlStateManager._bindTexture(gl);
+                int w=GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_WIDTH);
+                int h=GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D,0,GL11.GL_TEXTURE_HEIGHT);
+                if(w<64 || w>512 || w!=h || w%64!=0)return original;
+                if(form!=null)tm.release(form.id);
+                NativeImage image=new NativeImage(w,h,false);
+                image.downloadTexture(0,false);
+                form=new Form(tex,gl,image);
+                tm.register(form.id,form.texture);
+                FORMS.put(owner,form);
+                if(FORMS.size()>48){
+                    var it=FORMS.values().iterator();
+                    tm.release(it.next().id);
+                    it.remove();
+                }
+            }
+            darken(form.texture.getPixels(),form.pixels,phase);
+            form.texture.upload();
+            form.phase=phase;
+            return form.id;
+        }finally{GlStateManager._bindTexture(previous);}
+    }
+
+    // Minecraft skin UV islands. Both layers follow the same height measured from the soles.
+    private static int height(int u,int v){
+        if(v<16)return v>=8?39-v:(u%32<16?31:24);
+        boolean leg=v<48?u<16:u<32;
+        int bottom=leg?0:12;
+        int row=v%16;
+        if(row>=4)return bottom+15-row;
+        int local=v>=48?u%16:u<16?u:u<40?u-16:u-40;
+        int split=v<48 && u>=16 && u<40?12:8;
+        return bottom+(local<split?11:0);
+    }
+
+    private static void darken(NativeImage image,int[] source,int phase){
+        int w=image.getWidth(),unit=w/64;
+        for(int y=0;y<w;y++)for(int x=0;x<w;x++){
+            int pixel=source[y*w+x];
+            if((pixel>>>24)==0)continue;
+            int u=x/unit,v=y/unit;
+            float jitter=((u*37+v*17+u*v*7)&15)/16f;
+            float d=phase*(37f/256)-height(u,v)-jitter;
+            if(d<=0){image.setPixelRGBA(x,y,pixel);continue;}
+            int r=pixel&255,g=(pixel>>>8)&255,b=(pixel>>>16)&255;
+            int gray=3+((r*54+g*183+b*19)*37+32640)/65280;
+            float mix=Math.min(1,d/4);
+            float heat=4*mix*(1-mix);
+            image.setPixelRGBA(x,y,rgba(blend(r,gray,mix,255,heat),blend(g,gray,mix,158+gray,heat),
+                    blend(b,gray,mix,36,heat),pixel>>>24));
+        }
+    }
+
+    private static int blend(int src,int gray,float mix,int glow,float heat){
+        float value=src+(gray-src)*mix;
+        return Math.round(value+(glow-value)*heat);
+    }
+
     private static ResourceLocation variant(ResourceLocation original,int palette,int stage){
         var key=new SkinKey(original,palette,stage);
         if(!RenderSystem.isOnRenderThread())return original;
@@ -75,6 +163,8 @@ public final class ColossusSkin {
         var tm=Minecraft.getInstance().getTextureManager();
         CACHE.forEach((id,v)->{if(!id.original().equals(v.location()))tm.release(v.location());});
         CACHE.clear();
+        FORMS.values().forEach(form->tm.release(form.id));
+        FORMS.clear();
     }
 
     // Sample before overwriting any pixels. Compare colours, not just brightness:

@@ -23,7 +23,8 @@
     "StormDamageAccessor",
     "MagikGripAbilityMixin",
     "StormParalysisPacketMixin",
-    "StormParalysisOffhandMixin"
+    "StormParalysisOffhandMixin",
+    "SunspotLightDimMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -45,6 +46,8 @@
     "ColossusProportionsMixin",
     "ColossusArmorContourMixin",
     "ColossusAutoArmorPartMixin",
-    "CyclopsHoodMixin"
+    "CyclopsHoodMixin",
+    "SunspotFlightPoseMixin",
+    "SunspotVectorFlightMixin"
   ]
 }

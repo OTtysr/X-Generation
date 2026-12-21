@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/template_lantern",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "lantern": "xgeneration:block/unlit_soul_lantern"
+  }
+}

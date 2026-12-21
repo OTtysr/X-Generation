@@ -105,6 +105,15 @@
     },
     "dev/xgeneration/mixin/MagikBladeTrailMixin": {
       "renderItem": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_269530_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
+    },
+    "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
+      "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
+    },
+    "dev/xgeneration/mixin/SunspotFlightPoseMixin": {
+      "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
+    },
+    "dev/xgeneration/mixin/SunspotLightDimMixin": {
+      "getEmission(JLnet/minecraft/world/level/block/state/BlockState;)I": "Lnet/minecraft/world/level/lighting/BlockLightEngine;m_284436_(JLnet/minecraft/world/level/block/state/BlockState;)I"
     }
   },
   "data": {
@@ -214,6 +223,15 @@
       },
       "dev/xgeneration/mixin/MagikBladeTrailMixin": {
         "renderItem": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_269530_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
+      },
+      "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
+        "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
+      },
+      "dev/xgeneration/mixin/SunspotFlightPoseMixin": {
+        "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
+      },
+      "dev/xgeneration/mixin/SunspotLightDimMixin": {
+        "getEmission(JLnet/minecraft/world/level/block/state/BlockState;)I": "Lnet/minecraft/world/level/lighting/BlockLightEngine;m_284436_(JLnet/minecraft/world/level/block/state/BlockState;)I"
       }
     }
   }

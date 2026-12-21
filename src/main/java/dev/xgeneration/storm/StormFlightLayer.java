@@ -1,7 +1,7 @@
 package dev.xgeneration.storm;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.xgeneration.client.PlayerHalo;
 import dev.kosmx.playerAnim.api.TransformType;
 import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.api.layered.IAnimation;
@@ -20,8 +20,6 @@ import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class StormFlightLayer extends RenderLayer<AbstractClientPlayer,PlayerModel<AbstractClientPlayer>> {
@@ -64,27 +62,10 @@ public final class StormFlightLayer extends RenderLayer<AbstractClientPlayer,Pla
         for (ModelPart part:new ModelPart[]{model.head,model.body,model.leftArm,model.rightArm,model.leftLeg,model.rightLeg}) {
             if (!part.visible) continue;
             part.visit(pose,(stack,path,index,cube)->{
-                shell(out,stack.pose(),cube,.083f,19,tint);
-                shell(out,stack.pose(),cube,.058f,40,tint);
-                shell(out,stack.pose(),cube,.037f,145,tint);
+                PlayerHalo.shell(out,stack.pose(),cube,.083f,19,tint,1);
+                PlayerHalo.shell(out,stack.pose(),cube,.058f,40,tint,1);
+                PlayerHalo.shell(out,stack.pose(),cube,.037f,145,tint,1);
             });
         }
-    }
-
-    private static final int[][] FACES={{0,2,3,1},{4,5,7,6},{0,1,5,4},{2,6,7,3},{0,4,6,2},{1,3,7,5}};
-
-    // Offset the expanded silhouette behind the opaque skin along each eye ray.
-    // Perspective stays fixed and the scene depth buffer still hides occluded limbs.
-    private static void shell(VertexConsumer out,Matrix4f pose,ModelPart.Cube box,float pad,int alpha,int color) {
-        Vector3f[] v=new Vector3f[8];
-        for (int i=0;i<8;i++) {
-            Vector3f p=pose.transformPosition((i&1)==0?box.minX/16-pad:box.maxX/16+pad,
-                    (i&2)==0?box.minY/16-pad:box.maxY/16+pad,
-                    (i&4)==0?box.minZ/16-pad:box.maxZ/16+pad,new Vector3f());
-            if (p.z>-.15f) return;
-            v[i]=p.mul(1-.62f/p.z);
-        }
-        for (int[] face:FACES) for (int i:face)
-            out.vertex(v[i].x,v[i].y,v[i].z).color(color>>16&255,color>>8&255,color&255,alpha).endVertex();
     }
 }

@@ -27,6 +27,7 @@ abstract class WolverineHandMixin {
     private void xgeneration$replaceBeastCoveredHand(PoseStack pose, MultiBufferSource buffers, int light,
             AbstractClientPlayer player, ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
         var model=((PlayerRenderer)(Object)this).getModel();
+        dev.xgeneration.sunspot.SolarFireClient.capturePalm(pose,player,hand,hand==model.rightArm);
         if (dev.xgeneration.phoenixfive.PhoenixCyclopsSuitClient.phoenixSleeve(
                 pose,buffers,light,player,hand,hand==model.rightArm)) {
             WolverineHandRenderScope.end();
@@ -37,6 +38,7 @@ abstract class WolverineHandMixin {
         if(dev.xgeneration.beast.BeastArmorHand.render(pose,buffers,light,player,model,hand,hand==model.rightArm)) {
             WolverineHandRenderScope.end();
             ci.cancel();
+            return;
         }
     }
 
@@ -55,6 +57,7 @@ abstract class WolverineHandMixin {
             dev.xgeneration.iceman.client.IcemanSuitClient.hand(pose, buffers, light, player, hand, right);
             dev.xgeneration.shadowcat.client.ShadowcatSuitClient.hand(pose, buffers, light, player, hand, right);
             dev.xgeneration.iceman.client.IceFistAppearance.firstPerson(pose, buffers, light, player, hand, right);
+            dev.xgeneration.clothing.BusinessSuitClient.sleeve(pose,buffers,light,player,hand,right);
             FeralClient.firstPersonClaws(pose, buffers, player, hand, right);
         } finally {
             WolverineHandRenderScope.end();

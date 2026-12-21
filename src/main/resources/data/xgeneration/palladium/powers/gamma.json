@@ -1,0 +1,140 @@
+{
+  "name": {
+    "translate": "power.xgeneration.gamma"
+  },
+  "icon": "xgeneration:textures/gui/juggernaut_icon.png",
+  "primary_color": "#a8241c",
+  "secondary_color": "#52100c",
+  "persistent_data": true,
+  "abilities": {
+    "gamma_transform": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.gamma.transform"
+      },
+      "description": {
+        "translate": "ability.xgeneration.gamma.transform.desc"
+      },
+      "icon": "xgeneration:textures/gui/juggernaut_icon.png",
+      "bar_color": "red",
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:toggle",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "gamma_grab": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.gamma.grab"
+      },
+      "description": {
+        "translate": "ability.xgeneration.gamma.grab.desc"
+      },
+      "icon": "xgeneration:textures/gui/juggernaut_grab.png",
+      "bar_color": "red",
+      "list_index": 1,
+      "conditions": {
+        "unlocking": [
+          {
+            "type": "palladium:ability_enabled",
+            "ability": "gamma_transform"
+          }
+        ],
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "gamma_slam": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.gamma.slam"
+      },
+      "description": {
+        "translate": "ability.xgeneration.gamma.slam.desc"
+      },
+      "icon": "xgeneration:textures/gui/juggernaut_slam.png",
+      "bar_color": "red",
+      "list_index": 2,
+      "conditions": {
+        "unlocking": [
+          {
+            "type": "palladium:ability_enabled",
+            "ability": "gamma_transform"
+          }
+        ],
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "gamma_charge": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.gamma.charge"
+      },
+      "description": {
+        "translate": "ability.xgeneration.gamma.charge.desc"
+      },
+      "icon": "xgeneration:textures/gui/juggernaut_charge.png",
+      "bar_color": "red",
+      "list_index": 3,
+      "conditions": {
+        "unlocking": [
+          {
+            "type": "palladium:ability_enabled",
+            "ability": "gamma_transform"
+          }
+        ],
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "gamma_roar": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.gamma.roar"
+      },
+      "description": {
+        "translate": "ability.xgeneration.gamma.roar.desc"
+      },
+      "icon": "xgeneration:textures/gui/juggernaut_roar.png",
+      "bar_color": "red",
+      "list_index": 4,
+      "conditions": {
+        "unlocking": [
+          {
+            "type": "palladium:ability_enabled",
+            "ability": "gamma_transform"
+          }
+        ],
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
+}

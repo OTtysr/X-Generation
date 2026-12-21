@@ -1,5 +1,20 @@
 # @OTtysr
 
+## 2026-12-21（北京时间） / @OTtysr / 工具 Gemini · 合并远端主线（alpha.28/Embeddium）、太阳黑子与红坦克
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-sunspot-juggernaut`，分支 `codex/OTtysr/merge-sunspot-juggernaut`，基于 `origin/main`（`c9aaac9`，`Refresh alpha.28 with lighter Storm visuals`）。原工作区 `D:\Chatgpt_Gemini`（`codex/OTtysr/sunspot-form`，`6627a76` + 未提交改动）保持完整未动作为备份。
+- **合并范围**：
+  1. **远端主线（`origin/main` `c9aaac9`）**：完整保留 `@twelverusuo-liang` 的冰人（Iceman）、幻影猫（Shadowcat）、化石线索与战衣，以及 `alpha.28` / `alpha.29` / Embeddium 原版云轻量暴风女视觉更新。
+  2. **太阳黑子与西装（`D:\Chatgpt_Gemini` 未提交改动）**：合入 `dev/xgeneration/sunspot/`（吸光暗域线性变暗 + 通用模组光源 + 无闪熄灭交接、怪力重拳/擒抱压拳、陨星砸地、甩手拉弧、掌中黑日/元气弹、纯方块直臂动作）、`SunspotBlocks`、`SunspotLightDimMixin`（含 `m_284436_` SRG refmap）、`SunspotFlightPoseMixin`、`SunspotVectorFlightMixin`、`client/PlayerHalo`、`clothing/BusinessSuit*`、`sunspot.json` 与 `x_gene.json`（`xgeneration:sunspot`）。
+  3. **红坦克（`D:\Chatgpt_Gemini` 未提交改动）**：合入 `dev/xgeneration/hulk/`、`gamma.json`、`hulk.geo.json`、`hulk.animation.json`、`hulk_body.png` 与 `juggernaut_{icon,charge,grab,roar,slam}.png`（并在 `XGeneration.java` 注册 `Hulk.init(bus)`）。
+- **冲突处理**：三方合并 `XGeneration.java`、`ColossusSkin.java`、`ColossusSkinMixin.java`、`WolverineHandMixin.java`、`FeralClient.java`、`xgeneration.mixins.json`、`xgeneration.refmap.json`（33/33）、`x_gene.json`、`lang/{zh_cn,en_us}.json`（各 892 键，零冲突），同时保留 `ColossusProportionsMixin.java` 与 `StormFlightLayer.java`（调用 `PlayerHalo`）。未带入原工作区的 `MagikControls.java`、`logs/`、`mods/`、`.mixin.out/`；**未合入** `@twelverusuo-liang` 的草稿 PR #7（`origin/codex/twelverusuo-liang/storm-combat-level-one`，`e408ada`）。
+- **验证命令与实际结果**：
+  - `.\gradlew.bat --offline build -x test`（JDK 17） -> `BUILD SUCCESSFUL in 1m 7s`
+  - `tools/check-sunspot-flight-package.ps1` -> `PASS`（保留既有 QA 类提示）
+  - 产物：`build/libs/x-generation-forge-1.20.1-1.0.0-alpha.28.jar`，SHA-256：`E570C21177A0F0960299452403B67228807510F6F14DB4DEFE8E6131F4E302CD`
+  - 9 份关键 JSON 全部通过解析校验；JAR 内确认含冰人、幻影猫、暴风女、太阳黑子（含 `SunspotDimming` / `SunspotLightDimMixin` / `SolarMiniSun`）、西装与红坦克全部核心类与资源，无 `SolarLock`/`SolarCushion` 残留。
+- **未测项目**：合并包尚未启动游戏实机联调（冰人/幻影猫/暴风女/太阳黑子/红坦克同包兼容、红坦克模型与技能、多人同步、Oculus 光影与 Starlight 兼容均待测）。
+- **待处理事项 / 是否可合并**：工作区尚未提交或推送，待委托人确认是否：① 提交并推送 `codex/OTtysr/merge-sunspot-juggernaut` 发起草稿 PR / 合入 `main`；② 一并合并 PR #7（`e408ada`）；③ 将合并包部署到测试实例实机试玩。
+
 ## 2026-12-17 · alpha.27 预发布
 
 - @OTtysr / ChatGPT / `codex/OTtysr/alpha27-audit` / 基线 `aa07c8f`。沿用已核对的整合包，更新说明与 releases/SHA256SUMS.txt。标签 `v1.0.0-alpha.27`，保留 alpha.26。校验版本、归档完整性及野兽和秘客能力资源。联机、光影及旧档迁移待测。

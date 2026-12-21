@@ -60,12 +60,14 @@ public final class XGeneration {
                     dev.xgeneration.shadowcat.ShadowcatSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.phoenixfive.PhoenixCyclopsSuits.fillTab(output);
+                    dev.xgeneration.clothing.BusinessSuit.fillTab(output);
                 }).build());
     }
 
     public XGeneration() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         TABS.register(bus);
+        dev.xgeneration.clothing.BusinessSuit.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(XGeneration::ignoreRemovedTailoringMappings);
         dev.xgeneration.genetics.Genetics.register(bus);
         dev.xgeneration.genetics.Terrigen.register(bus);
@@ -91,6 +93,8 @@ public final class XGeneration {
         dev.xgeneration.iceman.Iceman.init(bus);
         dev.xgeneration.shadowcat.Shadowcat.init(bus);
         dev.xgeneration.shadowcat.ShadowcatSuits.init(bus);
+        dev.xgeneration.sunspot.SunspotBlocks.register(bus);
+        dev.xgeneration.sunspot.SolarFire.init(bus);
         dev.xgeneration.nightcrawler.NightcrawlerSuits.init(bus);
         dev.xgeneration.colossus.ColossusSuits.init(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);
@@ -101,6 +105,7 @@ public final class XGeneration {
         dev.xgeneration.blackbolt.BlackBolt.init(bus);
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
         dev.xgeneration.phoenixfive.PhoenixFive.init(bus);
+        dev.xgeneration.hulk.Hulk.init(bus);
     }
 
     // Experimental wardrobe saves may still contain these now-unregistered entries.

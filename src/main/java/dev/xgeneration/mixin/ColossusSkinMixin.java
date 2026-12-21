@@ -15,7 +15,10 @@ abstract class ColossusSkinMixin {
     @Inject(method="getSkinTextureLocation",at=@At("RETURN"),cancellable=true)
     private void xgeneration$steelSkin(CallbackInfoReturnable<ResourceLocation> ci){
         var player=(AbstractClientPlayer)(Object)this;
-        if(dev.xgeneration.iceman.Iceman.iceForm(player))
+        int phase=dev.xgeneration.sunspot.SunspotLayer.phase(player);
+        if(phase>0)
+            ci.setReturnValue(ColossusSkin.blackForm(player.getUUID(),ci.getReturnValue(),phase));
+        else if(dev.xgeneration.iceman.Iceman.iceForm(player))
             ci.setReturnValue(ColossusSkin.ice(ci.getReturnValue(),"slim".equals(player.getModelName()),IceMorphClient.stage(player)));
         else if(Colossus.form(player,1)>=.20f)
             ci.setReturnValue(ColossusSkin.steel(ci.getReturnValue()));

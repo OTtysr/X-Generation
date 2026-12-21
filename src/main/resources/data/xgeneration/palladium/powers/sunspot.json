@@ -1,0 +1,60 @@
+{
+  "name": { "translate": "suit.xgeneration.sunspot" },
+  "icon": "minecraft:black_dye",
+  "primary_color": "#242424",
+  "secondary_color": "#ffb338",
+  "abilities": {
+    "black_form": {
+      "type": "palladium:dummy",
+      "title": { "translate": "ability.xgeneration.sunspot.black_form" },
+      "description": { "translate": "ability.xgeneration.sunspot.black_form.desc" },
+      "icon": "minecraft:black_dye",
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          { "type": "xgeneration:sunspot_toggle", "cooldown": 0, "key_type": "key_bind" }
+        ]
+      }
+    },
+    "blackout": {
+      "type": "palladium:dummy",
+      "title": { "translate": "ability.xgeneration.sunspot.blackout" },
+      "description": { "translate": "ability.xgeneration.sunspot.blackout.desc" },
+      "icon": "minecraft:coal",
+      "list_index": 1,
+      "conditions": {
+        "enabling": [{ "type": "palladium:held", "key_type": "key_bind" }]
+      }
+    },
+    "haymaker": {
+      "type": "palladium:dummy",
+      "title": { "translate": "ability.xgeneration.sunspot.haymaker" },
+      "description": { "translate": "ability.xgeneration.sunspot.haymaker.desc" },
+      "icon": "minecraft:blaze_rod",
+      "list_index": 2,
+      "conditions": {
+        "enabling": [{ "type": "palladium:held", "key_type": "key_bind" }]
+      }
+    },
+    "meteor_drop": {
+      "type": "palladium:dummy",
+      "title": { "translate": "ability.xgeneration.sunspot.meteor_drop" },
+      "description": { "translate": "ability.xgeneration.sunspot.meteor_drop.desc" },
+      "icon": "minecraft:magma_cream",
+      "list_index": 3,
+      "conditions": {
+        "enabling": [{ "type": "palladium:held", "key_type": "key_bind" }]
+      }
+    },
+    "mini_sun": {
+      "type": "palladium:dummy",
+      "title": { "translate": "ability.xgeneration.sunspot.mini_sun" },
+      "description": { "translate": "ability.xgeneration.sunspot.mini_sun.desc" },
+      "icon": "minecraft:fire_charge",
+      "list_index": 4,
+      "conditions": {
+        "enabling": [{ "type": "palladium:held", "key_type": "key_bind" }]
+      }
+    }
+  }
+}
