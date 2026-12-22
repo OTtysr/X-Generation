@@ -1,0 +1,16 @@
+{
+  "name": { "translate": "suit.xgeneration.angel" },
+  "icon": { "type": "palladium:texture", "texture": "xgeneration:textures/gui/angel/icon.png" },
+  "primary_color": "#e4e7ed",
+  "secondary_color": "#8e9cb4",
+  "abilities": {
+    "winged_flight": {
+      "type": "palladium:dummy",
+      "title": { "translate": "ability.xgeneration.angel.winged_flight" },
+      "description": { "translate": "ability.xgeneration.angel.winged_flight.desc" },
+      "icon": { "type": "palladium:texture", "texture": "xgeneration:textures/gui/angel/icon.png" },
+      "list_index": 0,
+      "hidden_in_bar": true
+    }
+  }
+}
