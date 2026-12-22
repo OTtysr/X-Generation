@@ -106,6 +106,10 @@ public final class XGeneration {
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
         dev.xgeneration.phoenixfive.PhoenixFive.init(bus);
         dev.xgeneration.hulk.Hulk.init(bus);
+        dev.xgeneration.flight.AeroFlightEngine.init(bus);
+        dev.xgeneration.flight.AngelFlightGene.init();
+        dev.xgeneration.flight.FlightTestAccess.init();
+        dev.xgeneration.angel.AngelCombatNetwork.init();
     }
 
     // Experimental wardrobe saves may still contain these now-unregistered entries.
