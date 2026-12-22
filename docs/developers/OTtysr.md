@@ -7,7 +7,8 @@
 - **文件**：`src/main/java/dev/xgeneration/XGeneration.java`（现有原型的四项初始化移入构造期，代码行为集合不变）、`src/main/java/dev/xgeneration/flight/AeroFlightEngine.java`（同步入口与调用时机约束）；本记录。正式游戏源码相对基线共 72 个已有/新增路径，包括原型的 `angel/`、`flight/`、客户端 Mixin、动画、贴图、语言与基因标签。未改主线、版本、`HANDOFF.md` 或其他作者记录，未提交 `.minecraft`、私人存档、缓存或测试探针。
 - **验证与边界**：独立工作树的离线 `.\gradlew.bat --no-daemon --offline --build-cache build -x test` -> `BUILD SUCCESSFUL`；项目自带 `test NO-SOURCE` 不等同行为测试。单独编译并运行的离线断言：`DashBudget` 三向输入、0/12/24/60 刻后有效范围（4.5/13.5/22.5/22.5 格）和投影碰撞包络确认通过；`AngelHeldOverlayRegression` 的 7 地面+7 空中翼击、收招、基础位姿不变和同年龄离屏回入通过。`AngelAirborneGaitRegression` 在纯离线 VTable 环境缺 Bootstrap 初始化，未据此声称通过；`FlightProfileReuseRegression` 在独立构造的注册表环境缺 Forge 网络事件环境，未据此声称通过。运行环境 `AngelNative` 类引用不匹配和探针问题均不计作游戏结论。
 - **未测/下一步**：真实玩家使用默认或改键鼠标完成第一人称、第三人称翼击，清楚可见的 4 种 Photon 风效，松开右键沿准星前/上/下冲刺以及首次碰撞位置，需在干净的原生验证流程中独立签收。未测多人观察、大天使/非天使隔离、重连与旧档、光影整体兼容。当前结论只关闭“进入存档时注册通道的阻断”；**不可将 WIP 作为整合或正式发布包**，待游戏行为验收再决定整合。原桥接/离线测试文件仅留 `artifacts/OTtysr/angel-handoff-takeover` 与技术交接，不进发布包。未推 main，未发布版本。
-- **关联分支**：`codex/OTtysr/angel-handoff-takeover`（草稿 PR，非发布整合）。
+- **关联分支**：`codex/OTtysr/angel-handoff-takeover`（[草稿 PR #10](https://github.com/OTtysr/X-Generation/pull/10)，非发布整合）。
+- **后续真实客户端启动**：经委托人要求，在本任务 `artifacts/OTtysr/angel-handoff-takeover/run-workspace` 按该项目标准 Forge 开发配置启动 `runClient`。客户端资源重载、Palladium 能力及玩法内容加载后保持运行，窗口标题 `Minecraft* Forge 1.20.1`，无新增崩溃记录。此为本地开发客户端启动结果，不是另一次战斗试玩，也未安装到原 Prism 整合包。该运行目录的 `run` 只用于开发/临时存档，不属于提交。
 
 ## 2026-12-21（北京时间） / @OTtysr / 工具 Gemini · 修复 ETF 取消 renderHand 导致第三人称动作泄漏及飞行姿势覆盖
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-sunspot-juggernaut`，分支 `codex/OTtysr/fix-sunspot-etf-hand-scope`，基线 `0644501`（`origin/main`）。
