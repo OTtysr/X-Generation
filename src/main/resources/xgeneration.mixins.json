@@ -8,6 +8,7 @@
     "IceWallCollisionMixin",
     "ShadowcatHorizontalCollisionMixin",
     "ShadowcatMovePacketMixin",
+    "AngelDashMoveGuardMixin",
     "IceShieldCollisionMixin",
     "IceShieldProjectileMixin",
     "IceTrailFrictionMixin",
@@ -49,6 +50,9 @@
     "ColossusAutoArmorPartMixin",
     "CyclopsHoodMixin",
     "SunspotFlightPoseMixin",
-    "SunspotVectorFlightMixin"
+    "SunspotVectorFlightMixin",
+    "AeroFlightTravelMixin",
+    "AngelPlayerRootPoseMixin",
+    "AngelPlayerLimbsPoseMixin"
   ]
 }

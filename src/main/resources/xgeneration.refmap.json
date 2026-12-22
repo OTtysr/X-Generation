@@ -8,6 +8,9 @@
     "dev/xgeneration/mixin/ShadowcatHorizontalCollisionMixin": {
       "collide": "Lnet/minecraft/world/entity/Entity;m_20272_(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"
     },
+    "dev/xgeneration/mixin/AngelDashMoveGuardMixin": {
+      "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
+    },
     "dev/xgeneration/mixin/ShadowcatMovePacketMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
       "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/server/level/ServerPlayer;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
@@ -118,6 +121,15 @@
     "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
       "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
     },
+    "dev/xgeneration/mixin/AngelPlayerRootPoseMixin": {
+      "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
+    },
+    "dev/xgeneration/mixin/AngelPlayerLimbsPoseMixin": {
+      "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+    },
+    "dev/xgeneration/mixin/AeroFlightTravelMixin": {
+      "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
+    },
     "dev/xgeneration/mixin/SunspotFlightPoseMixin": {
       "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
     },
@@ -134,6 +146,9 @@
       },
       "dev/xgeneration/mixin/ShadowcatHorizontalCollisionMixin": {
         "collide": "Lnet/minecraft/world/entity/Entity;m_20272_(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"
+      },
+      "dev/xgeneration/mixin/AngelDashMoveGuardMixin": {
+        "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
       },
       "dev/xgeneration/mixin/ShadowcatMovePacketMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
@@ -243,6 +258,15 @@
         "renderItem": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_269530_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
       },
       "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
+        "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
+      },
+      "dev/xgeneration/mixin/AngelPlayerRootPoseMixin": {
+        "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
+      },
+      "dev/xgeneration/mixin/AngelPlayerLimbsPoseMixin": {
+        "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
+      },
+      "dev/xgeneration/mixin/AeroFlightTravelMixin": {
         "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
       },
       "dev/xgeneration/mixin/SunspotFlightPoseMixin": {

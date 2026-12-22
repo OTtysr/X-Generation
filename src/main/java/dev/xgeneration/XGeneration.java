@@ -66,6 +66,9 @@ public final class XGeneration {
 
     public XGeneration() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        // All three Angel channels must register at construction, before Forge locks networking.
+        dev.xgeneration.flight.AeroFlightEngine.init(bus);
+        dev.xgeneration.angel.AngelCombatNetwork.init();
         TABS.register(bus);
         dev.xgeneration.clothing.BusinessSuit.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(XGeneration::ignoreRemovedTailoringMappings);
@@ -106,10 +109,8 @@ public final class XGeneration {
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
         dev.xgeneration.phoenixfive.PhoenixFive.init(bus);
         dev.xgeneration.hulk.Hulk.init(bus);
-        dev.xgeneration.flight.AeroFlightEngine.init(bus);
         dev.xgeneration.flight.AngelFlightGene.init();
         dev.xgeneration.flight.FlightTestAccess.init();
-        dev.xgeneration.angel.AngelCombatNetwork.init();
     }
 
     // Experimental wardrobe saves may still contain these now-unregistered entries.

@@ -1,5 +1,14 @@
 # @OTtysr
 
+## 2026-12-23（北京时间） / @OTtysr / 工具 DeepSeek Harness（WorkBuddy） · 天使：接手未提交原型及修复登录时注册通道
+
+- **身份和交接**：经本次委托人确认由 `@OTtysr` 接续，只推送本人任务分支、开草稿 PR。原 `D:\Chatgpt_Gemini` 的 `codex/OTtysr/aero-flight-engine` 及未提交文件原地保留。独立工作区为本目录；本次的 `codex/OTtysr/angel-handoff-takeover` 从 `main` 基线 `f437294` 建立，先以 `d41d88a` 保全新文件/修改，导入 `0faaad9` 保全当时的启动初始化，再由 `a806b7c` 成为清晰对比基线；**不是已合并、已发布或已验收的天使 WIP**。此前实际开发分支和最新试玩失败记录均在仓库外；`docs/angel-wing-combat.md` 的旧描述未代表当前验收结果。
+- **目标与本次修订**：在真实 Forge 客户端中，旧候选副本在玩家登录时从 `FlightTestAccess.onPlayerLoggedIn` 延迟初始化 `FlightNetwork`，`NetworkRegistry.createInstance` 报 `Registration of impl channels is locked`，进入存档失败。在 `XGeneration` 模组构造阶段显式初始化 `AeroFlightEngine`（依次建立 `aero_flight` v2 的三个子通道）和 `angel_combat` v2 的四个子通道，再继续原生注册。补上解释注释与同步入口。**不改**旧 WIP 报文格式、玩家位置、飞行物理或伤害；本次不提供能力修复或适配补丁。补丁后 `native-boot-checkpoint` 客户端已进入隔离世界（世界名 `XG-Angel-Combat-QA-014333603`），没有重现通道锁定崩溃；该轮没有可读取的有效按键/效果截图，**不构成战斗或视觉验收通过**。
+- **文件**：`src/main/java/dev/xgeneration/XGeneration.java`（现有原型的四项初始化移入构造期，代码行为集合不变）、`src/main/java/dev/xgeneration/flight/AeroFlightEngine.java`（同步入口与调用时机约束）；本记录。正式游戏源码相对基线共 72 个已有/新增路径，包括原型的 `angel/`、`flight/`、客户端 Mixin、动画、贴图、语言与基因标签。未改主线、版本、`HANDOFF.md` 或其他作者记录，未提交 `.minecraft`、私人存档、缓存或测试探针。
+- **验证与边界**：独立工作树的离线 `.\gradlew.bat --no-daemon --offline --build-cache build -x test` -> `BUILD SUCCESSFUL`；项目自带 `test NO-SOURCE` 不等同行为测试。单独编译并运行的离线断言：`DashBudget` 三向输入、0/12/24/60 刻后有效范围（4.5/13.5/22.5/22.5 格）和投影碰撞包络确认通过；`AngelHeldOverlayRegression` 的 7 地面+7 空中翼击、收招、基础位姿不变和同年龄离屏回入通过。`AngelAirborneGaitRegression` 在纯离线 VTable 环境缺 Bootstrap 初始化，未据此声称通过；`FlightProfileReuseRegression` 在独立构造的注册表环境缺 Forge 网络事件环境，未据此声称通过。运行环境 `AngelNative` 类引用不匹配和探针问题均不计作游戏结论。
+- **未测/下一步**：真实玩家使用默认或改键鼠标完成第一人称、第三人称翼击，清楚可见的 4 种 Photon 风效，松开右键沿准星前/上/下冲刺以及首次碰撞位置，需在干净的原生验证流程中独立签收。未测多人观察、大天使/非天使隔离、重连与旧档、光影整体兼容。当前结论只关闭“进入存档时注册通道的阻断”；**不可将 WIP 作为整合或正式发布包**，待游戏行为验收再决定整合。原桥接/离线测试文件仅留 `artifacts/OTtysr/angel-handoff-takeover` 与技术交接，不进发布包。未推 main，未发布版本。
+- **关联分支**：`codex/OTtysr/angel-handoff-takeover`（草稿 PR，非发布整合）。
+
 ## 2026-12-21（北京时间） / @OTtysr / 工具 Gemini · 修复 ETF 取消 renderHand 导致第三人称动作泄漏及飞行姿势覆盖
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-sunspot-juggernaut`，分支 `codex/OTtysr/fix-sunspot-etf-hand-scope`，基线 `0644501`（`origin/main`）。
 - **根因**：
