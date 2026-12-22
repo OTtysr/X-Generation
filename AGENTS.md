@@ -2,6 +2,23 @@
 
 每次接手先读本文件和 HANDOFF.md 的当前基线。两个人都可以用 ChatGPT 或 Gemini。任务归属看 **GitHub 用户名**，AI 名只记录所用工具。聊天里的“我”指本次委托人，不能沿用上一次对话的身份或授权。
 
+## 技能条与右侧 HUD
+
+新增或修改技能条、能量条、蓄力条等常驻条形指示器时，统一使用项目的动态右侧 HUD。复用 [HudEnergyAnchor.rightX](src/main/java/dev/xgeneration/HudEnergyAnchor.java) 计算横坐标，传入缩放后的 GUI 尺寸、实际纵坐标及含边框的完整宽高，避免写死屏幕坐标。参考 [MagnetoReserveHud](src/main/java/dev/xgeneration/magneto/client/MagnetoReserveHud.java)。
+
+验证时切换 GUI 缩放、Palladium 技能栏位置、展开与紧凑模式，并检查聊天框打开和 HUD 隐藏时的显示，确保技能条不遮挡技能图标。
+
+能量、热量、冷量、耐久和蓄力条只用填充、颜色和刻度表示进度，不显示百分比、当前值／上限或蓄力数值。技能冷却和 Powers 等级进度独立显示。
+
+## 角色等级与熟练度
+
+所有新增或修改的等级、专精和永久熟练度进度，统一放在 Palladium 的 Powers 列表页标题右侧，沿用万磁王的紧凑等级条。战斗中的即时能量、冷量等仍使用上面的动态右侧 HUD。
+
+- 复用 [MasteryPanel.Provider](src/main/java/dev/xgeneration/MasteryPanel.java)，参考 [万磁王接入示例](src/main/java/dev/xgeneration/magneto/client/MagnetoMasteryPanel.java)。在角色客户端类提供静态方法 `progress(LocalPlayer)`，用能力 ID 和方法引用加入 `MasteryPanel.PROVIDERS`。
+- 从已有客户端同步数据构造 `Progress`，提供当前等级、最高等级、1 至 3 个目标值为正的 `Meter` 和详细悬停提示。短标签及提示同时维护中英文。按当前阶段展示目标，满级保留完成状态。没有成长系统的角色不显示虚构等级。
+- 由共用渲染器处理位置、字号、配色、进度线和悬停区域。角色类不单独注册 `RENDER_POWER_SCREEN`，不在技能列表下方或常驻 HUD 重复绘制等级面板。
+- 实测初始、晋级、满级和切换角色的状态，检查中英文、GUI 缩放、悬停说明和详情覆盖层，确认不遮挡标题或技能列表。
+
 ## 开工先核对身份和目录
 
 每人使用自己的 GitHub 账号、自己的克隆目录。不要共享令牌或复制对方的 .git 目录。在项目根目录运行以下 PowerShell 命令。

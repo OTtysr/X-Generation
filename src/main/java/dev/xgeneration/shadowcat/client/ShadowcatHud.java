@@ -60,8 +60,5 @@ public final class ShadowcatHud {
             gui.fill(x, fillTop, x + TROUGH_WIDTH, fillTop + 1, head);
         }
 
-        String value = energy + "/" + max;
-        int labelX = onLeft ? x + TROUGH_WIDTH + 3 : x - 3 - mc.font.width(value);
-        gui.drawString(mc.font, value, labelX, bottom - 9, energy < 15 ? 0xFFF0A7C7 : 0xFFE3D7FF, true);
     }
 }

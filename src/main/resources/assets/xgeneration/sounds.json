@@ -9,5 +9,50 @@
         "attenuation_distance": 18
       }
     ]
+  },
+  "magneto.orb_launch": {
+    "subtitle": "subtitles.xgeneration.magneto.orb_launch",
+    "sounds": [
+      {
+        "name": "xgeneration:magneto/orb_launch",
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "magneto.orb_thud": {
+    "subtitle": "subtitles.xgeneration.magneto.orb_thud",
+    "sounds": [
+      {
+        "name": "xgeneration:magneto/orb_thud",
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "magneto.orb_knock": {
+    "subtitle": "subtitles.xgeneration.magneto.orb_knock",
+    "sounds": [
+      {
+        "name": "xgeneration:magneto/orb_knock",
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "magneto.orb_crack": {
+    "subtitle": "subtitles.xgeneration.magneto.orb_crack",
+    "sounds": [
+      {
+        "name": "xgeneration:magneto/orb_crack",
+        "attenuation_distance": 44
+      }
+    ]
+  },
+  "magneto.orb_ring": {
+    "subtitle": "subtitles.xgeneration.magneto.orb_ring",
+    "sounds": [
+      {
+        "name": "xgeneration:magneto/orb_ring",
+        "attenuation_distance": 44
+      }
+    ]
   }
 }

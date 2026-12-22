@@ -39,6 +39,7 @@ abstract class WolverineHandMixin {
             ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
         boolean right = hand == ((PlayerRenderer)(Object)this).getModel().rightArm;
         StormLightningHandPose.captureNativeHand(pose, player, hand, right);
+        dev.xgeneration.magneto.client.MagnetoGatherPose.captureNativeHand(pose, player, hand, right);
         dev.xgeneration.colossus.ColossusMuscles.hand(pose,buffers,light,player,hand,right);
         dev.xgeneration.beast.BeastFur.hand(pose,buffers,light,player,hand,right);
         dev.xgeneration.beast.BeastSuitsClient.hand(pose,buffers,light,player,hand,right);
@@ -48,6 +49,7 @@ abstract class WolverineHandMixin {
         dev.xgeneration.cyclops.CyclopsSuitClient.hand(pose,buffers,light,player,hand,right);
         dev.xgeneration.iceman.client.IcemanSuitClient.hand(pose, buffers, light, player, hand, right);
         dev.xgeneration.shadowcat.client.ShadowcatSuitClient.hand(pose, buffers, light, player, hand, right);
+        dev.xgeneration.storm.client.StormSuitClient.hand(pose, buffers, light, player, hand, right);
         dev.xgeneration.iceman.client.IceFistAppearance.firstPerson(pose, buffers, light, player, hand, right);
         dev.xgeneration.clothing.BusinessSuitClient.sleeve(pose,buffers,light,player,hand,right);
         FeralClient.firstPersonClaws(pose, buffers, light, player, hand, right);

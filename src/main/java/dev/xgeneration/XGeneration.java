@@ -1,6 +1,6 @@
 package dev.xgeneration;
 
-import dev.xgeneration.magneto.Magneto;
+import dev.xgeneration.magneto.MagnetoPreview;
 import dev.xgeneration.apocalypse.Apocalypse;
 import dev.xgeneration.phoenix.Phoenix;
 import net.minecraft.core.registries.Registries;
@@ -29,6 +29,7 @@ public final class XGeneration {
                     dev.xgeneration.genetics.GeneSurvey.fillTab(output);
                     dev.xgeneration.feral.ImplantChamber.fillTab(output);
                     dev.xgeneration.feral.AlloyFurnace.fillTab(output);
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("cyclops")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshFeralSample());
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("colossus")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("nightcrawler")));
@@ -36,6 +37,7 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("magik")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("storm")));
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("magneto")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("iceman")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("shadowcat")));
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
@@ -58,6 +60,7 @@ public final class XGeneration {
                     dev.xgeneration.beast.BeastSuits.fillTab(output);
                     dev.xgeneration.iceman.IcemanSuits.fillTab(output);
                     dev.xgeneration.shadowcat.ShadowcatSuits.fillTab(output);
+                    dev.xgeneration.storm.StormSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.phoenixfive.PhoenixCyclopsSuits.fillTab(output);
                     dev.xgeneration.clothing.BusinessSuit.fillTab(output);
@@ -76,7 +79,7 @@ public final class XGeneration {
         dev.xgeneration.sentinel.HeavySentinel.register(bus);
         dev.xgeneration.sentinel.FactoryControls.register(bus);
         dev.xgeneration.sentinel.MutantAlert.register(bus);
-        Magneto.init(bus);
+        MagnetoPreview.register(bus);
         Apocalypse.init(bus);
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);
@@ -90,6 +93,7 @@ public final class XGeneration {
         dev.xgeneration.iceman.IcemanSuits.init(bus);
         dev.xgeneration.magik.Magik.init(bus);
         dev.xgeneration.storm.Storm.init(bus);
+        dev.xgeneration.storm.StormSuits.init(bus);
         dev.xgeneration.iceman.Iceman.init(bus);
         dev.xgeneration.shadowcat.Shadowcat.init(bus);
         dev.xgeneration.shadowcat.ShadowcatSuits.init(bus);

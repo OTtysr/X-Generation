@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "xgeneration:magnetic_scrap",
+    "minecraft:brick",
+    "minecraft:nether_brick"
+  ]
+}
