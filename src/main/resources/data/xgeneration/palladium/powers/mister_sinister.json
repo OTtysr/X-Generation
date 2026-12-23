@@ -8,5 +8,29 @@
   },
   "primary_color": "#1f2d27",
   "secondary_color": "#b42025",
-  "abilities": {}
+  "abilities": {
+    "limb_heal": {
+      "type": "xgeneration:mister_sinister_limb_heal",
+      "title": {
+        "translate": "ability.xgeneration.mister_sinister.limb_heal"
+      },
+      "description": {
+        "translate": "ability.xgeneration.mister_sinister.limb_heal.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/mister_sinister/heal.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:action",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
 }

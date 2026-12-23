@@ -1002,5 +1002,16 @@
   "suit.xgeneration.deadpool": "Deadpool",
   "suit.xgeneration.black_king": "Black King",
   "suit.xgeneration.white_queen": "White Queen",
-  "suit.xgeneration.mister_sinister": "Mister Sinister"
+  "suit.xgeneration.mister_sinister": "Mister Sinister",
+  "ability.xgeneration.mister_sinister.limb_heal": "Rapid Heal",
+  "ability.xgeneration.mister_sinister.limb_heal.desc": "Instantly restores 10 health to your most injured limb. 10 second cooldown.",
+  "hud.xgeneration.mister_sinister.limb.head": "Head",
+  "hud.xgeneration.mister_sinister.limb.torso": "Torso",
+  "hud.xgeneration.mister_sinister.limb.left_arm": "L.Arm",
+  "hud.xgeneration.mister_sinister.limb.right_arm": "R.Arm",
+  "hud.xgeneration.mister_sinister.limb.left_leg": "L.Leg",
+  "hud.xgeneration.mister_sinister.limb.right_leg": "R.Leg",
+  "hud.xgeneration.mister_sinister.healed": "Rapidly healed: %s",
+  "hud.xgeneration.mister_sinister.no_injury": "No injured limb",
+  "hud.xgeneration.mister_sinister.cooldown": "Rapid Heal cooling down: %ss"
 }

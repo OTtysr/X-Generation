@@ -1002,5 +1002,16 @@
   "suit.xgeneration.deadpool": "死侍",
   "suit.xgeneration.black_king": "黑皇",
   "suit.xgeneration.white_queen": "白皇后",
-  "suit.xgeneration.mister_sinister": "凶兆先生"
+  "suit.xgeneration.mister_sinister": "凶兆先生",
+  "ability.xgeneration.mister_sinister.limb_heal": "快速愈合",
+  "ability.xgeneration.mister_sinister.limb_heal.desc": "立刻为伤势最重的肢体恢复 10 点生命值，冷却 10 秒。",
+  "hud.xgeneration.mister_sinister.limb.head": "头部",
+  "hud.xgeneration.mister_sinister.limb.torso": "躯干",
+  "hud.xgeneration.mister_sinister.limb.left_arm": "左臂",
+  "hud.xgeneration.mister_sinister.limb.right_arm": "右臂",
+  "hud.xgeneration.mister_sinister.limb.left_leg": "左腿",
+  "hud.xgeneration.mister_sinister.limb.right_leg": "右腿",
+  "hud.xgeneration.mister_sinister.healed": "已快速治愈：%s",
+  "hud.xgeneration.mister_sinister.no_injury": "没有受伤的肢体",
+  "hud.xgeneration.mister_sinister.cooldown": "快速愈合冷却中：%s 秒"
 }

@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 凶兆先生肢体系统（六肢体独立生命值、缓慢自愈、快速愈合技能、左上角 HUD）
+
+- **分支及基线提交**：工作区 `D:\Chatgpt_Gemini\.worktrees\deadpool-frame`，分支 `codex/OTtysr/mister-sinister-limbs`，基线 `4409b5f`（死侍/黑皇/白皇后/凶兆先生框架）。
+- **本次目标与涉及文件**：实现凶兆先生特有肢体系统。改写 `src/main/java/dev/xgeneration/mistersinister/MisterSinister.java`（六肢体 `HEAD / TORSO / LEFT_ARM / RIGHT_ARM / LEFT_LEG / RIGHT_LEG`，各 20 点生命值，存入玩家持久化 NBT；`LivingHurtEvent` 按伤害来源选择肢体并扣除该肢体生命值，扣完溢出部分才回到原版生命；`BYPASSES_INVULNERABILITY` 伤害不吸收；每 60 tick 每个受伤肢体自愈 1 点；主动技能 `mister_sinister_limb_heal` 立即为伤势最重的肢体恢复 10 点，200 tick 冷却；登录/重生同步与重生重置）；新增 `MisterSinisterNet.java`（`xgeneration:mister_sinister` v1 通道，仅向本人同步 6 个浮点生命值）与 `client/MisterSinisterClient.java`（左上角 118×72 面板显示六个肢体名称、血条和数值）；`mister_sinister.json` 加入 `palladium:action` 技能 `limb_heal`（`list_index 0`）；新增 `textures/gui/mister_sinister/heal.png`（16×16 图标）；`zh_cn.json` / `en_us.json` 增加技能与 HUD 文案。
+- **验证**：`gradlew.bat --no-daemon --offline compileJava compileTestJava jar` 通过（JDK 17.0.15，`BUILD SUCCESSFUL in 1m 21s`）；JSON 解析通过；产物 JAR 已确认包含 `MisterSinister.class`、`MisterSinister$Limb.class`、`MisterSinister$LimbHeal.class`、`MisterSinisterNet*.class`、`MisterSinisterClient.class`、`mister_sinister.json`（含技能）、`heal.png`、`icon.png`。未运行游戏，未实机测试伤害分配、HUD 显示、技能按键与多人同步。
+- **待处理事项 / 是否可合并**：肢体归零暂无惩罚效果（仅溢出伤害回到原版生命）；未实机验证；未合入 `main`。
+
 ## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 新增凶兆先生角色框架（无技能）
 
 - **分支及基线提交**：沿用工作区 `D:\Chatgpt_Gemini\.worktrees\deadpool-frame`，分支 `codex/OTtysr/deadpool-frame`（基线 `3f29837`，追加在 `f9fd5c5`、`6154095` 之后）。
