@@ -43,7 +43,8 @@ public final class GeneSurvey {
         SHADOWCAT("shadowcat",Items.CHORUS_FRUIT,Items.AMETHYST_SHARD,false),
         QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER,false),
         BLACK_BOLT("black_bolt",Items.IRON_INGOT,Items.AMETHYST_SHARD,true),
-        SCARLET_WITCH("scarlet_witch",Items.REDSTONE,Items.GLOWSTONE_DUST,false);
+        SCARLET_WITCH("scarlet_witch",Items.REDSTONE,Items.GLOWSTONE_DUST,false),
+        DEADPOOL("deadpool",Items.IRON_INGOT,Items.RED_DYE,false);
         public final String id;
         public final ResourceLocation power;
         public final Item primary,secondary;

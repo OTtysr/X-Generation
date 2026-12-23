@@ -1,0 +1,12 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.deadpool"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/deadpool/icon.png"
+  },
+  "primary_color": "#b3161c",
+  "secondary_color": "#1c1c1f",
+  "abilities": {}
+}

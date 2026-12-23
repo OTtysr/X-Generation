@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 新增死侍（Deadpool）角色框架（无技能）
+
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\deadpool-frame`，分支 `codex/OTtysr/deadpool-frame`，基线 `3f29837`（`origin/main`）。
+- **本次目标与涉及文件**：新增角色「死侍」的最小可编译框架，不写任何技能。新增 `src/main/java/dev/xgeneration/deadpool/Deadpool.java`（模块入口与 `xgeneration:deadpool` ID）、`src/main/resources/data/xgeneration/palladium/powers/deadpool.json`（名称、图标、红黑配色，`abilities: {}`）、`src/main/resources/assets/xgeneration/textures/gui/deadpool/icon.png`（16×16 占位图标）；注册接入 `XGeneration.java`（注入 init 与创造标签页基因样本）、`GeneSurvey.java`（`Lineage.DEADPOOL`，主材料铁锭、副材料红色染料）、`Genetics.java`（`PROFILES`）、`x_gene.json`、`zh_cn.json` / `en_us.json`（`suit.xgeneration.deadpool`）。
+- **验证**：`gradlew.bat --no-daemon --offline compileJava compileTestJava jar` 通过（JDK 17.0.15，`BUILD SUCCESSFUL in 1m 5s`）；`deadpool.json`、`x_gene.json`、中英文语言文件 JSON 解析通过；已确认产物 `x-generation-forge-1.20.1-1.0.0-alpha.29.jar` 内含 `data/xgeneration/palladium/powers/deadpool.json`、`assets/xgeneration/textures/gui/deadpool/icon.png`、`dev/xgeneration/deadpool/Deadpool.class`。未运行游戏，未实机测试化石样本、编辑台预览与能力栏。
+- **待处理事项**：无技能、无专属外观/皮肤（编辑台预览回落为默认人形与 Steve 皮肤）、无成长面板、无 NPC；未合入 `main`。
+
 ## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 同步天使与万磁王恢复的主线文档（仅文档）
 
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\angel-docs`，分支 `codex/OTtysr/angel-docs`，基线 `75def0d`（`origin/main`）。
