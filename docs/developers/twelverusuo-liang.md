@@ -1,5 +1,11 @@
 # @twelverusuo-liang
 
+## 2026-12-23 · 万磁王与角色成长界面（北京时间）
+
+- @twelverusuo-liang 使用 Codex 协助上传，分支 `codex/twelverusuo-liang/magneto-mastery-hud`，基线 `f437294`。
+- 恢复万磁王玩法并更新战衣和资源，统一 Powers 角色等级显示和动态右侧 HUD，更新 README 与协作约定。
+- 按开发者要求直接上传，本次后续改动未再次构建或实测。
+
 - 2026-12-20 · @twelverusuo-liang 使用 Codex 从 `1b5037a` 补交 PR #7。更新 README 的实机演示、角色图鉴、探索和安装说明，并加入封面 SVG。
 
 - 2026-12-19 · @twelverusuo-liang 使用 Codex 从 `d9e8440` 补交 PR #7。冰人使用冰拳冲刺攻击前同步冲刺状态。按开发者要求直接上传。

@@ -3,7 +3,6 @@ package dev.xgeneration.nightcrawler;
 import dev.xgeneration.HudEnergyAnchor;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraftforge.api.distmarker.Dist;
@@ -101,14 +100,6 @@ public final class NightcrawlerControls {
         g.fill(x,y,x+w,y+h,0xE0261833);
         int filled=Mth.clamp(Math.round(h*displayed/syncedEnergyCap()),0,h);
         if(filled>0)g.fillGradient(x,y+h-filled,x+w,y+h,0xFFE8A2FF,0xFF8748B4);
-        var label=Component.literal(energy+"/"+syncedEnergyCap());
-        int tx=left?x+9:x-3-mc.font.width(label);
-        g.drawString(mc.font,label,tx,y+h-9,0xFFE9CDFF,true);
-        if(blinkCount<NightcrawlerProgress.CAP_AT){
-            int goal=blinkCount<NightcrawlerProgress.TEAM_AT?NightcrawlerProgress.TEAM_AT:NightcrawlerProgress.CAP_AT;
-            var practice=Component.translatable("hud.xgeneration.nightcrawler.practice",blinkCount,goal);
-            int px=left?x+9:Math.max(2,x-3-mc.font.width(practice));
-            g.drawString(mc.font,practice,px,y+h-20,0xFFD0B4EF,true);
-        }
+
     }
 }

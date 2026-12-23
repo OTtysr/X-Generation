@@ -135,6 +135,15 @@
     },
     "dev/xgeneration/mixin/SunspotLightDimMixin": {
       "getEmission(JLnet/minecraft/world/level/block/state/BlockState;)I": "Lnet/minecraft/world/level/lighting/BlockLightEngine;m_284436_(JLnet/minecraft/world/level/block/state/BlockState;)I"
+    },
+    "dev/xgeneration/mixin/StormSuitCapeMixin": {
+      "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V": "Lnet/minecraft/client/renderer/entity/layers/CapeLayer;m_6494_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V"
+    },
+    "dev/xgeneration/mixin/MagneticMassLootMixin": {
+      "getDrops(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;": "Lnet/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase;m_287290_(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;"
+    },
+    "dev/xgeneration/mixin/MagneticMassChunkMixin": {
+      "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"
     }
   },
   "data": {
@@ -274,6 +283,15 @@
       },
       "dev/xgeneration/mixin/SunspotLightDimMixin": {
         "getEmission(JLnet/minecraft/world/level/block/state/BlockState;)I": "Lnet/minecraft/world/level/lighting/BlockLightEngine;m_284436_(JLnet/minecraft/world/level/block/state/BlockState;)I"
+      },
+      "dev/xgeneration/mixin/StormSuitCapeMixin": {
+        "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V": "Lnet/minecraft/client/renderer/entity/layers/CapeLayer;m_6494_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V"
+      },
+      "dev/xgeneration/mixin/MagneticMassLootMixin": {
+        "getDrops(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;": "Lnet/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase;m_287290_(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;"
+      },
+      "dev/xgeneration/mixin/MagneticMassChunkMixin": {
+        "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"
       }
     }
   }

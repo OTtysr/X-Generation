@@ -1,0 +1,43 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:bedrock",
+    "minecraft:reinforced_deepslate",
+    "minecraft:barrier",
+    "minecraft:structure_block",
+    "minecraft:structure_void",
+    "minecraft:jigsaw",
+    "minecraft:command_block",
+    "minecraft:chain_command_block",
+    "minecraft:repeating_command_block",
+    "minecraft:end_portal_frame",
+    "minecraft:spawner",
+    "minecraft:infested_stone",
+    "minecraft:infested_cobblestone",
+    "minecraft:infested_stone_bricks",
+    "minecraft:infested_mossy_stone_bricks",
+    "minecraft:infested_cracked_stone_bricks",
+    "minecraft:infested_chiseled_stone_bricks",
+    "minecraft:infested_deepslate",
+    "minecraft:polished_andesite",
+    "minecraft:polished_diorite",
+    "minecraft:polished_granite",
+    "minecraft:polished_deepslate",
+    {
+      "id": "#minecraft:features_cannot_replace",
+      "required": false
+    },
+    {
+      "id": "#forge:cobblestone/infested",
+      "required": false
+    },
+    {
+      "id": "#forge:immovable",
+      "required": false
+    },
+    {
+      "id": "#c:immovable",
+      "required": false
+    }
+  ]
+}

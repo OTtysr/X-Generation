@@ -25,12 +25,21 @@
     "MagikGripAbilityMixin",
     "StormParalysisPacketMixin",
     "StormParalysisOffhandMixin",
-    "SunspotLightDimMixin"
+    "SunspotLightDimMixin",
+    "MagnetoBankPacketMixin",
+    "MagnetoHeldArrowTickMixin",
+    "MagnetoLodgedArrowAccessor",
+    "MagnetoLodgedTridentAccessor",
+    "MagnetoTaCZBulletMixin",
+    "MagneticMassLootMixin",
+    "MagneticMassChunkMixin"
   ],
   "injectors": {
     "defaultRequire": 1
   },
   "client": [
+    "MagnetoNativeFlightRootMixin",
+    "MagnetoReturnDisplayMixin",
     "PalladiumEntityDataJoinMixin",
     "StormOvercastSkyMixin",
     "StormNativeCloudFogMixin",
@@ -48,6 +57,7 @@
     "ColossusProportionsMixin",
     "ColossusArmorContourMixin",
     "ColossusAutoArmorPartMixin",
+    "StormSuitCapeMixin",
     "CyclopsHoodMixin",
     "SunspotFlightPoseMixin",
     "SunspotVectorFlightMixin",

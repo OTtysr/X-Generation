@@ -11,11 +11,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.ForgeRegistries;
 
-/** Keep historical entity/item IDs readable without admitting retired characters to gameplay. */
+/** Keep historical IDs readable; command-only previews stay outside the legacy survival pools. */
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class RetiredCharacters {
     private static final Set<String> POWERS = Set.of(
-        "apocalypse", "magneto", "phoenix", "xavier", "quicksilver", "scarlet_witch");
+        "apocalypse", "phoenix", "xavier", "quicksilver", "scarlet_witch");
     private static final Set<String> ENTITIES = Set.of(
         "apocalypse", "magneto", "jean_grey", "xavier", "quicksilver", "scarlet_witch");
 

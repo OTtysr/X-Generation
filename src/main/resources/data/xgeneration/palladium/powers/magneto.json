@@ -1,0 +1,81 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.magneto"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/magneto/intercept.png"
+  },
+  "primary_color": "#9c284d",
+  "secondary_color": "#9c68ce",
+  "abilities": {
+    "magnetic_intercept": {
+      "type": "xgeneration:magnetic_intercept",
+      "title": {
+        "translate": "ability.xgeneration.magneto.magnetic_intercept"
+      },
+      "description": {
+        "translate": "ability.xgeneration.magneto.magnetic_intercept.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/magneto/intercept.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "xgeneration:magnetic_intercept_hold"
+          }
+        ]
+      }
+    },
+    "magnetic_gather": {
+      "type": "xgeneration:magnetic_gather",
+      "title": {
+        "translate": "ability.xgeneration.magneto.magnetic_gather"
+      },
+      "description": {
+        "translate": "ability.xgeneration.magneto.magnetic_gather.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/magneto/gather.png"
+      },
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "xgeneration:magnetic_gather_hold"
+          }
+        ]
+      }
+    },
+    "magnetic_vitality": {
+      "type": "palladium:attribute_modifier",
+      "attribute": "minecraft:generic.max_health",
+      "amount": 8,
+      "operation": 0,
+      "uuid": "93daa620-e49e-42b1-be9f-2e0ce27003dc",
+      "hidden": true,
+      "hidden_in_bar": true
+    },
+    "magnetic_stability": {
+      "type": "palladium:attribute_modifier",
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.2,
+      "operation": 0,
+      "uuid": "8b19c58a-e95e-46ff-9788-25e4fc5ec1f0",
+      "hidden": true,
+      "hidden_in_bar": true
+    },
+    "magneto_level_two": {
+      "type": "palladium:dummy",
+      "title": {"translate": "ability.xgeneration.magneto.mastery_two"},
+      "description": {"translate": "ability.xgeneration.magneto.mastery_two.desc"},
+      "icon": {"type": "palladium:texture", "texture":"xgeneration:textures/gui/magneto/gather.png"},
+      "hidden_in_bar": true,
+      "conditions": {"unlocking": [{"type":"xgeneration:magneto_mastered"}]}
+    }
+  }
+}

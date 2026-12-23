@@ -185,7 +185,7 @@ public final class CyclopsClient {
         int h = Math.min(110, sh - 43), w = 5;
         if (h < 48) return;
         int y = top ? 29 : sh - 27 - h;
-        // Include the existing heat readout above/below the thermometer in its vertical footprint.
+        // Include the cooldown timer above/below the thermometer in its vertical footprint.
         int x = left ? 27 : HudEnergyAnchor.rightX(sw,sh,top?y-1:y-12,h+14,w+2,sw-34)+1;
         int bottom = y + h;
 
@@ -216,22 +216,14 @@ public final class CyclopsClient {
             g.fill(x, surface, x + w, surface + 1, tip);
         }
 
-        // Stack power settings beside the heat bar, highest at the top. The active step
-        // retains the ruby highlight without confusing the gear selector with heat.
-        int labelW = 28;
-        int lx = left ? x + w + 4 : x - labelW - 4;
+        // Highest power at the top. Keep the current gear visible without a numeric readout.
+        int notch = left ? x + w + 3 : x - 8;
         boolean closed = Cyclops.eyesClosed(mc.player);
         Cyclops.Gear[] gears = Cyclops.Gear.values();
         for (int i = 0; i < gears.length; i++) {
-            Cyclops.Gear step = gears[gears.length - 1 - i];
-            int cy = y + i * (h - 13) / (gears.length - 1);
-            boolean active = step == gear && !closed;
-            g.fill(lx, cy, lx + labelW, cy + 12, active ? 0xE0B82841 : 0xB8232934);
-            int notchX = left ? lx : lx + labelW - 1;
-            g.fill(notchX, cy, notchX + 1, cy + 12, active ? 0xFFFF8994 : 0xD54B485A);
-            String label = step.percent + "%";
-            g.drawString(mc.font, label, lx + (labelW - mc.font.width(label)) / 2, cy + 2,
-                active ? 0xFFFFFFFF : 0xFFBCC5D2, false);
+            int cy = y + i * (h - 3) / (gears.length - 1);
+            boolean active = gears[gears.length - 1 - i] == gear && !closed;
+            g.fill(notch, cy, notch + 5, cy + 3, active ? 0xFFFF576B : 0xB8545865);
         }
 
         String readout;
@@ -243,8 +235,7 @@ public final class CyclopsClient {
             readout = String.format(java.util.Locale.ROOT, "%.1fs", cdTicks / 20.0);
             color = 0xFFFFC76A;
         } else {
-            readout = Math.round(heat) + "/" + Math.round(Cyclops.MAX_HEAT);
-            color = ratio >= 0.8f ? 0xFFFF8793 : 0xFFE5ECF4;
+            return;
         }
         int rx = left ? x - 1 : x + w + 1 - mc.font.width(readout);
         g.drawString(mc.font, readout, rx, top ? bottom + 4 : y - 12, color, true);

@@ -65,6 +65,7 @@ public final class WolverineSuitStand {
         return stack.getItem() instanceof WolverineSuits.Piece
             || stack.getItem() instanceof dev.xgeneration.colossus.ColossusSuits.Piece
             || stack.getItem() instanceof dev.xgeneration.nightcrawler.NightcrawlerSuits.Piece
+            || stack.getItem() instanceof dev.xgeneration.storm.StormSuits.Piece
             || stack.getItem() instanceof dev.xgeneration.cyclops.CyclopsSuits.Piece;
     }
     private static void cancel(PlayerInteractEvent.EntityInteractSpecific event, InteractionResult result) {

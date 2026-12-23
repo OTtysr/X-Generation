@@ -1,17 +1,14 @@
 package dev.xgeneration.magneto;
 
-import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
-import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 import net.threetag.palladium.client.PalladiumKeyMappings;
 
 /** Mirror the native remappable Palladium slot states to disambiguate tap vs hold.
  * This is NOT an extra set of keybindings. Only a native power action can start a cast. */
-@Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
+// Historical input only; the playable preview uses native Palladium hold/release.
 public final class MagnetoBindings {
     private static int last;
 

@@ -191,34 +191,30 @@ public final class PhoenixFiveClient {
 
         // 2. Center-bottom Charged Laser Cannon gauge (shows exact 2.5s Normal mark & 5.0s +50% Max!)
         if (st.chargeRatio > 0.01f) {
-            int cw = 120, ch = 16;
+            int cw = 120, ch = 10;
             int cx = (sw - cw) / 2, cy = sh - 62;
             int border = st.chargeRatio >= 0.99f ? 0xFFFF3C18 : (st.chargeRatio >= 0.5f ? 0xFFFFBE28 : 0xFF9C5430);
             drawBox(g, cx, cy, cw, ch, 0xCC180808, border);
             int bw = cw - 8;
-            g.fill(cx + 4, cy + 9, cx + 4 + bw, cy + 13, 0xFF2E1212);
+            g.fill(cx + 4, cy + 3, cx + 4 + bw, cy + 7, 0xFF2E1212);
             int fill = Math.round(bw * Mth.clamp(st.chargeRatio, 0f, 1f));
             int barCol = st.darkPhoenix ? 0xFF34E2FF : (st.chargeRatio >= 0.99f ? 0xFFFF2C18 : (st.chargeRatio >= 0.5f ? 0xFFFFA820 : 0xFFFF6E24));
-            if (fill > 0) g.fill(cx + 4, cy + 9, cx + 4 + fill, cy + 13, barCol);
+            if (fill > 0) g.fill(cx + 4, cy + 3, cx + 4 + fill, cy + 7, barCol);
             // 2.5s Normal Damage midpoint tick mark!
-            g.fill(cx + 4 + bw / 2, cy + 8, cx + 5 + bw / 2, cy + 14, 0xFFFFFFFF);
-            Component cLbl = Component.translatable("hud.xgeneration.phoenix_five.charge",
-                String.format(java.util.Locale.ROOT, "%.1f", st.chargeRatio * 5.0f));
-            g.drawString(mc.font, cLbl, cx + 5, cy + 1, 0xFFFFF2D8, false);
+            g.fill(cx + 4 + bw / 2, cy + 2, cx + 5 + bw / 2, cy + 8, 0xFFFFFFFF);
         }
 
         // 3. Compact bottom-left Rage / Dark Phoenix / Cosmic Fire Combo card (guaranteed never to touch hotbar!)
         Component title = st.darkPhoenix
             ? Component.translatable("hud.xgeneration.phoenix_five.dark_mode")
             : Component.translatable("hud.xgeneration.phoenix_five.normal_mode");
-        Component rageLbl = Component.translatable("hud.xgeneration.phoenix_five.rage", Math.round(st.rage));
         Component rightTag = st.cosmicFireTicks > 0
             ? Component.translatable("hud.xgeneration.phoenix_five.combo", st.comboCount)
             : (st.cocoonTicks > 0 ? Component.translatable("hud.xgeneration.phoenix_five.cocoon") : Component.empty());
 
         int maxAllowedW = Math.max(122, (sw / 2) - 100);
         int w = Math.min(maxAllowedW, 146);
-        int h = 34;
+        int h = 23;
         int x = 6;
         int y = sh - h - 8;
         int border = st.darkPhoenix ? 0xFF34E2FF : 0xFFFFA828;
@@ -229,9 +225,8 @@ public final class PhoenixFiveClient {
             g.drawString(mc.font, rightTag, x + w - mc.font.width(rightTag) - 6, y + 4,
                 st.comboCount >= 9 ? 0xFFFF4624 : 0xFFFFB84A, false);
         }
-        g.drawString(mc.font, rageLbl, x + 6, y + 15, 0xFFFFE6C8, false);
 
-        int rx = x + 6, ry = y + 26, rw = w - 12;
+        int rx = x + 6, ry = y + 15, rw = w - 12;
         g.fill(rx, ry, rx + rw, ry + 4, 0xFF281216);
         int rFill = Math.round(rw * Mth.clamp(st.rage / 100.0f, 0f, 1f));
         if (rFill > 0) {

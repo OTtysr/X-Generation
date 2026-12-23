@@ -8,7 +8,6 @@ import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
@@ -97,9 +96,6 @@ public final class ColossusClient {
             g.fillGradient(x,head,x+w,y+h,0xFFCDF5FF,0xFF4581A8);
             g.fill(x,head,x+w,head+1,0xFFE7FBFF);
         }
-        var label=Component.literal(energy+"%");
-        int tx=left?x+9:x-3-mc.font.width(label);
-        g.drawString(mc.font,label,tx,y+h-9,0xFFCFE6F5,true);
     }
 
     static void combatPose(ColossusCombatNetwork.Pose msg){

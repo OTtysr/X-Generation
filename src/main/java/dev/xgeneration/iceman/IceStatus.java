@@ -16,7 +16,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraft.network.chat.Component;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.threetag.palladium.PalladiumConfig;
@@ -396,18 +395,14 @@ public final class IceStatus {
                 g.fillGradient(x,head,x+w,y+h,iceForm?0xFFE3FBFF:0xFFABEAFF,0xFF367DAF);
                 g.fill(x,head,x+w,head+1,0xFFCFF8FF);
             }
-            var label=Component.literal(cold+"/"+Iceman.maxCold(mc.player));
-            int labelSide=left ? x+9 : x-3;
             if(bodyCapacity>0) {
                 int bodyX=left ? x+w+4 : x-8;
-                labelSide=left ? bodyX+7 : bodyX-3;
-                drawBodyMeter(g,mc.font,bodyX,y,h,bodyCapacity,left,labelSide);
+                drawBodyMeter(g,bodyX,y,h,bodyCapacity);
             }
-            g.drawString(mc.font,label,left?labelSide:labelSide-mc.font.width(label),y+h-9,0xFFCFE6F5,true);
         }
 
-        private static void drawBodyMeter(net.minecraft.client.gui.GuiGraphics g,net.minecraft.client.gui.Font font,
-                int x,int y,int h,int capacity,boolean left,int labelSide) {
+        private static void drawBodyMeter(net.minecraft.client.gui.GuiGraphics g,
+                int x,int y,int h,int capacity) {
             int width=4, maxTenths=capacity*10;
             int tenths=Math.max(0,maxTenths-(packed>>>24));
             boolean low=tenths<=maxTenths/4;
@@ -428,10 +423,6 @@ public final class IceStatus {
             g.fill(x,y-7,x+4,y-3,bright);
             g.fill(x-1,y-6,x+5,y-4,rim);
             g.fill(x+1,y-7,x+3,y-4,bright);
-            String value=Integer.toString(tenths/10);
-            if(tenths%10!=0) value+="."+(tenths%10);
-            var label=Component.literal(value+"/"+capacity);
-            g.drawString(font,label,left?labelSide:labelSide-font.width(label),y+h-20,bright,true);
         }
     }
 }

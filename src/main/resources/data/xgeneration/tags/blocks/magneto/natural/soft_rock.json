@@ -1,0 +1,24 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:tuff",
+    "minecraft:calcite",
+    "minecraft:dripstone_block",
+    "minecraft:netherrack",
+    "minecraft:basalt",
+    "minecraft:sandstone",
+    "minecraft:red_sandstone",
+    {
+      "id": "#forge:netherrack",
+      "required": false
+    },
+    {
+      "id": "#c:netherracks",
+      "required": false
+    },
+    {
+      "id": "#c:netherrack",
+      "required": false
+    }
+  ]
+}
