@@ -1,5 +1,6 @@
 package dev.xgeneration.phoenixfive;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.cyclops.Cyclops;
@@ -83,7 +84,7 @@ public final class PhoenixFiveSmoke {
                 pendingShot = null;
                 String expected = System.getProperty("xgeneration.qaShaderExpected");
                 if (expected != null && f.startsWith("phoenix-shader-first-person")) {
-                    check("shader_pack_state_" + expected, PhoenixShaderCompat.shaderPackActive() == Boolean.parseBoolean(expected));
+                    check("shader_pack_state_" + expected, ShaderCompat.shaderPackActive() == Boolean.parseBoolean(expected));
                 }
                 try (NativeImage img = Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
                     File out = new File(mc.gameDirectory, "screenshots/" + f);

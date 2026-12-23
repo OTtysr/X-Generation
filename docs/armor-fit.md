@@ -1,13 +1,16 @@
-# Muscle forms: armor-fit checklist
+# 体型变化与盔甲适配
 
-Any form that changes the player silhouette ships with armor fit. Use the shared
-ColossusAutoArmor renderer for Forge humanoid armor instead of rescaling textures
-or writing a separate renderer for each outfit. Add a form fit alongside its body
-profile; apply it in the worn armor hook and use the same fit for visible sleeves
-in first person. Preserve the armor's textures, color, enchantment and wear
-stages. Do not change stats, slots or the untransformed player's fit.
+新增肌肉形态、改肩宽或臂围时，身体轮廓和盔甲应一起交付。目标是**换了体型仍穿着原来那件装备**，不是给所有装备套一张制服贴图。
 
-Check vanilla armor and another character's outfit, with both Classic and Slim
-player models. Check all four slots, including mixed sets, then check first-person
-sleeves and removing armor / leaving the form. For outfits with their own
-non-humanoid renderer, test separately and add an adapter where needed.
+## 实现路径
+
+1. **原版与普通 Forge 人形盔甲**：使用 [ColossusAutoArmor](../src/main/java/dev/xgeneration/colossus/ColossusAutoArmor.java)。先让 Forge 取出装备自己的模型，再用本形态的轮廓贴合它；第三人称穿戴和第一人称可见袖子使用同一组尺寸。第一人称入口可参考 [BeastArmorHand](../src/main/java/dev/xgeneration/beast/BeastArmorHand.java)。不要逐件硬编码物品 ID，也不要整体放大贴图。
+2. **MOD 自定义模型或渲染器**：自定义模型仍是人形时优先走共享路径，保留原装备部件和动画。非人形、骨骼布局不明、或完全接管渲染时，不强制转换类型、不吞掉原渲染；回退到装备自身的绘制路径。确有穿模再针对该渲染器加可选适配，未安装该 MOD 时不应影响启动。不把回退说成已经贴合。
+3. **保留装备语义**：保留纹理、染色、附魔光泽、纹饰、可见槽位和已有战损阶段；不更改物品耐久、属性或未变身玩家的尺寸。退变、脱下、换装之后要恢复，不能把一名玩家的适配应用到另一名玩家。
+
+## 验收清单
+
+- [ ] 原版盔甲、另一位角色的战衣、至少一种实际安装的第三方人形盔甲；另测自定义渲染器或明确记为未测。记下所测 MOD 和版本。
+- [ ] Classic 与 Slim 两种皮肤；头、胸、腿、靴四槽各测单件和混搭。转身、抬手、蹲下时检查肩口、袖口和腰腿，不应露出错位表面。
+- [ ] 第三人称前后视角和联机旁观者均能看到正确贴合；第一人称检查左右手持物与空手，确认没有重复袖子，装备无袖时不凭空加袖子。
+- [ ] 切换形态、脱下和重新穿上后再比较；常态与旁边未变身的玩家不受影响。实际声明支持的渲染环境分别验证，记录已测、回退与未测项。

@@ -1,5 +1,7 @@
 package dev.xgeneration.magik;
 
+import dev.xgeneration.client.ShaderCompat;
+
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
@@ -9,7 +11,6 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -29,7 +30,7 @@ import java.util.SplittableRandom;
 public final class MagikEchoShards {
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final RenderType CRYSTAL = RenderType.entityTranslucentEmissive(
-            new ResourceLocation("minecraft", "textures/misc/white.png"), false);
+            ShaderCompat.COLOR_TEXTURE, false);
     private static final MultiBufferSource.BufferSource BUFFER = MultiBufferSource.immediate(new BufferBuilder(4096));
     private static final ArrayDeque<Burst> ACTIVE = new ArrayDeque<>();
     private static final int MAX_BURSTS = 10;
@@ -78,7 +79,7 @@ public final class MagikEchoShards {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty() || ShaderCompat.shadowPass()) return;
         ClientLevel world = Minecraft.getInstance().level;
         if (world == null) {
             ACTIVE.clear();

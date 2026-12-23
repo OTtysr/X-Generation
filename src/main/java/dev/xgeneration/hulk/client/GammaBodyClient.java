@@ -358,6 +358,7 @@ public final class GammaBodyClient {
     private static void registerReload(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((ResourceManagerReloadListener) resources -> {
             ANIM_STATES.clear();
+            GammaArmorHand.invalidate();
             loadAssets(resources);
         });
     }
@@ -404,9 +405,17 @@ public final class GammaBodyClient {
         return GammaPower.smoothFactor(Mth.lerp(partialTick, previous, current));
     }
 
+    /** The fitted pose belongs only to this wearer in the current third-person pass. */
+    public static float armorFactor(Player wearer) {
+        SavedPlayerState state = SAVED_STATES.get().peek();
+        return assets != null && state != null && state.wearer == wearer && state.armorReady
+            ? state.factor : 0F;
+    }
+
     private static void addPlayerLayers(EntityRenderersEvent.AddLayers event) {
         greenHead = buildGreenHead();
         loadAssets(Minecraft.getInstance().getResourceManager());
+        GammaArmorHand.invalidate();
         for (String skin : event.getSkins()) {
             PlayerRenderer renderer = event.getSkin(skin);
             if (renderer == null) {
@@ -448,7 +457,7 @@ public final class GammaBodyClient {
             return;
         }
         PlayerModel<AbstractClientPlayer> model = event.getRenderer().getModel();
-        SAVED_STATES.get().push(SavedPlayerState.capture(model, factor, event.getPoseStack()));
+        SAVED_STATES.get().push(SavedPlayerState.capture(player, model, factor, event.getPoseStack()));
 
         // 模型总高 35px（2.1875 格），放大 1.20× 后为 2.625 格（1.458× 原版），精准匹配 1.46× 碰撞箱。
         float overall = Mth.lerp(factor, 1.0F, 1.20F);
@@ -465,7 +474,7 @@ public final class GammaBodyClient {
             return;
         }
         SavedPlayerState top = stack.peek();
-        if (top.poseStack != event.getPoseStack()) {
+        if (top.wearer != event.getEntity() || top.poseStack != event.getPoseStack()) {
             return;
         }
         stack.pop();
@@ -475,7 +484,7 @@ public final class GammaBodyClient {
 
     private static void onRenderArm(RenderArmEvent event) {
         AbstractClientPlayer player = event.getPlayer();
-        float factor = getSmoothFactor(player, 1.0F);
+        float factor = getSmoothFactor(player, Minecraft.getInstance().getFrameTime());
         HulkAssets current = assets;
         if (factor <= 0.001F || current == null) {
             return;
@@ -499,6 +508,9 @@ public final class GammaBodyClient {
             } finally {
                 arm.loadPose(old);
             }
+            // Bedrock is +Z-forward; the actual item sleeve uses vanilla arm coordinates.
+            pose.mulPose(Axis.YP.rotationDegrees(180F));
+            GammaArmorHand.render(pose, event.getMultiBufferSource(), event.getPackedLight(), player, right, factor);
         } finally {
             pose.popPose();
         }
@@ -637,6 +649,7 @@ public final class GammaBodyClient {
                 return;
             }
             SavedPlayerState state = stack.peek();
+            if (state.wearer != player || state.poseStack != pose) return;
             float t = state.factor;
             PlayerModel<AbstractClientPlayer> model = getParentModel();
 
@@ -775,6 +788,7 @@ public final class GammaBodyClient {
             model.leftSleeve.copyFrom(model.leftArm);
             model.rightPants.copyFrom(model.rightLeg);
             model.leftPants.copyFrom(model.leftLeg);
+            state.armorReady = true;
 
             // 2. 始终不透明渲染玩家原皮基础头部；直接跟随已按 t 插值的 model.head，确保变身/变回全程头身零错位，并与头盔完全重合。
             ResourceLocation playerSkin = player.getSkinTextureLocation();
@@ -1227,18 +1241,21 @@ public final class GammaBodyClient {
      * 保存单个玩家模型在伽马变形前的缩放、可见跳过标记和 {@code setupAnim} 后的位置/转角。
      */
     private static final class SavedPlayerState {
+        private final Player wearer;
         private final float factor;
         private final PoseStack poseStack;
+        private boolean armorReady;
         private final PartSnapshot[] snapshots = new PartSnapshot[12];
         private boolean capturedPostAnim;
 
-        private SavedPlayerState(float factor, PoseStack poseStack) {
+        private SavedPlayerState(Player wearer, float factor, PoseStack poseStack) {
+            this.wearer = wearer;
             this.factor = factor;
             this.poseStack = poseStack;
         }
 
-        private static SavedPlayerState capture(PlayerModel<?> model, float factor, PoseStack poseStack) {
-            SavedPlayerState state = new SavedPlayerState(factor, poseStack);
+        private static SavedPlayerState capture(Player wearer, PlayerModel<?> model, float factor, PoseStack poseStack) {
+            SavedPlayerState state = new SavedPlayerState(wearer, factor, poseStack);
             ModelPart[] parts = collectParts(model);
             for (int i = 0; i < parts.length; i++) {
                 ModelPart p = parts[i];

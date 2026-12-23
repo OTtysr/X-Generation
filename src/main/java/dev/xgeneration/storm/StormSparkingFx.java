@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -117,7 +118,8 @@ final class StormSparkingFx {
         Vec3 camera=event.getCamera().getPosition();
         var actors=subjects(mc,camera);
         if (actors.isEmpty()) return;
-        var draw=new Draw(BUFFER.getBuffer(AIR),camera);
+        var passMaterial = ShaderCompat.lightType(AIR);
+        var draw=new Draw(ShaderCompat.lightBuffer(BUFFER, passMaterial),camera);
         float pt=Mth.clamp(event.getPartialTick(),0,1);
         long now=world.getGameTime();
         try {
@@ -134,7 +136,7 @@ final class StormSparkingFx {
                 if (!first) draw.body(a.player,pt,seed,gain,
                         a.distance>18*18 || mc.options.particles().get()!=ParticleStatus.ALL);
             }
-        } finally { BUFFER.endBatch(AIR); }
+        } finally { BUFFER.endBatch(passMaterial); }
     }
 
     private record Draw(VertexConsumer out,Vec3 camera) {

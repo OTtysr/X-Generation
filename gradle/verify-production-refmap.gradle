@@ -1,0 +1,104 @@
+import groovy.json.JsonSlurper
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.Type
+import org.objectweb.asm.tree.AnnotationNode
+import org.objectweb.asm.tree.ClassNode
+
+// Reuse the ASM shipped with the pinned Gradle 8 wrapper, without a Maven dependency.
+buildscript {
+    dependencies {
+        classpath fileTree(dir: new File(gradle.gradleHomeDir, 'lib'),
+                           include: ['asm-*.jar'])
+    }
+}
+
+// ForgeGradle reobfuscates bytecode, not string selectors in mixin annotations.
+// Inspect actual compiled annotations, including constants; do not parse Java source.
+class XGenRefmapGuard {
+    static Map argsOf(AnnotationNode a) {
+        def out = [:], v = a.values ?: []
+        for (int i = 0; i < v.size(); i += 2) out[v[i]] = v[i + 1]
+        out
+    }
+    static boolean vanillaOwner(String name) {
+        name.startsWith('net/minecraft/') || name.startsWith('com/mojang/blaze3d/')
+    }
+    static void atKeys(Object obj, Set<String> keys) {
+        if (obj instanceof Collection) { obj.each { atKeys(it, keys) }; return }
+        if (!(obj instanceof AnnotationNode)) return
+        def a = argsOf(obj)
+        if (a.remap == false) return
+        if (obj.desc == 'Lorg/spongepowered/asm/mixin/injection/At;') {
+            String target = a.target
+            if (target?.startsWith('L') && target.contains(';') && vanillaOwner(target.substring(1, target.indexOf(';')))) {
+                String member = target.substring(target.indexOf(';') + 1)
+                if (!(member ==~ /^[mf]_\d+_.*$/) && !member.startsWith('<')) keys << target
+            }
+        } else if (obj.desc == 'Lorg/spongepowered/asm/mixin/injection/Slice;') {
+            atKeys(a.from, keys); atKeys(a.to, keys)
+        }
+    }
+    static Set<String> keysOf(byte[] bytes) {
+        def node = new ClassNode()
+        new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES)
+        def mixin = ((node.invisibleAnnotations ?: []) + (node.visibleAnnotations ?: []))
+            .find { it.desc == 'Lorg/spongepowered/asm/mixin/Mixin;' }
+        def keys = new LinkedHashSet<String>()
+        if (mixin == null) return keys
+        def m = argsOf(mixin)
+        def owners = (m.value ?: []).collect { ((Type) it).internalName } + (m.targets ?: []).collect { it.replace('.', '/') }
+        if (m.remap == false || !owners.any { vanillaOwner(it) }) return keys
+        node.methods.each { method ->
+            ((method.visibleAnnotations ?: []) + (method.invisibleAnnotations ?: [])).each { annotation ->
+                def a = argsOf(annotation)
+                if (a.remap == false) return
+                if (annotation.desc.startsWith('Lorg/spongepowered/asm/mixin/injection/') && a.method instanceof List) {
+                    List<String> names = a.method
+                    names.each { String s ->
+                        // An explicit production SRG alias with the same descriptor also works without a map.
+                        String suffix = s.contains('(') ? s.substring(s.indexOf('(')) : ''
+                        if (!s.startsWith('<') && !(s ==~ /^m_\d+_.*$/) &&
+                            !names.any { it ==~ /^m_\d+_.*$/ && it.substring(it.indexOf('(') < 0 ? it.size() : it.indexOf('(')) == suffix }) keys << s
+                    }
+                    atKeys(a.at, keys); atKeys(a.slice, keys)
+                } else if (annotation.desc in ['Lorg/spongepowered/asm/mixin/gen/Accessor;', 'Lorg/spongepowered/asm/mixin/gen/Invoker;']) {
+                    if (a.value && !(a.value ==~ /^[mf]_\d+_$/) && a.value != '<init>') keys << a.value
+                }
+            }
+        }
+        keys
+    }
+    static List<String> check(File config, File resources, Collection<File> classDirs) {
+        def parse = new JsonSlurper()
+        def cfg = parse.parse(config, 'UTF-8')
+        def ref = parse.parse(new File(resources, cfg.refmap as String), 'UTF-8')
+        def failures = []
+        for (String shortName : ((cfg.mixins ?: []) + (cfg.client ?: []) + (cfg.server ?: [])).unique()) {
+            String path = (cfg.package + '.' + shortName).replace('.', '/')
+            File compiled = classDirs.collect { new File(it, path + '.class') }.find { it.isFile() }
+            if (compiled == null) { failures << (path + ': configured mixin class is missing'); continue }
+            for (String key : keysOf(compiled.bytes)) {
+                def mapped = ref.mappings?.get(path)?.get(key)
+                if (!(mapped instanceof String) || !mapped || mapped != ref.data?.searge?.get(path)?.get(key))
+                    failures << (path + ' :: ' + key)
+            }
+        }
+        failures
+    }
+}
+
+def checkedMixins = tasks.register('verifyProductionRefmap') {
+    group = 'verification'
+    description = 'Verify packaged Mojmap/SRG selectors for configured vanilla Mixins.'
+    dependsOn tasks.named('classes')
+    def out = sourceSets.main.output
+    def resources = out.resourcesDir
+    inputs.files(out.classesDirs.asFileTree.matching { include '**/mixin/**/*.class' })
+    inputs.files(new File(resources, 'xgeneration.mixins.json'), new File(resources, 'xgeneration.refmap.json'))
+    doLast {
+        def missing = XGenRefmapGuard.check(new File(resources, 'xgeneration.mixins.json'), resources, out.classesDirs.files)
+        if (!missing.isEmpty()) throw new GradleException(
+            'Release refmap missing or inconsistent (default/searge). Update xgeneration.refmap.json:\n' + missing.join('\n'))
+    }
+}
+tasks.named('jar') { dependsOn checkedMixins }

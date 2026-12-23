@@ -1,9 +1,9 @@
 package dev.xgeneration.apocalypse;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -70,14 +70,14 @@ public final class ApocalypseTremorClient {
     }
 
     @SubscribeEvent public static void world(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || FRONTS.isEmpty()) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || FRONTS.isEmpty() || ShaderCompat.shadowPass()) return;
         var mc=Minecraft.getInstance();
         if (mc.level==null) return;
         Vec3 eye=event.getCamera().getPosition();
         var stack=event.getPoseStack();
         var buffers=mc.renderBuffers().bufferSource();
-        var type=RenderType.lightning();
-        var vertices=buffers.getBuffer(type);
+        var type=ShaderCompat.lightning();
+        var vertices=ShaderCompat.lightBuffer(buffers, type);
         for (Seen seen:FRONTS.values()) {
             var f=seen.front;
             if (!mc.level.dimension().location().equals(f.dimension()) || eye.distanceToSqr(f.center())>112*112) continue;

@@ -20,20 +20,20 @@ import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.network.*;
 
-/** Cosmetic S2C only. No client-provided positions, state IDs, target blocks, damage or restoration. */
+/** Client mining requests contain only a transient entity id. The server resolves and checks the hit. */
 @Mod.EventBusSubscriber(modid=XGeneration.ID,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class MagnetoBlockControlSync {
     public static final int LIMIT=343;
     private static final UUID PREVIEW_ID=new UUID(0,0);
     private static final net.minecraftforge.network.simple.SimpleChannel NET=NetworkRegistry.newSimpleChannel(
-        XGeneration.id("magneto_block_pose"),()->"4","4"::equals,"4"::equals);
+        XGeneration.id("magneto_block_pose"),()->"5","5"::equals,"5"::equals);
     public record Part(BlockPos origin,BlockState state,Vec3 center,int remaining,int capacity) {
         /** Transient hit flash only; authoritative pieces supply real reserves. */
         public Part(BlockPos origin,BlockState state,Vec3 center){this(origin,state,center,1,1);}
         Part translate(Vec3 delta){return new Part(origin,state,center.add(delta),remaining,capacity);}
     }
     public record Wear(BlockPos origin,int remaining,int capacity){}
-    public enum Kind { LIFT, FULL, MOVE, END, PREVIEW, HIT, CHARGE, SHATTER, QUALITY }
+    public enum Kind { LIFT, FULL, MOVE, END, PREVIEW, HIT, CHARGE, SHATTER, QUALITY, GRIP, SLAM }
     public record Frame(ResourceLocation dimension,int entity,UUID owner,UUID group,Kind kind,boolean flight,
                         Vec3 anchor,List<Part> parts,int selected,List<BlockPos> outline,List<Wear> wear) {
         public Frame{parts=List.copyOf(parts);outline=List.copyOf(outline);wear=List.copyOf(wear);}
@@ -47,7 +47,7 @@ public final class MagnetoBlockControlSync {
             if(kind==Kind.QUALITY){
                 b.writeVarInt(wear.size());for(var q:wear){b.writeBlockPos(q.origin);b.writeVarInt(q.remaining);b.writeVarInt(q.capacity);}return;
             }
-            if(kind==Kind.CHARGE){b.writeByte(selected);return;}
+            if(kind==Kind.CHARGE || kind==Kind.SLAM){b.writeByte(selected);return;}
             if(kind==Kind.PREVIEW){
                 b.writeVarInt(selected);b.writeBoolean(flight);b.writeBoolean(!outline.isEmpty());
                 if(!outline.isEmpty()){
@@ -80,7 +80,7 @@ public final class MagnetoBlockControlSync {
                     wear.add(new Wear(at,left,cap));
                 }
                 return new Frame(dim,id,owner,group,k,false,anchor,parts,0,outline,wear);
-            }else if(k==Kind.CHARGE){
+            }else if(k==Kind.CHARGE || k==Kind.SLAM){
                 selected=b.readByte();if(selected< -1||selected>40)throw new IllegalArgumentException("Invalid magnetic throw charge");
             }else if(k==Kind.PREVIEW){
                 selected=bounded(b.readVarInt());flight=b.readBoolean();int width=previewWidth(selected,flight);
@@ -98,7 +98,7 @@ public final class MagnetoBlockControlSync {
                 flight=b.readBoolean();anchor=new Vec3(b.readDouble(),b.readDouble(),b.readDouble());
                 if(!position(anchor))throw new IllegalArgumentException("Invalid magnetic block anchor");
                 if(k!=Kind.MOVE){
-                    int n=bounded(b.readVarInt());if(n==0||k==Kind.HIT&&n!=1)throw new IllegalArgumentException("Invalid block group size");
+                    int n=bounded(b.readVarInt());if((k==Kind.GRIP?n!=0:n==0)||k==Kind.HIT&&n!=1)throw new IllegalArgumentException("Invalid block group size");
                     Set<BlockPos> unique=new HashSet<>();
                     for(int i=0;i<n;i++){
                         var origin=b.readBlockPos();int stateId=b.readVarInt();var state=Block.BLOCK_STATE_REGISTRY.byId(stateId);
@@ -144,6 +144,12 @@ public final class MagnetoBlockControlSync {
             CHARGES.put(p.getUUID(),new Charge(group,value,now));
         }
         direct(p,frame(p,group,Kind.CHARGE,false,Vec3.ZERO,List.of(),value,List.of()));
+    }
+    static void slam(ServerPlayer p,UUID group,int strength){
+        direct(p,frame(p,group,Kind.SLAM,false,Vec3.ZERO,List.of(),strength,List.of()));
+    }
+    static void grip(ServerPlayer p,UUID group,Vec3 center){
+        broadcast(p,frame(p,group,Kind.GRIP,false,center,List.of(),0,List.of()));
     }
     public static void snapshot(ServerPlayer p,UUID group,boolean flying,List<Part> parts){
         if(p==null||group==null||parts==null||parts.isEmpty()||parts.size()>LIMIT)return;
@@ -257,8 +263,16 @@ public final class MagnetoBlockControlSync {
         }
         @SubscribeEvent public static void stop(ServerStoppedEvent e){LIVE.clear();PREVIEWS.clear();CHARGES.clear();}
     }
+    private record Mine(int id){}
+    public static void mine(int id){NET.sendToServer(new Mine(id));}
     @SubscribeEvent public static void setup(FMLCommonSetupEvent e){e.enqueueWork(()->{NET.registerMessage(0,Frame.class,Frame::write,Frame::read,(msg,s)->{
         var ctx=s.get();ctx.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->MagnetoBlockControlClient.accept(msg)));ctx.setPacketHandled(true);
-    },Optional.of(NetworkDirection.PLAY_TO_CLIENT));});}
+    },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        NET.registerMessage(1,Mine.class,(m,b)->b.writeVarInt(m.id),b->new Mine(b.readVarInt()),(m,s)->{
+            var ctx=s.get();var player=ctx.getSender();
+            if(player!=null)ctx.enqueueWork(()->MagnetoBlockControl.mine(player,m.id));
+            ctx.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    });}
     private MagnetoBlockControlSync(){}
 }

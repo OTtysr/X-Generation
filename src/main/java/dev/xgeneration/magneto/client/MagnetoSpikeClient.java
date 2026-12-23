@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.magneto.MagnetoSpikeGeometry;
 import dev.xgeneration.magneto.MagnetoSpikeSync;
 import net.minecraft.client.Minecraft;
@@ -103,7 +104,7 @@ public final class MagnetoSpikeClient {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||SHARDS.isEmpty())return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||SHARDS.isEmpty()||ShaderCompat.shadowPass())return;
         var mc=Minecraft.getInstance();var level=mc.level;if(level==null||level!=attached)return;
         var eye=e.getCamera().getPosition();float pt=Mth.clamp(e.getPartialTick(),0,1);
         double stamp=level.getGameTime()+pt;
@@ -120,13 +121,13 @@ public final class MagnetoSpikeClient {
                 if(clip.getType()!=HitResult.Type.MISS)p=clip.getLocation().lerp(exact,.08);
             }
             s.drawn=p;
-            if(body==null)body=BODY.getBuffer(MagnetoGatherOrbClient.shardType(false));
+            if(body==null)body=MagnetoGatherOrbClient.shardBuffer(BODY,false);
             draw(level,pose,body,p,eye,s.axis,s.mass,s.index,1);
             double len=MagnetoSpikeGeometry.length(s.mass);
             double traveled=exact.subtract(s.origin).dot(s.axis);
             double tail=Math.min(1.85+len*.6,Math.max(0,traveled-len));
             if(tail>.02){
-                if(trail==null)trail=WAKE.getBuffer(MagnetoGatherOrbClient.shardType(true));
+                if(trail==null)trail=MagnetoGatherOrbClient.shardBuffer(WAKE,true);
                 Vec3 head=p.subtract(s.axis.scale(len*.92));
                 Vec3 side=s.axis.cross(eye.subtract(head));
                 if(side.lengthSqr()<1e-8)side=s.axis.cross(Math.abs(s.axis.y)>.93?new Vec3(1,0,0):new Vec3(0,1,0));

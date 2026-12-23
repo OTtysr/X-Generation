@@ -1,5 +1,7 @@
 package dev.xgeneration.magik;
 
+import dev.xgeneration.client.ShaderCompat;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
@@ -156,7 +158,7 @@ public final class MagikVfx {
 
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel lvl = mc.level;
         if (lvl == null) return;

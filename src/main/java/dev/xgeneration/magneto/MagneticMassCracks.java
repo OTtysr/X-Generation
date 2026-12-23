@@ -49,7 +49,7 @@ public final class MagneticMassCracks {
 
     @SubscribeEvent
     public static void draw(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || dev.xgeneration.client.ShaderCompat.shadowPass()) return;
         Minecraft mc=Minecraft.getInstance();
         var level=mc.level;
         if (level==null) return;

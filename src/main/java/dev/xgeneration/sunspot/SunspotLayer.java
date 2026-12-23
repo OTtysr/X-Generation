@@ -1,5 +1,6 @@
 package dev.xgeneration.sunspot;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.impl.Helper;
@@ -11,7 +12,6 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -67,7 +67,7 @@ public final class SunspotLayer extends RenderLayer<AbstractClientPlayer,PlayerM
         var model=getParentModel();
         SolarFireClient.sampleModelPalms(pose,player,model,pt);
         SunspotFlightQa.renderedOrdinaryModel(player,model);
-        var out=buffers.getBuffer(RenderType.lightning());
+        var out=ShaderCompat.lightBuffer(buffers);
         float chargeBoost=Math.min(1.5f,SolarFireClient.sunIntensity(player));
         float pulse=(.9f+.1f*Mth.sin(age*(.28f+.14f*chargeBoost)))*Math.min(1,height/4)*(1f+.28f*chargeBoost);
         float shellMul=1f+.32f*Math.min(1.2f,chargeBoost);

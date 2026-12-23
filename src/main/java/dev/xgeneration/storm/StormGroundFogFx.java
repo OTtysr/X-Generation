@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -218,7 +219,7 @@ public final class StormGroundFogFx {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc = Minecraft.getInstance();
         useLevel(mc.level);
         if (world == null || ZONES.isEmpty() || mc.player == null) return;
@@ -231,12 +232,13 @@ public final class StormGroundFogFx {
         zones.sort(Comparator.comparingDouble(zone -> zone.center.distanceToSqr(camera)));
         if (zones.isEmpty()) return;
         var matrix = event.getPoseStack().last().pose();
-        var consumer = BUFFER.getBuffer(BANK);
+        var passMaterial = ShaderCompat.lightType(BANK);
+        var consumer = ShaderCompat.lightBuffer(BUFFER, passMaterial);
         try {
             for (int i = 0; i < Math.min(DRAW_ZONES, zones.size()); i++)
                 drawZone(consumer, matrix, zones.get(i), camera, now, viewerId);
         } finally {
-            BUFFER.endBatch(BANK);
+            BUFFER.endBatch(passMaterial);
         }
     }
 

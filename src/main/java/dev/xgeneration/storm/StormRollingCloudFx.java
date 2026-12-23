@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -241,6 +242,7 @@ public final class StormRollingCloudFx {
                     Vec3 contact=floor.getType()==HitResult.Type.BLOCK && floor.getDirection()==Direction.UP
                             ? floor.getLocation().add(0,.043,0) : null;
                     BOLTS.addLast(new Flash(key,start,cue.point,now,contact,upgraded,cue.branch,cue.sparking));
+                    StormRightFx.Client.illuminate(world,cue.point);
                     queueShock(mc,key,cue,now);
                 }
                 case CLEAR -> {
@@ -278,7 +280,7 @@ public final class StormRollingCloudFx {
 
         @SubscribeEvent
         public static void renderRollingThundercloud(RenderLevelStageEvent event) {
-            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || ShaderCompat.shadowPass()) return;
             var mc=Minecraft.getInstance();
             useLevel(mc.level);
             if (world==null || mc.player==null) return;
@@ -295,7 +297,8 @@ public final class StormRollingCloudFx {
             Vec3 cam=event.getCamera().getPosition();
             double time=tick+event.getPartialTick();
             int[] count={0};
-            Draw draw=new Draw(BUFFER.getBuffer(WEATHER),cam,count);
+            var cloudType = ShaderCompat.shaderPackActive() ? StormParticleMaterials.CLOUD : WEATHER;
+            Draw draw=new Draw(StormParticleMaterials.colored(BUFFER, cloudType),cam,count);
             try {
                 var clouds=new ArrayList<>(CLOUDS.entrySet());
                 clouds.sort(Comparator.comparingDouble(pair->pair.getValue().current.distanceToSqr(cam)));
@@ -332,7 +335,7 @@ public final class StormRollingCloudFx {
                 }
             } finally {
                 renderVertices=count[0];
-                BUFFER.endBatch(WEATHER);
+                BUFFER.endBatch(cloudType);
             }
         }
 
@@ -529,7 +532,7 @@ public final class StormRollingCloudFx {
                 Vec3 z=axis.cross(x);
                 long seed=flash.key.owner*31123L+flash.key.castId*313L+flash.stamp*23+flash.branch*94591L;
                 boolean upgraded=flash.upgraded, sparking=flash.sparking;
-                double gain=Math.pow(Mth.clamp(1-age/TRUNK_TICKS,0,1),1.16);
+                double gain=Math.max(StormRightFx.Client.returnStroke(age),Math.pow(Mth.clamp(1-age/TRUNK_TICKS,0,1),1.16));
                 if (span>.03 && gain>.009) {
                     int steps=Mth.clamp((int)(span/(low?7:5)),12,46);
                     Vec3 prev=start;

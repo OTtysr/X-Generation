@@ -61,6 +61,7 @@ public final class XGeneration {
                     dev.xgeneration.iceman.IcemanSuits.fillTab(output);
                     dev.xgeneration.shadowcat.ShadowcatSuits.fillTab(output);
                     dev.xgeneration.storm.StormSuits.fillTab(output);
+                    dev.xgeneration.magneto.MagnetoSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.phoenixfive.PhoenixCyclopsSuits.fillTab(output);
                     dev.xgeneration.clothing.BusinessSuit.fillTab(output);
@@ -83,6 +84,7 @@ public final class XGeneration {
         dev.xgeneration.sentinel.FactoryControls.register(bus);
         dev.xgeneration.sentinel.MutantAlert.register(bus);
         MagnetoPreview.register(bus);
+        dev.xgeneration.magneto.MagnetoSuits.register(bus);
         Apocalypse.init(bus);
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);

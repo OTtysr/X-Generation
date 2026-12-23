@@ -1,14 +1,15 @@
 package dev.xgeneration.sunspot;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
+import dev.xgeneration.client.ShaderCompat;
+
+import net.minecraft.client.renderer.MultiBufferSource;
+
+import dev.xgeneration.client.AbilityColorPass;
+
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.xgeneration.XGeneration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -19,7 +20,6 @@ import java.util.Random;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
@@ -48,10 +48,13 @@ import org.joml.Vector3f;
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 final class SolarCombatVfx {
+    private static final MultiBufferSource.BufferSource WORLD_BUFFERS = MultiBufferSource.immediate(new BufferBuilder(32768));
     private SolarCombatVfx() {}
 
-    private static final BufferBuilder ALPHA_BUF = new BufferBuilder(65536);
-    private static final BufferBuilder GLOW_BUF = new BufferBuilder(65536);
+    private static final AbilityColorPass ALPHA_BUF = new AbilityColorPass("solar_wave", VertexFormat.Mode.QUADS, 65536, false, false);
+    private static final AbilityColorPass GLOW_BUF = new AbilityColorPass("solar_wave_glow", VertexFormat.Mode.QUADS, 65536, true, false);
+    private static final AbilityColorPass DIM_ALPHA = new AbilityColorPass("solar_shroud", VertexFormat.Mode.QUADS, 65536, false, true);
+    private static final AbilityColorPass DIM_GLOW = new AbilityColorPass("solar_shroud_glow", VertexFormat.Mode.QUADS, 65536, true, true);
     private static final Random RNG = new Random();
 
     /** Orbs gliding from an extinguished light source straight into Sunspot's chest. */
@@ -380,7 +383,7 @@ final class SolarCombatVfx {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -390,7 +393,7 @@ final class SolarCombatVfx {
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         Matrix4f view = pose.last().pose();
-        var buffers = mc.renderBuffers().bufferSource();
+        var buffers = WORLD_BUFFERS;
 
         // 1. Radial hopping ground blocks for Meteor Drop craters.
         if (!WAVES.isEmpty()) {
@@ -591,15 +594,8 @@ final class SolarCombatVfx {
 
         // 3. Linear block-dimming shroud (works in daylight/night/Embeddium/Oculus/modded lights) + shockwave rings.
         if (RINGS.isEmpty() && WAVES.isEmpty() && !SunspotDimming.hasClientDims()) return;
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
         try {
             if (SunspotDimming.hasClientDims()) {
-                ALPHA_BUF.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-                GLOW_BUF.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
                 List<BlockPos> doneSwaps = null;
                 for (SunspotDimming.ClientDim d : SunspotDimming.clientDims()) {
                     BlockState st = level.getBlockState(d.pos);
@@ -649,32 +645,20 @@ final class SolarCombatVfx {
                     int glowRgb = isSoulLight(st) ? 0x46d8e8 : 0xffa62e;
                     float glowAlpha = (d.light <= 0 || d.awaitingSwap) ? 0f : (1f - progress) * 58f;
                     for (AABB box : boxes) {
-                        emitDimBox(ALPHA_BUF, view, d.pos, cam, box, 0.004, 0x0c0b0e, shroudAlpha);
+                        emitDimBox(DIM_ALPHA.vertices(), view, d.pos, cam, box, 0.004, 0x0c0b0e, shroudAlpha);
                         if (glowAlpha > 1.5f) {
-                            emitDimBox(GLOW_BUF, view, d.pos, cam, box, 0.012, glowRgb, glowAlpha);
+                            emitDimBox(DIM_GLOW.vertices(), view, d.pos, cam, box, 0.012, glowRgb, glowAlpha);
                         }
                     }
                 }
                 if (doneSwaps != null) {
                     for (BlockPos p : doneSwaps) SunspotDimming.removeClientDim(level, p);
                 }
-                RenderSystem.enableCull();
-                ALPHA_BUF.setQuadSorting(VertexSorting.DISTANCE_TO_ORIGIN);
-                var shroudBatch = ALPHA_BUF.endOrDiscardIfEmpty();
-                if (shroudBatch != null) BufferUploader.drawWithShader(shroudBatch);
-                var glowShroudBatch = GLOW_BUF.endOrDiscardIfEmpty();
-                if (glowShroudBatch != null) {
-                    RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                            GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
-                    BufferUploader.drawWithShader(glowShroudBatch);
-                    RenderSystem.defaultBlendFunc();
-                }
+                DIM_ALPHA.flush();
+                DIM_GLOW.flush();
             }
 
             if (!RINGS.isEmpty() || !WAVES.isEmpty()) {
-                ALPHA_BUF.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-                GLOW_BUF.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-                RenderSystem.disableCull();
                 for (BurstRing r : RINGS) {
                     if (r.level != level) continue;
                     float age = (time - r.born) / r.life;
@@ -682,8 +666,8 @@ final class SolarCombatVfx {
                     float fade = 1f - age;
                     float rad = (r.kind == SolarCombat.FX_PUNCH ? 0.42f : 0.55f) + 2.55f * r.strength * easeOutQuad(age);
                     Vec3 n = r.kind == SolarCombat.FX_PUNCH ? r.dir : new Vec3(0, 1, 0);
-                    ringOriented(ALPHA_BUF, view, r.pos.subtract(cam), n, rad, 0.18f * fade + 0.05f, 0x0b050a, 145f * fade);
-                    ringOriented(GLOW_BUF, view, r.pos.subtract(cam), n, rad * 0.95f, 0.10f * fade + 0.03f, 0xffbb37, 175f * fade);
+                    ringOriented(ALPHA_BUF.vertices(), view, r.pos.subtract(cam), n, rad, 0.18f * fade + 0.05f, 0x0b050a, 145f * fade);
+                    ringOriented(GLOW_BUF.vertices(), view, r.pos.subtract(cam), n, rad * 0.95f, 0.10f * fade + 0.03f, 0xffbb37, 175f * fade);
                 }
                 for (MeteorWave w : WAVES) {
                     if (w.level != level) continue;
@@ -693,25 +677,16 @@ final class SolarCombatVfx {
                         float rad = 0.9f + w.radius * 1.15f * easeOutQuad(t);
                         float a = (1f - t) * 185f;
                         Vec3 c = w.origin.subtract(cam).add(0, 0.14, 0);
-                        ringOriented(ALPHA_BUF, view, c, new Vec3(0, 1, 0), rad, 0.42f, 0x0d060a, a * 0.78f);
-                        ringOriented(GLOW_BUF, view, c, new Vec3(0, 1, 0), rad * 0.94f, 0.22f, 0xffbb37, a);
+                        ringOriented(ALPHA_BUF.vertices(), view, c, new Vec3(0, 1, 0), rad, 0.42f, 0x0d060a, a * 0.78f);
+                        ringOriented(GLOW_BUF.vertices(), view, c, new Vec3(0, 1, 0), rad * 0.94f, 0.22f, 0xffbb37, a);
                     }
-                }
-                ALPHA_BUF.setQuadSorting(VertexSorting.DISTANCE_TO_ORIGIN);
-                var alphaBatch = ALPHA_BUF.endOrDiscardIfEmpty();
-                if (alphaBatch != null) BufferUploader.drawWithShader(alphaBatch);
-                var glowBatch = GLOW_BUF.endOrDiscardIfEmpty();
-                if (glowBatch != null) {
-                    RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                            GlStateManager.DestFactor.ONE, GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
-                    BufferUploader.drawWithShader(glowBatch);
                 }
             }
         } finally {
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableCull();
-            RenderSystem.depthMask(true);
-            RenderSystem.disableBlend();
+            DIM_ALPHA.flush();
+            DIM_GLOW.flush();
+            ALPHA_BUF.flush();
+            GLOW_BUF.flush();
         }
     }
 

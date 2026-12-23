@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -492,16 +493,18 @@ public final class StormLevelOneFlightFx {
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            if (ShaderCompat.shadowPass()) return;
             bootPass++;
             if (!WAKES.isEmpty()) BOOT_VIEW_INVERSE.set(event.getPoseStack().last().pose()).invert();
             return;
         }
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || world == null
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || world == null || ShaderCompat.shadowPass()
                 || WAKES.isEmpty() && RINGS.isEmpty() && ARCS.isEmpty() && SHEARS.isEmpty() && GROUND.isEmpty()) return;
         var mc = Minecraft.getInstance();
         if (mc.level != world) return;
         var buffers = mc.renderBuffers().bufferSource();
-        var out = buffers.getBuffer(AIR);
+        var passMaterial = ShaderCompat.lightType(AIR);
+        var out = ShaderCompat.lightBuffer(buffers, passMaterial);
         Matrix4f matrix = event.getPoseStack().last().pose();
         Vec3 camera = event.getCamera().getPosition();
         float pt = event.getPartialTick();
@@ -550,10 +553,10 @@ public final class StormLevelOneFlightFx {
             if (wave.contact.distanceToSqr(camera) < GROUND_VIEW_SQR)
                 drawGroundWave(out, matrix, wave, camera, now + pt);
         }
-        buffers.endBatch(AIR);
+        buffers.endBatch(passMaterial);
         if (ARCS.isEmpty()) return;
-        var lightning = RenderType.lightning();
-        var arcs = buffers.getBuffer(lightning);
+        var lightning = ShaderCompat.lightning();
+        var arcs = ShaderCompat.lightBuffer(buffers, lightning);
         for (Arc arc : ARCS) {
             if (arc.a.distanceToSqr(camera) >= VIEW_SQR) continue;
             int alpha = (int) (152 * Mth.clamp(1 - (now - arc.birth + pt) / ARC_LIFE, 0, 1));
@@ -627,6 +630,7 @@ public final class StormLevelOneFlightFx {
 
         @Override public void render(PoseStack stack, MultiBufferSource buffers, int light, AbstractClientPlayer actor,
                                      float swing, float amount, float partial, float age, float yaw, float pitch) {
+            if (ShaderCompat.shadowPass()) return;
             Wake wake = WAKES.get(actor);
             if (wake == null || !wake.tierTwo || wake.sprint <= .015 && !StormControls.flightBoostVisual(actor)
                     || FirstPersonMode.isFirstPersonPass()) return;

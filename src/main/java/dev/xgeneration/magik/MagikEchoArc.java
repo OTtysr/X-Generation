@@ -1,5 +1,7 @@
 package dev.xgeneration.magik;
 
+import dev.xgeneration.client.ShaderCompat;
+
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -40,7 +42,7 @@ public final class MagikEchoArc {
     }
     @SubscribeEvent public static void clear(ClientPlayerNetworkEvent.LoggingOut e){CUTS.clear();RIFTS.clear();}
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||(CUTS.isEmpty()&&RIFTS.isEmpty()))return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES||(CUTS.isEmpty()&&RIFTS.isEmpty()) || ShaderCompat.shadowPass()) return;
         var level=Minecraft.getInstance().level;
         if(level==null){CUTS.clear();RIFTS.clear();return;}
         long now=level.getGameTime();

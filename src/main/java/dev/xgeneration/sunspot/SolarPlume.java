@@ -1,5 +1,8 @@
 package dev.xgeneration.sunspot;
 
+import dev.xgeneration.client.ShaderCompat;
+import dev.xgeneration.client.AbilityColorPass;
+
 import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.BlendMode;
@@ -12,14 +15,8 @@ import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.mojang.blaze3d.platform.GlStateManager;
 import java.util.List;
 import java.util.WeakHashMap;
-import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexSorting;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -32,15 +29,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.entity.LivingEntity;
 import org.joml.Vector3f;
 
 /** One continuous volume per hand. Photon adds only drifting embers. */
 @Mod.EventBusSubscriber(modid="xgeneration",value=Dist.CLIENT)
 public final class SolarPlume {
     private static final ResourceLocation SPARK=ResourceLocation.tryParse("photon:textures/particle/kila_tail.png");
-    private static final BufferBuilder BUFFER=new BufferBuilder(262144);
-    private static final BufferBuilder GLOW=new BufferBuilder(131072);
+    private static final AbilityColorPass BUFFER = new AbilityColorPass("solar_plume", VertexFormat.Mode.QUADS, 262144, false, false);
+    private static final AbilityColorPass GLOW = new AbilityColorPass("solar_plume_glow", VertexFormat.Mode.QUADS, 131072, true, false);
     private static final WeakHashMap<AbstractClientPlayer,Jet[]> JETS=new WeakHashMap<>();
     private record Jet(int tick,float focus,double length,SolarFire.JetAim aim){}
     private static double side(int slot){return slot==0?-.32:.32;}
@@ -112,7 +108,7 @@ public final class SolarPlume {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc=Minecraft.getInstance();
         JETS.entrySet().removeIf(entry->{
             var player=entry.getKey();
@@ -125,15 +121,7 @@ public final class SolarPlume {
         });
         if(mc.level==null || (JETS.isEmpty() && !PalmThrustClient.hasGrants()))return;
         // Soft flame edges need the full alpha range without entity shader cutoffs.
-        var out=BUFFER;
-        out.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-        GLOW.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
+        var out=BUFFER.vertices();
         try {
             boolean firstPerson=mc.options.getCameraType().isFirstPerson();
             Vec3 camera=e.getCamera().getPosition();
@@ -226,21 +214,9 @@ public final class SolarPlume {
                             jet,p.tickCount+pt,local,slot==0?137:0);
                 }
             }
-            out.setQuadSorting(VertexSorting.DISTANCE_TO_ORIGIN);
-            var batch=out.endOrDiscardIfEmpty();
-            if(batch!=null)BufferUploader.drawWithShader(batch);
-            // A soft additive pass accents the hot core; smoke remains in the alpha pass.
-            var halo=GLOW.endOrDiscardIfEmpty();
-            if(halo!=null){
-                RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                        GlStateManager.DestFactor.ONE,GlStateManager.SourceFactor.ZERO,GlStateManager.DestFactor.ONE);
-                BufferUploader.drawWithShader(halo);
-            }
         } finally {
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableCull();
-            RenderSystem.depthMask(true);
-            RenderSystem.disableBlend();
+            BUFFER.flush();
+            GLOW.flush();
         }
     }
 
@@ -283,7 +259,7 @@ public final class SolarPlume {
             // Short white-hot licks give the jet a source, never a full-length beam.
             for(int i=0;i<3;i++){
                 float angle=time*.43f+i*2.39996f;
-                ribbon(GLOW,a,axis,right,up,0,nozzle*(.74f+.22f*Mth.sin(angle)),angle,
+                ribbon(GLOW.vertices(),a,axis,right,up,0,nozzle*(.74f+.22f*Mth.sin(angle)),angle,
                         .011f,(.046f+i*.008f)*1.70f,.02f,.87f,.08f,first?63:86,1,false);
             }
         }
@@ -316,7 +292,7 @@ public final class SolarPlume {
                         alpha*.73f,heat-.15f,false);
             }
             if(age<.68f){
-                ribbon(GLOW,a,axis,right,up,d,reach*.77f,angle,offset,width*.60f,lift,bend,.19f,
+                ribbon(GLOW.vertices(),a,axis,right,up,d,reach*.77f,angle,offset,width*.60f,lift,bend,.19f,
                         alpha*.26f,heat+.13f,false);
             }
             if(age>.39f && j%2==0){
@@ -354,7 +330,7 @@ public final class SolarPlume {
             ribbon(out,a,axis,right,up,d,reach,angle,offset,width,.04f+age*.10f,
                     bend,.21f,alpha,heat,false);
             if((i&1)==0){
-                ribbon(GLOW,a,axis,right,up,d,reach*.74f,angle,offset,width*.50f,.04f+age*.10f,
+                ribbon(GLOW.vertices(),a,axis,right,up,d,reach*.74f,angle,offset,width*.50f,.04f+age*.10f,
                         bend,.21f,alpha*.32f,heat+.11f,false);
             }
         }

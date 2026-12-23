@@ -1,5 +1,7 @@
 package dev.xgeneration.phoenix;
 
+import dev.xgeneration.client.ShaderCompat;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
@@ -55,7 +57,7 @@ public final class PhoenixVolumes {
     }
     static void clear(int entity){FOLLOW.remove(entity);}
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc=Minecraft.getInstance();var level=mc.level;
         PhoenixEffects.tick(level);
         if(level==null){ACTIVE.clear();FOLLOW.clear();world=null;return;}

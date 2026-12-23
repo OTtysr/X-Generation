@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -55,6 +56,7 @@ public final class StormEyesLayer extends RenderLayer<AbstractClientPlayer,Playe
     @Override
     public void render(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer actor,
                        float swing,float amount,float partial,float age,float yaw,float pitch) {
+        if (ShaderCompat.shadowPass()) return;
         int flags=visibleEyeFlags(actor);
         var head=getParentModel().head;
         if ((flags&StormControls.EYE_POWERED)==0 || !head.visible) return;
@@ -64,7 +66,8 @@ public final class StormEyesLayer extends RenderLayer<AbstractClientPlayer,Playe
             // This includes native locomotion and PlayerAnimator's rendered head rotations.
             head.translateAndRotate(pose);
             Matrix4f matrix=pose.last().pose();
-            VertexConsumer out=buffers.getBuffer(GLOW);
+            var eyeType = ShaderCompat.shaderPackActive() ? StormParticleMaterials.EYES : GLOW;
+            VertexConsumer out=StormParticleMaterials.colored(buffers, eyeType);
             double clock=actor.tickCount+Mth.clamp(partial,0f,1f);
             float live=smooth((StormControls.sparkFxTicks(actor)-partial)/12f);
             eye(out,matrix,-3,-1,live);

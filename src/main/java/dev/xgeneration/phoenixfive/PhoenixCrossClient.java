@@ -1,5 +1,6 @@
 package dev.xgeneration.phoenixfive;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -136,7 +137,7 @@ public final class PhoenixCrossClient {
 
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || PhoenixShaderCompat.shadowPass()
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()
             || !onLevel(Minecraft.getInstance().level) || ACTIVE.isEmpty()) return;
         long now = ownerLevel.getGameTime();
         Vec3 eye = e.getCamera().getPosition();

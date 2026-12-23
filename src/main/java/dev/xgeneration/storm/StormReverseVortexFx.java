@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -266,7 +267,7 @@ public final class StormReverseVortexFx {
 
         @SubscribeEvent
         public static void renderReverseVortex(RenderLevelStageEvent event) {
-            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || ShaderCompat.shadowPass()) return;
             var mc=Minecraft.getInstance();
             useLevel(mc.level);
             if (world==null || mc.player==null || ZONES.isEmpty() && StormVortexRainSlingFx.empty()) return;
@@ -274,7 +275,8 @@ public final class StormReverseVortexFx {
             Vec3 camera=event.getCamera().getPosition();
             var zones=new ArrayList<>(ZONES.entrySet());
             zones.sort(Comparator.comparingDouble(entry->entry.getValue().anchor.distanceToSqr(camera)));
-            VertexConsumer out=BUFFER.getBuffer(RIBBONS);
+            var passMaterial = ShaderCompat.lightType(RIBBONS);
+            VertexConsumer out=ShaderCompat.lightBuffer(BUFFER, passMaterial);
             try {
                 for (int i=0;i<Math.min(DRAW_ZONES,zones.size());i++) {
                     var entry=zones.get(i);
@@ -303,7 +305,7 @@ public final class StormReverseVortexFx {
                 }
                 StormVortexRainSlingFx.draw(out,camera,now);
             } finally {
-                BUFFER.endBatch(RIBBONS);
+                BUFFER.endBatch(passMaterial);
             }
         }
 

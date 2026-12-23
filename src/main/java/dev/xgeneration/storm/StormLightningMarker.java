@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -86,7 +87,7 @@ public final class StormLightningMarker {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc = Minecraft.getInstance();
         useLevel(mc.level);
         if (level == null || mc.player == null || mc.options.hideGui) return;
@@ -98,7 +99,8 @@ public final class StormLightningMarker {
         BURSTS.removeIf(burst -> tick-burst.birth>=BURST_LIFE);
         if (preview == null && LOCKS.isEmpty() && BURSTS.isEmpty()) return;
         var buffers = mc.renderBuffers().bufferSource();
-        var out = buffers.getBuffer(MARK);
+        var passMaterial = ShaderCompat.lightType(MARK);
+        var out = ShaderCompat.lightBuffer(buffers, passMaterial);
         Matrix4f matrix = event.getPoseStack().last().pose();
         if (preview != null) {
             boolean covered = false;
@@ -116,7 +118,7 @@ public final class StormLightningMarker {
         }
         for (var burst:BURSTS) if (burst.sheet.center.distanceToSqr(camera)<52*52)
             burst(out,matrix,burst.sheet,camera,tick-burst.birth+pt,burst.tier);
-        buffers.endBatch(MARK);
+        buffers.endBatch(passMaterial);
     }
 
     private static Sheet sheet(ClientLevel world, AbstractClientPlayer caster, Vec3 actual) {

@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -504,7 +505,7 @@ public final class StormLevelTwoWeatherFx {
 
         @SubscribeEvent
         public static void renderLevelTwoWeather(RenderLevelStageEvent event) {
-            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || ShaderCompat.shadowPass()) return;
             var mc=Minecraft.getInstance();
             // Independent active fans may outlive this viewer's weather radius.
             StormVortexFanFx.Client.renderFromWeather(event,mc);
@@ -518,24 +519,26 @@ public final class StormLevelTwoWeatherFx {
                     && (!natural || NATURAL_CHARGES.isEmpty() && !nativePreview)) return;
             Vec3 camera=event.getCamera().getPosition();
             double now=world.getGameTime()+event.getPartialTick();
+            var passMaterial = ShaderCompat.lightType(BOLT);
             Bank bank=strongestBank(camera,now);
             if (bank!=null && bank.shade>.027) {
-                Draw cloudCover=new Draw(BUFFER.getBuffer(BOLT),camera);
+                Draw cloudCover=new Draw(ShaderCompat.lightBuffer(BUFFER, passMaterial),camera);
                 try {
                     cloudCover.bank(bank,event.getPartialTick());
                     cloudCover.upperCanopy(bank);
                 }
-                finally { BUFFER.endBatch(BOLT); }
+                finally { BUFFER.endBatch(passMaterial); }
             }
             double rain=(1-.85*world.getRainLevel(event.getPartialTick()))*blend(camera,now,true);
             if (rain>.018) {
-                Draw precipitation=new Draw(BUFFER.getBuffer(RAIN),camera);
+                var rainType = ShaderCompat.shaderPackActive() ? StormParticleMaterials.RAIN : RAIN;
+                Draw precipitation=new Draw(StormParticleMaterials.texturedRain(BUFFER, rainType),camera);
                 try { precipitation.rain(now,rain,mc.options.particles().get()!=ParticleStatus.ALL); }
-                finally { BUFFER.endBatch(RAIN); }
+                finally { BUFFER.endBatch(rainType); }
             }
 
             if (FIELDS.isEmpty() && CHARGES.isEmpty() && (!natural || NATURAL_CHARGES.isEmpty() && !nativePreview)) return;
-            Draw electric=new Draw(BUFFER.getBuffer(BOLT),camera);
+            Draw electric=new Draw(ShaderCompat.lightBuffer(BUFFER, passMaterial),camera);
             try {
                 int sheetCount=0;
                 for (var field:FIELDS.entrySet()) {
@@ -614,7 +617,7 @@ public final class StormLevelTwoWeatherFx {
                     Pick preview=preview(mc,event.getPartialTick(),now);
                     if (preview!=null) electric.cloud(preview,now,.57);
                 }
-            } finally { BUFFER.endBatch(BOLT); }
+            } finally { BUFFER.endBatch(passMaterial); }
         }
 
         private static Pick pick(Vec3 at,float partial,boolean locked,int nativeKey) {

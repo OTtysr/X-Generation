@@ -12,6 +12,7 @@ import dev.kosmx.playerAnim.impl.IAnimatedPlayer;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.magneto.MagnetoGatherOrbSync.Form;
 import dev.xgeneration.magneto.MagnetoFlightSync;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
@@ -178,7 +179,7 @@ public final class MagnetoGatherPose {
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void worldCoordinates(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||ShaderCompat.shadowPass())return;
         WORLD_HANDS.clear();
         var camera=event.getCamera();
         Vec3 eye=camera.getPosition();
@@ -193,20 +194,20 @@ public final class MagnetoGatherPose {
         var win=mc.getWindow();
         if(camera.isDetached()||camera.getEntity()!=mc.player||mc.player==null
                 ||weight(mc.player,event.getPartialTick())<=.01f)return;
-        // The vanilla arm goes in a later render pass with its own FOV/bob.
-        // Reproject last frame's actual hand to this world's camera instead of estimating hand FOV.
+        // Iris may already have drawn the hand this frame. Vanilla draws it after the world.
         Matrix4f inverse=new Matrix4f(event.getProjectionMatrix()).mul(RenderSystem.getModelViewMatrix())
             .mul(event.getPoseStack().last().pose()).invert();
-        resolveScreenHand(false,screen.left,mc,win.getWidth(),win.getHeight(),eye,inverse);
-        resolveScreenHand(true,screen.right,mc,win.getWidth(),win.getHeight(),eye,inverse);
+        resolveScreenHand(false,screen.left,mc,win.getWidth(),win.getHeight(),eye,event.getProjectionMatrix(),inverse);
+        resolveScreenHand(true,screen.right,mc,win.getWidth(),win.getHeight(),eye,event.getProjectionMatrix(),inverse);
     }
     private static void resolveModelHand(AbstractClientPlayer actor,boolean right,Pair hand,Vec3 eye,Matrix4f inverse){
         if(hand!=null)resolve(actor,right,false,eye,inverse.transformPosition(hand.at(),new Vector3f()),
                 inverse.transformPosition(hand.beyond(),new Vector3f()));
     }
-    private static void resolveScreenHand(boolean right,ScreenHand f,Minecraft mc,int width,int height,Vec3 eye,Matrix4f inverse){
-        if(f==null||frame-f.frame()!=1||f.owner()!=mc.player||f.width()!=width||f.height()!=height)return;
-        Vector3f at=unproject(f.at(),inverse),beyond=unproject(f.beyond(),inverse);
+    private static void resolveScreenHand(boolean right,ScreenHand f,Minecraft mc,int width,int height,Vec3 eye,Matrix4f projection,Matrix4f inverse){
+        if(f==null||f.frame()>frame||frame-f.frame()>1||f.owner()!=mc.player||f.width()!=width||f.height()!=height)return;
+        Vector3f at=ShaderCompat.unprojectHand(projection,inverse,f.at.x,f.at.y,f.at.z);
+        Vector3f beyond=ShaderCompat.unprojectHand(projection,inverse,f.beyond.x,f.beyond.y,f.beyond.z);
         if(at!=null&&beyond!=null)resolve(f.owner(),right,true,eye,at,beyond);
     }
 
@@ -284,15 +285,9 @@ public final class MagnetoGatherPose {
         var clip=RenderSystem.getModelViewMatrix().transform(new Vector4f(in.x,in.y,in.z,1),new Vector4f());
         RenderSystem.getProjectionMatrix().transform(clip);
         if(!Float.isFinite(clip.w)||clip.w<.08f)return null;
-        var n=new Vector3f(clip.x/clip.w,clip.y/clip.w,clip.z/clip.w);
-        return Float.isFinite(n.x)&&Float.isFinite(n.y)&&Float.isFinite(n.z)&&Math.abs(n.x)<=1.4f
-            &&Math.abs(n.y)<=1.45f&&n.z>=-1&&n.z<1?n:null;
-    }
-
-    private static Vector3f unproject(Vector3f in,Matrix4f inverse) {
-        var p=inverse.transform(new Vector4f(in.x,in.y,in.z,1));
-        if(!Float.isFinite(p.w)||Math.abs(p.w)<1e-6f)return null;
-        return new Vector3f(p.x/p.w,p.y/p.w,p.z/p.w);
+        float x=clip.x/clip.w,y=clip.y/clip.w,z=clip.z/clip.w;
+        return Float.isFinite(x)&&Float.isFinite(y)&&Math.abs(x)<=1.4f
+            &&Math.abs(y)<=1.45f&&z>=-1&&z<1?new Vector3f(x,y,clip.w):null;
     }
 
     private static Pair sample(PoseStack stack,AbstractClientPlayer player,ModelPart arm,boolean right,boolean optionalBend) {
@@ -315,7 +310,7 @@ public final class MagnetoGatherPose {
         PalmLayer(PlayerRenderer renderer){super(renderer);}
         @Override public void render(PoseStack stack,MultiBufferSource buffers,int light,AbstractClientPlayer player,
                        float swing,float amount,float partial,float age,float yaw,float pitch) {
-            if(FirstPersonMode.isFirstPersonPass()||weight(player,partial)<=.006f||player.isInvisible())return;
+            if(FirstPersonMode.isFirstPersonPass()||weight(player,partial)<=.006f||player.isInvisible()||ShaderCompat.shadowPass())return;
             boolean right=player.getMainArm()==HumanoidArm.RIGHT;
             var model=getParentModel();
             boolean two=airborneBank(player,partial)>.006f;

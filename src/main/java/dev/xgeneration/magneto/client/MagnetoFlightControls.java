@@ -29,7 +29,7 @@ import static dev.xgeneration.magneto.MagnetoFlightSync.*;
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class MagnetoFlightControls {
     private static final int TAP_WINDOW=9,FIRST_MAX=7,SECOND_HOLD=3,LEASE=5,EXPIRE=28;
-    private record View(UUID who,int phase,boolean advanced,long until) {}
+    private record View(UUID who,int phase,int rank,long until) {}
     private static final Map<Integer,View> VIEW=new HashMap<>();
     private static ClientLevel level;
     private static LocalPlayer self;
@@ -52,7 +52,7 @@ public final class MagnetoFlightControls {
     }
     public static void accept(MagnetoFlightSync.State s) {
         var mc=Minecraft.getInstance();scene(mc);
-        if(level==null||!level.dimension().location().equals(s.dim())||s.mode()<0||s.mode()>5)return;
+        if(level==null||!level.dimension().location().equals(s.dim())||s.mode()<0||s.mode()>5||(s.mode()==0?s.rank()!=0:s.rank()<1||s.rank()>3))return;
         if(level.getEntity(s.id())!=null && !level.getEntity(s.id()).getUUID().equals(s.actor()))return;
         if(s.mode()==0){
             var old=VIEW.get(s.id());if(old!=null && old.who().equals(s.actor()))VIEW.remove(s.id());
@@ -60,7 +60,7 @@ public final class MagnetoFlightControls {
             long now=level.getGameTime();
             VIEW.values().removeIf(v->v.until()<now);
             if(VIEW.size()>=256 && !VIEW.containsKey(s.id())){var it=VIEW.keySet().iterator();it.next();it.remove();}
-            VIEW.put(s.id(),new View(s.actor(),s.mode(),s.advanced(),now+EXPIRE));
+            VIEW.put(s.id(),new View(s.actor(),s.mode(),s.rank(),now+EXPIRE));
         }
         if(level.getEntity(s.id()) instanceof Player actor)syncBoost(actor);
         if(self!=null && self.getId()==s.id() && self.getUUID().equals(s.actor())){
@@ -73,10 +73,12 @@ public final class MagnetoFlightControls {
         var v=VIEW.get(p.getId());return v!=null&&v.who().equals(p.getUUID())&&v.until()>=level.getGameTime()?v:null;
     }
     public static int mode(Player p){var v=sample(p);return v==null?0:v.phase();}
-    public static boolean advanced(Player p){var v=sample(p);return v!=null&&v.advanced();}
+    public static int rank(Player p){var v=sample(p);return v==null?0:v.rank();}
+    public static boolean advanced(Player p){return rank(p)>=2;}
     private static void syncBoost(Player actor){
         if(advanced(actor)&&mode(actor)==5 && !banking(actor) && !(actor==self && (neutralInput || softBlocked(Minecraft.getInstance())))){
-            if(!BOOSTED.contains(actor) && MagnetoPalladiumBoost.begin(actor))BOOSTED.add(actor);
+            if(MagnetoPalladiumBoost.begin(actor,rank(actor)))BOOSTED.add(actor);
+            else if(BOOSTED.remove(actor))MagnetoPalladiumBoost.end(actor);
         }else if(BOOSTED.remove(actor))MagnetoPalladiumBoost.end(actor);
     }
 
@@ -101,7 +103,7 @@ public final class MagnetoFlightControls {
         if(physicsTick!=self.tickCount){
             int mask=!neutral&&accessible(mc)?buttons(mc):0;
             commanded=neutral?Vec3.ZERO:MagnetoFlightKinematics.step(commanded==null?self.getDeltaMovement():commanded,
-                self.getYRot(),mask,phase,advanced(self));
+                self.getYRot(),mask,phase,rank(self));
             physicsTick=self.tickCount;
         }
         if(commanded!=null){
@@ -139,7 +141,7 @@ public final class MagnetoFlightControls {
         if(down&&!lastJump){second=window>0;tap=!second;held=window=0;}
         else if(!down&&lastJump){window=tap&&held<=FIRST_MAX?TAP_WINDOW:0;tap=second=false;held=0;}
         lastJump=down;
-        if(down&&(tap||second)&&++held>=SECOND_HOLD&&second){resetGesture(true);return true;}
+        if(down&&(tap||second)&&++held>=(self.onGround()?SECOND_HOLD:1)&&second){resetGesture(true);return true;}
         return false;
     }
     static int buttons(Minecraft mc){

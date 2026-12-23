@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.magneto.MagnetoGatherFx;
 import dev.xgeneration.magneto.MagnetoGatherOrbSync.Form;
 import dev.xgeneration.magneto.MagnetoShieldGeometry;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
@@ -392,7 +394,7 @@ public final class MagnetoGatherOrbClient {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||ORBS.isEmpty()&&FLIGHTS.isEmpty())return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||(ORBS.isEmpty()&&FLIGHTS.isEmpty())||ShaderCompat.shadowPass())return;
         ClientLevel level=Minecraft.getInstance().level;
         if(level==null||level!=attached)return;
         Vec3 eye=event.getCamera().getPosition();
@@ -415,7 +417,7 @@ public final class MagnetoGatherOrbClient {
             split=split*split*(3-2*split);
             f.drawnTipsCount=0;
             if(split>.001f&&f.lastPositive>0&&blend<.5f){
-                if(out==null)out=BUFFER.getBuffer(OrbType.METAL);
+                if(out==null)out=shardBuffer(BUFFER,false);
                 if(split<.995f)drawAt(level,pose,out,center,eye,radius*(1-split),time);
                 int n=dev.xgeneration.magneto.MagneticGather.spikeCount(f.lastPositive);
                 Vec3 look=player.getViewVector(partial);
@@ -441,13 +443,13 @@ public final class MagnetoGatherOrbClient {
                 var disc=MagnetoShieldGeometry.of(player,partial,f.lastPositive,f.cap);
                 center=center.lerp(disc.center(),blend);
                 f.drawnWear=Mth.lerp(partial,f.previousWear,f.wear);
-                if((inside||f.drawnWear>.001f)&&visorOut==null)visorOut=VISOR_BUFFER.getBuffer(OrbType.VISOR);
-                if(!inside&&out==null)out=BUFFER.getBuffer(OrbType.METAL);
+                if((inside||f.drawnWear>.001f)&&visorOut==null)visorOut=shardBuffer(VISOR_BUFFER,true);
+                if(!inside&&out==null)out=shardBuffer(BUFFER,false);
                 f.drawnChip=DISC.draw(level,pose,inside?visorOut:out,visorOut,center,eye,disc,radius,time,blend,inside,
                     f.drawnWear,(f.owner.hashCode()&1023)*(.006135923f));
                 f.drawnDisc=(float)Mth.lerp(blend,radius,disc.radius());
             }else{
-                if(out==null)out=BUFFER.getBuffer(OrbType.METAL);
+                if(out==null)out=shardBuffer(BUFFER,false);
                 drawAt(level,pose,out,center,eye,radius,time);
                 f.drawnDisc=0;f.drawnWear=0;f.drawnChip=0;
             }
@@ -462,13 +464,13 @@ public final class MagnetoGatherOrbClient {
             float age=flightAge(f,now,partial);
             Vec3 center=flightCenter(level,f,now,partial);
             if(eye.distanceToSqr(center)>48*48)continue;
-            if(out==null)out=BUFFER.getBuffer(OrbType.METAL);
+            if(out==null)out=shardBuffer(BUFFER,false);
             drawAt(level,pose,out,center,eye,f.radius,spinTime(now,partial,f.actorId)+age*.11f);
             f.drawn=center;
             f.drawnRadius=f.radius;
         }
-        if(out!=null)BUFFER.endBatch(OrbType.METAL);
-        if(visorOut!=null)VISOR_BUFFER.endBatch(OrbType.VISOR);
+        if(out!=null)BUFFER.endBatch(shardType(false));
+        if(visorOut!=null)VISOR_BUFFER.endBatch(shardType(true));
     }
 
     /** Unfold around the sides rather than sweeping a spike through the chest to reach a rear slot. */
@@ -869,7 +871,15 @@ public final class MagnetoGatherOrbClient {
         out.vertex(matrix,p.x,p.y,p.z).color(r,g,b,255).endVertex();
     }
 
-    static RenderType shardType(boolean trail) {return trail?OrbType.VISOR:OrbType.METAL;}
+    static RenderType shardType(boolean trail) {
+        if(ShaderCompat.shaderPackActive())return trail?OrbType.PACK_VISOR:OrbType.PACK_METAL;
+        return trail?OrbType.VISOR:OrbType.METAL;
+    }
+    static VertexConsumer shardBuffer(MultiBufferSource buffers,boolean trail) {
+        RenderType type=shardType(trail);
+        VertexConsumer out=buffers.getBuffer(type);
+        return type==OrbType.PACK_VISOR||type==OrbType.PACK_METAL?ShaderCompat.particleColors(out):out;
+    }
     private static final class OrbType extends RenderType {
         private static final RenderType METAL=create("xgeneration_magneto_mass_orb",DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLES,12288,false,false,CompositeState.builder()
@@ -878,6 +888,19 @@ public final class MagnetoGatherOrbClient {
         private static final RenderType VISOR=create("xgeneration_magneto_shield_inside",DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLES,12288,false,false,CompositeState.builder().setShaderState(POSITION_COLOR_SHADER)
             .setCullState(NO_CULL).setTransparencyState(TRANSLUCENT_TRANSPARENCY).setWriteMaskState(COLOR_WRITE).createCompositeState(false));
+        // Fragment inputs from the particle pipeline, but keep our triangle topology.
+        // Opaque metal is already lit on the CPU. The translucent inside of the shield
+        // and needle wakes must not occlude the crosshair or exclude later fragments.
+        private static final RenderType PACK_METAL=pack(false), PACK_VISOR=pack(true);
+        private static RenderType pack(boolean transparent){
+            return create(transparent?"xgeneration_magneto_visor_pack":"xgeneration_magneto_metal_pack",DefaultVertexFormat.PARTICLE,
+                VertexFormat.Mode.TRIANGLES,12288,false,false,CompositeState.builder()
+                .setShaderState(new ShaderStateShard(GameRenderer::getParticleShader))
+                .setTextureState(new TextureStateShard(XGeneration.id("textures/vfx/energy_beam.png"),false,false))
+                .setLightmapState(LIGHTMAP).setCullState(NO_CULL)
+                .setTransparencyState(transparent?TRANSLUCENT_TRANSPARENCY:NO_TRANSPARENCY)
+                .setWriteMaskState(transparent?COLOR_WRITE:COLOR_DEPTH_WRITE).createCompositeState(false));
+        }
         private OrbType(){
             super("xgeneration_magneto_render_base",DefaultVertexFormat.POSITION_COLOR,VertexFormat.Mode.TRIANGLES,
                 2048,false,false,() -> {},() -> {});

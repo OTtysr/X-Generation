@@ -3,6 +3,10 @@ package dev.xgeneration.magneto;
 /** Pure scalar rules shared by grab budgeting and continuous swept block-body contacts. */
 final class MagnetoControlMath {
     private MagnetoControlMath() {}
+    // Broadening the targeting ray cannot enlarge the captive-entity grip.
+    static int selectionRange(int rank){return rank>=3?48:24;}
+    static int maxBlockHoldDistance(int rank){return rank>=3?24:12;}
+    static int blockHoldTether(int rank){return maxBlockHoldDistance(rank)+6;}
     static int width(int requested,int rank){return Math.max(1,Math.min(rank>=2?7:3,requested))|1;}
     static int unitCost(int remaining){return 1+(int)Math.min(4,(Math.max(1L,remaining)+119)/120);}
     static int charge(long elapsed){return (int)Math.max(0,Math.min(40,elapsed));}

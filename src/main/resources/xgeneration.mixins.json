@@ -45,6 +45,7 @@
     "StormNativeCloudFogMixin",
     "MagikBladeTrailMixin",
     "HandRenderScopeMixin",
+    "PhotonBloomOwnershipMixin",
     "WolverineHandMixin",
     "ShadowcatCaveViewMixin",
     "ShadowcatPlayerRendererMixin",

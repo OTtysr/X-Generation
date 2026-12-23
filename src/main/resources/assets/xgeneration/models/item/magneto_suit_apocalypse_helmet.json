@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "xgeneration:item/magneto_suit_apocalypse_helmet"
+  }
+}

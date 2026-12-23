@@ -21,6 +21,13 @@ abstract class ColossusArmorContourMixin {
     @Inject(method="getArmorModelHook",at=@At("RETURN"),cancellable=true,remap=false)
     private void xgeneration$contourChestplate(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> fallback,CallbackInfoReturnable<Model> ci){
         if(!(wearer instanceof Player p)||!(ci.getReturnValue() instanceof HumanoidModel<?> model))return;
+        float gamma=dev.xgeneration.hulk.client.GammaBodyClient.armorFactor(p);
+        if(gamma>0f){
+            // His head is still the wearer's real 8x8 skin head. The native helmet already
+            // tracks this animated anchor, including the hat layer and custom visors.
+            if(slot!=EquipmentSlot.HEAD)ci.setReturnValue(ColossusAutoArmor.forJuggernaut(model,p,gamma));
+            return;
+        }
         float blend=Colossus.form(p,Minecraft.getInstance().getFrameTime());
         if(blend<=0&&dev.xgeneration.beast.Beast.appearance(p)&&!p.isInvisible()){
             // Headgear follows the fitted head transform without warping visors or masks.

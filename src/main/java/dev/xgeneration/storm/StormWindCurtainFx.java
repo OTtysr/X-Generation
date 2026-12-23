@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -65,7 +66,7 @@ public final class StormWindCurtainFx {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc = Minecraft.getInstance();
         if (scene != mc.level) {
             scene = mc.level;
@@ -78,6 +79,7 @@ public final class StormWindCurtainFx {
         double now = tick + pt;
         Matrix4f matrix = event.getPoseStack().last().pose();
         var buffers = mc.renderBuffers().bufferSource();
+        var passMaterial = ShaderCompat.lightType(AIR);
         VertexConsumer out = null;
         int drawn = 0, detailed = 0;
         boolean fullDetail=mc.options.particles().get()==ParticleStatus.ALL;
@@ -103,7 +105,7 @@ public final class StormWindCurtainFx {
                 continue;
             }
             double age = now - w.start;
-            if (out == null) out = buffers.getBuffer(AIR);
+            if (out == null) out = ShaderCompat.lightBuffer(buffers, passMaterial);
             double gain = Mth.clamp((age + .55) / 2.65, 0, 1) * tail;
             float yaw = Mth.rotLerp(pt, player.yRotO, player.getYRot());
             Vec3 forward = Vec3.directionFromRotation(0, yaw);
@@ -115,7 +117,7 @@ public final class StormWindCurtainFx {
             draw(out, matrix, surface, age, gain, far);
             if (++drawn >= MAX_VISIBLE) break;
         }
-        if (out != null) buffers.endBatch(AIR);
+        if (out != null) buffers.endBatch(passMaterial);
         WINDOWS.entrySet().removeIf(entry -> entry.getValue().seen != tick || entry.getKey().isRemoved());
     }
 

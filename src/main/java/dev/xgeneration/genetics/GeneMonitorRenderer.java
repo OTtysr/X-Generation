@@ -2,7 +2,10 @@ package dev.xgeneration.genetics;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.xgeneration.client.ShaderCompat;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 
@@ -14,7 +17,10 @@ final class GeneMonitorRenderer {
     static void render(Genetics.StorageBay bay,float partial,PoseStack pose,MultiBufferSource buffers){
         int boot=bay.bootRemaining();
         if(!bay.online()&&boot<=0)return;
-        var screen=new Screen(pose.last(),buffers.getBuffer(RenderType.debugQuads()));
+        if (ShaderCompat.shadowPass()) return; // LCD pixels do not cast a second shadow over the terminal.
+        boolean textured=ShaderCompat.shaderPackActive();
+        var screen=new Screen(pose.last(),buffers.getBuffer(textured
+                ? RenderType.entityCutoutNoCull(ShaderCompat.COLOR_TEXTURE) : RenderType.debugQuads()),textured);
         screen.rect(1,1,23,19,GLASS);
         if(boot>0){
             float progress=Mth.clamp((Genetics.BOOT_TICKS-boot+partial)/Genetics.BOOT_TICKS,0f,1f);
@@ -42,7 +48,7 @@ final class GeneMonitorRenderer {
         }
     }
 
-    private record Screen(PoseStack.Pose pose,VertexConsumer out) {
+    private record Screen(PoseStack.Pose pose,VertexConsumer out,boolean textured) {
         // Monitor front quad: OBJ x=-.15625..-.53125, y=.671875..984375, z=.4125.
         // Renderer pose is already centered on the master block; +x is screen-left.
         void rect(float x,float y,float r,float b,int rgb){
@@ -53,7 +59,10 @@ final class GeneMonitorRenderer {
         }
         void point(float x,float y,float z,int rgb){
             out.vertex(pose.pose(),-.65625f-x/64f,.984375f-y/64f,z)
-                .color((rgb>>16)&255,(rgb>>8)&255,rgb&255,255).endVertex();
+                .color((rgb>>16)&255,(rgb>>8)&255,rgb&255,255);
+            if(textured) out.uv(.5f,.5f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                    .normal(pose.normal(),0,0,-1);
+            out.endVertex();
         }
     }
 }

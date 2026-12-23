@@ -1,5 +1,7 @@
 package dev.xgeneration.sunspot;
 
+import dev.xgeneration.client.ShaderCompat;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.math.Axis;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -552,7 +554,7 @@ public final class SolarFireClient {
     }
 
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void captureView(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc=Minecraft.getInstance();
         if(mc.player==null || mc.getCameraEntity()!=mc.player || !SolarFire.enabled(mc.player))return;
         frameOwner=mc.player;

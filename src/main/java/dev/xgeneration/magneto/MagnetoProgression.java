@@ -32,7 +32,7 @@ import net.threetag.palladium.util.context.DataContext;
 
 /** Mastery is earned only by successful server-side skill outcomes. Powers owns the actual unlocked marker. */
 public final class MagnetoProgression {
-    public static final int REFLECT_REQUIRED=4, HIT_REQUIRED=8;
+    public static final int REFLECT_REQUIRED=4, HIT_REQUIRED=8, THIRD_RETURNS=12, THIRD_HITS=24;
     public static final String MARKER="magneto_level_two";
     private static final String DATA="xgeneration.magneto.mastery", REFLECT="returns", HIT="impacts";
     private static final DeferredRegister<ConditionSerializer> CONDITIONS=
@@ -46,11 +46,12 @@ public final class MagnetoProgression {
     private MagnetoProgression() {}
 
     public record Progress(int returns,int impacts) {
-        public Progress { returns=Math.max(0,Math.min(REFLECT_REQUIRED,returns)); impacts=Math.max(0,Math.min(HIT_REQUIRED,impacts)); }
-        public boolean complete(){return returns==REFLECT_REQUIRED && impacts==HIT_REQUIRED;}
+        public Progress { returns=Math.max(0,Math.min(THIRD_RETURNS,returns)); impacts=Math.max(0,Math.min(THIRD_HITS,impacts)); }
+        public boolean complete(){return returns>=REFLECT_REQUIRED && impacts>=HIT_REQUIRED;}
+        public int rank(){return returns>=THIRD_RETURNS && impacts>=THIRD_HITS?3:complete()?2:1;}
         int cooldown(int base) {
             if(base<=0)return 0;
-            return complete()?(int)Math.max(1,(base*3L+4)/5):base;
+            return rank()==3?(int)Math.max(1,(base*2L+4)/5):complete()?(int)Math.max(1,(base*3L+4)/5):base;
         }
     }
     private record Receipt(ResourceLocation world,int actor,UUID owner,Progress earned) {}
@@ -82,7 +83,7 @@ public final class MagnetoProgression {
         CompoundTag t=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getCompound(DATA);
         return new Progress(t.getInt(REFLECT),t.getInt(HIT));
     }
-    public static int level(ServerPlayer p){return progress(p).complete()?2:1;}
+    public static int level(ServerPlayer p){return progress(p).rank();}
 
     /** Client gates use Palladium's synchronized native unlocking result, never an input packet or client-only NBT. */
     public static boolean isLevelTwo(LivingEntity e){
@@ -101,7 +102,7 @@ public final class MagnetoProgression {
     private static void credit(ServerPlayer p,boolean reflect){
         if(p==null || !MagnetoPreview.hasMagneticPower(p))return;
         var before=progress(p);
-        if(reflect?before.returns>=REFLECT_REQUIRED:before.impacts>=HIT_REQUIRED)return;
+        if(reflect?before.returns>=THIRD_RETURNS:before.impacts>=THIRD_HITS)return;
         var session=SESSIONS.computeIfAbsent(p,ignored->new Session());
         long tick=p.server.overworld().getGameTime();
         if(reflect){if(session.reflectAt==tick)return;session.reflectAt=tick;}
@@ -113,7 +114,8 @@ public final class MagnetoProgression {
         mastery.putInt(REFLECT,next.returns);mastery.putInt(HIT,next.impacts);
         persisted.put(DATA,mastery);root.put(Player.PERSISTED_NBT_TAG,persisted);
         send(p,next,session,true);
-        if(next.complete())p.displayClientMessage(Component.translatable("message.xgeneration.magneto.mastered"),true);
+        if(next.rank()==3)p.displayClientMessage(Component.translatable("ability.xgeneration.magneto.mastery_three"),true);
+        else if(!before.complete() && next.complete())p.displayClientMessage(Component.translatable("message.xgeneration.magneto.mastered"),true);
     }
     private static void clonePlayer(PlayerEvent.Clone e){
         if(!(e.getEntity() instanceof ServerPlayer to))return;
@@ -143,8 +145,9 @@ public final class MagnetoProgression {
     }
     private static final class Serializer extends ConditionSerializer {
         public Condition make(JsonObject json){
+            int required=json.has("rank")?json.get("rank").getAsInt():2;
             return new Condition(){
-                public boolean active(DataContext ctx){return ctx.getPlayer() instanceof ServerPlayer p && level(p)==2;}
+                public boolean active(DataContext ctx){return ctx.getPlayer() instanceof ServerPlayer p && level(p)>=required;}
                 public ConditionSerializer getSerializer(){return MASTERED;}
             };
         }

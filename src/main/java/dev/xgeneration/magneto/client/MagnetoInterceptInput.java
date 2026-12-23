@@ -37,6 +37,23 @@ public final class MagnetoInterceptInput {
     private static boolean attackSeen;
     private static boolean needsFreshPress;
     private static boolean lastHeld;
+    private static InputConstants.Key modeKey;
+    private record InterceptUse(boolean crouch,int expires) {}
+    private static InterceptUse queuedInterceptUse;
+    private static void requestInterceptUse(Minecraft mc) {
+        queuedInterceptUse=new InterceptUse(mc.options.keyShift.isDown(),owner.tickCount+3);
+        flushInterceptUse(mc);
+    }
+    private static void flushInterceptUse(Minecraft mc) {
+        var click=queuedInterceptUse;
+        if(click==null)return;
+        if(!interceptAction(mc,mc.options.keyUse) || mc.options.keyShift.isDown()!=click.crouch()
+                || owner.tickCount>click.expires()) { queuedInterceptUse=null; return; }
+        // Let vanilla send the real crouch before the Use intent. Never spoof a stance or extract on a failed orbit.
+        if(owner.isShiftKeyDown()!=click.crouch())return;
+        queuedInterceptUse=null;
+        if(click.crouch())MagnetoInterceptNet.sendOrbit();else MagnetoInterceptNet.sendRetrieve();
+    }
     private record ShapeClick(boolean fromSpikes,boolean crouch,int expires) {}
     private static ShapeClick queuedShape;
     private static boolean chargeSent;
@@ -50,6 +67,7 @@ public final class MagnetoInterceptInput {
             owner = mc.player;
             world = mc.level;
             claimedUsePress=false;
+            modeKey=null; queuedInterceptUse=null;
             useSeen = mc.options.keyUse.isDown();
             attackSeen = mc.options.keyAttack.isDown();
             needsFreshPress = lastHeld = chargeSent = false;
@@ -85,7 +103,7 @@ public final class MagnetoInterceptInput {
     }
 
     private static boolean interceptAction(Minecraft mc,KeyMapping action) {
-        if (!inGame(mc) || needsFreshPress || action.isUnbound() || MagnetoGatherOrbClient.controllable(owner)) return false;
+        if (!inGame(mc) || modeKey!=null || needsFreshPress || action.isUnbound() || MagnetoGatherOrbClient.controllable(owner)) return false;
         var field=selectedKey(INTERCEPT,true);
         if (field==null || !field.isDown() || field.getKey().equals(action.getKey())) return false;
         // At level one Use still interacts with the world as usual.
@@ -188,7 +206,7 @@ public final class MagnetoInterceptInput {
         } else if (interceptAction(mc,key)) {
             if (newEdge) {
                 if (attack) MagnetoInterceptNet.sendFire();
-                else MagnetoInterceptNet.sendRetrieve();
+                else requestInterceptUse(mc);
             }
             consume(event);
         }
@@ -225,6 +243,7 @@ public final class MagnetoInterceptInput {
         if(inGame(mc) && !needsFreshPress) MagnetoBlockControlInput.tick(mc,selectedKey(GATHER,false));
         updateCharge(mc);
         flushShapeAttack(mc);
+        flushInterceptUse(mc);
         if (!mc.options.keyAttack.isDown()) attackSeen=false;
         else if (!interceptAction(mc,mc.options.keyAttack) && !gatherAction(mc,mc.options.keyAttack)) attackSeen=true;
         if (!mc.options.keyUse.isDown()) {
@@ -237,6 +256,7 @@ public final class MagnetoInterceptInput {
 
     private static void suspend() {
         needsFreshPress = true;
+        modeKey=null; queuedInterceptUse=null;
         lastHeld = false;
         MagnetoBlockControlInput.cancelCharge(Minecraft.getInstance());
         MagnetoBlockControlInput.stopSizing(Minecraft.getInstance());
@@ -247,6 +267,20 @@ public final class MagnetoInterceptInput {
     private static void edge(int action, InputConstants.Key key) {
         var mc = Minecraft.getInstance();
         updateOwner(mc);
+        if(modeKey!=null && modeKey.equals(key) && action==GLFW.GLFW_RELEASE) {
+            modeKey=null;
+            if(inGame(mc) && !needsFreshPress)new AbilityKeyPressedMessage(INTERCEPT,false).send();
+        }
+        if(action==GLFW.GLFW_PRESS && modeKey==null && inGame(mc) && mc.getOverlay()==null) {
+            var slot=selectedKey(INTERCEPT,false);
+            if(slot!=null && slot.isActiveAndMatches(key) && !mc.options.keyShift.isUnbound() && !mc.options.keyShift.getKey().equals(key) && mc.options.keyShift.isDown()) {
+                if(needsFreshPress){needsFreshPress=false;MagnetoInterceptNet.sendResume();}
+                modeKey=key;
+                MagnetoInterceptNet.selectVolleyMode();
+                new AbilityKeyPressedMessage(INTERCEPT,true).send();
+                return; // Native duplicate press is ignored server-side until release; GLFW_REPEAT never switches.
+            }
+        }
         // Focus/menu loss deliberately retains physical blocks, but invalidates the throw lease.
         // A NEW bound Attack/Use press on that same ability page can operate the retained group.
         // Never resume on gaining focus, a polling tick, a queued vanilla click, key repeat, or release.
@@ -272,6 +306,8 @@ public final class MagnetoInterceptInput {
                         && MagnetoBlockControlInput.button(mc,slot,false,true)) {
                     claimedUsePress=true; useSeen=true; queuedShape=null;
                     stopCharge(mc);
+                } else if(interceptAction(mc,mc.options.keyUse)) {
+                    claimedUsePress=true; useSeen=true; requestInterceptUse(mc);
                 }
             }
         }

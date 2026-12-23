@@ -37,7 +37,7 @@ final class StormLightningFeedback {
     }
 
     static void land(ServerLevel level,Vec3 point,boolean sparking) {
-        play(level,point,SoundEvents.LIGHTNING_BOLT_IMPACT,sparking?1.16f:.95f,sparking?.94f:1.12f);
+        // The strike visual schedules the crack and roll separately for each listener.
         play(level,point,SoundEvents.TRIDENT_THUNDER,sparking?.69f:.50f,sparking?.98f:1.19f);
     }
 

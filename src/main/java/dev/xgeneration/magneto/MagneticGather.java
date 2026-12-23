@@ -4,6 +4,7 @@ import dev.xgeneration.XGeneration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -52,8 +53,6 @@ public final class MagneticGather {
     private static final int MAX_BALL_TICKS = 20;
     // This is only a missing-callback fail-safe, not a duration or cooldown for a held cast.
     private static final int STALE_CAST_TICKS = 8, STALE_ITEM_TICKS = 2, MAX_ITEM_FLIGHT_TICKS = 32;
-    private static final double SOURCE_RANGE = 4.5, SOURCE_RANGE_SQR = SOURCE_RANGE * SOURCE_RANGE;
-    private static final double SCAN_PADDING = .8;
     private static final int BLOCK_SCAN_INTERVAL = 10, BLOCK_PROBES_PER_PULSE = 18, BLOCK_SOURCES_PER_PULSE = 2;
     private static final int MAX_DROP_CANDIDATES = 40;
     private static final double EXTERNAL_SHIFT_SQR = .82 * .82;
@@ -72,7 +71,8 @@ public final class MagneticGather {
         final int ownerId, capacity;
         int movingTicks;
         long movementSample = Long.MIN_VALUE, orbLeaseUntil = Long.MIN_VALUE;
-        Vec3 lastFeet;
+        Vec3 lastFeet, scanCenter;
+        double sourceRange;
         MagnetoGatherOrbSync.Form form = MagnetoGatherOrbSync.Form.GATHERING;
         long lastHoldTick, nextCollect, nextBlockScan, nextNaturalTrickle;
         int mass, naturalMass, blockCursor, naturalCursor;
@@ -86,7 +86,9 @@ public final class MagneticGather {
 
         Cast(ServerPlayer player) {
             ownerId = player.getId();
-            capacity = MagnetoProgression.level(player) >= 2 ? ADVANCED_CAPACITY : CAPACITY;
+            int rank = MagnetoProgression.level(player);
+            capacity = rank >= 2 ? ADVANCED_CAPACITY : CAPACITY;
+            sourceRange = MagneticGatherRange.radius(rank);
             lastFeet = player.position();
             world = player.serverLevel();
             lastHoldTick = world.getGameTime();
@@ -197,6 +199,7 @@ public final class MagneticGather {
             return false;
         }
         if (!extracting(cast)) return true;
+        syncSourceRange(actor,cast);
         cast.lastHoldTick = now;
         if (toOrb(cast) && now >= cast.orbLeaseUntil) {
             setOrbGathering(actor,false);
@@ -266,7 +269,7 @@ public final class MagneticGather {
         int budget = Math.min(points, space(actor,cast) - reserved);
         if (budget <= 0 || !actor.mayBuild()) return false;
         Vec3 center = sourceCenter(actor);
-        if (now >= cast.nextBlockScan) refreshBlocks(cast, center, now);
+        if (needsBlockScan(cast,center,now)) refreshBlocks(cast, center, now);
 
         var paid = new ArrayList<BlockSource>(BLOCK_SOURCES_PER_PULSE);
         int count = cast.blocks.size();
@@ -276,7 +279,7 @@ public final class MagneticGather {
             cast.blockCursor = (cast.blockCursor + 1) % count;
             cast.lastBlockProbe = at;
             if (now < cast.deniedBlocks.getOrDefault(at,Long.MIN_VALUE)
-                    || !safeBlock(cast,at,center) || !blockVisible(cast.world,actor,at)) continue;
+                    || !safeBlock(actor,cast,at,center) || !blockVisible(cast.world,actor,at)) continue;
             var reserve = MagneticBlockMass.peek(cast.world,at);
             if (reserve.capacity() <= 0 || reserve.remaining() <= 1) continue;
             var material = cast.world.getBlockState(at);
@@ -296,7 +299,7 @@ public final class MagneticGather {
             // An isolated usable block gets a full pulse, even if protected or occluded
             // neighbors were in the scan. Visuals below still emit once for each source.
             var source = paid.get(0);
-            if (safeBlock(cast,source.pos(),sourceCenter(actor)) && blockVisible(cast.world,actor,source.pos())) {
+            if (safeBlock(actor,cast,source.pos(),sourceCenter(actor)) && blockVisible(cast.world,actor,source.pos())) {
                 var extra = takeBlock(actor, cast, source.pos(), budget);
                 paid.set(0,new BlockSource(source.pos(),source.material(),source.credited()+extra.credited()));
             }
@@ -315,20 +318,22 @@ public final class MagneticGather {
         int reserved = cast.pending == null ? 0 : cast.pending.value;
         if (cast.naturalMass >= NATURAL_CAST_LIMIT || space(actor,cast)-reserved <= 0 || !actor.mayBuild()) return false;
         Vec3 center = sourceCenter(actor);
-        if (now >= cast.nextBlockScan) refreshBlocks(cast,center,now);
+        if (needsBlockScan(cast,center,now)) refreshBlocks(cast,center,now);
         int count = cast.naturalBlocks.size();
         for (int n=0; n<Math.min(count,BLOCK_PROBES_PER_PULSE) && stillCasting(actor,cast); n++) {
             var pos = cast.naturalBlocks.get(cast.naturalCursor);
             cast.naturalCursor = (cast.naturalCursor+1)%count;
             cast.lastNaturalProbe = pos;
             if (now < cast.deniedBlocks.getOrDefault(pos,Long.MIN_VALUE)
-                    || Vec3.atCenterOf(pos).distanceToSqr(center) > SOURCE_RANGE_SQR
+                    || !sourceInRange(cast.sourceRange,center,pos)
                     || !cast.world.hasChunkAt(pos) || !cast.world.getWorldBorder().isWithinBounds(pos)) continue;
             var material = cast.world.getBlockState(pos);
             if (MagnetoNaturalMass.capacity(material) <= 1 || !blockVisible(cast.world,actor,pos)) continue;
             var before = MagneticBlockMass.peekNatural(cast.world,pos);
             if (before.remaining() <= 1) continue;
 
+            // Re-read the authoritative rank and position immediately before a paid debit.
+            if (!sourceInRange(liveSourceRange(actor),sourceCenter(actor),pos)) continue;
             if (MagneticBlockMass.drainNatural(actor,pos) <= 0) {
                 cast.deniedBlocks.put(pos,now+20);
                 continue;
@@ -345,7 +350,8 @@ public final class MagneticGather {
     }
 
     private static Debit takeBlock(ServerPlayer actor, Cast cast, BlockPos pos, int request) {
-        if (!stillCasting(actor,cast)) return new Debit(0,0);
+        if (!stillCasting(actor,cast) || !sourceInRange(liveSourceRange(actor),sourceCenter(actor),pos))
+            return new Debit(0,0);
         int used = MagneticBlockMass.drain(actor,pos,request);
         return new Debit(used,used > 0 && stillCasting(actor,cast) ? creditPaid(actor,cast,used) : 0);
     }
@@ -355,24 +361,84 @@ public final class MagneticGather {
         return credit>0 && !toOrb(cast) && !p.onGround() && MagnetoFlightController.bankHovering(p) ? credit : 0;
     }
 
+    static double liveSourceRange(ServerPlayer actor) {
+        return MagneticGatherRange.radius(MagnetoProgression.level(actor));
+    }
+
+    private static boolean sourceInRange(double range,Vec3 center,BlockPos source) {
+        return MagneticGatherRange.contains(range,center.x,center.y,center.z,
+            source.getX()+.5,source.getY()+.5,source.getZ()+.5);
+    }
+
+    private static void syncSourceRange(ServerPlayer actor,Cast cast) {
+        double range = liveSourceRange(actor);
+        if (range == cast.sourceRange) return;
+        cast.sourceRange = range;
+        // The same held cast can progress or down-rank. Start fresh nearest-first
+        // instead of inheriting a cursor in the old radius. Actual item eligibility
+        // rechecks live range on every movement tick (and again on arrival).
+        cast.scanCenter = null;
+        cast.nextBlockScan = Long.MIN_VALUE;
+        cast.lastBlockProbe = cast.lastNaturalProbe = null;
+        cast.blockCursor = cast.naturalCursor = 0;
+        if (cast.pending != null && !usableDrop(actor,cast,cast.pending.drop)) resetDrop(cast);
+    }
+
+    private static boolean needsBlockScan(Cast cast,Vec3 center,long now) {
+        return now >= cast.nextBlockScan || cast.scanCenter == null
+            || !MagneticGatherRange.cacheCovers(cast.scanCenter.x,cast.scanCenter.y,cast.scanCenter.z,
+                center.x,center.y,center.z);
+    }
+
     private static void refreshBlocks(Cast cast, Vec3 center, long now) {
         cast.nextBlockScan = now + BLOCK_SCAN_INTERVAL;
+        cast.scanCenter = center;
         cast.deniedBlocks.entrySet().removeIf(e -> e.getValue() <= now);
         cast.blocks.clear();
         cast.naturalBlocks.clear();
-        BlockPos around = BlockPos.containing(center);
-        final int radius = (int)Math.ceil(SOURCE_RANGE + SCAN_PADDING);
-        final double cachedRadiusSqr = (SOURCE_RANGE + SCAN_PADDING) * (SOURCE_RANGE + SCAN_PADDING);
-        for (var at : BlockPos.betweenClosed(around.offset(-radius,-radius,-radius),around.offset(radius,radius,radius))) {
-            if (Vec3.atCenterOf(at).distanceToSqr(center) > cachedRadiusSqr || !cast.world.hasChunkAt(at)
-                    || cast.world.isOutsideBuildHeight(at) || !cast.world.getWorldBorder().isWithinBounds(at)) continue;
-            var state = cast.world.getBlockState(at);
-            if (state.hasBlockEntity() || state.isAir()) continue;
-            if (MagnetoMetal.isMetal(state)) cast.blocks.add(at.immutable());
-            else if (cast.naturalMass < NATURAL_CAST_LIMIT && MagnetoNaturalMass.capacity(state) > 1)
-                cast.naturalBlocks.add(at.immutable());
+        final double reach = cast.sourceRange + MagneticGatherRange.SCAN_PADDING;
+        final double reachSqr = reach*reach;
+        final int minX = Mth.ceil(center.x-reach-.5), maxX = Mth.floor(center.x+reach-.5);
+        final int minZ = Mth.ceil(center.z-reach-.5), maxZ = Mth.floor(center.z+reach-.5);
+        final int floor = cast.world.getMinBuildHeight(), roof = cast.world.getMaxBuildHeight()-1;
+        final boolean natural = cast.naturalMass < NATURAL_CAST_LIMIT;
+        var at = new BlockPos.MutableBlockPos();
+        // One material classification per immutable state per refresh, not per
+        // terrain cell. Do not retain this beyond the scan (tag reloads stay live).
+        var kinds = new IdentityHashMap<BlockState,Integer>();
+        // Traverse loaded chunk columns once, then just the actual cached sphere.
+        // No call that loads/generates chunks is made by this scan. Sorting uses
+        // primitive squared distance, avoiding per-comparison Vec3 allocations.
+        for (int cx=minX>>4;cx<=maxX>>4;cx++) for (int cz=minZ>>4;cz<=maxZ>>4;cz++) {
+            var chunk=cast.world.getChunkSource().getChunkNow(cx,cz);
+            if (chunk == null) continue;
+            for (int x=Math.max(minX,cx<<4); x<=Math.min(maxX,(cx<<4)+15); x++) {
+                double dx=x+.5-center.x;
+                for (int z=Math.max(minZ,cz<<4); z<=Math.min(maxZ,(cz<<4)+15); z++) {
+                    double dz=z+.5-center.z;
+                    double dySqr=reachSqr-dx*dx-dz*dz;
+                    if (dySqr < 0 || !cast.world.getWorldBorder().isWithinBounds(at.set(x,floor,z))) continue;
+                    double dy=Math.sqrt(dySqr);
+                    int minY=Math.max(floor,Mth.ceil(center.y-dy-.5));
+                    int maxY=Math.min(roof,Mth.floor(center.y+dy-.5));
+                    for (int y=minY;y<=maxY;y++) {
+                        at.set(x,y,z);
+                        var state=chunk.getBlockState(at);
+                        if (state.hasBlockEntity() || state.isAir()) continue;
+                        Integer kind=kinds.get(state);
+                        if (kind==null) {
+                            kind=MagnetoMetal.isMetal(state) ? 1
+                                : natural && MagnetoNaturalMass.capacity(state)>1 ? 2 : 0;
+                            kinds.put(state,kind);
+                        }
+                        if (kind==1) cast.blocks.add(at.immutable());
+                        else if (kind==2) cast.naturalBlocks.add(at.immutable());
+                    }
+                }
+            }
         }
-        var order = Comparator.comparingDouble((BlockPos pos) -> Vec3.atCenterOf(pos).distanceToSqr(center))
+        var order = Comparator.comparingDouble((BlockPos pos) -> MagneticGatherRange.distanceSqr(
+            center.x,center.y,center.z,pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5))
             .thenComparingInt(BlockPos::getY).thenComparingInt(BlockPos::getX).thenComparingInt(BlockPos::getZ);
         cast.blocks.sort(order);
         cast.naturalBlocks.sort(order);
@@ -386,8 +452,8 @@ public final class MagneticGather {
         return (index >= 0 ? index+1 : previousCursor)%list.size();
     }
 
-    private static boolean safeBlock(Cast cast, BlockPos at, Vec3 center) {
-        if (Vec3.atCenterOf(at).distanceToSqr(center) > SOURCE_RANGE_SQR
+    private static boolean safeBlock(ServerPlayer actor,Cast cast, BlockPos at, Vec3 center) {
+        if (!sourceInRange(Math.min(cast.sourceRange,liveSourceRange(actor)),center,at)
                 || !cast.world.hasChunkAt(at) || !cast.world.getWorldBorder().isWithinBounds(at)) return false;
         var state = cast.world.getBlockState(at);
         return !state.hasBlockEntity() && !state.isAir() && MagnetoMetal.isMetal(state);
@@ -406,6 +472,7 @@ public final class MagneticGather {
     }
 
     private static boolean seesBlock(ServerLevel level, ServerPlayer actor, BlockPos at, Vec3 from, Vec3 to) {
+        if (!loadedRay(level,from,to)) return false;
         var hit = level.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,actor));
         return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(at);
     }
@@ -479,7 +546,7 @@ public final class MagneticGather {
         Vec3 position = drop.position().add(delta);
         var pos = BlockPos.containing(position);
         AABB swept = drop.getBoundingBox().expandTowards(delta).deflate(.018);
-        if (!world.hasChunkAt(pos) || !world.getWorldBorder().isWithinBounds(swept)
+        if (!world.hasChunkAt(pos) || !loadedBox(world,swept.inflate(1.0)) || !world.getWorldBorder().isWithinBounds(swept)
                 || !clear(world,drop,center,center.add(delta))
                 || world.getBlockCollisions(drop,swept).iterator().hasNext()
                 || world.getFluidState(pos).is(FluidTags.LAVA) || world.getBlockState(pos).is(BlockTags.FIRE)) return false;
@@ -522,7 +589,7 @@ public final class MagneticGather {
     }
 
     private static DropCharge selectDrop(ServerPlayer actor, Cast cast) {
-        AABB area = actor.getBoundingBox().inflate(SOURCE_RANGE);
+        AABB area = actor.getBoundingBox().inflate(cast.sourceRange);
         var drops = new ArrayList<ItemEntity>(MAX_DROP_CANDIDATES);
         cast.world.getEntities(ITEMS, area, drop -> usableDrop(actor, cast, drop)
             && MagnetoMetal.isMetal(drop.getItem()), drops, MAX_DROP_CANDIDATES);
@@ -564,8 +631,13 @@ public final class MagneticGather {
 
     private static boolean usableDrop(ServerPlayer actor, Cast cast, ItemEntity drop) {
         return !drop.isRemoved() && drop.level() == cast.world
-            && drop.getBoundingBox().getCenter().distanceToSqr(sourceCenter(actor)) <= SOURCE_RANGE_SQR
+            && inDropRange(actor,drop)
             && cast.world.hasChunkAt(drop.blockPosition()) && cast.world.getWorldBorder().isWithinBounds(drop.blockPosition());
+    }
+
+    private static boolean inDropRange(ServerPlayer actor,ItemEntity drop) {
+        Vec3 center=sourceCenter(actor), source=drop.getBoundingBox().getCenter();
+        return MagneticGatherRange.contains(liveSourceRange(actor),center.x,center.y,center.z,source.x,source.y,source.z);
     }
 
     private static void resetDrop(Cast cast) {
@@ -651,7 +723,7 @@ public final class MagneticGather {
         if (!Double.isFinite(origin.lengthSqr())) return false;
         var pos = BlockPos.containing(origin);
         var box = drop.getBoundingBox().move(origin.subtract(drop.position())).deflate(.018);
-        return world.hasChunkAt(pos) && world.getWorldBorder().isWithinBounds(box)
+        return world.hasChunkAt(pos) && loadedBox(world,box.inflate(1.0)) && world.getWorldBorder().isWithinBounds(box)
             && !world.getFluidState(pos).is(FluidTags.LAVA)
             && !world.getBlockCollisions(drop,box).iterator().hasNext();
     }
@@ -923,25 +995,33 @@ public final class MagneticGather {
         }
         // Remove before dispatching native damage hooks; their callbacks can be reentrant.
         if (!BALLS.remove(ball.caster, ball)) return;
-        boolean hurt = trace.body() != null && hitBody(actor, ball, trace.body());
-        if ((hurt || trace.wall() != null) && validFlightActor(actor,ball)) MagnetoProgression.recordGatherHit(actor);
+        boolean applied = trace.body() != null && hitBody(actor, ball, trace.body());
+        if ((applied || trace.wall() != null) && validFlightActor(actor,ball)) MagnetoProgression.recordGatherHit(actor);
         MagnetoGatherFx.impact(ball.world, ball.entityId, ball.caster, ball.id, previous, ball.position,
-            ball.direction, ball.mass, ball.capacity, trace.contact(), hurt, MagnetoImpactSurface.sample(ball.world,trace.wall()));
+            ball.direction, ball.mass, ball.capacity, trace.contact(), applied, MagnetoImpactSurface.sample(ball.world,trace.wall()));
     }
 
     private static boolean hitBody(ServerPlayer actor, BallFlight ball, Entity body) {
         Entity target = body instanceof PartEntity<?> part ? part.getParent() : body;
-        if (!(target instanceof Mob victim) || !hostileMob(actor, victim)
+        if (!(target instanceof Mob victim) || !validFlightActor(actor, ball)
+                || MagnetoThrall.alliedTo(actor, victim)
+                || (!hostileMob(actor, victim) && !MagnetoThrall.canConvert(actor, victim))
                 || MinecraftForge.EVENT_BUS.post(new AttackEntityEvent(actor, victim))
-                || !validFlightActor(actor, ball) || !hostileMob(actor, victim) || !body.isAlive()
-                || body.level() != ball.world || victim.level() != ball.world) return false;
+                || !validFlightActor(actor, ball) || !body.isAlive() || !victim.isAlive()
+                || body.level() != ball.world || victim.level() != ball.world
+                || MagnetoThrall.alliedTo(actor, victim)
+                || (!hostileMob(actor, victim) && !MagnetoThrall.canConvert(actor, victim))) return false;
         // Damage the actual part, but measure the parent for multipart creatures.
         // Vanilla hurt() alone may report success after Forge cancels health loss.
         float health = victim.getHealth(), absorption = victim.getAbsorptionAmount();
         float damage = 2.5f + 9f*Math.min(ball.mass,CAPACITY)/CAPACITY
             + 4f*Math.max(0,ball.mass-CAPACITY)/(ADVANCED_CAPACITY-CAPACITY);
-        return body.hurt(actor.damageSources().thrown(actor, actor), damage)
+        boolean hurt = body.hurt(actor.damageSources().thrown(actor, actor), damage)
             && (victim.getHealth() < health || victim.getAbsorptionAmount() < absorption);
+        // The orb always deals its normal hit first: a lethal, blocked or canceled hit cannot recruit.
+        if (hurt && victim.isAlive() && victim.level() == ball.world && validFlightActor(actor, ball))
+            MagnetoThrall.tryConvert(actor, victim);
+        return hurt;
     }
 
     private static boolean validFlightActor(ServerPlayer actor, BallFlight ball) {
@@ -1026,7 +1106,25 @@ public final class MagneticGather {
         return edge.isEmpty() ? from : from.add(direction.scale(Math.max(0,from.distanceTo(edge.get()) - 1.0e-4)));
     }
 
+    private static boolean loadedRay(ServerLevel level,Vec3 from,Vec3 to) {
+        if (!finite(from) || !finite(to) || !safePoint(level,from) || !safePoint(level,to)) return false;
+        // Loaded endpoints alone are not enough: a diagonal segment can graze
+        // an unloaded intervening chunk. Avoid invoking world.clip in that case.
+        return from.distanceToSqr(to)<.000001 || BlockGetter.traverseBlocks(from,to,level,
+            (world,cell) -> safeCell(world,cell) ? null : cell.immutable(),world -> null)==null;
+    }
+
+    private static boolean loadedBox(ServerLevel world,AABB box) {
+        // Collision checks may touch the adjacent chunk even with the drop's
+        // center safely loaded. Reject such movement/return without loading it.
+        for (int x=Mth.floor(box.minX)>>4;x<=Mth.floor(box.maxX)>>4;x++)
+            for (int z=Mth.floor(box.minZ)>>4;z<=Mth.floor(box.maxZ)>>4;z++)
+                if (world.getChunkSource().getChunkNow(x,z)==null) return false;
+        return true;
+    }
+
     private static boolean clear(ServerLevel level, Entity actor, Vec3 from, Vec3 to) {
+        if (!loadedRay(level,from,to)) return false;
         if (from.distanceToSqr(to) < .000001) return true;
         return level.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,actor))
             .getType() == HitResult.Type.MISS;

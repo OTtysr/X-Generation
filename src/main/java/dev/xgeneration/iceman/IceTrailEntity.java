@@ -13,6 +13,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -30,6 +31,7 @@ import net.minecraftforge.registries.RegistryObject;
 public final class IceTrailEntity extends Entity {
     static final int LIFE = 100, FLIGHT_LIFE = 20;
     static final float THICKNESS = .125f;
+    public static final double LIVE_SLAB_REACH_SQR = 8.2;
     private static final byte DRY = 1, WATER = 2, FLIGHT = 3, FROST_DRY = 4, FROST_WATER = 5, FROST_WALL = 6;
     public static final RegistryObject<EntityType<IceTrailEntity>> TYPE =
             RegistryObject.create(XGeneration.id("ice_trail_sheet"), ForgeRegistries.ENTITY_TYPES);
@@ -131,7 +133,21 @@ public final class IceTrailEntity extends Entity {
     }
 
     @Override public AABB getBoundingBoxForCulling() {
-        return flight() ? flightBounds(position(), flightDelta()) : super.getBoundingBoxForCulling();
+        if (!flight()) return super.getBoundingBoxForCulling();
+        Vec3 start = position(), delta = flightDelta();
+        // Embeddium tests this box before calling the entity renderer. Include the
+        // snow forks and the live slab here, never in the entity's collision box.
+        AABB bounds = flightBounds(start, delta).inflate(1.52, .64, 1.52);
+        int owner = flightOwnerId();
+        if (owner < 0 || remainingTicks() < 14 || !(level().getEntity(owner) instanceof Player rider)
+                || !IceStatus.clientGliding(rider)) return bounds;
+        Vec3 end = start.add(delta).add(0, .18, 0);
+        // Bound interpolated feet to the same attachment reach as leadingSlab;
+        // a teleport must not briefly invalidate culling across the whole map.
+        AABB reach = new AABB(end, end).inflate(Math.sqrt(LIVE_SLAB_REACH_SQR));
+        AABB sweptFeet = new AABB(rider.getPosition(0), rider.position()).inflate(.001);
+        if (!reach.intersects(sweptFeet)) return bounds;
+        return bounds.minmax(sweptFeet.intersect(reach).inflate(1.52, .64, 1.52));
     }
 
     void initializeFrost(UUID owner, boolean water, long expiry, double x, double y, double z) {

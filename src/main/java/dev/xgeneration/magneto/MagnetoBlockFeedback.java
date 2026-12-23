@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -78,6 +79,20 @@ public final class MagnetoBlockFeedback {
                 Mth.clamp(sound.getPitch() * (1.01f - .21f * mass), .55f, 1.55f));
     }
 
+    static void slam(ServerPlayer owner,java.util.UUID id,Vec3 at,BlockState state,int charge){
+        var level=owner.serverLevel();
+        float power=charge/40f;
+        contact(level,at,state,1+charge);
+        play(level,at,SoundEvents.PLAYER_ATTACK_STRONG,.55f+power,1.3f-.65f*power);
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK,state),
+            at.x,at.y,at.z,8+charge,.18,.18,.18,.1+.32*power);
+        if(charge>=16)level.sendParticles(ParticleTypes.CRIT,at.x,at.y,at.z,charge/2,.28,.3,.28,.3);
+        if(charge==40){
+            play(level,at,SoundEvents.GENERIC_EXPLODE,1.1f,.72f);
+            level.sendParticles(ParticleTypes.EXPLOSION,at.x,at.y,at.z,1,0,0,0,0);
+        }
+        MagnetoBlockControlSync.slam(owner,id,Math.round(charge*Math.max(0,1-(float)owner.position().distanceTo(at)/56)));
+    }
     private static float weight(int n) { return Mth.sqrt(Mth.clamp((n - 1) / 48.0f, 0f, 1f)); }
     private static void play(ServerLevel level, Vec3 at, SoundEvent sound, float volume, float pitch) {
         level.playSound(null, at.x, at.y, at.z, sound, SoundSource.PLAYERS, volume, pitch);

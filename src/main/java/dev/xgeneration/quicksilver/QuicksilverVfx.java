@@ -1,5 +1,10 @@
 package dev.xgeneration.quicksilver;
 
+import net.minecraft.client.renderer.MultiBufferSource;
+
+import com.mojang.blaze3d.vertex.BufferBuilder;
+
+import dev.xgeneration.client.ShaderCompat;
 import com.lowdragmc.lowdraglib.utils.GradientColor;
 import com.lowdragmc.photon.client.fx.IEffect;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
@@ -55,6 +60,7 @@ import java.util.List;
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class QuicksilverVfx {
+    private static final MultiBufferSource.BufferSource WORLD_BUFFERS = MultiBufferSource.immediate(new BufferBuilder(32768));
     private static final ResourceLocation TEX_RING = ResourceLocation.fromNamespaceAndPath("photon", "textures/particle/ring.png");
     private static final ResourceLocation FALLBACK_SKIN = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/player/wide/steve.png");
 
@@ -134,7 +140,7 @@ public final class QuicksilverVfx {
 
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         if (FX.isEmpty() && GHOSTS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -150,7 +156,7 @@ public final class QuicksilverVfx {
 
         Vec3 cam = e.getCamera().getPosition();
         PoseStack pose = e.getPoseStack();
-        var buffers = mc.renderBuffers().bufferSource();
+        var buffers = WORLD_BUFFERS;
 
         // 1. Render 1:1 Full-Size Adult Translucent Silver-Cyan Afterimage Silhouettes (wide & slim support!)
         if (!GHOSTS.isEmpty()) {
@@ -228,7 +234,7 @@ public final class QuicksilverVfx {
 
         // 2. Render Volumetric 3D Sonic Geometry (Blitz Streaks, Vortex Cyclones, Mach Cones, Bullet Time Dome)
         if (!FX.isEmpty()) {
-            VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+            VertexConsumer vc = ShaderCompat.lightBuffer(buffers);
             pose.pushPose();
             pose.translate(-cam.x, -cam.y, -cam.z);
             Matrix4f mat = pose.last().pose();
@@ -288,7 +294,7 @@ public final class QuicksilverVfx {
             }
 
             pose.popPose();
-            buffers.endBatch(RenderType.lightning());
+            buffers.endBatch(ShaderCompat.lightning());
         }
     }
 

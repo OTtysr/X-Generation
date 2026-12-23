@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -488,7 +489,7 @@ final class StormConductiveRainFx {
 
         @SubscribeEvent
         public static void renderConductiveRain(RenderLevelStageEvent event) {
-            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || ShaderCompat.shadowPass()) return;
             var mc=Minecraft.getInstance();
             useLevel(mc.level);
             if (world==null || mc.player==null
@@ -497,7 +498,8 @@ final class StormConductiveRainFx {
             Vec3 camera=event.getCamera().getPosition();
             var zones=new ArrayList<>(FIELDS.values());
             zones.sort(Comparator.comparingDouble(field->field.anchor.distanceToSqr(camera)));
-            Draw draw=new Draw(BUFFER.getBuffer(RAIN),camera);
+            var passMaterial = ShaderCompat.lightType(RAIN);
+            Draw draw=new Draw(ShaderCompat.lightBuffer(BUFFER, passMaterial),camera);
             try {
                 for (int i=0;i<Math.min(MAX_DRAW,zones.size());i++) {
                     Field f=zones.get(i);
@@ -529,7 +531,7 @@ final class StormConductiveRainFx {
                     if (bolt.from.distanceToSqr(camera)<VIEW*VIEW || bolt.to.distanceToSqr(camera)<VIEW*VIEW)
                         draw.arc(bolt,now-bolt.tick);
                 }
-            } finally { BUFFER.endBatch(RAIN); }
+            } finally { BUFFER.endBatch(passMaterial); }
         }
 
         private static double smooth(double t) { double u=Mth.clamp(t,0,1); return u*u*(3-2*u); }

@@ -1,5 +1,9 @@
 package dev.xgeneration.apocalypse;
 
+import net.minecraft.client.renderer.MultiBufferSource;
+
+import com.mojang.blaze3d.vertex.BufferBuilder;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.xgeneration.XGeneration;
@@ -27,6 +31,7 @@ import java.util.Map;
  * Vanilla starts each frame with its usual camera setup; no settings or player rotations are overwritten. */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class ApocalypseMindGiantClient {
+    private static final MultiBufferSource.BufferSource WORLD_BUFFERS = MultiBufferSource.immediate(new BufferBuilder(32768));
     private record Seen(ApocalypseMindGiant.Frame frame, long until) {}
     private static final Map<Integer, Seen> FRAMES = new HashMap<>();
     private static ArmorStand proxy;
@@ -97,7 +102,7 @@ public final class ApocalypseMindGiantClient {
         if (mc.level == null) return;
         PoseStack poses = e.getPoseStack();
         Vec3 eye = e.getCamera().getPosition();
-        var buffers = mc.renderBuffers().bufferSource();
+        var buffers = WORLD_BUFFERS;
         double time = mc.level.getGameTime() + e.getPartialTick();
         for (var seen : FRAMES.values()) {
             var f = seen.frame;

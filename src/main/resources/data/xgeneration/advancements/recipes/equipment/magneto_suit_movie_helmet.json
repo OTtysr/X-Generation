@@ -1,0 +1,34 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_wool": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:purple_wool"
+            ]
+          }
+        ]
+      }
+    },
+    "has_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "xgeneration:magneto_suit_movie_helmet"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_wool",
+      "has_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "xgeneration:magneto_suit_movie_helmet"
+    ]
+  }
+}

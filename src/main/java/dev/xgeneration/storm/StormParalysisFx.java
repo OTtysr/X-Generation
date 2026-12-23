@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -77,7 +78,7 @@ public final class StormParalysisFx {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || ShaderCompat.shadowPass()) return;
         Minecraft mc=Minecraft.getInstance();
         useLevel(mc.level);
         if (world==null || VISIBLE.isEmpty()) return;
@@ -85,7 +86,8 @@ public final class StormParalysisFx {
         var subjects=new ArrayList<>(VISIBLE.values());
         VISIBLE.clear();
         subjects.sort(Comparator.comparingDouble(e->e.distanceToSqr(camera)));
-        var draw=new Draw(BUFFER.getBuffer(ELECTRIC),camera);
+        var passMaterial = ShaderCompat.lightType(ELECTRIC);
+        var draw=new Draw(ShaderCompat.lightBuffer(BUFFER, passMaterial),camera);
         try {
             for (LivingEntity target:subjects) {
                 if (!shown(mc,target)) continue;
@@ -93,7 +95,7 @@ public final class StormParalysisFx {
                 boolean reduced=d>16*16 || mc.options.particles().get()!=ParticleStatus.ALL;
                 draw.subject(target,event.getPartialTick(),reduced);
             }
-        } finally { BUFFER.endBatch(ELECTRIC); }
+        } finally { BUFFER.endBatch(passMaterial); }
     }
 
     private static double smooth(double v) {

@@ -1,5 +1,6 @@
 package dev.xgeneration.cyclops;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.SuitRig;
@@ -309,7 +310,7 @@ public final class CyclopsClient {
                     CyclopsSuitClient.integratedVisorTransform(pose,lift,classic);
                     if(classic)pose.translate(0,0,CyclopsSuitClient.CLASSIC_LENS_INSET/16f);
                     var m=pose.last().pose();
-                    var light=buffers.getBuffer(RenderType.lightning());
+                    var light=ShaderCompat.lightBuffer(buffers);
                     // Leave dark ruby glass at both edges. Only a firing beam heats the inner line.
                     float intensity=1f-Mth.clamp(lift,0f,1f);
                     rubyStrip(light,m,2.98f,.17f,.022f,(bright?.72f:.36f)*intensity);
@@ -354,7 +355,7 @@ public final class CyclopsClient {
                 float gCol = isFiring ? 0.34f : 0.10f;
                 float bCol = isFiring ? 0.42f : 0.18f;
                 Matrix4f m = pose.last().pose();
-                VertexConsumer glow = buffers.getBuffer(RenderType.lightning());
+                VertexConsumer glow = ShaderCompat.lightBuffer(buffers);
                 float x0 = -3.75f / 16f, x1 = 3.75f / 16f;
                 float y0 = -5.18f / 16f, y1 = -4.32f / 16f;
                 float z = -4.68f / 16f;

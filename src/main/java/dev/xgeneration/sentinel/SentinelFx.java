@@ -1,12 +1,12 @@
 package dev.xgeneration.sentinel;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -31,7 +31,6 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -259,7 +258,7 @@ public final class SentinelFx {
 
         @SubscribeEvent
         public static void onRenderWorld(RenderLevelStageEvent e) {
-            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
             if (BEAMS.isEmpty() && BEACONS.isEmpty()) return;
             Minecraft mc = Minecraft.getInstance();
             ClientLevel level = mc.level;
@@ -276,7 +275,7 @@ public final class SentinelFx {
             Vec3 cam = e.getCamera().getPosition();
             PoseStack pose = e.getPoseStack();
             var buffers = mc.renderBuffers().bufferSource();
-            VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+            VertexConsumer vc = ShaderCompat.lightBuffer(buffers);
 
             pose.pushPose();
             pose.translate(-cam.x, -cam.y, -cam.z);
@@ -333,7 +332,7 @@ public final class SentinelFx {
             }
 
             pose.popPose();
-            buffers.endBatch(RenderType.lightning());
+            buffers.endBatch(ShaderCompat.lightning());
         }
 
         private static void drawCylinder(Matrix4f mat, VertexConsumer vc, Vec3 a, Vec3 b,

@@ -1,13 +1,16 @@
 package dev.xgeneration.feral;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
@@ -24,6 +27,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 final class FeralClawVfxClient {
+    private static final MultiBufferSource.BufferSource TRAILS = MultiBufferSource.immediate(new BufferBuilder(8192));
     private static final RenderType TRAIL=RenderType.entityTranslucent(XGeneration.id("textures/misc/feral_pixel.png"));
     private static final int SLASH_TICKS=8, RING_FADE=5, TURN_TICKS=FeralSpin.DURATION/FeralSpin.TURNS;
     private static final List<Slash> SLASHES=new ArrayList<>();
@@ -92,7 +96,7 @@ final class FeralClawVfxClient {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass())return;
         var level=level();
         if(level==null)return;
         long now=level.getGameTime();
@@ -103,7 +107,7 @@ final class FeralClawVfxClient {
 
         var camera=event.getCamera().getPosition();
         var pose=event.getPoseStack();
-        var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
+        var buffers=TRAILS;
         var mesh=buffers.getBuffer(TRAIL);
         float partial=event.getPartialTick();
         pose.pushPose();

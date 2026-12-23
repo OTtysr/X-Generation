@@ -3,6 +3,7 @@ package dev.xgeneration.magneto.client;
 import dev.xgeneration.HudEnergyAnchor;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -14,7 +15,9 @@ import net.threetag.palladium.client.screen.AbilityBarRenderer;
 /** The balance remains visible even at zero or full; held metal isn't counted twice. */
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class MagnetoReserveHud {
-    private static final int WIDTH=6;
+    private static final int WIDTH=6, ICON=12;
+    private static final ResourceLocation VOLLEY=XGeneration.id("textures/gui/magneto/volley_all.png"),
+        BURST=XGeneration.id("textures/gui/magneto/volley_five.png");
     private MagnetoReserveHud(){}
     @SubscribeEvent public static void render(RenderGuiOverlayEvent.Post event){
         if(event.getOverlay()!=VanillaGuiOverlay.HOTBAR.type())return;
@@ -31,8 +34,11 @@ public final class MagnetoReserveHud {
         if(h<10)return;
         int y=top?30:sh-29-h,bottom=y+h;
         // rightX needs the whole outlined rectangle for overlap tests, not only the interior fill.
-        int left=HudEnergyAnchor.rightX(sw,sh,y-1,h+2,WIDTH+2,sw-34),x=left+1;
+        int iconY=y-ICON-2;
+        int frame=HudEnergyAnchor.rightX(sw,sh,iconY,bottom-iconY+1,ICON,sw-38);
+        int left=frame+(ICON-WIDTH-2)/2,x=left+1;
         var g=event.getGuiGraphics();
+        g.blit(MagnetoHeldClient.fiveShot(p)?BURST:VOLLEY,frame,iconY,0,0,ICON,ICON,ICON,ICON);
         g.fill(left,y-1,x+WIDTH+1,bottom+1,0xdd89637b);
         g.fill(x,y,x+WIDTH,bottom,0xea251923);
         if(value>0){

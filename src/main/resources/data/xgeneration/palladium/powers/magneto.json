@@ -51,6 +51,28 @@
         ]
       }
     },
+    "magnetic_thrall": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.magneto.magnetic_thrall"
+      },
+      "description": {
+        "translate": "ability.xgeneration.magneto.magnetic_thrall.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/magneto/metal_thrall.png"
+      },
+      "hidden_in_bar": true,
+      "conditions": {
+        "unlocking": [
+          {
+            "type": "xgeneration:magneto_mastered",
+            "rank": 3
+          }
+        ]
+      }
+    },
     "magnetic_vitality": {
       "type": "palladium:attribute_modifier",
       "attribute": "minecraft:generic.max_health",
@@ -68,6 +90,44 @@
       "uuid": "8b19c58a-e95e-46ff-9788-25e4fc5ec1f0",
       "hidden": true,
       "hidden_in_bar": true
+    },
+    "magnetic_third_vitality": {
+      "type": "palladium:attribute_modifier",
+      "attribute": "minecraft:generic.max_health",
+      "amount": 12,
+      "operation": 0,
+      "uuid": "cc9be659-b3fa-46ca-a009-4a18be67972a",
+      "hidden": true,
+      "hidden_in_bar": true,
+      "conditions": {"enabling": [{"type":"xgeneration:magneto_mastered","rank":3}]}
+    },
+    "magnetic_third_stability": {
+      "type": "palladium:attribute_modifier",
+      "attribute": "minecraft:generic.knockback_resistance",
+      "amount": 0.15,
+      "operation": 0,
+      "uuid": "bd42b40a-e031-45e6-9028-f2cd14a5b6fe",
+      "hidden": true,
+      "hidden_in_bar": true,
+      "conditions": {"enabling": [{"type":"xgeneration:magneto_mastered","rank":3}]}
+    },
+    "magnetic_third_armor": {
+      "type": "palladium:attribute_modifier",
+      "attribute": "minecraft:generic.armor",
+      "amount": 2,
+      "operation": 0,
+      "uuid": "834dc896-8c1b-4b94-aec2-f53a9f51fe08",
+      "hidden": true,
+      "hidden_in_bar": true,
+      "conditions": {"enabling": [{"type":"xgeneration:magneto_mastered","rank":3}]}
+    },
+    "magneto_level_three": {
+      "type": "palladium:dummy",
+      "title": {"translate":"ability.xgeneration.magneto.mastery_three"},
+      "description": {"translate":"ability.xgeneration.magneto.mastery_three.desc"},
+      "icon": {"type":"palladium:texture","texture":"xgeneration:textures/gui/magneto/gather.png"},
+      "hidden_in_bar": true,
+      "conditions": {"unlocking": [{"type":"xgeneration:magneto_mastered","rank":3}]}
     },
     "magneto_level_two": {
       "type": "palladium:dummy",

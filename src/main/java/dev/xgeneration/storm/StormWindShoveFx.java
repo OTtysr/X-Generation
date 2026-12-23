@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -108,7 +109,7 @@ public final class StormWindShoveFx {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc = Minecraft.getInstance();
         useLevel(mc.level);
         if (level == null || WAVES.isEmpty()) return;
@@ -117,7 +118,8 @@ public final class StormWindShoveFx {
         if (WAVES.isEmpty()) return;
         Vec3 camera = event.getCamera().getPosition();
         var buffers = mc.renderBuffers().bufferSource();
-        var sink = buffers.getBuffer(AIR);
+        var passMaterial = ShaderCompat.lightType(AIR);
+        var sink = ShaderCompat.lightBuffer(buffers, passMaterial);
         Matrix4f matrix = event.getPoseStack().last().pose();
         boolean reduced = mc.options.particles().get() != ParticleStatus.ALL;
         int detailed=0;
@@ -131,7 +133,7 @@ public final class StormWindShoveFx {
                 draw(sink,matrix,wave,camera,age,lite,elite);
             }
         }
-        buffers.endBatch(AIR);
+        buffers.endBatch(passMaterial);
     }
 
     private static void draw(VertexConsumer out, Matrix4f matrix, Wave wave, Vec3 camera, double age, boolean reduced, boolean elite) {

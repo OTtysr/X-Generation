@@ -12,12 +12,15 @@ import net.threetag.palladium.entity.PalladiumPlayerExtension;
 public final class MagnetoPalladiumBoost {
     private static final UUID MARKER=UUID.fromString("a9e31bc2-c683-42a3-97d3-a617490ae4ec");
     private static final String LABEL="X-Generation Magneto propulsion";
-    private static final double BASE=.58, SPRINT=2.5;
+    private static final double BASE=.58, SPRINT=2.5, MASTER_BASE=.75, MASTER_SPRINT=3.2;
+    public static double baseSpeed(int rank){return rank>=3?MASTER_BASE:BASE;}
+    public static double sprintSpeed(int rank){return rank>=3?MASTER_SPRINT:SPRINT;}
 
     private MagnetoPalladiumBoost() {}
 
-    public static boolean begin(Player p) {
-        if (p==null || !p.isAlive() || p.isRemoved() || p.isCreative() || p.isSpectator() || p.isPassenger()
+    public static boolean begin(Player p) {return begin(p,2);}
+    public static boolean begin(Player p,int rank) {
+        if (rank<2 || p==null || !p.isAlive() || p.isRemoved() || p.isCreative() || p.isSpectator() || p.isPassenger()
                 || p.getAbilities().flying || p.getAbilities().mayfly || foreignActive(p)) return false;
         FlightHandler flight=handler(p);
         var speed=p.getAttribute(PalladiumAttributes.FLIGHT_SPEED.get());
@@ -25,7 +28,7 @@ public final class MagnetoPalladiumBoost {
         // Older sessions may have our single-arm cosmetic marker. Leave all foreign styles untouched.
         remove(p.getAttribute(PalladiumAttributes.HEROIC_FLIGHT_TYPE.get()));
         if (flight==null || speed==null || sprint==null) return false;
-        add(speed,BASE); add(sprint,SPRINT);
+        update(speed,baseSpeed(rank)); update(sprint,sprintSpeed(rank));
         if (FlightHandler.getAvailableFlightType(p)!=FlightHandler.FlightType.NORMAL) {
             end(p);
             return false;
@@ -78,9 +81,13 @@ public final class MagnetoPalladiumBoost {
         for (var m:a.getModifiers()) if (!MARKER.equals(m.getId()) && m.getAmount()!=0) return true;
         return false;
     }
-    private static void add(AttributeInstance a,double value) {
-        if (!owns(a))
-            a.addTransientModifier(new AttributeModifier(MARKER,LABEL,value,AttributeModifier.Operation.ADDITION));
+    private static void update(AttributeInstance a,double value) {
+        var previous=a.getModifier(MARKER);
+        if(previous!=null&&previous.getAmount()==value&&previous.getOperation()==AttributeModifier.Operation.ADDITION)
+            return;
+        // Same owner UUID, never layer a new rank bonus over the existing one.
+        if(previous!=null)a.removeModifier(MARKER);
+        a.addTransientModifier(new AttributeModifier(MARKER,LABEL,value,AttributeModifier.Operation.ADDITION));
     }
     private static void remove(AttributeInstance a) {if (owns(a)) a.removeModifier(MARKER);}
 }

@@ -7,6 +7,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ThrownTrident;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -46,34 +47,43 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class MagneticIntercept {
     private static final double RANGE = 5.0, FRONT_DOT = .32, MIN_SPEED_SQR = .035 * .035;
-    private static final int CAP = 5, LEVEL_TWO_CAP = 32, HOLD_TICKS = 160, COOLDOWN_TICKS = 60, BURST_TICKS = 12;
+    private static final int CAP = 5, LEVEL_TWO_CAP = 32, BASIC_HOLD_TICKS = 160, ADVANCED_HOLD_TICKS = 320, COOLDOWN_TICKS = 60, BURST_TICKS = 12;
     private static final String VIRTUAL = "xgeneration:magneto_body_arrow";
     private static final double RETRIEVE_RANGE = 8;
     private static final double RELEASE_SPEED = 2.35;
     private static final String SUSPENDED = "xgeneration:magneto_intercept_suspended";
     private static final String FIZZLED = "xgeneration:magneto_intercept_fizzled";
     private static final String REFLECTED = "xgeneration:magneto_intercept_reflected";
+    private static final String FIVE = "xgeneration:magneto_five_shot";
+    private static final String MODE_READY = "xgeneration:magneto_mode_ready";
+    private static final int ORBIT_TRANSITION = 8, GROUP_SIZE = 5, SHOT_INTERVAL = 2;
     private static final String READY = "xgeneration:magneto_intercept_ready";
     private static final Map<UUID, Field> FIELDS = new LinkedHashMap<>();
 
     private static final class Field {
         final ServerLevel world;
-        final long until;
+        final long startedAt;
+        int peakRank;
         final int casterId;
         final UUID casterUuid;
-        final Caught[] slots;
+        Caught[] slots;
         long lastHoldTick, lastCaptureTick = Long.MIN_VALUE, nextBurst, nextRetrieve;
-        boolean everCaught;
+        final ArrayDeque<Pending> queued = new ArrayDeque<>(GROUP_SIZE);
+        long nextShot, lastModeChange = Long.MIN_VALUE;
+        boolean everCaught, orbit, groupCredited;
 
         Field(ServerPlayer actor) {
             casterId=actor.getId(); casterUuid=actor.getUUID();
-            slots = new Caught[MagnetoProgression.level(actor)>=2 ? LEVEL_TWO_CAP : CAP];
+            peakRank = MagnetoProgression.level(actor);
+            slots = new Caught[peakRank>=2 ? LEVEL_TWO_CAP : CAP];
             world = actor.serverLevel();
             lastHoldTick = world.getGameTime();
-            until = lastHoldTick + HOLD_TICKS;
+            startedAt = lastHoldTick;
         }
     }
 
+    // Pin the projectile as well as its slot: a later capture in a reused slot is never in this volley.
+    private record Pending(int slot, UUID projectile) {}
     private record Caught(Projectile arrow, float phase, MagnetoTaCZ.Suspension bullet,boolean retrieved) {
         Caught(Projectile arrow,float phase,MagnetoTaCZ.Suspension bullet) { this(arrow,phase,bullet,false); }
     }
@@ -89,21 +99,84 @@ public final class MagneticIntercept {
     private MagneticIntercept() {}
 
     public static void begin(ServerPlayer actor) {
-        if (usable(actor) && remainingCooldown(actor) == 0)
-            FIELDS.computeIfAbsent(actor.getUUID(), id -> new Field(actor));
+        if (usable(actor) && remainingCooldown(actor) == 0 && !FIELDS.containsKey(actor.getUUID())) {
+            FIELDS.put(actor.getUUID(), new Field(actor));
+            MagnetoHeldSync.sendMode(actor, fiveShot(actor));
+        }
+    }
+
+    public static boolean fiveShot(ServerPlayer actor) {
+        return actor.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getBoolean(FIVE);
+    }
+
+    /** Trusted Sprint+ability press edge. The preference never changes existing queued work. */
+    public static boolean toggleVolleyMode(ServerPlayer actor) {
+        if (!usable(actor) || actor.server.getPlayerList().getPlayer(actor.getUUID()) != actor) return false;
+        long now = actor.server.overworld().getGameTime();
+        var root = actor.getPersistentData();
+        if (now < root.getLong(MODE_READY)) return false;
+        var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
+        boolean next = !persisted.getBoolean(FIVE);
+        persisted.putBoolean(FIVE, next);
+        root.put(Player.PERSISTED_NBT_TAG, persisted);
+        root.putLong(MODE_READY, now + 4);
+        MagnetoHeldSync.sendMode(actor, next);
+        return true;
+    }
+
+    /** Turn only real suspended projectiles into an orbit. No magic area attack or extra ammunition. */
+    public static boolean toggleOrbit(ServerPlayer actor) {
+        Field f = FIELDS.get(actor.getUUID());
+        if (f == null || !valid(actor, f) || MagnetoProgression.level(actor) < 3 || !actor.isShiftKeyDown()
+                || heldCount(actor) == 0) return false;
+        long now = f.world.getGameTime();
+        if (expired(actor, f, now) || now - f.lastHoldTick > 1
+                || (f.lastModeChange != Long.MIN_VALUE && now - f.lastModeChange < 6)) return false;
+        setOrbit(f, !f.orbit, now);
+        return true;
+    }
+
+    private static void setOrbit(Field field, boolean enabled, long now) {
+        field.orbit = enabled;
+        field.lastModeChange = now;
+        for (int i = 0; i < field.slots.length; ++i) {
+            Caught c = field.slots[i];
+            if (c != null && !c.arrow().isRemoved()) bind(field, c.arrow(), i);
+        }
+    }
+
+    private static void bind(Field field, Projectile projectile, int slot) {
+        if (field.orbit)
+            MagnetoHeldSync.bindOrbit(projectile, field.casterId, field.casterUuid, slot, field.lastModeChange);
+        else MagnetoHeldSync.bind(projectile, field.casterId, field.casterUuid, slot);
+    }
+
+    private static Vec3 berth(ServerPlayer actor, Field f, Aim aim, int i, long time, float phase) {
+        return f.orbit ? MagnetoInterceptPattern.orbitPosition(actor, i, time) : aim.slot(i, time, phase);
+    }
+
+    private static Vec3 movingBerth(ServerPlayer actor, Field f, Aim aim, int i, long time, Caught c) {
+        Vec3 desired = berth(actor, f, aim, i, time, c.phase());
+        if (f.lastModeChange == Long.MIN_VALUE) return desired;
+        long age = time - f.lastModeChange;
+        if (age >= ORBIT_TRANSITION || age < 0) return desired;
+        return MagnetoInterceptPattern.transitionPosition(actor, c.arrow().position(), desired, i,
+            Math.max(.24, 1.0 / (ORBIT_TRANSITION - age)));
     }
 
     public static void tick(ServerPlayer actor) {
         Field field = FIELDS.get(actor.getUUID());
         if (field == null) return; // Only another key press starts a fresh field after timeout.
         long now = field.world.getGameTime();
-        if (!valid(actor, field) || now >= field.until) {
+        if (!valid(actor, field) || expired(actor,field,now)) {
             cancel(actor);
             return;
         }
         field.lastHoldTick = now;
         if (field.lastCaptureTick == now) return;
         field.lastCaptureTick = now;
+        if (field.orbit && (MagnetoProgression.level(actor) < 3 || heldCount(actor) == 0))
+            setOrbit(field, false, now);
         Aim aim = Aim.of(actor);
         for (int i = 0; i < field.slots.length; i++) {
             Caught caught = field.slots[i];
@@ -114,18 +187,22 @@ public final class MagneticIntercept {
                 field.slots[i] = null;
                 continue;
             }
-            Vec3 point = aim.slot(i, now, caught.phase());
+            Vec3 point = movingBerth(actor, field, aim, i, now, caught);
             if (arrow.distanceToSqr(actor) > RANGE * RANGE * 2 || !slotClear(actor, arrow, aim, point)) {
                 field.slots[i] = null;
                 land(caught);
                 continue;
             }
             park(arrow, aim, point);
-            MagnetoHeldSync.pulse(arrow);
+            if (field.orbit) MagnetoHeldSync.orbitFrame(arrow,
+                MagnetoInterceptPattern.orbitPosition(aim.eye(), i, (double)now), point);
+            else MagnetoHeldSync.pulse(arrow);
             MagnetoFieldFx.hover(field.world, arrow);
             if (caught.bullet()!=null) MagnetoTaCZ.pingHeld(arrow);
         }
 
+        runQueued(actor, field, now);
+        if (field.orbit && heldCount(actor) == 0) setOrbit(field, false, now);
         if (freeSlot(field) == -1) return;
         AABB scan = actor.getBoundingBox().inflate(RANGE);
         List<AbstractArrow> nearby = new ArrayList<>(field.world.getEntitiesOfClass(AbstractArrow.class, scan, MagneticIntercept::plainInFlight));
@@ -156,7 +233,7 @@ public final class MagneticIntercept {
         if (f==null || !valid(actor,f) || f.slots.length<=CAP || MagnetoProgression.level(actor)<2 || freeSlot(f)<0)
             return false;
         long now=f.world.getGameTime();
-        if(now>=f.until || now-f.lastHoldTick>1 || now<f.nextRetrieve) return false;
+        if(expired(actor,f,now) || now-f.lastHoldTick>1 || now<f.nextRetrieve) return false;
         f.nextRetrieve=now+5;
         Aim aim=Aim.of(actor);
         AABB scan=actor.getBoundingBox().inflate(RETRIEVE_RANGE);
@@ -172,7 +249,7 @@ public final class MagneticIntercept {
             if (!eligibleLodgedOwner(actor,a)) continue;
             Vec3 source=a.position();
             float phase=(a.getId()&31)*.41f;
-            Vec3 dest=aim.slot(i,now,phase);
+            Vec3 dest=berth(actor,f,aim,i,now,phase);
             if (!f.world.mayInteract(actor,BlockPos.containing(source)) || !clearRetrieval(f.world,actor,a,source,dest)) continue;
             ((MagnetoLodgedArrowAccessor)a).xgeneration$setInGround(false);
             ((MagnetoLodgedArrowAccessor)a).xgeneration$setInGroundTime(0);
@@ -204,7 +281,7 @@ public final class MagneticIntercept {
                 a.setPos(source);
                 a.pickup=AbstractArrow.Pickup.DISALLOWED;
                 a.getPersistentData().putBoolean(VIRTUAL,true);
-                Vec3 dest=aim.slot(slot,now,(a.getId()&31)*.41f); slot++;
+                Vec3 dest=berth(actor,f,aim,slot,now,(a.getId()&31)*.41f); slot++;
                 if(!clearRetrieval(f.world,actor,a,source,dest)) break;
                 if (!f.world.addFreshEntity(a)) break;
                 staged.add(a);
@@ -219,7 +296,7 @@ public final class MagneticIntercept {
             for(Arrow a:staged) {
                 int i=freeSlot(f); float phase=(a.getId()&31)*.41f;
                 if(i<0 || a.isRemoved() || target.getArrowCount()<=0) {a.discard(); continue;}
-                Vec3 dest=aim.slot(i,now,phase);
+                Vec3 dest=berth(actor,f,aim,i,now,phase);
                 target.setArrowCount(target.getArrowCount()-1);
                 holdVanilla(f,i,aim,phase,a,dest,true);
                 MagnetoFieldFx.retrieve(f.world,source,dest,a);
@@ -231,7 +308,7 @@ public final class MagneticIntercept {
 
     private static boolean eligibleEmbedded(ServerPlayer caster,LivingEntity target) {
         if(target==caster || !target.isAlive() || target.isSpectator() || target.isInvulnerable()
-                || caster.isAlliedTo(target) || target.isAlliedTo(caster)
+                || caster.isAlliedTo(target) || target.isAlliedTo(caster) || MagnetoThrall.alliedTo(caster,target)
                 || (target instanceof OwnableEntity pet && pet.getOwnerUUID()!=null)) return false;
         return !(target instanceof Player p) || (!p.isCreative() && mayFight(caster,p));
     }
@@ -279,7 +356,7 @@ public final class MagneticIntercept {
         field.everCaught = true;
         park(arrow, aim, point);
         arrow.hurtMarked=true;
-        MagnetoHeldSync.bind(arrow,field.casterId,field.casterUuid,i);
+        bind(field,arrow,i);
     }
     /** The ability key only stops the field. Firing is expressly a separate Attack click. */
     public static void release(ServerPlayer actor) { cancel(actor); }
@@ -294,40 +371,31 @@ public final class MagneticIntercept {
         Field field = FIELDS.get(actor.getUUID());
         if (field == null || !valid(actor, field)) return false;
         long now = field.world.getGameTime();
-        if (now >= field.until || now - field.lastHoldTick > 1 || now < field.nextBurst) return false;
+        if (expired(actor,field,now) || now - field.lastHoldTick > 1 || now < field.nextBurst) return false;
+        if (!field.queued.isEmpty()) return false;
         Aim aim = Aim.of(actor);
-        int released = 0; boolean intercepted = false;
-        for (int i = 0; i < field.slots.length; i++) {
-            Caught caught = field.slots[i];
-            if (caught == null) continue;
-            field.slots[i] = null;
-            Projectile arrow = caught.arrow();
-            MagnetoHeldSync.clear(arrow);
-            if (arrow.isRemoved() || arrow.level() != field.world) continue;
-            Vec3 point = aim.slot(i, now, caught.phase());
-            if (arrow.distanceToSqr(actor) > RANGE * RANGE * 2 || !slotClear(actor, arrow, aim, point)) {
-                land(caught);
-                continue;
+        if (fiveShot(actor)) {
+            for (int i = 0; i < field.slots.length && field.queued.size() < GROUP_SIZE; i++) {
+                Caught c = field.slots[i];
+                if (c != null && !c.arrow().isRemoved() && c.arrow().level() == field.world)
+                    field.queued.addLast(new Pending(i, c.arrow().getUUID()));
             }
-            if (caught.bullet() == null && arrow instanceof AbstractArrow vanilla) {
-                // Vanilla setOwner resets pickup eligibility. Restore the captured policy AFTER transfer.
-                AbstractArrow.Pickup originalPickup = restore(vanilla);
-                vanilla.setOwner(actor);
-                vanilla.pickup = originalPickup;
-                place(vanilla,point);
-                vanilla.shoot(aim.forward().x,aim.forward().y,aim.forward().z,(float) RELEASE_SPEED,0);
-            } else if (caught.bullet() != null) {
-                arrow.setOwner(actor);
-                park(arrow,aim,point);
-                if (!MagnetoTaCZ.relaunch(arrow,caught.bullet(),point,aim.forward())) {
-                    MagnetoTaCZ.extinguish(arrow);
-                    continue;
-                }
-            } else continue;
-            arrow.getPersistentData().putUUID(REFLECTED,actor.getUUID());
-            arrow.hasImpulse = true;
-            arrow.hurtMarked = true;
-            released++; intercepted |= !caught.retrieved();
+            if (field.queued.isEmpty()) return false;
+            field.nextShot = now;
+            field.nextBurst = now + BURST_TICKS;
+            field.groupCredited = false;
+            runQueued(actor, field, now); // shot one now; next four have real 2-tick gaps.
+            return true;
+        }
+        Vec3 convergence = field.orbit ? sightPoint(actor, aim) : null;
+        int released = 0;
+        boolean intercepted = false;
+        for (int i = 0; i < field.slots.length; i++) {
+            Caught c = field.slots[i];
+            if (c != null && launch(actor, field, aim, i, c, convergence)) {
+                ++released;
+                intercepted |= !c.retrieved();
+            }
         }
         if (released == 0) return false;
         if (intercepted) MagnetoProgression.recordIntercept(actor);
@@ -336,13 +404,86 @@ public final class MagneticIntercept {
         return true;
     }
 
+    private static void runQueued(ServerPlayer actor, Field f, long now) {
+        if (f.queued.isEmpty() || now < f.nextShot) return;
+        Pending pending = f.queued.removeFirst();
+        f.nextShot = now + SHOT_INTERVAL;
+        Caught c = f.slots[pending.slot()];
+        if (c == null || !pending.projectile().equals(c.arrow().getUUID())) return;
+        Aim aim = Aim.of(actor);
+        if (!launch(actor, f, aim, pending.slot(), c, f.orbit ? sightPoint(actor, aim) : null)) return;
+        if (!c.retrieved() && !f.groupCredited) {
+            f.groupCredited = true;
+            MagnetoProgression.recordIntercept(actor);
+        }
+        MagnetoFieldFx.release(f.world, actor, aim.forward(), 1);
+    }
+
+    /** The exact unpadded crosshair ray. Only orbit shots converge, with no target lock or homing. */
+    private static Vec3 sightPoint(ServerPlayer p, Aim aim) {
+        ServerLevel world = p.serverLevel();
+        Vec3 eye = aim.eye(), end = MagneticGather.loadedEnd(world, eye, aim.forward(), 48);
+        var stop = world.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        Vec3 closest = stop.getLocation();
+        double best = closest.distanceToSqr(eye);
+        if (best < 1e-6) return closest;
+        for (LivingEntity e : world.getEntitiesOfClass(LivingEntity.class,
+                new AABB(eye, closest).inflate(.01), e -> e != p && e.isAlive() && !e.isSpectator() && e.isPickable())) {
+            var intersection = e.getBoundingBox().clip(eye, closest);
+            if (intersection.isPresent()) {
+                Vec3 at = intersection.get();
+                double distance = at.distanceToSqr(eye);
+                if (distance < best) { best = distance; closest = at; }
+            }
+        }
+        return closest;
+    }
+
+    private static boolean launch(ServerPlayer actor, Field f, Aim aim, int slot, Caught caught, Vec3 convergence) {
+        Projectile arrow = caught.arrow();
+        f.slots[slot] = null;
+        MagnetoHeldSync.clear(arrow);
+        if (arrow.isRemoved() || arrow.level() != f.world) return false;
+        long now = f.world.getGameTime();
+        // Shoot from the *actual* orbit position, including partially blended/obstacle-adjusted slots.
+        boolean transitioning = f.lastModeChange != Long.MIN_VALUE && now-f.lastModeChange < ORBIT_TRANSITION;
+        Vec3 point = f.orbit || transitioning ? arrow.position() : aim.slot(slot, now, caught.phase());
+        if (arrow.distanceToSqr(actor) > RANGE * RANGE * 2 || !slotClear(actor, arrow, aim, point)) {
+            land(caught);
+            return false;
+        }
+        Vec3 direction = aim.forward();
+        if (convergence != null && point.distanceToSqr(convergence) > .0001)
+            direction = convergence.subtract(point).normalize();
+        if (caught.bullet() == null && arrow instanceof AbstractArrow vanilla) {
+            AbstractArrow.Pickup originalPickup = restore(vanilla);
+            vanilla.setOwner(actor);
+            vanilla.pickup = originalPickup;
+            place(vanilla,point);
+            vanilla.shoot(direction.x,direction.y,direction.z,(float) RELEASE_SPEED,0);
+        } else if (caught.bullet() != null) {
+            arrow.setOwner(actor);
+            park(arrow,aim,point);
+            if (!MagnetoTaCZ.relaunch(arrow,caught.bullet(),point,direction)) {
+                MagnetoTaCZ.extinguish(arrow);
+                return false;
+            }
+        } else return false;
+        arrow.getPersistentData().putUUID(REFLECTED, actor.getUUID());
+        arrow.hasImpulse = true;
+        arrow.hurtMarked = true;
+        return true;
+    }
+
     private static void close(ServerPlayer actor, Field field) {
+        field.queued.clear();
+        if (actor != null && actor.connection != null) MagnetoHeldSync.sendMode(actor, fiveShot(actor));
         for (Caught caught : field.slots) {
             if (caught == null) continue;
             Projectile arrow = caught.arrow();
             if (!arrow.isRemoved() && arrow.level() == field.world) land(caught);
         }
-        if (actor != null && (field.everCaught || field.world.getGameTime() >= field.until))
+        if (actor != null && (field.everCaught || expired(actor,field,field.world.getGameTime())))
             actor.getPersistentData().putLong(READY, actor.server.overworld().getGameTime() + MagnetoProgression.cooldownTicks(actor,COOLDOWN_TICKS));
     }
 
@@ -364,7 +505,7 @@ public final class MagneticIntercept {
         arrow.addAdditionalSaveData(vanilla);
         if (vanilla.getBoolean("inGround")) return false;
         float seed = (arrow.getId() & 31) * .41f;
-        Vec3 point = aim.slot(i, field.world.getGameTime(),seed);
+        Vec3 point = berth(actor, field, aim, i, field.world.getGameTime(),seed);
         if (!slotClear(actor,arrow,aim,point)) return false;
 
         holdVanilla(field,i,aim,seed,arrow,point,false);
@@ -382,9 +523,9 @@ public final class MagneticIntercept {
         for (var entry : FIELDS.entrySet()) {
             Field field = entry.getValue();
             long now = world.getGameTime();
-            if (field.world != world || freeSlot(field) < 0 || now >= field.until || now-field.lastHoldTick > 1) continue;
+            if (field.world != world || freeSlot(field) < 0 || now-field.lastHoldTick > 1) continue;
             ServerPlayer actor = world.getServer().getPlayerList().getPlayer(entry.getKey());
-            if (actor == null || !valid(actor,field) || disallowedOwner(actor,bullet)) continue;
+            if (actor == null || !valid(actor,field) || expired(actor,field,now) || disallowedOwner(actor,bullet)) continue;
             Aim aim = Aim.of(actor);
             Vec3 center = aim.eye().add(0,-.18,0), offset = from.subtract(center);
             double step = 0, sphere = RANGE-.025;
@@ -412,7 +553,7 @@ public final class MagneticIntercept {
                     || !clear(world,c.probe(),c.aim().eye().add(0,-.25,0),bullet)
                     || blockedBeforeField(world,bullet,from,c.probe(),c.actor())) continue;
             float seed = (bullet.getId() & 31)*.41f;
-            Vec3 point = c.aim().slot(index,world.getGameTime(),seed);
+            Vec3 point = berth(c.actor(),c.field(),c.aim(),index,world.getGameTime(),seed);
             if (!slotClear(c.actor(),bullet,c.aim(),point)) continue;
             MagnetoTaCZ.Suspension original = MagnetoTaCZ.record(bullet,c.probe());
             if (original == null) continue;
@@ -420,7 +561,7 @@ public final class MagneticIntercept {
             c.field().everCaught = true;
             park(bullet,c.aim(),point);
             MagnetoTaCZ.markHeld(bullet);
-            MagnetoHeldSync.bind(bullet,c.field().casterId,c.field().casterUuid,index);
+            bind(c.field(),bullet,index);
             MagnetoFieldFx.catchProjectile(world,bullet);
             return true;
         }
@@ -457,15 +598,30 @@ public final class MagneticIntercept {
         ServerPlayer caster=world.getServer().getPlayerList().getPlayer(id);
         if (target instanceof net.minecraftforge.entity.PartEntity<?> part) target=part.getParent();
         Entity ownerOrTarget=target instanceof OwnableEntity pet && pet.getOwner()!=null ? pet.getOwner() : target;
-        return ownerOrTarget.getUUID().equals(id) || (caster!=null && caster.isAlliedTo(ownerOrTarget))
+        return ownerOrTarget.getUUID().equals(id) || (caster!=null && (caster.isAlliedTo(ownerOrTarget)
+                || (target instanceof LivingEntity living && MagnetoThrall.alliedTo(caster, living))))
             || (ownerOrTarget instanceof Player p && (caster==null || !mayFight(caster,p)));
     }
 
     private static boolean usable(ServerPlayer actor) {
         return actor.isAlive() && !actor.isSpectator() && MagnetoPreview.hasMagneticPower(actor);
     }
+    /** Rank three has no hold timeout. A lost key heartbeat remains a separate fail-safe. */
+    private static boolean expired(ServerPlayer actor, Field field, long now) {
+        int rank = MagnetoProgression.level(actor);
+        if (rank >= 3) return false;
+        return now - field.startedAt >= (rank >= 2 ? ADVANCED_HOLD_TICKS : BASIC_HOLD_TICKS);
+    }
+
     private static boolean valid(ServerPlayer actor, Field field) {
-        return actor.serverLevel() == field.world && usable(actor);
+        // Upgrading extends a running hold immediately. A downgrade ends the old field so a
+        // larger acquired inventory or a tier-three orbit cannot leak into a lower-tier hold.
+        int rank = MagnetoProgression.level(actor);
+        if (rank < field.peakRank) return false;
+        if (field.peakRank < 2 && rank >= 2) field.slots = java.util.Arrays.copyOf(field.slots, LEVEL_TWO_CAP);
+        field.peakRank = rank;
+        return actor.getId() == field.casterId && actor.server.getPlayerList().getPlayer(field.casterUuid) == actor
+            && actor.serverLevel() == field.world && usable(actor);
     }
     private static int freeSlot(Field f) {
         for (int i = 0; i < f.slots.length; i++) if (f.slots[i] == null) return i;
@@ -484,6 +640,7 @@ public final class MagneticIntercept {
         Entity shooter = arrow.getOwner();
         if (shooter instanceof OwnableEntity pet && pet.getOwner() != null) shooter = pet.getOwner();
         return shooter == caster || (shooter != null && caster.isAlliedTo(shooter))
+            || (shooter instanceof LivingEntity living && MagnetoThrall.alliedTo(caster,living))
             || (shooter instanceof Player p && !mayFight(caster,p));
     }
     private static boolean mayFight(ServerPlayer caster, Player target) {
@@ -569,7 +726,7 @@ public final class MagneticIntercept {
         }
         if (!(hit.getEntity() instanceof ServerPlayer actor)) return;
         Field field = FIELDS.get(actor.getUUID());
-        if (field == null || !valid(actor,field) || world.getGameTime() >= field.until
+        if (field == null || !valid(actor,field) || expired(actor,field,world.getGameTime())
             || world.getGameTime() - field.lastHoldTick > 1) return;
         // Fast projectiles can cross the entire defense radius between player ticks.
         // The authoritative hit location provides the approach direction on that exact tick.
@@ -590,8 +747,15 @@ public final class MagneticIntercept {
         if (event.getEntity() instanceof ServerPlayer actor) cancel(actor);
     }
     @SubscribeEvent
+    public static void login(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer actor) MagnetoHeldSync.sendMode(actor,fiveShot(actor));
+    }
+    @SubscribeEvent
     public static void dimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer actor) cancel(actor);
+        if (event.getEntity() instanceof ServerPlayer actor) {
+            cancel(actor);
+            MagnetoHeldSync.sendMode(actor,fiveShot(actor));
+        }
     }
     @SubscribeEvent
     public static void death(LivingDeathEvent event) {
@@ -607,7 +771,7 @@ public final class MagneticIntercept {
             if (field.world.getServer() != server) continue;
             ServerPlayer actor = server.getPlayerList().getPlayer(entry.getKey());
             long now = field.world.getGameTime();
-            if (actor == null || !valid(actor,field) || now >= field.until || now - field.lastHoldTick > 1)
+            if (actor == null || !valid(actor,field) || expired(actor,field,now) || now - field.lastHoldTick > 1)
                 expired.add(entry.getKey());
         }
         for (UUID id : expired) {

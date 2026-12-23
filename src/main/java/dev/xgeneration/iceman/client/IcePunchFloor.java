@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.iceman.IceWallEntity;
 import dev.xgeneration.iceman.IceTrailEntity;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -85,7 +86,7 @@ public final class IcePunchFloor {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || PATCHES.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || PATCHES.isEmpty() || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.level != world) return;
         var buffers = mc.renderBuffers().bufferSource();

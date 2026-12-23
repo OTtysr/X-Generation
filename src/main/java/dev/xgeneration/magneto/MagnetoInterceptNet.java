@@ -11,7 +11,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** Only an input edge crosses the wire; aim, ammunition and timing are server owned. */
 public final class MagnetoInterceptNet {
-    private static final String VERSION = "9";
+    private static final String VERSION = "10";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         XGeneration.id("magneto_intercept_input"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -20,6 +20,8 @@ public final class MagnetoInterceptNet {
     static void register() {
         // The packet ID is the entire action; never accept requested mass, hit, shield shape or aim.
         var toServer=Optional.of(NetworkDirection.PLAY_TO_SERVER);
+        CHANNEL.registerMessage(28,SelectVolley.class,(m,b)->{},b->new SelectVolley(),(m,s)->block(s,MagnetoPreview::armVolleySelection),toServer);
+        CHANNEL.registerMessage(29,CrouchUse.class,(m,b)->{},b->new CrouchUse(),(m,s)->block(s,MagnetoPreview::orbitFromInput),toServer);
         CHANNEL.registerMessage(13, CountUp.class, (m,b)->{}, b->new CountUp(), (m,s)->block(s,p->MagnetoBlockControl.adjustCount(p,1)),toServer);
         CHANNEL.registerMessage(14, CountDown.class, (m,b)->{}, b->new CountDown(), (m,s)->block(s,p->MagnetoBlockControl.adjustCount(p,-1)),toServer);
         CHANNEL.registerMessage(15, Farther.class, (m,b)->{}, b->new Farther(), (m,s)->block(s,p->MagnetoBlockControl.adjustDistance(p,1)),toServer);
@@ -124,6 +126,10 @@ public final class MagnetoInterceptNet {
         ctx.setPacketHandled(true);
     }
 
+    private record SelectVolley() {}
+    private record CrouchUse() {}
+    public static void selectVolleyMode(){CHANNEL.sendToServer(new SelectVolley());}
+    public static void sendOrbit(){CHANNEL.sendToServer(new CrouchUse());}
     private record Retrieve() {}
     public static void sendRetrieve(){CHANNEL.sendToServer(new Retrieve());}
 

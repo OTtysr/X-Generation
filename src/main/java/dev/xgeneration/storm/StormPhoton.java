@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.lowdragmc.lowdraglib.utils.GradientColor;
 import com.lowdragmc.photon.client.fx.IEffect;
 import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting;
@@ -187,14 +188,14 @@ public final class StormPhoton {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass() || world==null) return;
         var players=world.players();
         if (racks.isEmpty() && effects.isEmpty() && beams.isEmpty() && flight.isEmpty()
                 && players.stream().noneMatch(StormControls::infused)) return;
         Vec3 camera=event.getCamera().getPosition();
         var buffers=Minecraft.getInstance().renderBuffers().bufferSource();
-        var type=RenderType.lightning();
-        var draw=new Draw(buffers.getBuffer(type),event.getPoseStack().last().pose(),camera);
+        var type=ShaderCompat.lightning();
+        var draw=new Draw(ShaderCompat.lightBuffer(buffers, type),event.getPoseStack().last().pose(),camera);
         float pt=event.getPartialTick();
         long now=world.getGameTime();
         // One flight aura per player; infusion replaces the palette rather than stacking another aura.
@@ -261,7 +262,8 @@ public final class StormPhoton {
     private static void renderArcs(RenderLevelStageEvent event,Vec3 camera,long now,float pt) {
         var mc=Minecraft.getInstance();
         var buffers=mc.renderBuffers().bufferSource();
-        var draw=new Draw(buffers.getBuffer(ARC_LIGHT),event.getPoseStack().last().pose(),camera);
+        var arcType = ShaderCompat.lightType(ARC_LIGHT);
+        var draw=new Draw(ShaderCompat.lightBuffer(buffers, arcType),event.getPoseStack().last().pose(),camera);
         var entries=new ArrayList<>(beams.entrySet());
         entries.sort(Comparator.comparingDouble(entry->{
             Entity caster=world.getEntity(entry.getKey());
@@ -329,7 +331,7 @@ public final class StormPhoton {
                 hop++;
             }
         }
-        buffers.endBatch(ARC_LIGHT);
+        buffers.endBatch(arcType);
     }
 
     private static Vec3 lightningHandOrigin(Entity caster,boolean first,RenderLevelStageEvent event,Vec3 eye,float pt) {
@@ -402,7 +404,14 @@ public final class StormPhoton {
                 Vec3 axial=axis.scale(end.subtract(hand).dot(axis));
                 Vec3 lateral=end.subtract(hand).subtract(axial);
                 Vec3 bend=hand.add(axial.scale(.36)).add(lateral.scale(.14));
-                LineTrace trace=traceBolt(caster,eye,hand,bend,end,seed+7877L*(i+1),tick,low,i,false);
+                // Two arcs leave the hand. The others fork off the already clipped central channel.
+                Vec3 root=hand;
+                if(i>=2 && primary.points.length>=3){
+                    int joint=Mth.clamp((int)((primary.points.length-1)*(.22+.13*(i-2))),1,primary.points.length-2);
+                    root=primary.points[joint];
+                    bend=root.lerp(end,.46).add(lateral.scale(.13));
+                }
+                LineTrace trace=traceBolt(caster,eye,root,bend,end,seed+7877L*(i+1),tick,low,i,false);
                 if (trace.reachSqr()>.10*.10 || trace.wall!=null) outlets.add(new Outlet(bend,trace.tip(),i,trace));
             }
         }
@@ -434,7 +443,8 @@ public final class StormPhoton {
         LineTrace primary=rebaseTrace(caster,eye,hand,cached.primaryTrace);
         var outlets=new ArrayList<Outlet>(cached.outlets.size());
         for (Outlet outlet:cached.outlets) {
-            LineTrace line=rebaseTrace(caster,eye,hand,outlet.trace);
+            LineTrace line=outlet.trace.points[0].equals(cached.primaryTrace.points[0])
+                    ? rebaseTrace(caster,eye,hand,outlet.trace) : outlet.trace;
             if (line.reachSqr()>.10*.10 || line.wall!=null)
                 outlets.add(new Outlet(outlet.bend,line.tip(),outlet.slot,line));
         }
@@ -825,12 +835,21 @@ public final class StormPhoton {
             point(b,color,opacity);
         }
 
+        // A traveling bright core and a softer return stroke. Never flash the sky for a held attack.
+        private double current(double time,double along){
+            if(Minecraft.getInstance().options.hideLightningFlash().get())return .82;
+            double phase=time%10;
+            double out=Math.max(0,1-Math.abs(phase-3*along)/1.45);
+            double back=Math.max(0,1-Math.abs(phase-4.5-2.5*(1-along))/1.2);
+            return .62+.38*Math.max(out,.84*back);
+        }
+
         void fan(FanSample fan,long seed,double time,double strength,boolean low,boolean first,boolean hit) {
             // One strand uses the aimed path. Each cosmetic outlet clips independently to a real surface.
-            shortStrand(fan.primaryTrace,strength,first,-1,hit);
+            shortStrand(fan.primaryTrace,strength,first,-1,hit,time);
             for (Outlet outlet:fan.outlets) {
                 double width=(outlet.slot&1)==0?.72:.83;
-                shortStrand(outlet.trace,width*strength,first,outlet.slot,false);
+                shortStrand(outlet.trace,width*strength,first,outlet.slot,false,time);
             }
             var shown=new ArrayList<WallFace>(3);
             if (fan.primaryTrace.wall!=null) {
@@ -855,16 +874,16 @@ public final class StormPhoton {
 
         void hotFan(HotFan fan,long seed,double time,double strength,boolean first) {
             double heartbeat=.92+.08*Math.sin(time*2.45+seed*.054);
-            double widthGain=fan.sparking?1.24:1.0;
+            double widthGain=(fan.sparking?1.24:1.0)*(first?.69:1);
             for (int i=fan.branches.size()-1;i>=0;i--) {
                 double charge=strength*heartbeat*(.51+.40*(.5+.5*Math.sin(i*3.17+time*3.1)));
                 intenseStrand(fan.branches.get(i),charge,first,i,(i%3==0?.105:.138)*widthGain,true,false,
-                        fan.sparking && i%3==1);
+                        fan.sparking && i%3==1,time);
             }
             for (int i=fan.trunks.size()-1;i>=0;i--) {
                 LineTrace trunk=fan.trunks.get(i);
                 intenseStrand(trunk,strength*heartbeat*(i==0?1:.84),first,i,(i==0?.285:.214)*widthGain,false,
-                        fan.hit || trunk.wall!=null,fan.sparking && i==fan.trunks.size()-1);
+                        fan.hit || trunk.wall!=null,fan.sparking && i==fan.trunks.size()-1,time);
             }
             // Electrical contact stays on actual collision rectangles or the sampled fluid face.
             var marks=new ArrayList<WallFace>(3);
@@ -880,7 +899,7 @@ public final class StormPhoton {
         }
 
         private void intenseStrand(LineTrace path,double strength,boolean first,int slot,double width,
-                                   boolean fork,boolean fixedTip,boolean gold) {
+                                   boolean fork,boolean fixedTip,boolean gold,double time) {
             Vec3[] points=path.points;
             if (points.length<2) return;
             Vec3 side=points[points.length-1].subtract(points[0]).cross(UP).normalize();
@@ -896,7 +915,7 @@ public final class StormPhoton {
                 double t0=hotFade(a,fork,fixedTip)*strength*handAttenuation(points[i-1],first);
                 double t1=hotFade(b,fork,fixedTip)*strength*handAttenuation(points[i],first);
                 Vec3 x=points[i-1],y=points[i],j0=joins[i-1],j1=joins[i];
-                double wave=.80+.20*Math.sin(Math.PI*(i-.36)/total);
+                double wave=(.80+.20*Math.sin(Math.PI*(i-.36)/total))*(.58+.58*current(time,a));
                 surfaceStripe(x,y,j0,j1,width*1.31*wave,halo,(int)(144*t0),(int)(144*t1),path.wall);
                 surfaceStripe(x,y,j0,j1,width*.83*wave,middle,(int)(197*t0),(int)(197*t1),path.wall);
                 surfaceStripe(x,y,j0,j1,width*.50*wave,flare,(int)(236*t0),(int)(236*t1),path.wall);
@@ -952,24 +971,24 @@ public final class StormPhoton {
             }
         }
 
-        private void shortStrand(LineTrace trace,double strength,boolean first,int slot,boolean hit) {
+        private void shortStrand(LineTrace trace,double strength,boolean first,int slot,boolean hit,double time) {
             Vec3[] path=trace.points;
             if (path.length<2) return;
             Vec3 fallback=path[path.length-1].subtract(path[0]).cross(UP).normalize();
             if (fallback.lengthSqr()<.01) fallback=new Vec3(1,0,0);
             Vec3[] joins=arcJoins(path,fallback);
-            int warm=slot<0?0xffda80:(slot&1)==0?0xffb851:0xffd265;
-            int white=slot<0?0xfffdf1:(slot&1)==0?0xffecad:0xfff5d3;
+            int warm=slot<0?0x9bceff:(slot&1)==0?0x789aff:0xabaaff;
+            int white=slot<0?0xffffff:0xe0f5ff;
             int steps=path.length-1;
             boolean contacted=trace.wall!=null;
             for (int i=1;i<=steps;i++) {
                 double a=(double)(i-1)/steps, b=(double)i/steps;
-                double alphaA=strength*fanFade(a,slot,hit || contacted)*handAttenuation(path[i-1],first);
-                double alphaB=strength*fanFade(b,slot,hit || contacted)*handAttenuation(path[i],first);
+                double alphaA=current(time,a)*strength*fanFade(a,slot,hit || contacted)*handAttenuation(path[i-1],first);
+                double alphaB=current(time,b)*strength*fanFade(b,slot,hit || contacted)*handAttenuation(path[i],first);
                 Vec3 p=path[i-1], q=path[i];
-                if (slot<0) surfaceStripe(p,q,joins[i-1],joins[i],.080,0xbb7027,(int)(115*alphaA),(int)(115*alphaB),trace.wall);
-                surfaceStripe(p,q,joins[i-1],joins[i],slot<0?.052:.043,warm,(int)(220*alphaA),(int)(220*alphaB),trace.wall);
-                surfaceStripe(p,q,joins[i-1],joins[i],slot<0?.021:.016,white,(int)(255*alphaA),(int)(255*alphaB),trace.wall);
+                if (slot<0) surfaceStripe(p,q,joins[i-1],joins[i],.098,0x6652ed,(int)(130*alphaA),(int)(130*alphaB),trace.wall);
+                surfaceStripe(p,q,joins[i-1],joins[i],slot<0?.055:.035,warm,(int)(220*alphaA),(int)(220*alphaB),trace.wall);
+                surfaceStripe(p,q,joins[i-1],joins[i],slot<0?.021:.013,white,(int)(255*alphaA),(int)(255*alphaB),trace.wall);
             }
         }
 
@@ -1061,8 +1080,8 @@ public final class StormPhoton {
                 double beat=.88+.12*driftNoise(laneSeed,drift,191);
                 double shade=filament?.66:lane==0?1:lane==1?.90:.94;
                 double width=strength*(filament?.66:lane==0?1:lane==1?.87:.92);
-                int warm=filament?0xffb956:lane==1?0xffc450:0xffd67b;
-                int bright=filament?(lane==3?0xffe79a:0xfff4c5):lane==1?0xfff6ca:0xfffdf2;
+                int warm=filament?0xffb956:lane==1?0xa49bff:0x89caff;
+                int bright=filament?(lane==3?0xffe79a:0xfff4c5):lane==1?0xe2edff:0xf6fdff;
                 Vec3[] path=paths[lane];
                 path[0]=from;
                 path[steps]=to;
@@ -1077,10 +1096,10 @@ public final class StormPhoton {
                 Vec3[] joins=arcJoins(path,side);
                 for (int i=1;i<=steps;i++) {
                     Vec3 a=path[i-1], b=path[i];
-                    double pulse=strength*shade*(.82+.18*beat);
+                    double pulse=strength*shade*(.82+.18*beat)*current(time,i/(double)steps);
                     double alphaA=pulse*handAttenuation(a,first), alphaB=pulse*handAttenuation(b,first);
                     if (!filament)
-                        joinedStripe(a,b,joins[i-1],joins[i],.090*width,0xc98035,(int)(126*alphaA),(int)(126*alphaB));
+                        joinedStripe(a,b,joins[i-1],joins[i],.110*width,0x7059ec,(int)(126*alphaA),(int)(126*alphaB));
                     joinedStripe(a,b,joins[i-1],joins[i],.055*width,warm,(int)(220*alphaA),(int)(220*alphaB));
                     joinedStripe(a,b,joins[i-1],joins[i],.021*width,bright,(int)(255*alphaA),(int)(255*alphaB));
                 }
@@ -1176,9 +1195,9 @@ public final class StormPhoton {
                 Vec3 ray=right.scale(Math.cos(theta)).add(up.scale(Math.sin(theta)));
                 Vec3 elbow=contact.add(ray.scale(radius*(.45+.12*noise(seed,3,i)))).subtract(direction.scale(.10));
                 Vec3 tip=contact.add(ray.scale(radius*(.83+.21*noise(seed,1,i)))).subtract(direction.scale(.19));
-                arcStripe(contact,elbow,.057,0xffb934,(int)(161*fade));
+                arcStripe(contact,elbow,.075,0x815fff,(int)(161*fade));
                 arcStripe(contact,elbow,.022,0xfffbd8,(int)(241*fade));
-                arcStripe(elbow,tip,.017,0xffd76a,(int)(162*fade));
+                arcStripe(elbow,tip,.021,0x91d7ff,(int)(162*fade));
                 if (!low && (i&1)==0) {
                     Vec3 crack=elbow.add(ray.cross(axis).scale(.08+.055*age)).subtract(direction.scale(.04));
                     arcStripe(elbow,crack,.012,0xfff1bd,(int)(144*fade));

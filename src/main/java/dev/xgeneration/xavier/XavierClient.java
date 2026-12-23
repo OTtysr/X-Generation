@@ -1,5 +1,7 @@
 package dev.xgeneration.xavier;
-import com.mojang.blaze3d.systems.RenderSystem;
+
+import dev.xgeneration.client.ShaderCompat;
+import dev.xgeneration.client.AbilityColorPass;
 import com.mojang.blaze3d.vertex.*;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
@@ -17,6 +19,7 @@ import java.util.*;
 
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class XavierClient {
+    private static final AbilityColorPass ASTRAL = new AbilityColorPass("xavier_astral", VertexFormat.Mode.TRIANGLES, 32768, false, false);
     private static final List<Visual> FX=new ArrayList<>();
     private static PostChain arenaEffect;
     private static int lock;
@@ -84,15 +87,14 @@ public final class XavierClient {
         if(ticks<spirit||mc.level!=null&&mc.level.dimension().equals(XavierArena.WORLD)){e.setSwingHand(false);e.setCanceled(true);}
     }
     @SubscribeEvent public static void scene(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc=Minecraft.getInstance();if(mc.level==null)return;
         boolean arena=mc.level.dimension().equals(XavierArena.WORLD);
         if(FX.isEmpty()&&!arena&&lock==0)return;
         var poses=e.getPoseStack();poses.pushPose();var camera=e.getCamera().getPosition();poses.translate(-camera.x,-camera.y,-camera.z);
         var matrix=poses.last().pose();
-        RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.enableDepthTest();RenderSystem.depthMask(false);RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        var b=Tesselator.getInstance().getBuilder();b.begin(VertexFormat.Mode.TRIANGLES,DefaultVertexFormat.POSITION_COLOR);
+        try {
+        var b=ASTRAL.vertices();
         float partial=e.getPartialTick();
         if(arena&&mc.player!=null){
             Vec3 origin=new Vec3(Math.floor((mc.player.getX()+48)/96)*96+.5,82,.5);
@@ -140,19 +142,20 @@ public final class XavierClient {
                     beam(b,matrix,origin.add(0,1.2,0),target.getPosition(partial).add(0,1,0),.043,255,218,123,(int)(164*fade));
             }
         }
-        var rendered=b.endOrDiscardIfEmpty();if(rendered!=null)BufferUploader.drawWithShader(rendered);
-        RenderSystem.enableCull();RenderSystem.depthMask(true);RenderSystem.disableBlend();poses.popPose();
+        } finally {
+            try { ASTRAL.flush(); } finally { poses.popPose(); }
+        }
     }
-    private static void vert(BufferBuilder b,Matrix4f m,Vec3 v,int r,int g,int blue,int a){b.vertex(m,(float)v.x,(float)v.y,(float)v.z).color(r,g,blue,Mth.clamp(a,0,255)).endVertex();}
-    private static void tri(BufferBuilder b,Matrix4f m,Vec3 p,Vec3 q,Vec3 t,int r,int g,int c,int a){vert(b,m,p,r,g,c,a);vert(b,m,q,r,g,c,a);vert(b,m,t,r,g,c,a);}
-    private static void quad(BufferBuilder b,Matrix4f m,Vec3 a,Vec3 c,Vec3 d,Vec3 e,int r,int g,int blue,int alpha){tri(b,m,a,c,d,r,g,blue,alpha);tri(b,m,a,d,e,r,g,blue,alpha);}
-    private static void oct(BufferBuilder b,Matrix4f m,Vec3 p,double s,int r,int g,int c,int a){
+    private static void vert(VertexConsumer b,Matrix4f m,Vec3 v,int r,int g,int blue,int a){b.vertex(m,(float)v.x,(float)v.y,(float)v.z).color(r,g,blue,Mth.clamp(a,0,255)).endVertex();}
+    private static void tri(VertexConsumer b,Matrix4f m,Vec3 p,Vec3 q,Vec3 t,int r,int g,int c,int a){vert(b,m,p,r,g,c,a);vert(b,m,q,r,g,c,a);vert(b,m,t,r,g,c,a);}
+    private static void quad(VertexConsumer b,Matrix4f m,Vec3 a,Vec3 c,Vec3 d,Vec3 e,int r,int g,int blue,int alpha){tri(b,m,a,c,d,r,g,blue,alpha);tri(b,m,a,d,e,r,g,blue,alpha);}
+    private static void oct(VertexConsumer b,Matrix4f m,Vec3 p,double s,int r,int g,int c,int a){
         Vec3 top=p.add(0,s*1.7,0),bottom=p.add(0,-s*1.7,0);
         Vec3[] sides={p.add(s,0,0),p.add(0,0,s),p.add(-s,0,0),p.add(0,0,-s)};
         for(int i=0;i<4;i++){tri(b,m,top,sides[i],sides[(i+1)%4],r,g,c,a);tri(b,m,bottom,sides[i],sides[(i+1)%4],r,g,c,a*2/3);}
     }
     private static Vec3 sphere(Vec3 p,double r,double u,double v){return p.add(r*Math.sin(v)*Math.cos(u),r*Math.cos(v),r*Math.sin(v)*Math.sin(u));}
-    private static void shell(BufferBuilder b,Matrix4f m,Vec3 p,double rad,int r,int g,int c,int a,int lon,int lat){
+    private static void shell(VertexConsumer b,Matrix4f m,Vec3 p,double rad,int r,int g,int c,int a,int lon,int lat){
         for(int j=0;j<lat;j++)for(int i=0;i<lon;i++){
             double u=i*TAU/lon,v=j*Math.PI/lat,w=(i+1)*TAU/lon,y=(j+1)*Math.PI/lat;
             int alpha=a*(72+(int)(28*Math.sin(v)*Math.sin(v)))/100;
@@ -160,7 +163,7 @@ public final class XavierClient {
         }
     }
     private static Vec3 normal(Vec3 d){return (Math.abs(d.y)>.9?new Vec3(1,0,0):new Vec3(0,1,0)).cross(d).normalize();}
-    private static void beam(BufferBuilder b,Matrix4f m,Vec3 a,Vec3 p,double radius,int r,int g,int c,int alpha){
+    private static void beam(VertexConsumer b,Matrix4f m,Vec3 a,Vec3 p,double radius,int r,int g,int c,int alpha){
         Vec3 d=p.subtract(a).normalize(),u=normal(d).scale(radius),v=u.cross(d);
         Vec3[] axes={u,v,u.scale(-1),v.scale(-1)};
         for(int i=0;i<4;i++){Vec3 x=axes[i],y=axes[(i+1)%4];quad(b,m,a.add(x),a.add(y),p.add(y),p.add(x),r,g,c,alpha);}
@@ -168,7 +171,7 @@ public final class XavierClient {
     private static Vec3 torusPoint(Vec3 p,Vec3 d,Vec3 u,Vec3 v,double rad,double thick,double angle,double tube){
         return p.add(u.scale(Math.cos(angle)*(rad+thick*Math.cos(tube)))).add(v.scale(Math.sin(angle)*(rad+thick*Math.cos(tube)))).add(d.scale(thick*Math.sin(tube)));
     }
-    private static void torus(BufferBuilder b,Matrix4f m,Vec3 p,Vec3 d,double rad,double thick,int r,int g,int c,int alpha){
+    private static void torus(VertexConsumer b,Matrix4f m,Vec3 p,Vec3 d,double rad,double thick,int r,int g,int c,int alpha){
         Vec3 u=normal(d),v=d.cross(u);
         for(int i=0;i<48;i++)for(int j=0;j<8;j++){
             double a=i*TAU/48,k=(i+1)*TAU/48,q=j*TAU/8,w=(j+1)*TAU/8;

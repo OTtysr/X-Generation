@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.kosmx.playerAnim.api.TransformType;
@@ -13,7 +14,6 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -173,13 +173,14 @@ public final class StormFlightLayer extends RenderLayer<AbstractClientPlayer,Pla
 
     @Override public void render(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer player,
             float swing,float amount,float pt,float age,float yaw,float pitch) {
+        if (ShaderCompat.shadowPass()) return;
         if (!player.isAlive() || player.isInvisible() || FirstPersonMode.isFirstPersonPass()
                 || StormRechargePose.charging(player)) return;
         boolean infused=StormControls.infused(player);
         if (!infused && (!StormPhoton.flying(player.getId()) || StormControls.visualLevelTwo(player))) return;
         int tint=infused?0x8acfff:0xdce8ff;
         var model=getParentModel();
-        var out=buffers.getBuffer(RenderType.lightning());
+        var out=ShaderCompat.lightBuffer(buffers);
         for (ModelPart part:new ModelPart[]{model.head,model.body,model.leftArm,model.rightArm,model.leftLeg,model.rightLeg}) {
             if (!part.visible) continue;
             part.visit(pose,(stack,path,index,cube)->{

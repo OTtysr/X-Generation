@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
 import java.util.ArrayList;
@@ -360,9 +361,9 @@ public final class StormVortexFanFx {
             double now=tick+event.getPartialTick();
             Vec3 camera=event.getCamera().getPosition();
             // At the known weather pass the game has already applied the camera modelview.
-            var material=StormReverseVortexFx.Client.movingFunnelMaterial();
+            var material=ShaderCompat.lightType(StormReverseVortexFx.Client.movingFunnelMaterial());
             var buffers=mc.renderBuffers().bufferSource();
-            var out=buffers.getBuffer(material);
+            var out=ShaderCompat.lightBuffer(buffers, material);
             try {
                 var visible=new ArrayList<Visible>();
                 for (Fan fan:FANS.values()) for (int lane=0;lane<fan.trunks.length;lane++) {

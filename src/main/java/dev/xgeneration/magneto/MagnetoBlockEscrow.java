@@ -38,7 +38,7 @@ public final class MagnetoBlockEscrow {
     private static final ImpactResult SHATTERED = new ImpactResult(true,true,null);
     private record Pick(MagneticBlockMass.Reserve reserve, boolean natural) {}
     private static final TagKey<Block> IMMOVABLE = TagKey.create(Registries.BLOCK, XGeneration.id("magneto/immovable"));
-    private static final int LOW_MASS = 60, REACH = 24, MAX_PENDING = 8192, MAX_OWNER = 4*7*7*7;
+    private static final int LOW_MASS = 60, MAX_PENDING = 8192, MAX_OWNER = 4*7*7*7;
     private static final String KEY = "xgeneration_magneto_block_escrow";
     private static final ThreadLocal<Boolean> BUSY = ThreadLocal.withInitial(() -> false);
     private static final class Entry {
@@ -46,6 +46,7 @@ public final class MagnetoBlockEscrow {
         Piece piece; // Only applyImpact may advance the immutable token; recovery always reads this version.
         final boolean natural;
         boolean held;
+        BlockPos thrownAt; // Non-null after launch, including recovery after a restart.
         Entry(UUID owner, Piece piece, boolean natural, boolean held) {
             this.owner=owner; this.piece=piece; this.natural=natural; this.held=held;
         }
@@ -71,7 +72,9 @@ public final class MagnetoBlockEscrow {
                             || j.origins.contains(pos.asLong()) || j.byId.containsKey(p.id())) {
                         j.unavailable.add(t.copy()); continue;
                     }
-                    j.add(new Entry(t.getUUID("owner"),p,t.getBoolean("natural"),false));
+                    var entry=new Entry(t.getUUID("owner"),p,t.getBoolean("natural"),false);
+                    if(t.contains("thrownAt",Tag.TAG_LONG))entry.thrownAt=BlockPos.of(t.getLong("thrownAt"));
+                    j.add(entry);
                 } catch (RuntimeException ex) { j.unavailable.add(t.copy()); }
             }
             return j;
@@ -82,6 +85,7 @@ public final class MagnetoBlockEscrow {
                 var t=new CompoundTag(); var p=e.piece;
                 t.putUUID("id",p.id()); t.putUUID("owner",e.owner); t.putLong("origin",p.origin().asLong());
                 t.put("state",NbtUtils.writeBlockState(p.state())); t.putInt("left",p.remaining());
+                if(e.thrownAt!=null)t.putLong("thrownAt",e.thrownAt.asLong());
                 t.putInt("cap",p.capacity()); t.putBoolean("natural",e.natural); list.add(t);
             }
             out.put("pieces",list); return out;
@@ -90,7 +94,7 @@ public final class MagnetoBlockEscrow {
     private static Journal journal(ServerLevel l) {
         return l.getDataStorage().computeIfAbsent(Journal::read,Journal::new,KEY);
     }
-    private static boolean canUse(ServerPlayer p, ServerLevel l, BlockPos pos) {
+    static boolean canUse(ServerPlayer p, ServerLevel l, BlockPos pos) {
         return p != null && p.serverLevel()==l && p.mayBuild() && !p.isSpectator()
                 && l.isInWorldBounds(pos) && l.hasChunkAt(pos) && l.getWorldBorder().isWithinBounds(pos)
                 && l.mayInteract(p,pos) && !p.blockActionRestricted(l,pos,p.gameMode.getGameModeForPlayer());
@@ -105,6 +109,12 @@ public final class MagnetoBlockEscrow {
                 || s.getProperties().stream().anyMatch(p -> p.getName().equals("part") || p.getName().equals("multiblock"))) return false;
         float hardness=s.getDestroySpeed(l,pos);
         return hardness >= 0 && Float.isFinite(hardness);
+    }
+    static boolean smash(ServerPlayer p,ServerLevel l,BlockPos pos,BlockState state,float hardness) {
+        if(!canUse(p,l,pos) || l.getBlockState(pos)!=state || !safeShape(l,pos,state)
+                || !(hardness>state.getDestroySpeed(l,pos))) return false;
+        // Use the same Forge break hooks, drops and tool rules as a player breaking the block.
+        return p.gameMode.destroyBlock(pos) && l.getBlockState(pos)!=state;
     }
     private static Pick quality(ServerLevel l, BlockPos pos, int rank) {
         var s=l.getBlockState(pos);
@@ -123,7 +133,8 @@ public final class MagnetoBlockEscrow {
     private static boolean sees(ServerPlayer p,BlockPos pos) {
         ServerLevel l=p.serverLevel();
         Vec3 eye=p.getEyePosition(), center=Vec3.atCenterOf(pos);
-        if(eye.distanceToSqr(center)>(REACH+.87)*(REACH+.87) || !clearChunks(l,BlockPos.containing(eye),pos)) return false;
+        int reach=MagnetoControlMath.selectionRange(MagnetoProgression.level(p));
+        if(eye.distanceToSqr(center)>(reach+.87)*(reach+.87) || !clearChunks(l,BlockPos.containing(eye),pos)) return false;
         var clip=l.clip(new ClipContext(eye,center,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
         if (clip.getType()==HitResult.Type.BLOCK && clip.getBlockPos().equals(pos)) return true;
         // A shallow downward ray to a cube's *center* can hit the previous cube, even though
@@ -142,7 +153,7 @@ public final class MagnetoBlockEscrow {
                 case SOUTH -> eye.z>=bounds.maxZ ? new Vec3(mid.x,mid.y,bounds.maxZ-pad) : null;
                 case NORTH -> eye.z<=bounds.minZ ? new Vec3(mid.x,mid.y,bounds.minZ+pad) : null;
             };
-            if(end==null || eye.distanceToSqr(end)>REACH*REACH) continue;
+            if(end==null || eye.distanceToSqr(end)>reach*reach) continue;
             clip=l.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,p));
             if(clip.getType()==HitResult.Type.BLOCK && clip.getBlockPos().equals(pos)) return true;
         }
@@ -241,13 +252,19 @@ public final class MagnetoBlockEscrow {
         var e=find(l,p);
         return e==null ? 0 : MagnetoBlockControl.unitCost(e.piece.remaining(),e.natural);
     }
+    static void trackThrow(ServerLevel l,Piece piece,BlockPos at){
+        var e=find(l,piece);
+        if(e==null || at.equals(e.thrownAt))return;
+        e.thrownAt=at;
+        journal(l).setDirty();
+    }
     public static boolean valid(ServerLevel l,Piece p) {
-        var e=find(l,p); return e!=null && e.held && l.hasChunkAt(e.piece.origin());
+        var e=find(l,p); return e!=null && e.held && (e.thrownAt!=null || l.hasChunkAt(e.piece.origin()));
     }
     private static boolean canSet(ServerLevel l,ServerPlayer p,BlockPos pos,Entry e) {
         if(!canUse(p,l,pos) || !l.getBlockState(pos).isAir() || !l.getFluidState(pos).isEmpty()
                 || l.getBlockEntity(pos)!=null || l.captureBlockSnapshots || l.restoringBlockSnapshots) return false;
-        if(!pos.equals(e.piece.origin()) && journal(l).origins.contains(pos.asLong())) return false;
+        if((e.thrownAt!=null || !pos.equals(e.piece.origin())) && journal(l).origins.contains(pos.asLong())) return false;
         // Placement/survival queries may inspect neighbours; never cross an unloaded edge.
         if(!clearChunks(l,pos.offset(-1,0,-1),pos.offset(1,0,1))) return false;
         var s=e.piece.state();
@@ -304,6 +321,14 @@ public final class MagnetoBlockEscrow {
         try {
             if(target!=null && !target.equals(e.piece.origin()) && actor!=null && actor.getUUID().equals(e.owner)
                     && place(l,actor,target,e)) return;
+            if(e.thrownAt!=null){
+                var at=e.thrownAt;
+                if(!l.hasChunkAt(at))return;
+                var stack=new net.minecraft.world.item.ItemStack(e.piece.state().getBlock());
+                if(stack.isEmpty() || l.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(
+                    l,at.getX()+.5,at.getY()+.5,at.getZ()+.5,stack)))journal(l).done(e);
+                return;
+            }
             if(actor==null || actor.serverLevel()!=l || !actor.getUUID().equals(e.owner))
                 actor=l.getServer().getPlayerList().getPlayer(e.owner);
             if(actor!=null && actor.serverLevel()==l) place(l,actor,e.piece.origin(),e);
@@ -356,7 +381,7 @@ public final class MagnetoBlockEscrow {
         if(wear<1 || actor==null || source==null || source.getServer()==null || !source.getServer().isSameThread()
                 || actor.serverLevel()!=source || !actor.isAlive() || actor.isSpectator() || BUSY.get()) return REJECTED;
         var e=find(source,current);
-        if(e==null || !e.held || !e.owner.equals(actor.getUUID()) || !source.hasChunkAt(current.origin())) return REJECTED;
+        if(e==null || !e.held || !e.owner.equals(actor.getUUID()) || e.thrownAt==null && !source.hasChunkAt(current.origin())) return REJECTED;
         var j=journal(source);
         if(wear>=current.remaining()) {
             j.done(e);
@@ -377,7 +402,7 @@ public final class MagnetoBlockEscrow {
         var chunk=ev.getChunk().getPos();
         for(var e:journal(l).byId.values()) {
             var pos=e.piece.origin();
-            if(e.held && (pos.getX()>>4)==chunk.x && (pos.getZ()>>4)==chunk.z) e.held=false;
+            if(e.held && e.thrownAt==null && (pos.getX()>>4)==chunk.x && (pos.getZ()>>4)==chunk.z) e.held=false;
         }
     }
     /** Flights are ephemeral; every entry read on restart is pending, never an active duplicate projectile.
@@ -391,7 +416,7 @@ public final class MagnetoBlockEscrow {
         j.retryCursor=(first+n)%entries.size();
         for(int i=0;i<n;i++) {
             var e=entries.get((first+i)%entries.size());
-            if(e.held || !l.hasChunkAt(e.piece.origin())) continue;
+            if(e.held || !l.hasChunkAt(e.thrownAt==null?e.piece.origin():e.thrownAt)) continue;
             if(j.byId.get(e.piece.id())==e) settle(l,null,e,null);
         }
     }

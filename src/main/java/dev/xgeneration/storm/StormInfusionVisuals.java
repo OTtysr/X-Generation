@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
-import java.lang.reflect.Method;
+import dev.xgeneration.client.ShaderCompat;
 import java.util.ArrayDeque;
 import java.util.EnumMap;
 import net.minecraft.client.Minecraft;
@@ -56,7 +56,7 @@ public final class StormInfusionVisuals {
 
     static int lastSegments() { return lastSegments; }
 
-    static boolean isShadowPass() { return SHADOW.rendering(); }
+    static boolean isShadowPass() { return ShaderCompat.shadowPass(); }
 
     static void accept(StormInfusionFx.Cue cue) {
         Minecraft mc=Minecraft.getInstance();
@@ -94,7 +94,7 @@ public final class StormInfusionVisuals {
         if(gathering!=(stage==RenderLevelStageEvent.Stage.AFTER_WEATHER))return;
         useLevel(Minecraft.getInstance().level);
         lastSegments=0;
-        if(level==null || SHADOW.rendering())return;
+        if(level==null || ShaderCompat.shadowPass())return;
         long now=level.getGameTime();
         SCENES.removeIf(scene->now<scene.started || now-scene.started>=scene.life);
         if(!gathering && SCENES.isEmpty())return;
@@ -200,21 +200,4 @@ public final class StormInfusionVisuals {
         }
     }
 
-    private record Shadow(Object api,Method method) {
-        boolean rendering() {
-            if(api==null)return false;
-            try{return Boolean.TRUE.equals(method.invoke(api));}
-            catch(ReflectiveOperationException | LinkageError ignored){return false;}
-        }
-        static Shadow find() {
-            for(String name:new String[]{"net.irisshaders.iris.api.v0.IrisApi","net.coderbot.iris.api.v0.IrisApi"}){
-                try {
-                    Class<?> type=Class.forName(name);
-                    return new Shadow(type.getMethod("getInstance").invoke(null),type.getMethod("isRenderingShadowPass"));
-                } catch(ReflectiveOperationException | LinkageError ignored) {}
-            }
-            return new Shadow(null,null);
-        }
-    }
-    private static final Shadow SHADOW=Shadow.find();
 }

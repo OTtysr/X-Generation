@@ -21,27 +21,32 @@ public final class ColossusAutoArmor extends Model {
     private static final WeakHashMap<Player,Item> ADAPTED=new WeakHashMap<>();
     private final HumanoidModel<?> base;
     private final float phase;
-    private final boolean slim,beast;
+    private final boolean slim,beast,juggernaut;
 
     public ColossusAutoArmor(HumanoidModel<?> base,float phase,Player owner,Item item){
-        this(base,phase,owner,false);
+        this(base,phase,owner,false,false);
         ADAPTED.put(owner,item);
     }
 
-    private ColossusAutoArmor(HumanoidModel<?> base,float phase,Player owner,boolean beast){
+    private ColossusAutoArmor(HumanoidModel<?> base,float phase,Player owner,boolean beast,boolean juggernaut){
         super(base::renderType);
-        this.base=base;this.phase=phase;this.beast=beast;
-        this.slim=owner instanceof net.minecraft.client.player.AbstractClientPlayer p&&"slim".equals(p.getModelName());
+        this.base=base;this.phase=phase;this.beast=beast;this.juggernaut=juggernaut;
+        boolean skinSlim=owner instanceof net.minecraft.client.player.AbstractClientPlayer p&&"slim".equals(p.getModelName());
+        this.slim=juggernaut?JuggernautArmorFit.slimSleeves(base,skinSlim):skinSlim;
     }
 
     public static Model forBeast(HumanoidModel<?> model,Player owner){
-        return new ColossusAutoArmor(model,dev.xgeneration.beast.BeastSilhouette.MUSCLE_BLEND,owner,true);
+        return new ColossusAutoArmor(model,dev.xgeneration.beast.BeastSilhouette.MUSCLE_BLEND,owner,true,false);
+    }
+    /** Wrap only Forge's selected humanoid model. The caller still owns textures, tint, trim and foil. */
+    public static Model forJuggernaut(HumanoidModel<?> model,Player owner,float factor){
+        return new ColossusAutoArmor(model,Mth.clamp(factor,0f,1f),owner,false,true);
     }
     public static void beastHand(HumanoidModel<?> model, Player owner, ModelPart arm, PoseStack pose,
                                  VertexConsumer out, int light, int overlay) {
         var old=ACTIVE.get();
         var pass=new Pass(model,dev.xgeneration.beast.BeastSilhouette.MUSCLE_BLEND,
-            owner instanceof net.minecraft.client.player.AbstractClientPlayer p&&"slim".equals(p.getModelName()),true,out);
+            owner instanceof net.minecraft.client.player.AbstractClientPlayer p&&"slim".equals(p.getModelName()),true,false,out);
         boolean oldSkip=arm.skipDraw;
         ACTIVE.set(pass);
         arm.skipDraw=false;
@@ -56,7 +61,7 @@ public final class ColossusAutoArmor extends Model {
     }
     @Override public void renderToBuffer(PoseStack poses,VertexConsumer out,int light,int overlay,
                                          float red,float green,float blue,float alpha){
-        Pass old=ACTIVE.get(),pass=new Pass(base,phase,slim,beast,out);
+        Pass old=ACTIVE.get(),pass=new Pass(base,phase,slim,beast,juggernaut,out);
         ACTIVE.set(pass);
         try{base.renderToBuffer(poses,pass.stream,light,overlay,red,green,blue,alpha);}
         finally{if(old==null)ACTIVE.remove();else ACTIVE.set(old);}
@@ -64,18 +69,18 @@ public final class ColossusAutoArmor extends Model {
     private record Frame(ModelPart part,int bone,Matrix4f toWorld,Matrix4f toBone){}
     private static final class Pass {
         final HumanoidModel<?> model;
-        final float phase;final boolean slim,beast;
+        final float phase;final boolean slim,beast,juggernaut;
         final ArrayDeque<Frame> stack=new ArrayDeque<>();
         final Stream stream;
-        Pass(HumanoidModel<?> model,float phase,boolean slim,boolean beast,VertexConsumer out){
-            this.model=model;this.phase=phase;this.slim=slim;this.beast=beast;this.stream=new Stream(this,out);
+        Pass(HumanoidModel<?> model,float phase,boolean slim,boolean beast,boolean juggernaut,VertexConsumer out){
+            this.model=model;this.phase=phase;this.slim=slim;this.beast=beast;this.juggernaut=juggernaut;this.stream=new Stream(this,out);
         }
     }
     public static void enter(ModelPart part,PoseStack poses,VertexConsumer out){
         Pass pass=ACTIVE.get();
         if(pass==null||out!=pass.stream)return;
         int bone=part==pass.model.body?0:part==pass.model.rightArm?1:part==pass.model.leftArm?2
-            :pass.beast&&part==pass.model.rightLeg?3:pass.beast&&part==pass.model.leftLeg?4:-1;
+            :(pass.beast||pass.juggernaut)&&part==pass.model.rightLeg?3:(pass.beast||pass.juggernaut)&&part==pass.model.leftLeg?4:-1;
         if(bone<0)return;
         poses.pushPose();
         try{
@@ -88,7 +93,7 @@ public final class ColossusAutoArmor extends Model {
     // These suits create their own mesh instead of calling the anchor's ModelPart.render.
     public static void enterProcedural(ModelPart part,PoseStack poses,VertexConsumer out){
         Pass pass=ACTIVE.get();
-        if(pass!=null&&pass.beast)enter(part,poses,out);
+        if(pass!=null&&(pass.beast||pass.juggernaut))enter(part,poses,out);
     }
 
     public static void exit(ModelPart part,VertexConsumer out){
@@ -117,7 +122,7 @@ public final class ColossusAutoArmor extends Model {
             if(count==4){tessellate(frame);count=0;}
         }
         // Procedural humanoid suits may submit attributes one at a time.
-        private boolean collecting(){return pass.beast&&!pass.stack.isEmpty();}
+        private boolean collecting(){return (pass.beast||pass.juggernaut)&&!pass.stack.isEmpty();}
         @Override public VertexConsumer vertex(double x,double y,double z){
             if(!collecting()){output.vertex(x,y,z);return this;}
             this.x=(float)x;this.y=(float)y;this.z=(float)z;return this;
@@ -160,11 +165,17 @@ public final class ColossusAutoArmor extends Model {
             Vector3f c=f.toBone().transformPosition(new Vector3f(q2.p())).mul(16),d=f.toBone().transformPosition(new Vector3f(q3.p())).mul(16);
             int u=Mth.clamp((int)Math.ceil(a.distance(b)/(pass.beast?1.20f:2.30f)),1,pass.beast?12:6);
             int v=Mth.clamp((int)Math.ceil(a.distance(d)/(pass.beast?.87f:1.90f)),1,pass.beast?15:7);
+            if(pass.juggernaut){
+                // Profile changes only along the limb/torso. Don't grid-tessellate flat armor badges.
+                u=Mth.clamp(Mth.ceil(Math.abs(a.y-b.y)/2.5f),1,7);
+                v=Mth.clamp(Mth.ceil(Math.abs(a.y-d.y)/2.5f),1,7);
+            }
             var ps=new Point[(u+1)*(v+1)];
             for(int j=0;j<=v;j++)for(int i=0;i<=u;i++){
                 float s=i/(float)u,t=j/(float)v;
                 var point=new Vector3f(a).lerp(b,s).lerp(new Vector3f(d).lerp(c,s),t);
-                adapt(point,f.bone(),pass.phase,pass.slim,pass.beast);
+                if(pass.juggernaut)JuggernautArmorFit.adapt(point,f.bone(),pass.phase,pass.slim);
+                else adapt(point,f.bone(),pass.phase,pass.slim,pass.beast);
                 f.toWorld().transformPosition(point.mul(1/16f));
                 ps[j*(u+1)+i]=new Point(point,mix(s,t,q0.r(),q1.r(),q2.r(),q3.r()),mix(s,t,q0.g(),q1.g(),q2.g(),q3.g()),
                     mix(s,t,q0.b(),q1.b(),q2.b(),q3.b()),mix(s,t,q0.a(),q1.a(),q2.a(),q3.a()),

@@ -48,13 +48,15 @@ public final class MagnetoLevitationPose {
         var anim=PlayerAnimationAccess.getPlayerAssociatedData(actor).get(TRACK);
         if(!(anim instanceof Pose p)||!p.usable())return 0;
         float t=Mth.clamp(partial,0,1),g=Mth.lerp(t,p.oldBoost,p.boost);
-        return g*g*(3-2*g)*(1-MagnetoGatherPose.bankSpread(actor,t));
+        // Own the arms on the same frame that nativePose stops the levitation layer.
+        float control=MagnetoFlightSync.clientMode(actor)==5?1:g*g*(3-2*g);
+        return control*(1-MagnetoGatherPose.bankSpread(actor,t));
     }
     /** Capture the actual rendered body rotation (including native pitch, turns, rolls and blended handoffs).
      * Merely copying eye pitch to a prone model would point a level crosshair into the ground. */
     public static void captureNativeRoot(AbstractClientPlayer actor,PalladiumAnimation.Builder builder,float partial){
         if(!(PlayerAnimationAccess.getPlayerAssociatedData(actor).get(TRACK) instanceof Pose pose)
-                ||(pose.oldBoost<=0&&pose.boost<=0))return;
+                ||(MagnetoFlightSync.clientMode(actor)!=5&&pose.oldBoost<=0&&pose.boost<=0))return;
         var root=builder.getAnimationData().get(PalladiumAnimation.PlayerModelPart.BODY);
         pose.hasParent=root!=null;
         if(root==null)return;
@@ -67,14 +69,22 @@ public final class MagnetoLevitationPose {
         if(!(PlayerAnimationAccess.getPlayerAssociatedData(actor).get(TRACK) instanceof Pose pose)||!pose.hasParent)return;
         float body=Mth.rotLerp(t,actor.yBodyRotO,actor.yBodyRot);
         float head=actor==Minecraft.getInstance().player?actor.getViewYRot(t):Mth.rotLerp(t,actor.yHeadRotO,actor.yHeadRot);
-        float y=Mth.wrapDegrees(head-body)*Mth.DEG_TO_RAD,x=actor.getViewXRot(t)*Mth.DEG_TO_RAD,c=Mth.cos(x);
+        float y=Mth.clamp(Mth.wrapDegrees(head-body),-55f,55f)*Mth.DEG_TO_RAD,x=actor.getViewXRot(t)*Mth.DEG_TO_RAD,c=Mth.cos(x);
         // Renderer yaw followed by native root, then MC's (-X,-Y,+Z) model basis.
         var v=pose.inverseParent.transform(new Vector3f(Mth.sin(y)*c,-Mth.sin(x),-Mth.cos(y)*c)).normalize();
         if(!Float.isFinite(v.y))return;
-        // Solve the two equivalent local neck rotations; choose the non-twisted (front-facing) solution.
+        // In prone flight the gaze approaches the local vertical. Yaw is undefined at that pole.
         float pitch=(float)Math.asin(Mth.clamp(-v.y,-1f,1f));
-        float yaw=(float)Math.atan2(v.x,-v.z);
-        if(Math.abs(yaw)>Math.PI*.5){yaw+=(yaw>0?-Mth.PI:Mth.PI);pitch=pitch<0?-Mth.PI-pitch:Mth.PI-pitch;}
+        float yaw=(float)Math.atan2(v.x,Math.max(.32f,-v.z));
+        yaw=Mth.clamp(yaw,-.65f,.65f);
+        double now=actor.tickCount+(double)t;
+        double dt=now-pose.gazeTime;
+        if(dt>=0 && dt<3){
+            float step=(float)dt*.25f;
+            pitch=Mth.clamp(pitch,pose.neckPitch-step,pose.neckPitch+step);
+            yaw=Mth.clamp(yaw,pose.neckYaw-step,pose.neckYaw+step);
+        }
+        pose.gazeTime=now;pose.neckPitch=pitch;pose.neckYaw=yaw;
         b.get(PalladiumAnimation.PlayerModelPart.HEAD).setXRotShortest(pitch).setYRotShortest(yaw)
             .setZRotShortestDegrees(0).multiplier(weight);
     }
@@ -94,17 +104,27 @@ public final class MagnetoLevitationPose {
             float blend=Easing.OUTSINE.apply(h.getBlendProgress(t));
             float propelled=Mth.lerp(blend,propelled(h.getBlendFromState())?1f:0f,propelled(h.getAnimationState())?1f:0f);
             float nativeWeight=Mth.clamp(h.getHoveringAnimation(t)*propelled,0f,1f);
-            float weight=gate*(.40f+.60f*nativeWeight);
+            float weight=gate;
             trackGaze(b,actor,t,weight);
+            float legGate=gate*(1-nativeWeight);
+            if(legGate>0){
+                b.get(PlayerModelPart.RIGHT_LEG).setXRotShortestDegrees(-6).setYRotShortestDegrees(0)
+                    .setZRotShortestDegrees(3).multiplier(legGate);
+                b.get(PlayerModelPart.LEFT_LEG).setXRotShortestDegrees(2).setYRotShortestDegrees(0)
+                    .setZRotShortestDegrees(-3).multiplier(legGate);
+            }
             if(actor.isUsingItem())return;
             float grip=Math.max(MagnetoBlockHoldPose.grip(actor,t),MagnetoGatherPose.weight(actor,t));
             boolean right=actor.getMainArm()==net.minecraft.world.entity.HumanoidArm.RIGHT;
             // In the horizontal flight frame the forward palm points toward the head.
-            float reach=Mth.lerp(grip,17,-172),brace=Mth.lerp(grip,17,-122);
+            // Interpolate between Magneto's two poses, never through the default flying arms.
+            float sweep=nativeWeight*nativeWeight*(3-2*nativeWeight);
+            float trail=Mth.lerp(sweep,-5f,17f),spread=Mth.lerp(sweep,24f,8f);
+            float reach=Mth.lerp(grip,trail,-172),brace=Mth.lerp(grip,trail,-122);
             b.get(PlayerModelPart.RIGHT_ARM).setXRotShortestDegrees(right?reach:brace).setYRotShortestDegrees(0)
-                .setZRotShortestDegrees(8+grip*(right?4:20)).multiplier(weight);
+                .setZRotShortestDegrees(spread+grip*(right?4:20)).multiplier(weight);
             b.get(PlayerModelPart.LEFT_ARM).setXRotShortestDegrees(right?brace:reach).setYRotShortestDegrees(0)
-                .setZRotShortestDegrees(-8-grip*(right?20:4)).multiplier(weight);
+                .setZRotShortestDegrees(-spread-grip*(right?20:4)).multiplier(weight);
         }
     }
     private static final class Pose implements IAnimation {
@@ -112,6 +132,8 @@ public final class MagnetoLevitationPose {
         final Matrix3f inverseParent=new Matrix3f();
         boolean hasParent;
         float w,oldW,fore,oldFore,left,oldLeft,descent,oldDescent,boost,oldBoost;
+        double gazeTime=Double.NEGATIVE_INFINITY;
+        float neckPitch,neckYaw;
         double sampleX,sampleZ;
         int lastSample=Integer.MIN_VALUE;
         Pose(AbstractClientPlayer actor){this.actor=actor;}

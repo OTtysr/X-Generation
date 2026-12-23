@@ -110,6 +110,16 @@ public final class FeralImplants {
         return read(p.getPersistentData());
     }
 
+    /** Magnetic mass of the active player's bonded skeleton, not their stored gene sample or claw pose. */
+    public static final int MAX_IMPLANT_WEIGHT = FeralWeight.MAX;
+    public static int activeImplantWeight(Player p) {
+        if (p == null) return 0;
+        ResourceLocation id = material(p);
+        if (id == null || !hasPower(p) || !ForgeRegistries.ITEMS.containsKey(id)) return 0;
+        Item item = ForgeRegistries.ITEMS.getValue(id);
+        return item != null && valid(item.getDefaultInstance()) ? FeralWeight.weight(id) : 0;
+    }
+
     public static void loadSample(ServerPlayer player, CompoundTag tag) {
         set(player, read(tag));
     }

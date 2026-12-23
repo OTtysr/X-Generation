@@ -1,6 +1,7 @@
 package dev.xgeneration.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import dev.xgeneration.magneto.MagnetoSuits;
 import dev.xgeneration.storm.client.StormSuitClient;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -18,6 +19,7 @@ abstract class StormSuitCapeMixin {
             at=@At("HEAD"),cancellable=true)
     private void xgeneration$wearStormCape(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer wearer,
             float swing,float amount,float partial,float age,float yaw,float pitch,CallbackInfo ci){
-        if(StormSuitClient.worn(wearer,EquipmentSlot.CHEST))ci.cancel();
+        if (StormSuitClient.worn(wearer, EquipmentSlot.CHEST)
+            || wearer.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof MagnetoSuits.Piece) ci.cancel();
     }
 }

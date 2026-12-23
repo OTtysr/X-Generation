@@ -142,6 +142,24 @@
     "dev/xgeneration/mixin/MagneticMassLootMixin": {
       "getDrops(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;": "Lnet/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase;m_287290_(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;"
     },
+    "dev/xgeneration/mixin/MagnetoBankPacketMixin": {
+      "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
+      "handlePlayerCommand": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5681_(Lnet/minecraft/network/protocol/game/ServerboundPlayerCommandPacket;)V"
+    },
+    "dev/xgeneration/mixin/MagnetoHeldArrowTickMixin": {
+      "tick": "m_8119_()V"
+    },
+    "dev/xgeneration/mixin/MagnetoLodgedArrowAccessor": {
+      "inGround": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36703_:Z",
+      "inGroundTime": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36704_:I"
+    },
+    "dev/xgeneration/mixin/MagnetoLodgedTridentAccessor": {
+      "dealtDamage": "Lnet/minecraft/world/entity/projectile/ThrownTrident;f_37556_:Z"
+    },
+    "dev/xgeneration/mixin/MagnetoReturnDisplayMixin": {
+      "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;m_114384_(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+      "Lcom/mojang/blaze3d/vertex/PoseStack;translate(DDD)V": "Lcom/mojang/blaze3d/vertex/PoseStack;m_85837_(DDD)V"
+    },
     "dev/xgeneration/mixin/MagneticMassChunkMixin": {
       "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"
     }
@@ -289,6 +307,24 @@
       },
       "dev/xgeneration/mixin/MagneticMassLootMixin": {
         "getDrops(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;": "Lnet/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase;m_287290_(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;"
+      },
+      "dev/xgeneration/mixin/MagnetoBankPacketMixin": {
+        "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
+        "handlePlayerCommand": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5681_(Lnet/minecraft/network/protocol/game/ServerboundPlayerCommandPacket;)V"
+      },
+      "dev/xgeneration/mixin/MagnetoHeldArrowTickMixin": {
+        "tick": "m_8119_()V"
+      },
+      "dev/xgeneration/mixin/MagnetoLodgedArrowAccessor": {
+        "inGround": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36703_:Z",
+        "inGroundTime": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36704_:I"
+      },
+      "dev/xgeneration/mixin/MagnetoLodgedTridentAccessor": {
+        "dealtDamage": "Lnet/minecraft/world/entity/projectile/ThrownTrident;f_37556_:Z"
+      },
+      "dev/xgeneration/mixin/MagnetoReturnDisplayMixin": {
+        "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;m_114384_(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+        "Lcom/mojang/blaze3d/vertex/PoseStack;translate(DDD)V": "Lcom/mojang/blaze3d/vertex/PoseStack;m_85837_(DDD)V"
       },
       "dev/xgeneration/mixin/MagneticMassChunkMixin": {
         "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"

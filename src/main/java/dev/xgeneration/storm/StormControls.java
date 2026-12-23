@@ -559,7 +559,7 @@ public final class StormControls {
         Storm.send(Storm.FLIGHT_START);
     }
 
-    // Count the second press only while it really remains held. Vanilla still owns the first jump,
+    // In midair the second edge catches a fall immediately. Ground takeoff still requires a hold. Vanilla still owns the first jump,
     // and Storm never sends requests for players whose flight already comes from another provider.
     private static void flightInput(Minecraft mc,boolean focused) {
         boolean jumpDown=mc.options.keyJump.isDown();
@@ -621,7 +621,7 @@ public final class StormControls {
             jumpHold=0;
         }
         jumpLatched=jumpDown;
-        if (jumpDown && (firstJumpPress || secondJumpPress) && ++jumpHold>=SECOND_HOLD && secondJumpPress) {
+        if (jumpDown && (firstJumpPress || secondJumpPress) && ++jumpHold>=(owner.onGround()?SECOND_HOLD:1) && secondJumpPress) {
             startFlightHold(false);
         }
     }

@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class CyclopsHoodMixin {
     @Inject(method="setModelProperties",at=@At("TAIL"))
     private void xgeneration$fitCyclopsHood(AbstractClientPlayer player,CallbackInfo ci){
+        dev.xgeneration.magneto.client.MagnetoSuitClient.coverSkinLayers(player, ((PlayerRenderer)(Object)this).getModel());
         var worn=player.getItemBySlot(EquipmentSlot.HEAD);
         if(CyclopsSuits.integratedVisor(worn)&&worn.getItem() instanceof CyclopsSuits.Piece p
                 &&p.style!=CyclopsSuits.Style.CLASSIC){

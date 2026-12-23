@@ -1,6 +1,9 @@
 package dev.xgeneration.colossus;
 
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import net.minecraft.client.renderer.MultiBufferSource;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -21,6 +24,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class ColossusGroundWaveClient {
     private static final double RADIUS=4.25, GRAVITY=.04, DRAG=.98;
     private static final int MAX_AGE=26, MAX_WAVES=4;
+    private static final MultiBufferSource.BufferSource EFFECTS=MultiBufferSource.immediate(new BufferBuilder(8192));
     private static final List<Wave> WAVES=new ArrayList<>();
 
     private record Tile(BlockPos ground,BlockState material,double delay,float[] heights) {}
@@ -124,10 +128,11 @@ public final class ColossusGroundWaveClient {
         WAVES.removeIf(wave->wave.world!=level||now>wave.start+wave.end);
         var pose=e.getPoseStack();
         var camera=e.getCamera().getPosition();
-        var buffers=mc.renderBuffers().bufferSource();
+        var buffers=EFFECTS;
+        boolean shadow=ShaderCompat.shadowPass();
         for(var wave:WAVES){
             double waveAge=now-wave.start;
-            crack(wave,waveAge,pose,buffers,camera);
+            if(!shadow)crack(wave,waveAge,pose,buffers,camera);
             for(var tile:wave.tiles){
                 double age=waveAge-tile.delay;
                 if(age<=0||age>=tile.heights.length-1)continue;
@@ -145,5 +150,7 @@ public final class ColossusGroundWaveClient {
                 pose.popPose();
             }
         }
+        // Flush this event's own block models and crack decal before the terrain pass changes.
+        buffers.endBatch();
     }
 }

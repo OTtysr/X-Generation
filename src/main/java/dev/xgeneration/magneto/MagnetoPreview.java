@@ -31,7 +31,17 @@ public final class MagnetoPreview extends Ability {
     public static final ResourceLocation POWER_ID = XGeneration.id("magneto");
     public static final String INTERCEPT = "magnetic_intercept";
     public static final String GATHER = "magnetic_gather";
+    public static final String STORM = "magnetic_storm";
+    public static final String THRALL = "magnetic_thrall";
     private static final Map<ServerPlayer, Integer> LAST_FIRE_INPUT = new WeakHashMap<>();
+    // A native slot press and a real vanilla crouch must both be present; client and stance packets may cross a tick.
+    private record Intent(ResourceKey<Level> dim,int tick) {
+        boolean current(ServerPlayer p,int grace){int age=p.tickCount-tick;return age>=0 && age<=grace && dim.equals(p.level().dimension());}
+    }
+    private static final Map<ServerPlayer,Intent> MODE_INTENT=new WeakHashMap<>(), INTERCEPT_EDGE=new WeakHashMap<>(), AWAIT_CROUCH=new WeakHashMap<>();
+    private static final Map<ServerPlayer,ResourceKey<Level>> SELECTING_VOLLEY=new WeakHashMap<>();
+    private static boolean modeHeld(ServerPlayer p){return p.level().dimension().equals(SELECTING_VOLLEY.get(p));}
+    private static void clearMode(ServerPlayer p){MODE_INTENT.remove(p);INTERCEPT_EDGE.remove(p);AWAIT_CROUCH.remove(p);SELECTING_VOLLEY.remove(p);}
     private static final Map<ServerPlayer, Integer> LAST_CHARGE_PULSE = new WeakHashMap<>();
     private static final Map<ServerPlayer, Integer> LAST_GATHER_INPUT = new WeakHashMap<>();
     private static final Map<ServerPlayer, ResourceKey<Level>> SUSPENDED = new WeakHashMap<>();
@@ -48,6 +58,7 @@ public final class MagnetoPreview extends Ability {
     static {
         ABILITIES.register(INTERCEPT, MagnetoPreview::new);
         ABILITIES.register(GATHER, Gather::new);
+        ABILITIES.register(STORM, Ability::new); // Legacy registry entry only; orbit belongs to skill one.
         // Preserve the saved registry ID, without re-enabling the old skills or packets.
         ABILITIES.register("magneto_power", Ability::new);
     }
@@ -88,6 +99,7 @@ public final class MagnetoPreview extends Ability {
         var entry = holder.getAbilities().get(INTERCEPT);
         var gather = holder.getAbilities().get(GATHER);
         SUSPENDED.put(player, player.level().dimension());
+        clearMode(player);
         MagnetoBlockControl.abortCharge(player);
         MagnetoBlockControl.clearPreview(player);
         if (entry != null && belongs(entry, holder)) {
@@ -107,17 +119,47 @@ public final class MagnetoPreview extends Ability {
             SUSPENDED.remove(player);
     }
 
+    private static boolean canSelectVolley(ServerPlayer p,AbilityInstance entry,IPowerHolder holder) {
+        return connected(p) && holder!=null && entry!=null && usable(p,entry,holder) && entry.isUnlocked()
+            && !PalladiumConfig.Server.isAbilityDisabled(entry.getReference()) && !suspended(p)
+            && p.containerMenu==p.inventoryMenu && !MagnetoBlockControl.active(p) && !MagneticGather.active(p);
+    }
+    // Only an intent. A matching native Palladium press is still required; neither packet alone can switch.
+    static void armVolleySelection(ServerPlayer p) {
+        var h=getHolder(p); var e=h==null?null:h.getAbilities().get(INTERCEPT);
+        if (!canSelectVolley(p,e,h) || modeHeld(p)) return;
+        if (e.keyPressed) {
+            var edge=INTERCEPT_EDGE.get(p);
+            if (edge!=null && edge.current(p,1)) selectVolley(p);
+        } else MODE_INTENT.put(p,new Intent(p.level().dimension(),p.tickCount));
+    }
+    private static void selectVolley(ServerPlayer p) {
+        MODE_INTENT.remove(p); INTERCEPT_EDGE.remove(p);
+        SELECTING_VOLLEY.put(p,p.level().dimension());
+        AWAIT_CROUCH.put(p,new Intent(p.level().dimension(),p.tickCount));
+        completeCrouchChord(p);
+    }
+    private static void completeCrouchChord(ServerPlayer p) {
+        Intent pending=AWAIT_CROUCH.get(p);
+        if (pending==null) return;
+        if (!pending.current(p,4) || suspended(p) || p.containerMenu!=p.inventoryMenu || !hasMagneticPower(p)) {
+            AWAIT_CROUCH.remove(p); return;
+        }
+        // Never synthesize vanilla stance packets. Give the genuine Shift edge time to reach this server.
+        if (p.isShiftKeyDown()) { AWAIT_CROUCH.remove(p); MagneticIntercept.toggleVolleyMode(p); }
+    }
     /** Server thread only; an input packet cannot start the magnetic hold. */
     public static boolean fireFromInput(ServerPlayer player) {
-        return interceptInput(player,false);
+        return interceptInput(player,0);
     }
 
     static boolean retrieveFromInput(ServerPlayer player) {
-        return interceptInput(player,true);
+        return interceptInput(player,1);
     }
 
-    private static boolean interceptInput(ServerPlayer player,boolean retrieve) {
-        if (!hasMagneticPower(player) || !connected(player) || suspended(player)
+    static boolean orbitFromInput(ServerPlayer p) {return interceptInput(p,2);}
+    private static boolean interceptInput(ServerPlayer player,int action) {
+        if (!hasMagneticPower(player) || !connected(player) || suspended(player) || modeHeld(player)
                 || player.containerMenu != player.inventoryMenu) return false;
         var holder = getHolder(player);
         if (holder == null || holder.isInvalid()) return false;
@@ -126,9 +168,12 @@ public final class MagnetoPreview extends Ability {
                 || !entry.keyPressed || PalladiumConfig.Server.isAbilityDisabled(entry.getReference())) return false;
         int now = player.tickCount;
         if (MagnetoBlockControl.active(player) || MagneticGather.active(player) || MagneticIntercept.remainingCooldown(player)>0
-                || (retrieve && MagnetoProgression.level(player)<2)) return false;
+                || (action!=0 && MagnetoProgression.level(player)<2) || (action==2 && !player.isShiftKeyDown())
+                || (action==1 && player.isShiftKeyDown() && MagnetoProgression.level(player)>=3)) return false;
         Integer previous = LAST_FIRE_INPUT.put(player, now);
-        return (previous == null || previous != now) && (retrieve ? MagneticIntercept.retrieve(player) : MagneticIntercept.fireHeld(player));
+        if (previous!=null && previous==now) return false;
+        if (action==2 && MagnetoProgression.level(player)>=3) return MagneticIntercept.toggleOrbit(player);
+        return action!=0 ? MagneticIntercept.retrieve(player) : MagneticIntercept.fireHeld(player);
     }
 
     /** Authenticated, rate-bounded and expected-form-specific. No packet can toggle twice to fire. */
@@ -179,6 +224,7 @@ public final class MagnetoPreview extends Ability {
     }
 
     public static boolean isInterceptHeld(ServerPlayer player) {
+        if (modeHeld(player)) return false;
         var holder = getHolder(player);
         if (holder == null || holder.isInvalid() || suspended(player)) return false;
         var entry = holder.getAbilities().get(INTERCEPT);
@@ -202,7 +248,11 @@ public final class MagnetoPreview extends Ability {
     @Override
     public void firstTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
         if (enabled && entity instanceof ServerPlayer player && belongs(entry, holder)) {
-            if (usable(player, entry, holder) && !MagnetoBlockControl.active(player) && !MagneticGather.active(player)) MagneticIntercept.begin(player);
+            if (modeHeld(player)) {completeCrouchChord(player);return;}
+            if (usable(player, entry, holder) && !MagnetoBlockControl.active(player) && !MagneticGather.active(player)) {
+                INTERCEPT_EDGE.remove(player); // Once a field exists, later modifiers cannot steal the hold.
+                MagneticIntercept.begin(player);
+            }
             else entry.keyPressed = false;
         }
     }
@@ -210,6 +260,7 @@ public final class MagnetoPreview extends Ability {
     @Override
     public void tick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
         if (!enabled || !(entity instanceof ServerPlayer player) || !belongs(entry, holder)) return;
+        if (modeHeld(player)) {completeCrouchChord(player);return;}
         if (usable(player, entry, holder)) {
             MagneticIntercept.tick(player);
             if (MagneticIntercept.remainingCooldown(player) > 0) {
@@ -225,6 +276,7 @@ public final class MagnetoPreview extends Ability {
     public void lastTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
         // Palladium also calls lastTick on removal/reload. Never throw on that path.
         if (enabled && entity instanceof ServerPlayer player && belongs(entry, holder)) {
+            if (modeHeld(player)){clearMode(player); return;}
             MagneticIntercept.cancel(player);
             if (usable(player, entry, holder)) showCooldown(player, entry);
         }
@@ -243,6 +295,17 @@ public final class MagnetoPreview extends Ability {
         @Override
         public void onKeyPressed(LivingEntity entity, AbilityInstance entry, Power power, IPowerHolder holder) {
             if (entity instanceof ServerPlayer player) {
+                if (modeHeld(player)) return;
+                if (!canSelectVolley(player,entry,holder)) return;
+                if (!entry.keyPressed) {
+                    var request=MODE_INTENT.remove(player);
+                    if (request!=null && request.current(player,4)) {
+                        selectVolley(player);
+                        super.onKeyPressed(entity,entry,power,holder);
+                        return;
+                    }
+                    INTERCEPT_EDGE.put(player,new Intent(player.level().dimension(),player.tickCount));
+                }
                 if (!usable(player, entry, holder) || suspended(player) || MagnetoBlockControl.active(player) || MagneticGather.active(player)
                         || player.containerMenu != player.inventoryMenu) return;
                 if (MagneticIntercept.remainingCooldown(player) > 0) {
@@ -257,6 +320,10 @@ public final class MagnetoPreview extends Ability {
         public void onKeyReleased(LivingEntity entity, AbilityInstance entry, Power power, IPowerHolder holder) {
             boolean held = entry.keyPressed;
             super.onKeyReleased(entity, entry, power, holder);
+            if (entity instanceof ServerPlayer p) {
+                boolean selected=modeHeld(p); if(selected)completeCrouchChord(p); clearMode(p);
+                if (selected) return; // No field or field cooldown for a mode-selection chord.
+            }
             if (held && entry.isUnlocked() && entry.isEnabled() && entity instanceof ServerPlayer player
                     && usable(player, entry, holder)) {
                 MagneticIntercept.cancel(player);

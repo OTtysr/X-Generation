@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -245,7 +246,7 @@ public final class StormReturningBladeFx {
 
         @SubscribeEvent
         public static void render(RenderLevelStageEvent e) {
-            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+            if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
             var mc = Minecraft.getInstance();
             useLevel(mc.level);
             if (level == null) return;
@@ -260,7 +261,8 @@ public final class StormReturningBladeFx {
             double now = tick + e.getPartialTick();
             Matrix4f matrix = e.getPoseStack().last().pose();
             var buffers = mc.renderBuffers().bufferSource();
-            var out = buffers.getBuffer(AIR);
+            var passMaterial = ShaderCompat.lightType(AIR);
+            var out = ShaderCompat.lightBuffer(buffers, passMaterial);
             boolean reduced = mc.options.particles().get() != ParticleStatus.ALL;
             for (var entry : CHARGES.entrySet()) {
                 if (!(level.getEntity(entry.getKey()) instanceof AbstractClientPlayer caster)
@@ -312,7 +314,7 @@ public final class StormReturningBladeFx {
                 if (hit.p.distanceToSqr(cam) <= RADIUS * RADIUS)
                     drawContact(out, matrix, cam, shape(hit.p, hit.direction, 0), (now - hit.birth) / 5.0);
             }
-            buffers.endBatch(AIR);
+            buffers.endBatch(passMaterial);
         }
 
         // A charge and its launched drill share this mesh, material and angular clock.

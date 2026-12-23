@@ -6,6 +6,7 @@ import dev.kosmx.playerAnim.api.firstPerson.FirstPersonMode;
 import dev.kosmx.playerAnim.impl.Helper;
 import dev.kosmx.playerAnim.impl.IAnimatedPlayer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
@@ -44,7 +45,7 @@ public final class StormLightningHandPose {
 
     private record Palm(HumanoidArm arm,Vector3f view,float partialTick) {}
     private record ScreenPalm(AbstractClientPlayer player,HumanoidArm arm,long frame,int width,int height,
-                              float x,float y,float depth) {}
+                              float x,float y,float distance) {}
 
     private StormLightningHandPose() {}
 
@@ -69,7 +70,7 @@ public final class StormLightningHandPose {
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void afterEntities(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || WORLD_PALMS.isEmpty()) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || ShaderCompat.shadowPass() || WORLD_PALMS.isEmpty()) return;
         INVERSE_WORLD_POSE.set(event.getPoseStack().last().pose()).invert();
         sampledCamera=event.getCamera().getPosition();
         inverseFrame=frame;
@@ -98,23 +99,23 @@ public final class StormLightningHandPose {
     private static Vec3 screenAnchor(AbstractClientPlayer player,ScreenPalm sample,HumanoidArm arm,RenderLevelStageEvent event) {
         var camera=event.getCamera();
         if (sample==null || sample.player!=player || camera.getEntity()!=player || camera.isDetached()
-                || sample.arm!=arm || frame-sample.frame!=1) return null;
+                || sample.arm!=arm || sample.frame>frame || frame-sample.frame>1) return null;
         var window=Minecraft.getInstance().getWindow();
         if (sample.width!=window.getWidth() || sample.height!=window.getHeight()) return null;
-        // The native arm pass is drawn after the world. Reproject the previous frame's real
+        // Iris can draw opaque hands before particles. Reproject the most recent real
         // palm (including hand FOV, view bob and equip) into this frame's world view.
         var inverse=new Matrix4f(event.getProjectionMatrix())
                 .mul(RenderSystem.getModelViewMatrix()).mul(event.getPoseStack().last().pose()).invert();
-        Vector4f point=inverse.transform(new Vector4f(sample.x,sample.y,sample.depth,1));
-        if (!Float.isFinite(point.w) || Math.abs(point.w)<1e-5f) return null;
-        Vec3 world=camera.getPosition().add(point.x/point.w,point.y/point.w,point.z/point.w);
+        var point=ShaderCompat.unprojectHand(event.getProjectionMatrix(),inverse,sample.x,sample.y,sample.distance);
+        if (point==null) return null;
+        Vec3 world=camera.getPosition().add(point.x,point.y,point.z);
         return StormFx.finite(world) && world.distanceToSqr(camera.getPosition())<9 ? world : null;
     }
 
     /** Called after vanilla has drawn the first-person palm with its final rig transforms. */
     public static void captureNativeHand(PoseStack stack,AbstractClientPlayer player,ModelPart arm,boolean right) {
         var mc=Minecraft.getInstance();
-        if (player!=mc.player || mc.getCameraEntity()!=player || scene!=player.level()
+        if (player!=mc.player || mc.getCameraEntity()!=player || scene!=player.level() || ShaderCompat.shadowPass()
                 || mc.options.hideGui || !mc.options.getCameraType().isFirstPerson() || !arm.visible) return;
         boolean absorption=StormRechargePose.renderingAbsorptionHands();
         HumanoidArm side=right ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
@@ -128,7 +129,7 @@ public final class StormLightningHandPose {
         if (Math.abs(x)>1.55f || Math.abs(y)>1.55f || !(z>=-1 && z<1)
                 || !Float.isFinite(x) || !Float.isFinite(y)) return;
         var window=mc.getWindow();
-        var sample=new ScreenPalm(player,side,frame,window.getWidth(),window.getHeight(),x,y,z);
+        var sample=new ScreenPalm(player,side,frame,window.getWidth(),window.getHeight(),x,y,clip.w);
         if (!absorption) firstPersonPalm=sample;
         else if (right) absorptionRight=sample;
         else absorptionLeft=sample;
@@ -158,6 +159,7 @@ public final class StormLightningHandPose {
         @Override
         public void render(PoseStack stack,MultiBufferSource buffers,int light,AbstractClientPlayer player,
                            float swing,float amount,float delta,float age,float yaw,float pitch) {
+            if (ShaderCompat.shadowPass()) return;
             if (player.level()!=scene || !player.isAlive() || player.isInvisible()
                     || FirstPersonMode.isFirstPersonPass() || !StormPhoton.channeling(player.getId())) return;
             var arm=player.getMainArm();

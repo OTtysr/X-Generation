@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.lowdragmc.photon.client.fx.IEffect;
 import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
@@ -16,7 +17,6 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
@@ -158,9 +158,41 @@ public final class StormRightFx {
 
         private record Pulse(Message msg, long tick, int life, long seed) {}
 
+        private static long nextRoll,nextFlash;
+        static void illuminate(ClientLevel level,Vec3 at){
+            useLevel(level);
+            if(level.getGameTime()<nextFlash || Minecraft.getInstance().options.hideLightningFlash().get()
+                || !level.canSeeSky(net.minecraft.core.BlockPos.containing(at).above()))return;
+            nextFlash=level.getGameTime()+12;
+            level.setSkyFlashTime(3);
+        }
+        static float returnStroke(double age){
+            if(Minecraft.getInstance().options.hideLightningFlash().get())return 0;
+            return .84f*Math.max(0,1-Math.abs((float)age-3.6f)/1.65f);
+        }
+        private static void thunder(Minecraft mc,Vec3 at,int tier){
+            var listener=mc.gameRenderer.getMainCamera().getPosition();
+            double distance=listener.distanceTo(at);
+            float far=Mth.clamp((float)(distance/VIEW_DISTANCE),0,1);
+            // Keep the initial crack local. One low roll per cluster of simultaneous strikes.
+            if(distance<18)world.playLocalSound(at.x,at.y,at.z,net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT,
+                net.minecraft.sounds.SoundSource.PLAYERS,.9f+.1f*tier,1.12f-.06f*tier,false);
+            if(world.getGameTime()<nextRoll)return;
+            nextRoll=world.getGameTime()+8;
+            illuminate(world,at);
+            // Vanilla positional falloff uses a 16-block radius for quiet sounds. Compress only
+            // the sound position so a distant roll stays directional and remains audible.
+            var source=listener.lerp(at,.18);
+            var roll=new net.minecraft.client.resources.sounds.SimpleSoundInstance(
+                net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER,net.minecraft.sounds.SoundSource.WEATHER,
+                (.62f+.09f*tier)*(1-.45f*far),1.04f-.46f*far+world.random.nextFloat()*.06f,
+                net.minecraft.util.RandomSource.create(),source.x,source.y,source.z);
+            mc.getSoundManager().playDelayed(roll,Math.max(1,(int)Math.round(distance/4)));
+        }
         private static void useLevel(ClientLevel level) {
             if (world == level) return;
             world = level;
+            nextRoll=nextFlash=0;
             pulses.clear();
             budgetTick = Long.MIN_VALUE;
         }
@@ -189,7 +221,10 @@ public final class StormRightFx {
                 emitters = 0;
             }
             if (msg.kind == CHARGE) StormLightningMarker.lock(world,msg.pos,thunderTier(msg.size));
-            else if (msg.kind == STRIKE) StormLightningMarker.strike(world,msg.pos,thunderTier(msg.size));
+            else if (msg.kind == STRIKE) {
+                StormLightningMarker.strike(world,msg.pos,thunderTier(msg.size));
+                thunder(mc,msg.pos,thunderTier(msg.size));
+            }
             Message m = new Message(msg.dimension, msg.kind, msg.pos, clampSize(msg.kind, msg.size));
             int life = switch (m.kind) {
                 case BLIZZARD -> 6;
@@ -327,7 +362,7 @@ public final class StormRightFx {
         // Forge uses the nested class's simple name when generating its event listener.
         @SubscribeEvent
         public static void renderRightCastEffects(RenderLevelStageEvent event) {
-            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
             Minecraft mc = Minecraft.getInstance();
             useLevel(mc.level);
             if (world == null || pulses.isEmpty()) return;
@@ -335,9 +370,9 @@ public final class StormRightFx {
             float pt = event.getPartialTick();
             pulses.removeIf(p -> time - p.tick >= p.life);
             if (pulses.isEmpty()) return;
-            var type = RenderType.lightning();
+            var type = ShaderCompat.lightning();
             var buffers = mc.renderBuffers().bufferSource();
-            Draw draw = new Draw(buffers.getBuffer(type), event.getPoseStack().last().pose(), event.getCamera().getPosition());
+            Draw draw = new Draw(ShaderCompat.lightBuffer(buffers, type), event.getPoseStack().last().pose(), event.getCamera().getPosition());
             for (Pulse p : pulses) {
                 if (p.msg.pos.distanceToSqr(draw.camera) <= VIEW_DISTANCE * VIEW_DISTANCE)
                     draw.effect(p, time - p.tick + pt);
@@ -448,10 +483,24 @@ public final class StormRightFx {
                     streak(prev,p,(fat?.16:.073)*THUNDER_VISUAL_SCALE*gain,halo,(int)(94*fade));
                     streak(prev,p,(fat?.071:.027)*THUNDER_VISUAL_SCALE*gain,trace,(int)(212*fade));
                     streak(prev,p,(fat?.025:.011)*THUNDER_VISUAL_SCALE*gain,core,(int)(255*fade));
-                    if (fat && i % 4 == 1 && i < steps) {
-                        Vec3 fork = p.add(new Vec3((rng.nextDouble()-.5)*2, -.5-rng.nextDouble(), (rng.nextDouble()-.5)*2)
-                                .scale(THUNDER_VISUAL_SCALE));
-                        streak(p,fork,.035*THUNDER_VISUAL_SCALE*gain,tier==3 && i%8==1?0xffd476:0x9bcbff,(int)(178*fade));
+                    if (fat && i%3==1 && i<steps-1) {
+                        // Separate seed keeps the channel fixed while its branches fade.
+                        Random fork=new Random(seed+7919L*i);
+                        double angle=i*2.4+fork.nextDouble();
+                        double length=(2.2+fork.nextDouble()*2.4)*Math.sqrt(gain);
+                        Vec3 tip=p;
+                        for(int j=0;j<6;j++){
+                            double taper=1-j/6d;
+                            double turn=angle+(fork.nextDouble()-.5)*1.55;
+                            Vec3 next=tip.add(Math.cos(turn)*length/6,-(.18+fork.nextDouble()*.36),Math.sin(turn)*length/6);
+                            if(next.y<to.y)break;
+                            streak(tip,next,.084*taper*gain,halo,(int)(95*fade));
+                            streak(tip,next,.033*taper*gain,tier==3 && i%2==1?0xffdf88:0xbddfff,(int)(240*fade));
+                            streak(tip,next,.013*taper*gain,core,(int)(250*fade));
+                            if(j==2)streak(next,next.add(-Math.sin(turn)*.84,-.65,Math.cos(turn)*.84),
+                                    .018*gain,trace,(int)(172*fade));
+                            tip=next;
+                        }
                     }
                     prev = p;
                 }
@@ -498,7 +547,8 @@ public final class StormRightFx {
                         float boltLife=Mth.clamp(1-t/(tier==3?8f:7f),0,1);
                         double height=(cloudHeight(m.size)+1.8)*THUNDER_VISUAL_SCALE;
                         if (boltLife>0) {
-                            float strength=boltLife*boltLife;
+                            // Brief return stroke along the same channel, with no extra hit or sound.
+                            float strength=Math.max(boltLife*boltLife,returnStroke(t));
                             bolt(p.add(.75*Math.cos(angle),height,.75*Math.sin(angle)),p.add(0,.07,0),
                                     pulse.seed,strength,true,tier,false);
                             if (tier>=2) {

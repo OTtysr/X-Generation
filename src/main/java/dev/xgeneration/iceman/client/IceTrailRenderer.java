@@ -12,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -69,18 +68,6 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
     @SubscribeEvent
     public static void reload(net.minecraftforge.client.event.RegisterClientReloadListenersEvent event) {
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) IcePunchFloor::reloadCoverage);
-    }
-
-    @Override
-    public boolean shouldRender(IceTrailEntity sheet, Frustum frustum, double x,double y,double z) {
-        if (super.shouldRender(sheet,frustum,x,y,z)) return true;
-        // Expand frustum checks for the snow forks and live slab, not gameplay collision.
-        if (!sheet.flight() || !sheet.shouldRender(x,y,z)) return false;
-        if (frustum.isVisible(sheet.getBoundingBoxForCulling().inflate(1.52,.64,1.52))) return true;
-        return sheet.remainingTicks() >= 14 && sheet.flightOwnerId() >= 0
-                && sheet.level().getEntity(sheet.flightOwnerId()) instanceof Player rider
-                && IceStatus.clientGliding(rider)
-                && frustum.isVisible(rider.getBoundingBox().inflate(1.16,.38,1.16));
     }
 
     @Override
@@ -644,7 +631,7 @@ public final class IceTrailRenderer extends EntityRenderer<IceTrailEntity> {
                 || !IceStatus.clientGliding(rider)) return;
         Vec3 feet = rider.getPosition(partial), world = sheet.position(), end = world.add(d);
         // Bound extrapolation after teleport/respawn or if the tracking update is late.
-        if (feet.distanceToSqr(end.add(0,.18,0)) > 8.2) return;
+        if (feet.distanceToSqr(end.add(0,.18,0)) > IceTrailEntity.LIVE_SLAB_REACH_SQR) return;
         AABB local = new AABB(feet,feet).inflate(3.35,3.4,3.35);
         if (!sheet.level().getEntitiesOfClass(IceTrailEntity.class,local,other -> {
             if (other == sheet || !other.active() || !other.flight() || other.flightOwnerId() != source) return false;

@@ -80,6 +80,7 @@ public final class HeavySentinel extends PathfinderMob {
     private static final EntityDataAccessor<Boolean> MUTANT_ALERT = SynchedEntityData.defineId(HeavySentinel.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> CHARGING = SynchedEntityData.defineId(HeavySentinel.class, EntityDataSerializers.BOOLEAN);
 
+    private static final EntityDataAccessor<Boolean> MAGNETIZED = SynchedEntityData.defineId(HeavySentinel.class, EntityDataSerializers.BOOLEAN);
     private BlockPos station;
     private int radius = 24;
     private int cooldown;
@@ -109,6 +110,7 @@ public final class HeavySentinel extends PathfinderMob {
     @Override
     protected void defineSynchedData() {
         super.defineSynchedData();
+        entityData.define(MAGNETIZED, false);
         entityData.define(ASLEEP, false);
         entityData.define(WAKE, -1L);
         entityData.define(STRIKE, -1L);
@@ -116,12 +118,13 @@ public final class HeavySentinel extends PathfinderMob {
         entityData.define(CHARGING, false);
     }
 
-    public boolean dormant() { return entityData.get(ASLEEP); }
+    public boolean dormant() { return entityData.get(ASLEEP) && !entityData.get(MAGNETIZED); }
     public boolean permanentlyDisabled() { return permanentlyDisabled; }
     public boolean mutantAlert() { return entityData.get(MUTANT_ALERT); }
     public boolean chargingBeam() { return entityData.get(CHARGING); }
 
     public long wakeAge() {
+        if (entityData.get(MAGNETIZED)) return 1000L;
         long w = entityData.get(WAKE);
         if (w < -100L) return 1000L; // Already awake prior to world reload
         if (w < 0L) return 0L;
@@ -222,6 +225,42 @@ public final class HeavySentinel extends PathfinderMob {
         this.entityData.set(MUTANT_ALERT, true);
     }
 
+    public boolean availableForMagneto() { return !permanentlyDisabled && !orbitalDescending; }
+
+    /** Temporary, synced pose only. Do not overwrite the saved guard post, asleep flag, or orbital mission. */
+    public void setMagneticallyCommanded(boolean on) {
+        entityData.set(MAGNETIZED, on);
+        entityData.set(CHARGING, false);
+        entityData.set(MUTANT_ALERT, false);
+        entityData.set(STRIKE, -1L);
+        victim = null;
+        lockedBeamPoint = null;
+        beamChargeTicks = 0;
+        cooldown = 0;
+    }
+
+    private void commandedMelee() {
+        if (cooldown > 0) cooldown--;
+        LivingEntity target = getTarget();
+        if (victim != null && strikeAge() >= 9) {
+            if (victim == target && target.isAlive() && distanceToSqr(target) <= 22 && hasLineOfSight(target)) {
+                if (doHurtTarget(target)) playSound(SoundEvents.IRON_GOLEM_ATTACK, 1.1f, .74f);
+            }
+            victim = null;
+        }
+        if (target == null || !target.isAlive() || strikeAge() < 18) return;
+        getLookControl().setLookAt(target, 28, 25);
+        if (distanceToSqr(target) > 18 || !hasLineOfSight(target)) {
+            if (tickCount % 5 == 0) getNavigation().moveTo(target, 1.08);
+        } else if (cooldown == 0) {
+            getNavigation().stop();
+            victim = target;
+            entityData.set(STRIKE, level().getGameTime());
+            playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.0f, .65f);
+            cooldown = 36;
+        }
+    }
+
     public boolean isOrbitalHunter() { return orbitalHunter; }
 
     @Override
@@ -234,7 +273,7 @@ public final class HeavySentinel extends PathfinderMob {
     public boolean hurt(DamageSource source, float amount) {
         boolean damaged = super.hurt(source, amount);
         if (damaged && !level().isClientSide) {
-            if (source.getEntity() instanceof Player attacker && !attacker.isCreative() && !attacker.isSpectator()) {
+            if (!entityData.get(MAGNETIZED) && source.getEntity() instanceof Player attacker && !attacker.isCreative() && !attacker.isSpectator()) {
                 if (dormant() && !permanentlyDisabled) {
                     alert();
                 }
@@ -336,6 +375,10 @@ public final class HeavySentinel extends PathfinderMob {
                     return;
                 }
             }
+        }
+        if (entityData.get(MAGNETIZED)) {
+            commandedMelee();
+            return;
         }
         if (permanentlyDisabled || dormant() || wakeAge() < 32) {
             entityData.set(CHARGING, false);
@@ -514,7 +557,7 @@ public final class HeavySentinel extends PathfinderMob {
         super.addAdditionalSaveData(tag);
         if (station != null) tag.putLong("Station", station.asLong());
         tag.putInt("GuardRadius", radius);
-        tag.putBoolean("Dormant", dormant());
+        tag.putBoolean("Dormant", entityData.get(ASLEEP));
         tag.putBoolean("Awakened", awakened);
         tag.putBoolean("Disabled", permanentlyDisabled);
         tag.putBoolean("OrbitalHunter", orbitalHunter);

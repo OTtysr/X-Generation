@@ -1,5 +1,8 @@
 package dev.xgeneration.sunspot;
 
+import dev.xgeneration.client.ShaderCompat;
+import dev.xgeneration.client.AbilityColorPass;
+
 import com.lowdragmc.photon.client.gameobject.emitter.data.EmissionSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.BlendMode;
@@ -10,20 +13,14 @@ import com.lowdragmc.photon.client.gameobject.emitter.data.number.color.Gradient
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleConfig;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
-import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.xgeneration.XGeneration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -47,8 +44,8 @@ final class SolarWhipClient {
     private static final ResourceLocation SPARK = ResourceLocation.tryParse("photon:textures/particle/kila_tail.png");
     private static final int MAX_CLIENT_ARCS = 240;
     private static final int[] TEMPERATURE = {0x6f1d0b, 0xbd3609, 0xf36616, 0xffa635, 0xffe39a, 0xffffdd};
-    private static final BufferBuilder ALPHA_BUF = new BufferBuilder(262144);
-    private static final BufferBuilder GLOW_BUF = new BufferBuilder(131072);
+    private static final AbilityColorPass ALPHA_BUF = new AbilityColorPass("solar_whip", VertexFormat.Mode.QUADS, 262144, false, false);
+    private static final AbilityColorPass GLOW_BUF = new AbilityColorPass("solar_whip_glow", VertexFormat.Mode.QUADS, 131072, true, false);
 
     private static final class Arc {
         final Level level;
@@ -271,7 +268,7 @@ final class SolarWhipClient {
 
     @SubscribeEvent
     public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ARCS.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ARCS.isEmpty() || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         if (level == null) {
@@ -285,16 +282,6 @@ final class SolarWhipClient {
         Matrix4f view = event.getPoseStack().last().pose();
         boolean firstPerson = mc.options.getCameraType().isFirstPerson();
         int localId = mc.player == null ? -1 : mc.player.getId();
-
-        ALPHA_BUF.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-        GLOW_BUF.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
 
         try {
             for (Arc arc : ARCS) {
@@ -315,23 +302,9 @@ final class SolarWhipClient {
                 drawResidualRibbon(arc, cam, view, age, selfFp, time);
             }
 
-            ALPHA_BUF.setQuadSorting(VertexSorting.DISTANCE_TO_ORIGIN);
-            var alphaBatch = ALPHA_BUF.endOrDiscardIfEmpty();
-            if (alphaBatch != null) BufferUploader.drawWithShader(alphaBatch);
-
-            var glowBatch = GLOW_BUF.endOrDiscardIfEmpty();
-            if (glowBatch != null) {
-                RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA,
-                        GlStateManager.DestFactor.ONE,
-                        GlStateManager.SourceFactor.ZERO,
-                        GlStateManager.DestFactor.ONE);
-                BufferUploader.drawWithShader(glowBatch);
-            }
         } finally {
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.enableCull();
-            RenderSystem.depthMask(true);
-            RenderSystem.disableBlend();
+            ALPHA_BUF.flush();
+            GLOW_BUF.flush();
         }
     }
 
@@ -360,17 +333,17 @@ final class SolarWhipClient {
         int tailDim = temperature(0.36f);
 
         // Outer hot crescent (mid -> tip) in alpha pass.
-        quad(ALPHA_BUF, view, ma, mb, vb, va,
+        quad(ALPHA_BUF.vertices(), view, ma, mb, vb, va,
                 tailDim, midWarm, leadHot, tailDim,
                 0f, alphaBase * 0.72f * pulse, alphaBase * pulse, 0f);
         // Inner soft shimmer (inner -> mid) in alpha pass.
-        quad(ALPHA_BUF, view, ia, ib, mb, ma,
+        quad(ALPHA_BUF.vertices(), view, ia, ib, mb, ma,
                 tailDim, midWarm, midWarm, tailDim,
                 0f, 0f, alphaBase * 0.42f * pulse, 0f);
 
         // Crisp additive leading plasma edge along the outer crescent.
         float glowA = fade * (selfFp ? 96f : 132f) * pulse;
-        quad(GLOW_BUF, view, ma, mb, vb, va,
+        quad(GLOW_BUF.vertices(), view, ma, mb, vb, va,
                 midWarm, leadHot, 0xffffdd, midWarm,
                 0f, glowA * 0.30f, glowA, 0f);
     }
@@ -434,10 +407,10 @@ final class SolarWhipClient {
                     Vec3 p3 = p.add(normal.scale(-half));
 
                     // Main alpha flame ribbon (center hot, outer edges taper to 0).
-                    quad(ALPHA_BUF, view, p0, prevC, p, p3,
+                    quad(ALPHA_BUF.vertices(), view, p0, prevC, p, p3,
                             prevEdge, prevHot, hotCol, edgeCol,
                             0f, prevFade, segAlpha, 0f);
-                    quad(ALPHA_BUF, view, prevC, p1, p2, p,
+                    quad(ALPHA_BUF.vertices(), view, prevC, p1, p2, p,
                             prevHot, prevEdge, edgeCol, hotCol,
                             prevFade, 0f, 0f, segAlpha);
 
@@ -451,7 +424,7 @@ final class SolarWhipClient {
                         Vec3 c2 = p.add(normal.scale(coreH1));
                         Vec3 c3 = p.add(normal.scale(-coreH1));
                         int coreCol = temperature(segHeat + 0.25f);
-                        quad(GLOW_BUF, view, c0, c1, c2, c3,
+                        quad(GLOW_BUF.vertices(), view, c0, c1, c2, c3,
                                 hotCol, coreCol, coreCol, hotCol,
                                 prevFade * glowFade * 0.5f, prevFade * glowFade,
                                 segAlpha * glowFade, segAlpha * glowFade * 0.5f);

@@ -2,6 +2,7 @@ package dev.xgeneration.shadowcat.client;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
@@ -44,7 +45,7 @@ public final class ShadowcatBedrockView {
 
     @SubscribeEvent
     public static void draw(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS || ShaderCompat.shadowPass()) return;
         var camera = event.getCamera();
         var mc = Minecraft.getInstance();
         var level = mc.level;

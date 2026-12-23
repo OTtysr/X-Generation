@@ -3,6 +3,7 @@ package dev.xgeneration.magneto.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.magneto.MagneticPlatformCell;
 import dev.xgeneration.magneto.MagnetoBlockControlSync;
 import dev.xgeneration.magneto.MagnetoBlockControlSync.Frame;
 import dev.xgeneration.magneto.MagnetoBlockControlSync.Kind;
@@ -37,6 +38,23 @@ import net.minecraftforge.fml.common.Mod;
 /** Draws the actual block models. This renderer never spawns entities or edits the client level. */
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class MagnetoBlockControlClient {
+    @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
+    public static final class Platforms {
+        @SubscribeEvent public static void register(net.minecraftforge.client.event.EntityRenderersEvent.RegisterRenderers e){
+            e.registerEntityRenderer(MagneticPlatformCell.TYPE.get(),net.minecraft.client.renderer.entity.NoopRenderer::new);
+        }
+    }
+    @SubscribeEvent public static void mine(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END)return;
+        var mc=Minecraft.getInstance();
+        if(mc.player==null || mc.screen!=null || !mc.isWindowActive() || !mc.options.keyAttack.isDown()
+            || mc.player.isSpectator() || holdingLocal())return;
+        if(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() instanceof MagneticPlatformCell cell
+            && cell.owner()!=mc.player.getId()){
+            MagnetoBlockControlSync.mine(cell.getId());
+            if(!mc.player.swinging)mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        }
+    }
     private record Key(UUID owner,UUID group){}
     private static final class Piece {
         final BlockState state;
@@ -127,6 +145,10 @@ public final class MagnetoBlockControlClient {
         if(actor!=null&&(!(actor instanceof Player)||!actor.getUUID().equals(f.owner())))return;
         var key=new Key(f.owner(),f.group());long tick=level.getGameTime();
         if(f.kind()==Kind.END){GROUPS.remove(key);if(key.equals(charging))charging=null;return;}
+        if(f.kind()==Kind.SLAM){
+            if(actor==mc.player)shake(mc,.35f+.052f*f.selected());
+            return;
+        }
         if(f.kind()==Kind.CHARGE){
             if(f.entity()!=mc.player.getId()||!f.owner().equals(mc.player.getUUID()))return;
             if(f.selected()<0){if(key.equals(charging))charging=null;}
@@ -369,7 +391,11 @@ public final class MagnetoBlockControlClient {
                 var sample=BlockPos.containing(p);
                 if(!world.hasChunkAt(sample)||!e.getFrustum().isVisible(new AABB(p.x-.55,p.y-.55,p.z-.55,p.x+.55,p.y+.55,p.z+.55)))continue;
                 if(pc.state.getRenderShape()!=RenderShape.MODEL)continue;
-                pc.drawn=p;if(pc.stage>=0&&eye.distanceToSqr(p)<96*96)decals.add(new Crack(part.getKey(),p,pc.state,pc.stage));
+                pc.drawn=p;
+                int stage=pc.stage;
+                if(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() instanceof MagneticPlatformCell cell
+                    && cell.owner()==entity.getId() && cell.source().equals(part.getKey()))stage=Math.max(stage,cell.stage());
+                if(stage>=0&&eye.distanceToSqr(p)<96*96)decals.add(new Crack(part.getKey(),p,pc.state,stage));
                 pose.pushPose();pose.translate(p.x-eye.x-.5,p.y-eye.y-.5,p.z-eye.z-.5);
                 try{
                     // Falling-block pipeline: preserves modded models, multilayer materials and biome tint;
@@ -411,7 +437,7 @@ public final class MagnetoBlockControlClient {
             VertexConsumer lines=LINES.getBuffer(RenderType.lines());
             var entry=pose.last();for(var edge:outlineEdges){
                 var pos=edge.start;var point=Vec3.atLowerCornerOf(pos);
-                if(point.distanceToSqr(eye)>48*48)continue;
+                if(point.distanceToSqr(eye)>64*64)continue;
                 // Lift the line a fraction toward the camera so it never flickers against the selected face.
                 var p=point.add(eye.subtract(point).normalize().scale(.003)).subtract(eye);
                 int dx=edge.axis==0?1:0,dy=edge.axis==1?1:0,dz=edge.axis==2?1:0;

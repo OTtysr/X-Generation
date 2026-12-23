@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.kosmx.playerAnim.api.TransformType;
@@ -180,7 +181,7 @@ public final class StormRechargePose {
 
         @SubscribeEvent
         public static void afterEntities(RenderLevelStageEvent event) {
-            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES || ShaderCompat.shadowPass()) return;
             // Undo only the level transform, not the renderer's entity and pose transforms.
             inverseView.set(event.getPoseStack().last().pose()).invert();
             renderCamera=event.getCamera().getPosition();
@@ -195,6 +196,7 @@ public final class StormRechargePose {
 
         @Override public void render(PoseStack stack,MultiBufferSource buffers,int light,AbstractClientPlayer player,
                 float swing,float amount,float delta,float age,float yaw,float pitch) {
+            if (ShaderCompat.shadowPass()) return;
             var pose=track(player);
             if (pose==null || !pose.isActive() || FirstPersonMode.isFirstPersonPass()) return;
             var model=getParentModel();

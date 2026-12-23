@@ -3,6 +3,7 @@ package dev.xgeneration.magneto.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.magneto.MagnetoFlightSync;
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -73,7 +74,7 @@ public final class MagnetoFlightFieldFx {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
-        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||FIELDS.isEmpty())return;
+        if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||FIELDS.isEmpty()||ShaderCompat.shadowPass())return;
         var mc=Minecraft.getInstance();var w=mc.level;if(w==null||w!=world||mc.player==null)return;
         var quality=mc.options.particles().get();
         Vec3 eye=e.getCamera().getPosition();
@@ -95,7 +96,7 @@ public final class MagnetoFlightFieldFx {
             Vec3 wake=f.lastDirection.lerp(f.direction,pt).normalize().scale(-1.28*speed);
             double phase=.095*time+p.getId()*.73;
             int segments=quality==ParticleStatus.MINIMAL?5:distance>26*26?6:10;
-            if(b==null)b=BUFFER.getBuffer(MagnetoGatherOrbClient.shardType(true));
+            if(b==null)b=MagnetoGatherOrbClient.shardBuffer(BUFFER,true);
             for(int side=-1;side<=1;side+=2){
                 Vec3 prev=null;
                 for(int i=0;i<=segments;i++){

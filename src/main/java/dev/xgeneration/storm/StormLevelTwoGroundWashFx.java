@@ -1,5 +1,6 @@
 package dev.xgeneration.storm;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -228,13 +229,14 @@ public final class StormLevelTwoGroundWashFx {
 
     @SubscribeEvent
     public static void renderGroundWash(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_WEATHER || ShaderCompat.shadowPass()) return;
         var mc=Minecraft.getInstance();
         level(mc.level);
         if (world==null || WAKES.isEmpty() && WAVES.isEmpty()) return;
         Vec3 eye=event.getCamera().getPosition();
         double now=world.getGameTime()+event.getPartialTick();
-        Draw draw=new Draw(BUFFER.getBuffer(AIR),eye);
+        var passMaterial = ShaderCompat.lightType(AIR);
+        Draw draw=new Draw(ShaderCompat.lightBuffer(BUFFER, passMaterial),eye);
         try {
             for (var entry:WAKES.entrySet()) {
                 Wake wake=entry.getValue();
@@ -246,7 +248,7 @@ public final class StormLevelTwoGroundWashFx {
                 if (wave.center.distanceToSqr(eye)<VIEW*VIEW)
                     draw.wave(wave,now-wave.birth);
             }
-        } finally { BUFFER.endBatch(AIR); }
+        } finally { BUFFER.endBatch(passMaterial); }
     }
 
     private static boolean unchanged(Face f) {

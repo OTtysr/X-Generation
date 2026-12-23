@@ -1,10 +1,10 @@
 package dev.xgeneration.storm;
 
-import com.mojang.blaze3d.systems.RenderSystem;
+import dev.xgeneration.client.ShaderCompat;
+import net.minecraft.client.renderer.RenderType;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -24,6 +24,7 @@ final class StormCorona {
     }
 
     private VertexConsumer out;
+    private RenderType lightType;
     private int count;
 
     void light(Matrix4f matrix,Vec3 relative,double radius,double squash,int color,double alpha,boolean cloud) {
@@ -32,7 +33,10 @@ final class StormCorona {
         if(distance<.55 || distance>48)return;
         int opacity=Mth.clamp((int)(alpha*255*Math.min(1,(distance-.55)*.64)),0,255);
         if(opacity<2)return;
-        if(out==null)out=LIGHTS.getBuffer(RenderType.lightning());
+        if(out==null) {
+            lightType=ShaderCompat.shaderPackActive() ? StormParticleMaterials.PACK_CORONA : StormParticleMaterials.CORONA;
+            out=StormParticleMaterials.colored(LIGHTS,lightType);
+        }
         count++;
         Vec3 normal=cloud?new Vec3(0,-1,0):relative.scale(-1/distance);
         Vec3 side=Math.abs(normal.y)>.997?new Vec3(1,0,0):new Vec3(normal.z,0,-normal.x).normalize();
@@ -60,13 +64,6 @@ final class StormCorona {
 
     void flush() {
         if(out==null)return;
-        // Coplanar patches of light on the same cloud should add, never occlude each
-        // other. Keep the depth test against terrain and the vanilla cloud surface.
-        RenderSystem.depthMask(false);
-        try {
-            LIGHTS.endBatch(RenderType.lightning());
-        } finally {
-            RenderSystem.depthMask(true);
-        }
+        LIGHTS.endBatch(lightType);
     }
 }

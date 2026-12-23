@@ -2,6 +2,15 @@
 
 每次接手先读本文件和 HANDOFF.md 的当前基线。两个人都可以用 ChatGPT 或 Gemini。任务归属看 **GitHub 用户名**，AI 名只记录所用工具。聊天里的“我”指本次委托人，不能沿用上一次对话的身份或授权。
 
+## 新增角色或技能：先查跨角色联动
+
+设计前先查仓库：这个目标、材质、状态或资源是否已有权威判定？在交接里写下「复用哪一处、哪些角色会受影响、哪些不应改变」。能复用就调用已有接口；若只有角色私有实现，提取最小的公共查询，不要复制一张重量表、另一套冻结计时器或一份硬编码的 MOD 白名单。
+
+- **磁力与质量**：先查 [金属分类](src/main/java/dev/xgeneration/magneto/MagnetoMetal.java)、[方块剩余质量](src/main/java/dev/xgeneration/magneto/MagneticBlockMass.java) 和[植入物重量](src/main/java/dev/xgeneration/feral/FeralWeight.java)。金属资格、可吸收质量、重量和硬度不等价。判断角色本体时，核对金刚狼**当前**植入的材质、钢力士**当前**是否钢化；装备另外按实际物品与标签判定。不要凭角色名把骨爪或未钢化形态永久算作金属，也不要把宿主各格装备都当成本体。
+- **寒冰与能量**：参考[暴风女寒风](src/main/java/dev/xgeneration/storm/StormColdGust.java)调用[冰人冰壳](src/main/java/dev/xgeneration/iceman/IceShatter.java)：可共享表现，技能的时长、抗性和叠加规则仍需单独确认。能量复用既有扣费、同步与 HUD 入口，不合并不同资源；例如[自身磁力](src/main/java/dev/xgeneration/magneto/MagneticReserve.java)不是[凝聚球质量](src/main/java/dev/xgeneration/magneto/MagneticGather.java)。
+- **体型与盔甲**：肌肉、肩宽、臂围等轮廓一改，盔甲适配就是同一功能的一部分；沿用[共享盔甲适配和验收清单](docs/armor-fit.md)，覆盖原版、MOD、第一与第三人称。兼容未知装备不能以强换模型、丢贴图为代价。
+- **验证联动与反例**：至少测一个应触发和一个不应触发的组合（例如金属植入／骨爪、钢化／常态、金属装备／无装备），再测切换与退出后不残留。角色、装备与资源判定以服务端为准；联机效果从施放者和旁观者分别检查。没有实测的组合明确标记，不把「代码支持」写成「已实测」。
+
 ## 技能条与右侧 HUD
 
 新增或修改技能条、能量条、蓄力条等常驻条形指示器时，统一使用项目的动态右侧 HUD。复用 [HudEnergyAnchor.rightX](src/main/java/dev/xgeneration/HudEnergyAnchor.java) 计算横坐标，传入缩放后的 GUI 尺寸、实际纵坐标及含边框的完整宽高，避免写死屏幕坐标。参考 [MagnetoReserveHud](src/main/java/dev/xgeneration/magneto/client/MagnetoReserveHud.java)。
@@ -18,6 +27,12 @@
 - 从已有客户端同步数据构造 `Progress`，提供当前等级、最高等级、1 至 3 个目标值为正的 `Meter` 和详细悬停提示。短标签及提示同时维护中英文。按当前阶段展示目标，满级保留完成状态。没有成长系统的角色不显示虚构等级。
 - 由共用渲染器处理位置、字号、配色、进度线和悬停区域。角色类不单独注册 `RENDER_POWER_SCREEN`，不在技能列表下方或常驻 HUD 重复绘制等级面板。
 - 实测初始、晋级、满级和切换角色的状态，检查中英文、GUI 缩放、悬停说明和详情覆盖层，确认不遮挡标题或技能列表。
+
+## 实机测试：复用原项目环境
+
+- 只从原项目运行 `gradlew.bat --offline runClient`，沿用 `run/` 和现有 Gradle 缓存。不另建游戏实例、不复制依赖、模组包或整套测试目录。
+- 启动前检查是否已有客户端在运行。不要启动第二个客户端或关闭用户正在使用的客户端，也不要打开用户的旧存档。
+- 复用一份专用 QA 测试入口，不为每个功能建新实例。临时测试数据和设置仅作用于本次测试，结束后只清理本次创建的临时内容；不得覆盖用户的按键、Palladium 或其他游戏配置，不擅自删除旧测试目录或用户存档。
 
 ## 开工先核对身份和目录
 

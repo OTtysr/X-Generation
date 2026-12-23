@@ -1,8 +1,10 @@
 package dev.xgeneration.angel.client;
 
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.angel.AngelCombat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -27,13 +29,14 @@ import org.joml.Matrix4f;
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class AngelCombatVfx {
+    private static final MultiBufferSource.BufferSource WIND = MultiBufferSource.immediate(new BufferBuilder(4096));
     private static final ResourceLocation TEX_RIBBON = XGeneration.id("textures/vfx/magik_slash.png");
 
     private AngelCombatVfx() {}
 
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -51,7 +54,7 @@ public final class AngelCombatVfx {
         Vec3 cam = e.getCamera().getPosition();
         float time = level.getGameTime() + pt;
         PoseStack pose = e.getPoseStack();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = WIND;
 
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);

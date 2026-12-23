@@ -1,5 +1,6 @@
 package dev.xgeneration.scarletwitch;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.xgeneration.SuitRig;
@@ -142,7 +143,7 @@ public final class ScarletWitchClient {
             pose.translate(0.46, -0.34, -0.78);
             float t = mc.player.tickCount + e.getPartialTick();
             pose.mulPose(Axis.ZP.rotationDegrees(t * (chaos ? 8.5f : 5.0f)));
-            var vc = e.getMultiBufferSource().getBuffer(RenderType.lightning());
+            var vc = ShaderCompat.lightBuffer(e.getMultiBufferSource());
             var mat = pose.last().pose();
             float r = chaos ? 0.14f : 0.10f;
             int segs = 16;

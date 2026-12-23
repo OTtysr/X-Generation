@@ -1,5 +1,6 @@
 package dev.xgeneration.scarletwitch;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.lowdragmc.lowdraglib.utils.GradientColor;
 import com.lowdragmc.photon.client.fx.IEffect;
 import com.lowdragmc.photon.client.gameobject.IFXObject;
@@ -23,7 +24,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -104,7 +104,7 @@ public final class ScarletWitchVfx {
 
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -121,7 +121,7 @@ public final class ScarletWitchVfx {
         Vec3 cam = e.getCamera().getPosition();
         PoseStack pose = e.getPoseStack();
         var buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+        VertexConsumer vc = ShaderCompat.lightBuffer(buffers);
 
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
@@ -243,7 +243,7 @@ public final class ScarletWitchVfx {
         }
 
         pose.popPose();
-        buffers.endBatch(RenderType.lightning());
+        buffers.endBatch(ShaderCompat.lightning());
     }
 
     // ==================== SIGNATURE SCARLET WITCH GEOMETRY ====================

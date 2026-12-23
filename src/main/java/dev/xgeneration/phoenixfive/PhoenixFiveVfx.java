@@ -1,5 +1,6 @@
 package dev.xgeneration.phoenixfive;
 
+import dev.xgeneration.client.ShaderCompat;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -97,7 +98,7 @@ public final class PhoenixFiveVfx {
 
     static void onBeam(PhoenixFiveFx.BeamPacket pkt) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level != null && !PhoenixShaderCompat.shaderPackActive()) {
+        if (level != null && !ShaderCompat.shaderPackActive()) {
             PhoenixFivePhotonFx.onBeam(level, pkt);
         }
 
@@ -162,7 +163,7 @@ public final class PhoenixFiveVfx {
             if (b.age >= b.maxAge) it.remove();
         }
         Minecraft mc = Minecraft.getInstance();
-        if (PhoenixShaderCompat.shaderPackActive()) {
+        if (ShaderCompat.shaderPackActive()) {
             PhoenixFivePhotonFx.clear();
         } else if (mc.level != null && (mc.level.getGameTime() % 3) == 0) {
             for (Player pl : mc.level.players()) {
@@ -178,7 +179,7 @@ public final class PhoenixFiveVfx {
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES
-            || PhoenixShaderCompat.shadowPass()) return;
+            || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null) return;
@@ -197,7 +198,7 @@ public final class PhoenixFiveVfx {
         float time = level.getGameTime() + pt;
         PoseStack pose = e.getPoseStack();
         MultiBufferSource.BufferSource buffers = FX_BUFFERS;
-        softComposite = PhoenixShaderCompat.shaderPackActive();
+        softComposite = ShaderCompat.shaderPackActive();
 
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);

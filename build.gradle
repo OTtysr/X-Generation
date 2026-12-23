@@ -153,3 +153,5 @@ tasks.named('jar').configure {
             throw new GradleException('Import the original Blockbench Gene Storage model and bake its textures before building a release.')
     }
 }
+
+apply from: 'gradle/verify-production-refmap.gradle'
