@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 新增凶兆先生角色框架（无技能）
+
+- **分支及基线提交**：沿用工作区 `D:\Chatgpt_Gemini\.worktrees\deadpool-frame`，分支 `codex/OTtysr/deadpool-frame`（基线 `3f29837`，追加在 `f9fd5c5`、`6154095` 之后）。
+- **本次目标与涉及文件**：新增凶兆先生角色框架，不写任何技能。新增 `src/main/java/dev/xgeneration/mistersinister/MisterSinister.java`（模块入口与 ID `xgeneration:mister_sinister`）、`data/xgeneration/palladium/powers/mister_sinister.json`（名称、图标、深绿+红配色，`abilities: {}`）、`textures/gui/mister_sinister/icon.png`（16×16 占位图标）。注册接入 `XGeneration.java`（init 与创造标签页基因样本）、`GeneSurvey.java`（`Lineage.MISTER_SINISTER`，主材料绿宝石、副材料红石）、`Genetics.java`（`PROFILES`）、`x_gene.json`、`zh_cn.json` / `en_us.json`（凶兆先生 / Mister Sinister）。
+- **验证**：`gradlew.bat --no-daemon --offline compileJava compileTestJava jar` 通过（JDK 17.0.15，`BUILD SUCCESSFUL in 1m 51s`）；相关 JSON 解析通过；产物 JAR 已确认含 `mister_sinister.json`、`mister_sinister/icon.png`、`MisterSinister.class`。未运行游戏，未实机测试化石样本、编辑台预览与能力栏。
+- **待处理事项**：无技能、无专属外观/皮肤、无成长面板、无 NPC；未合入 `main`。
+
 ## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 新增黑皇、白皇后角色框架（无技能）
 
 - **分支及基线提交**：沿用工作区 `D:\Chatgpt_Gemini\.worktrees\deadpool-frame`，分支 `codex/OTtysr/deadpool-frame`（基线仍为 `3f29837`，在死侍框架提交 `f9fd5c5` 之上追加）。

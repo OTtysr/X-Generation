@@ -1,0 +1,12 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.mister_sinister"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/mister_sinister/icon.png"
+  },
+  "primary_color": "#1f2d27",
+  "secondary_color": "#b42025",
+  "abilities": {}
+}

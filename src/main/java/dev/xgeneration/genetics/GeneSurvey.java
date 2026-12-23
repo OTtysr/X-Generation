@@ -46,7 +46,8 @@ public final class GeneSurvey {
         SCARLET_WITCH("scarlet_witch",Items.REDSTONE,Items.GLOWSTONE_DUST,false),
         DEADPOOL("deadpool",Items.IRON_INGOT,Items.RED_DYE,false),
         BLACK_KING("black_king",Items.GOLD_INGOT,Items.REDSTONE,false),
-        WHITE_QUEEN("white_queen",Items.QUARTZ,Items.AMETHYST_SHARD,false);
+        WHITE_QUEEN("white_queen",Items.QUARTZ,Items.AMETHYST_SHARD,false),
+        MISTER_SINISTER("mister_sinister",Items.EMERALD,Items.REDSTONE,false);
         public final String id;
         public final ResourceLocation power;
         public final Item primary,secondary;

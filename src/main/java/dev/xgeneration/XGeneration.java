@@ -43,6 +43,7 @@ public final class XGeneration {
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("deadpool")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("black_king")));
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("white_queen")));
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("mister_sinister")));
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
@@ -119,6 +120,7 @@ public final class XGeneration {
         dev.xgeneration.deadpool.Deadpool.init(bus);
         dev.xgeneration.blackking.BlackKing.init(bus);
         dev.xgeneration.whitequeen.WhiteQueen.init(bus);
+        dev.xgeneration.mistersinister.MisterSinister.init(bus);
         dev.xgeneration.flight.AngelFlightGene.init();
         dev.xgeneration.flight.FlightTestAccess.init();
     }
