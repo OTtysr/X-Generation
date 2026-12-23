@@ -1,0 +1,12 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.white_queen"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/white_queen/icon.png"
+  },
+  "primary_color": "#f4f4f6",
+  "secondary_color": "#8fd3e8",
+  "abilities": {}
+}

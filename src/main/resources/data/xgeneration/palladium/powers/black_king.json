@@ -1,0 +1,12 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.black_king"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/black_king/icon.png"
+  },
+  "primary_color": "#151518",
+  "secondary_color": "#d4a537",
+  "abilities": {}
+}

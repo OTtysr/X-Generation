@@ -60,7 +60,8 @@ public final class Genetics {
     public static final int ON_TICKS=20*60, BREW_ENERGY=ENERGY_CAPACITY/5, BREW_WATER=WATER_CAPACITY/5;
     public static final int BREW_DRAW=BREW_ENERGY/BREW_TICKS, SCAN_COST=240, RESCAN_COST=80, EDIT_COST=48, STORAGE_COST=480;
     public static final List<ResourceLocation> PROFILES=List.of(
-        XGeneration.id("cyclops"),XGeneration.id("black_bolt"),XGeneration.id("deadpool"));
+        XGeneration.id("cyclops"),XGeneration.id("black_bolt"),XGeneration.id("deadpool"),
+        XGeneration.id("black_king"),XGeneration.id("white_queen"));
     /** Dedicated Inhuman pool awakened by Terrigenesis (Kree Terrigen Chamber & legacy Sublimator). */
     public static final List<ResourceLocation> INHUMAN_PROFILES=List.of(
         XGeneration.id("black_bolt"));

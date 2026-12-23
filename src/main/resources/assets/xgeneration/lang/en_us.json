@@ -999,5 +999,7 @@
   "ability.xgeneration.angel.aerial_carry.desc": "Grab a nearby mob or ally to fly with them; press again to drop safely or hurl at high speed.",
   "ability.xgeneration.angel.raptor_flare": "Raptor Flare",
   "ability.xgeneration.angel.raptor_flare.desc": "Convert high-speed flight into a sharp upward pull-up and stagger nearby foes.",
-  "suit.xgeneration.deadpool": "Deadpool"
+  "suit.xgeneration.deadpool": "Deadpool",
+  "suit.xgeneration.black_king": "Black King",
+  "suit.xgeneration.white_queen": "White Queen"
 }

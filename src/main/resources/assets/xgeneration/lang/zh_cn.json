@@ -999,5 +999,7 @@
   "ability.xgeneration.angel.aerial_carry.desc": "拎起身边生物或队友带飞，再次按下放下或高速甩出。",
   "ability.xgeneration.angel.raptor_flare": "猛禽折返",
   "ability.xgeneration.angel.raptor_flare.desc": "高速飞行或俯冲时急刹张翼拉升，并掀起气流震退周围敌怪。",
-  "suit.xgeneration.deadpool": "死侍"
+  "suit.xgeneration.deadpool": "死侍",
+  "suit.xgeneration.black_king": "黑皇",
+  "suit.xgeneration.white_queen": "白皇后"
 }

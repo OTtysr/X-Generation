@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 新增黑皇、白皇后角色框架（无技能）
+
+- **分支及基线提交**：沿用工作区 `D:\Chatgpt_Gemini\.worktrees\deadpool-frame`，分支 `codex/OTtysr/deadpool-frame`（基线仍为 `3f29837`，在死侍框架提交 `f9fd5c5` 之上追加）。
+- **本次目标与涉及文件**：新增黑皇、白皇后两个角色框架，不写任何技能。新增 `src/main/java/dev/xgeneration/blackking/BlackKing.java`、`src/main/java/dev/xgeneration/whitequeen/WhiteQueen.java`（模块入口与 ID `xgeneration:black_king` / `xgeneration:white_queen`）；`data/xgeneration/palladium/powers/black_king.json`、`white_queen.json`（名称、图标、配色，`abilities: {}`）；`textures/gui/black_king/icon.png`、`textures/gui/white_queen/icon.png`（16×16 占位图标）。注册接入 `XGeneration.java`（init 与创造标签页基因样本）、`GeneSurvey.java`（`Lineage.BLACK_KING` 金锭+红石、`WHITE_QUEEN` 石英+紫水晶碎片）、`Genetics.java`（`PROFILES`）、`x_gene.json`、`zh_cn.json` / `en_us.json`（黑皇/白皇后、Black King/White Queen）。
+- **验证**：`gradlew.bat --no-daemon --offline compileJava compileTestJava jar` 通过（JDK 17.0.15，`BUILD SUCCESSFUL in 56s`）；相关 JSON 解析通过；已确认产物 JAR 含 `black_king.json`、`white_queen.json`、两枚 `icon.png` 与 `BlackKing.class`、`WhiteQueen.class`。未运行游戏，未实机测试化石样本、编辑台预览与能力栏。
+- **待处理事项**：无技能、无专属外观/皮肤、无成长面板、无 NPC；未合入 `main`。
+
 ## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 新增死侍（Deadpool）角色框架（无技能）
 
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\deadpool-frame`，分支 `codex/OTtysr/deadpool-frame`，基线 `3f29837`（`origin/main`）。
