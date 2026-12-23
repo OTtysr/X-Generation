@@ -946,6 +946,7 @@
   "message.xgeneration.flight.preview": "Flight preview: %s. Hold %s to cruise, %s to climb, or %s to brake into a hover.",
   "hud.xgeneration.flight.archangel": "Archangel",
   "hud.xgeneration.flight.takeoff_hint": "%s to launch",
+  "hud.xgeneration.flight.poised": "Poised  ·  Look Up / %s to Lift",
   "hud.xgeneration.flight.readout": "%1$s  ·  %2$s blocks/s",
   "hud.xgeneration.flight.ground": "Ground",
   "hud.xgeneration.flight.takeoff": "Takeoff",
@@ -956,5 +957,13 @@
   "hud.xgeneration.flight.burst": "Burst",
   "hud.xgeneration.flight.powered": "Powered flight",
   "hud.xgeneration.flight.sprint": "High-speed flight",
-  "hud.xgeneration.flight.stall": "Stall: nose down + %s"
+  "hud.xgeneration.flight.stall": "Stall: nose down + %s",
+  "ability.xgeneration.angel.wing_guard": "Wing Guard",
+  "ability.xgeneration.angel.wing_guard.desc": "Hold to fold wings across your front, cutting frontal damage and blocking projectiles.",
+  "ability.xgeneration.angel.wing_gust": "Wing Gust",
+  "ability.xgeneration.angel.wing_gust.desc": "Sweep both wings forward to push enemies, deflect projectiles, and extinguish fire.",
+  "ability.xgeneration.angel.aerial_carry": "Aerial Carry",
+  "ability.xgeneration.angel.aerial_carry.desc": "Grab a nearby mob or ally to fly with them; press again to drop safely or hurl at high speed.",
+  "ability.xgeneration.angel.raptor_flare": "Raptor Flare",
+  "ability.xgeneration.angel.raptor_flare.desc": "Convert high-speed flight into a sharp upward pull-up and stagger nearby foes."
 }

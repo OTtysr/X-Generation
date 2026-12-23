@@ -97,7 +97,8 @@ public final class AngelCombatClient {
     }
     private static void poll(Minecraft mc,boolean attack,boolean use){
         if(!mc.isWindowActive()||mc.isPaused()||!AngelCombat.freeToAttack(owner)){suspend(mc);return;}
-        var a=HELD.poll(world.getGameTime(),attack,use,FlightClientState.localSnapshot(owner).isFlying()&&!owner.onGround());
+        boolean airborne=!owner.onGround()&&!owner.isInWaterOrBubble()&&!owner.isInLava()&&!owner.isSwimming()&&!owner.onClimbable();
+        var a=HELD.poll(world.getGameTime(),attack,use,airborne);
         if(a!=null){
             if(a!=AngelCombat.Action.BUFFET){
                 var state=FlightClientState.localSnapshot(owner);
@@ -123,7 +124,11 @@ public final class AngelCombatClient {
     public static void input(InputEvent.InteractionKeyMappingTriggered e){
         var mc=Minecraft.getInstance();current(mc);
         if(!(e.isAttack()||e.isUseItem())||mc.screen!=null||!owns())return;
-        e.setSwingHand(false);e.setCanceled(true); // Includes offhand, blocks, entities, items, and cooldowns.
+        boolean lookingAtBlock=mc.hitResult!=null&&mc.hitResult.getType()==HitResult.Type.BLOCK;
+        // Let vanilla handle block mining (left-click block) and ground block interaction (right-click chest/door/etc.).
+        if(e.isAttack()&&lookingAtBlock)return;
+        if(e.isUseItem()&&owner.onGround()&&lookingAtBlock)return;
+        e.setSwingHand(false);e.setCanceled(true);
         if(e.getHand()==InteractionHand.MAIN_HAND)
             poll(mc,e.isAttack()||mc.options.keyAttack.isDown(),e.isUseItem()||mc.options.keyUse.isDown());
     }
@@ -131,15 +136,15 @@ public final class AngelCombatClient {
         if(e.phase!=TickEvent.Phase.END)return;
         var mc=Minecraft.getInstance();current(mc);
         boolean next=owns();
-        if(next&&!owned){
-            if(mc.gameMode!=null && mc.gameMode.isDestroying())mc.gameMode.stopDestroyBlock();
-            if(owner.isUsingItem())owner.stopUsingItem(); // Abort: releaseUsingItem could fire a charged held item.
-        }
         if(owned&&!next)suspend(mc);
         owned=next;
         if(!owned)return;
         if(mc.screen!=null || !mc.isWindowActive() || mc.isPaused()){suspend(mc);return;}
-        poll(mc,mc.options.keyAttack.isDown(),mc.options.keyUse.isDown());
+        boolean lookingAtBlock=mc.hitResult!=null&&mc.hitResult.getType()==HitResult.Type.BLOCK;
+        boolean mining=mc.gameMode!=null&&mc.gameMode.isDestroying();
+        boolean attackDown=mc.options.keyAttack.isDown()&&!mining&&!lookingAtBlock;
+        boolean useDown=mc.options.keyUse.isDown()&&!(owner.onGround()&&lookingAtBlock);
+        poll(mc,attackDown,useDown);
     }
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent e){
         if(e.getEntity() instanceof AbstractClientPlayer p){STAMPS.remove(p);if(p==owner){owner=null;owned=false;HELD.reset();}}

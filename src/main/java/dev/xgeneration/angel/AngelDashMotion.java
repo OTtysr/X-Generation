@@ -31,8 +31,8 @@ public final class AngelDashMotion {
     public static Plan plan(Vec3 look,int heldTicks) {
         double n=look.length();
         if(!Double.isFinite(n)||n<1e-7)throw new IllegalArgumentException("Invalid Angel dash heading");
-        double f=Math.min(24,Math.max(0,heldTicks))/24.0;
-        return new Plan(look.scale(1/n),4.5+18*f,1.5+.4*f);
+        double f=Math.min(AngelCombat.MAX_CHARGE,Math.max(0,heldTicks))/(double)AngelCombat.MAX_CHARGE;
+        return new Plan(look.scale(1/n),11.0+11.5*f,1.65+.35*f);
     }
     public static Plan start(ServerPlayer p,int heldTicks,long token){
         Plan plan=plan(p.getLookAngle(),heldTicks);

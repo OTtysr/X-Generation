@@ -26,6 +26,13 @@ final class AngelCombatBodyPose {
             {5,38,4,9,5,-4,0}};
     private static final float[][] HIT={{0,-64,-19,-7,5,-5,0},{1.9f,-17,6,55,9,-7,0},
             {3.7f,2,9,33,4,-4,0},{7,9,4,21,0,0,0}};
+    // Heavy ground sweep: torso winds back, both arms swing broad and low, then pull in.
+    private static final float[][] HEAVY={{0,0,0,0,0,0,0},{5,-27,16,26,8,-6,-5},{10,-14,12,31,6,-5,-3},
+            {13,26,-10,38,11,-7,3},{16,13,-7,29,6,-4,2},{22,0,0,0,0,0,0}};
+    // Wing Guard: upright torso (zero hip/leg misalignment) with arms tucked protectively across chest.
+    private static final float[][] GUARD={{0,0,0,0,0,0,0},{3,-52,-28,-12,0,0,0},{6,-56,-32,-14,0,0,0}};
+    // Aerial Carry: upright torso with both arms stretched forward and slightly down gripping the carried target.
+    private static final float[][] CARRY={{0,0,0,0,0,0,0},{3,-64,16,-8,0,0,0},{6,-68,18,-10,0,0,0}};
     private static float smooth(float x){float t=Mth.clamp(x,0,1);return t*t*(3-2*t);}
     private static float sample(float[][] k,float t,int c){
         if(t<=k[0][0])return k[0][c];
@@ -72,6 +79,9 @@ final class AngelCombatBodyPose {
             case DIVE_READY->{if(!air||t<0)return;keys=LAUNCH;w=1;}
             case DIVE_IMPACT->{if(t<0||t>=7)return;keys=HIT;w=1-smooth((t-3.5f)/3.5f);}
             case DIVE_RECOVER->{if(t<0||t>=6)return;keys=LAUNCH;w=1;}
+            case HEAVY_SLASH->{if(t<0||t>=22)return;keys=HEAVY;w=1;}
+            case WING_GUARD->{if(t<0)return;keys=GUARD;w=smooth(t/3f);}
+            case CARRY_HOLD->{if(t<0)return;keys=CARRY;w=smooth(t/3f);}
             default->{return;}
         }
         Carry c=capture(m,p,action.cue(),action.age());

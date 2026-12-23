@@ -1,5 +1,30 @@
 # @OTtysr
 
+## 2026-12-23（北京时间） / @OTtysr / 工具 Gemini · 接手天使战斗更新并完成多轮实机调优（水平翼击、高速撞击、1 秒待飞与 3 项技能键）
+
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\angel-handoff-takeover`，分支 `codex/OTtysr/angel-handoff-takeover`，基线 `ebaf566`（关联 [草稿 PR #10](https://github.com/OTtysr/X-Generation/pull/10)）。原工作区 `D:\Chatgpt_Gemini`（`codex/OTtysr/aero-flight-engine`）与 `main`（`f437294`）保持未动。
+- **本次目标与涉及文件**：接手前一 AI 耗尽 token 前留下的未提交天使战斗改动，修复全部 6 处遗留缺陷并结合多轮 `runClient` 实机试玩反馈完成玩法、动作、特效与技能键扩展：
+  - `src/main/java/dev/xgeneration/angel/AngelCombat.java`、`AngelCombatNetwork.java`、`AngelDashMotion.java`、`AngelCarry.java`（新增）：
+    - 修复地面重击服务端校验与原版挖掘/方块交互兼容（仅空手且非方块挖掘/地面方块交互时接管战斗键）；
+    - 放宽空中右键冲刺触发条件至任意浮空状态（轻点 `11.0` 格、蓄满 `16` 刻 `22.5` 格，擦地防误取消）；
+    - 新增高速飞行撞击伤害（`>= 0.72` 格/刻，`3.0..14.0` 随速度递进伤害，14 刻单目标冷却，排除被抓携目标）及**碰撞前后 ±0.5 秒（10 刻）单体预测无敌**：高速飞向目标或空中冲刺预测 0.5 秒内会撞到该生物时，先暂存仅来自该生物的伤害，撞上则清空暂存并再给 0.5 秒对该生物免疫，未撞上则在 0.5 秒后补结算给玩家；
+    - 新增 3 项 Palladium 能力栏技能服务端逻辑：**合翼防御**（`wing_guard`，正面 110° 减伤 72% + 正面投射物格挡/弹开）、**振翅掀风**（`wing_gust`，延至第 10 刻振翅前扇帧触发，吹飞前方 7.0 格 / 85° 扇区内全部可移动实体并灭火）、**抓人携飞**（`aerial_carry`，抓取 3.5 格内非 Boss 生物至双手前，失重、禁止攻击天使、高速松手前甩；同步 `CarryLink` 报文）；按反馈移除 `raptor_flare`。
+  - `src/main/java/dev/xgeneration/angel/client/AngelCombatClient.java`、`AngelCarryClient.java`（新增）、`AngelHeldInput.java`、`AngelCombatVfx.java`（新增）、`AngelCombatPhotonFx.java`：
+    - 修复 `AngelHeldInput` 重击冷却、按住不连发、冲刺后防着地误触与开界面取消；
+    - 新增 `AngelCarryClient` 客户端逐帧贴手位置同步消除高速飞行拖尾延迟；
+    - 按实机反馈移除左键与地面右键多余特效，改由 `AngelCombatVfx` 仅在空中蓄力（`DASH_CHARGE`）期间绘制 3 条流线型 3D 螺旋风带（避开第一人称准星、Oculus 安全），并重建全部 6 个 `.fx` 压缩 NBT 修复损坏键名。
+  - `src/main/java/dev/xgeneration/flight/client/FlightClientState.java`、`FlightHudOverlay.java`、`AngelCombatBodyPose.java`、`AngelWingCombatOverlay.java` & `src/main/resources/assets/xgeneration/animations/angel/angel_attacks.animation.json`：
+    - 新增被动缓落（免摔伤）与落地 1 秒（20 刻）**待飞**状态（`待飞 · 按 空格 瞬时起飞`，跳过起飞前摇直接带初速起飞）；
+    - 修复 `HEAVY_SLASH` 身体姿势反向拦截、右翼镜像错误及第 6 刻权重硬切；将 4 段左键轻击与 `wing_heavy` 重制为水平前后横挥；合入外部精修的 `wing_guard` 合翼防御动画（34 骨、`0.4s`、左右镜像误差 `0.0`），并补齐防御/抓人双臂姿势。
+  - `src/main/resources/data/xgeneration/palladium/powers/angel.json`、`lang/{zh_cn,en_us}.json`、`src/test/java/dev/xgeneration/angel/AngelHeavyInputCheck.java`、`src/test/java/dev/xgeneration/flight/client/AngelHeldOverlayRegression.java`、`docs/angel-wing-combat.md`、本记录（未改 `HANDOFF.md`、`build.gradle` 或主线）。
+- **验证命令、实际结果、未测项目**：
+  - Python 校验 `angel_attacks.animation.json` 的 `wing_guard`：`animation_length=0.4`、34 骨、左右 `[x, -y, -z]` 镜像最大误差 `0.0`（`left_shoulder=[5.0, 15.0, 35.0]`、`left_inner=[-9.414, 62.11, -10.6129]`、`left_outer=[14.5193, -27.0255, -89.9292]`）。
+  - `.\gradlew.bat --no-daemon --offline "-Dnet.minecraftforge.gradle.check.certs=false" compileJava compileTestJava jar`（JDK 17） -> `BUILD SUCCESSFUL in 16s`。
+  - `java -cp "build\classes\java\main;build\classes\java\test" dev.xgeneration.angel.AngelHeavyInputCheck` -> `PASS ground heavy edge, held no-repeat, cooldown, menu cancel, airborne charge preserved, light repeated`。
+  - `java -cp "build\classes\java\main;build\classes\java\test;<gson>;<joml>" dev.xgeneration.flight.client.AngelHeldOverlayRegression` -> `PASS 7 ground+7 air alternating buffets, heavy slash, 6 dive entries (3 hits/3 misses), release, bit-identical base locomotion and offscreen same-age re-entry`。
+  - 已多轮启动本地开发 `runClient` 由委托人实机验收水平翼击、挖掘交互恢复、蓄力风带、高速撞击、待飞与技能键流程；**未测项目**：新版 `wing_guard` 合翼防御动画尚未实机截图确认，Oculus 光影下实机效果、多人联机同步与大天使/非天使隔离待测。
+- **待处理事项、是否可合并、关联 PR**：所有修改保留在 `D:\Chatgpt_Gemini\.worktrees\angel-handoff-takeover` 本地工作树中，**尚未提交、未推送远端、未替换 Prism 整合包**；待委托人实机确认新版 `wing_guard` 后决定是否提交推送至 `codex/OTtysr/angel-handoff-takeover`（更新 [草稿 PR #10](https://github.com/OTtysr/X-Generation/pull/10)）。
+
 ## 2026-12-23（北京时间） / @OTtysr / 工具 DeepSeek Harness（WorkBuddy） · 天使：接手未提交原型及修复登录时注册通道
 
 - **身份和交接**：经本次委托人确认由 `@OTtysr` 接续，只推送本人任务分支、开草稿 PR。原 `D:\Chatgpt_Gemini` 的 `codex/OTtysr/aero-flight-engine` 及未提交文件原地保留。独立工作区为本目录；本次的 `codex/OTtysr/angel-handoff-takeover` 从 `main` 基线 `f437294` 建立，先以 `d41d88a` 保全新文件/修改，导入 `0faaad9` 保全当时的启动初始化，再由 `a806b7c` 成为清晰对比基线；**不是已合并、已发布或已验收的天使 WIP**。此前实际开发分支和最新试玩失败记录均在仓库外；`docs/angel-wing-combat.md` 的旧描述未代表当前验收结果。

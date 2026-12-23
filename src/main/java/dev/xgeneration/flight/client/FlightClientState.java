@@ -38,10 +38,23 @@ public final class FlightClientState {
     private static FlightSnapshot lastSent = FlightSnapshot.IDLE;
     private static FlightMode mode = FlightMode.COMBAT_STABLE;
     private static final FlightControlInputs CONTROLS = new FlightControlInputs();
+    private static final int POISED_WINDOW_TICKS = 20;
     private static boolean burstQueued;
     private static int ticksSinceSync;
+    private static int poisedTicks;
+    private static float poisedSpeed;
+    private static boolean featherFalling;
 
     private FlightClientState() {}
+
+    public static boolean isPoised(LocalPlayer player) {
+        return player != null && player == owner && Minecraft.getInstance().level == world
+                && poisedTicks > 0 && !local.isFlying() && player.onGround();
+    }
+
+    public static int poisedTicks(LocalPlayer player) {
+        return isPoised(player) ? poisedTicks : 0;
+    }
 
     public static FlightMode mode() {
         return mode;
@@ -121,6 +134,9 @@ public final class FlightClientState {
         CONTROLS.reset();
         burstQueued = false;
         ticksSinceSync = 0;
+        poisedTicks = 0;
+        poisedSpeed = 0f;
+        featherFalling = false;
         REMOTE.clear();
     }
 
@@ -142,6 +158,9 @@ public final class FlightClientState {
                 lastSent = FlightSnapshot.IDLE;
                 CONTROLS.reset();
                 burstQueued = false;
+                poisedTicks = 0;
+                poisedSpeed = 0f;
+                featherFalling = false;
             }
             return false;
         }
@@ -158,12 +177,70 @@ public final class FlightClientState {
             if (handover) CONTROLS.ignoreHeldJumpEdge(mc, player);
             burstQueued = false;
             ticksSinceSync = 0;
+            poisedTicks = 0;
+            poisedSpeed = 0f;
+            featherFalling = false;
         }
 
         FlightInput input = CONTROLS.read(mc, player, local.isFlying(), burstQueued);
         burstQueued = false;
 
         boolean inFluid = player.isInWater() || player.isInLava() || player.isSwimming();
+        boolean wasFlying = local.isFlying();
+        if (inFluid) {
+            poisedTicks = 0;
+            poisedSpeed = 0f;
+            featherFalling = false;
+        } else if ((wasFlying || featherFalling) && player.onGround()) {
+            // Landing from flight or feather-fall enters a 1.0-second poised (ready-to-fly) state carrying momentum.
+            poisedTicks = POISED_WINDOW_TICKS;
+            poisedSpeed = net.minecraft.util.Mth.clamp(wasFlying ? local.speed() : 0.72f, 0.55f, 1.05f);
+            featherFalling = false;
+        }
+
+        // Poised live-flight window: visually grounded for 1.0s, but flight stays live—
+        // looking up (or pressing Jump) immediately lifts off along the look vector without takeoff startup.
+        // Holding Sneak cleanly cancels the poised window to stay on the ground.
+        if (!inFluid && !wasFlying && player.onGround() && poisedTicks > 0) {
+            if (player.isShiftKeyDown()) {
+                poisedTicks = 0;
+                poisedSpeed = 0f;
+            } else {
+                boolean jumpLift = input.jumpPressed();
+                boolean lookUpLift = player.getXRot() < -6f
+                        && (input.forward() > 0.05f
+                            || player.getDeltaMovement().horizontalDistanceSqr() > 0.015
+                            || player.getXRot() < -14f);
+                if (jumpLift || lookUpLift) {
+                    poisedTicks = 0;
+                    float launchPitch = Math.min(player.getXRot(), jumpLift ? -10f : -8f);
+                    Vec3 forward = Vec3.directionFromRotation(launchPitch, player.getYRot()).normalize();
+                    double launchSpd = Math.max(0.68, poisedSpeed * 0.92);
+                    double minLiftY = jumpLift ? 0.38 : 0.24;
+                    Vec3 launchVel = new Vec3(forward.x * launchSpd, Math.max(minLiftY, forward.y * launchSpd + 0.14), forward.z * launchSpd);
+                    FlightState launchState = input.sprinting() && input.forward() > 0.1f ? FlightState.SPRINT : FlightState.POWERED;
+                    FlightSnapshot previousTick = local;
+                    local = local.withAngleAndState(
+                            launchState, (float) launchVel.length(), (float) launchVel.y,
+                            launchPitch, player.getYRot(), 0f,
+                            local.flapPhase(), 0.92f, launchState == FlightState.SPRINT ? 0.45f : 0f,
+                            0f, 0f, 1.0f
+                    );
+                    AngelAirborneGait.settle(player.walkAnimation, profile.id(), local.state());
+                    player.fallDistance = 0f;
+                    player.setDeltaMovement(launchVel);
+                    player.move(MoverType.SELF, launchVel);
+                    previousVisual = profile.id().equals(visualProfile) && mode == visualMode ? previousTick : local;
+                    visualProfile = profile.id();
+                    visualMode = mode;
+                    FlightNetwork.sendToServer(local, true, true, false);
+                    lastSent = local;
+                    ticksSinceSync = 0;
+                    return true;
+                }
+            }
+        }
+
         AeroPhysicsSolver.StepResult result = AeroPhysicsSolver.step(
                 profile, local, player.getDeltaMovement(), input,
                 player.onGround(), inFluid, mode, 0.05f
@@ -171,6 +248,31 @@ public final class FlightClientState {
 
         FlightSnapshot previousTick = local;
         local = result.snapshot();
+        if (local.isFlying()) {
+            poisedTicks = 0;
+            featherFalling = false;
+        } else if (!player.onGround() && !inFluid && player.getDeltaMovement().y < -0.34) {
+            // Feather Fall passive: instinctively spread wings to cushion free-falls and chain into poised landing.
+            featherFalling = true;
+            Vec3 dm = player.getDeltaMovement();
+            player.setDeltaMovement(dm.x, Math.max(dm.y, -0.36), dm.z);
+            player.fallDistance = 0f;
+            local = local.withAngleAndState(
+                    local.state(), local.speed(), (float) Math.max(dm.y, -0.36),
+                    local.pitchDeg(), local.yawDeg(), local.bankDeg(),
+                    local.flapPhase(), Math.max(local.spread(), 0.68f), local.sweepBack(),
+                    local.brakeBlend(), local.hoverBlend(), local.flapPulse()
+            );
+        } else if (poisedTicks > 0 && player.onGround() && !inFluid) {
+            if (!wasFlying) poisedTicks--;
+            // Keep wings visibly half-poised during the 1-second ready-to-fly window.
+            local = local.withAngleAndState(
+                    local.state(), local.speed(), local.verticalSpeed(),
+                    local.pitchDeg(), local.yawDeg(), local.bankDeg(),
+                    local.flapPhase(), Math.max(local.spread(), 0.36f), local.sweepBack(),
+                    local.brakeBlend(), local.hoverBlend(), local.flapPulse()
+            );
+        }
         boolean ownsMovement = local.isFlying() || result.triggeredUpdraft() || dev.xgeneration.angel.client.AngelDashClient.owns(player);
 
         if (ownsMovement) {

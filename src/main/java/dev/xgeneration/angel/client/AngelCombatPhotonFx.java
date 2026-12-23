@@ -7,6 +7,7 @@ import com.lowdragmc.photon.client.gameobject.emitter.data.RendererSetting;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.BlendMode;
 import com.lowdragmc.photon.client.gameobject.emitter.data.material.TextureMaterial;
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.Constant;
+import com.lowdragmc.photon.client.gameobject.emitter.data.number.color.Color;
 import com.lowdragmc.photon.client.gameobject.emitter.data.number.color.Gradient;
 import com.lowdragmc.photon.client.gameobject.emitter.data.shape.Dot;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleConfig;
@@ -48,7 +49,8 @@ public final class AngelCombatPhotonFx {
     private static final Logger LOG=LogUtils.getLogger();
     private static final ResourceLocation WIND=XGeneration.id("textures/vfx/angel_wind_soft.png");
     private enum Kind {
-        BUFFET("wing_buffet"), CHARGE("wing_charge"), WAKE("wing_wake"), IMPACT("wing_impact");
+        BUFFET("wing_slash_left"), SLASH_RIGHT("wing_slash_right"), HEAVY("wing_heavy_blow"),
+        CHARGE("wing_charge"), WAKE("wing_wake"), IMPACT("wing_impact");
         final ResourceLocation resource;
         Kind(String file){resource=XGeneration.id("fx/angel/"+file+".fx");}
     }
@@ -56,9 +58,10 @@ public final class AngelCombatPhotonFx {
     private static final Map<IParticleEmitter,FlowFrame> FRAMES=new java.util.IdentityHashMap<>();
     private static final EnumSet<Kind> FAILED=EnumSet.noneOf(Kind.class);
     private static final Map<UUID,Stage> ACTORS=new HashMap<>();
+    private static final Map<UUID,Boolean> STRIKE_SIDE=new HashMap<>();
     private static final ArrayDeque<Live> LIVE=new ArrayDeque<>();
     private static ClientLevel world;
-    private static final int MAX_EMITTERS=64;
+    private static final int MAX_EMITTERS=64, HEAVY_WINDUP=7;
     private static final double RANGE_SQ=48*48;
     private record Live(UUID id,ParticleEmitter emitter){}
     private static final class Stage {
@@ -68,6 +71,7 @@ public final class AngelCombatPhotonFx {
         long last=Long.MIN_VALUE;
         boolean painted;
         Vec3 prev;
+        boolean right;
         Stage(AbstractClientPlayer p,AngelCombat.Cue cue,long start){this.player=p;this.cue=cue;this.start=start;this.prev=p.position();}
     }
     private AngelCombatPhotonFx(){}
@@ -83,7 +87,13 @@ public final class AngelCombatPhotonFx {
         }
         // Kill pre-release charge immediately. Impacts can overlap the last few ticks of the wake.
         if(cue!=AngelCombat.Cue.DIVE_IMPACT)stopFor(id);
-        ACTORS.put(id,new Stage(p,cue,start));
+        var stage=new Stage(p,cue,start);
+        if(cue==AngelCombat.Cue.BUFFET_GROUND||cue==AngelCombat.Cue.BUFFET_AIR){
+            var old=STRIKE_SIDE.get(p.getUUID());
+            stage.right=old!=null&&!old;
+            STRIKE_SIDE.put(p.getUUID(),stage.right);
+        }
+        ACTORS.put(id,stage);
     }
 
     private static boolean visible(AbstractClientPlayer p){
@@ -111,27 +121,18 @@ public final class AngelCombatPhotonFx {
             boolean first=(p==mc.player && mc.options.getCameraType().isFirstPerson());
             Vec3 forward=unit(AngelCombatClient.direction(p),p.getLookAngle());
             switch(s.cue){
-                case BUFFET_GROUND,BUFFET_AIR -> {
-                    // Animation contacts at tick four. Do not backfill a flash on late track.
-                    if(age>=3 && age<=5 && !s.painted){
-                        s.painted=true;
-                        emit(p,Kind.BUFFET,chest(p),unit(p.getLookAngle(),forward),1,0,first);
-                    }
+                case BUFFET_GROUND,BUFFET_AIR,HEAVY_SLASH -> {
+                    // Left-click and ground right-click intentionally render without VFX;
+                    // aerial dash charge renders via AngelCombatVfx's 3D gathering wind ring.
                 }
                 case DASH_CHARGE -> {
-                    if(age%4==0)emit(p,Kind.CHARGE,chest(p),unit(p.getLookAngle(),forward),q,(age/4)%12,first);
+                    // Handled cleanly by AngelCombatVfx's 3D wind-gathering ring.
                 }
                 case DIVE_READY -> {
-                    // Tiny wake follows measured movement only. A teleport, frozen camera or a turn
-                    // during windup never draws a false streak between discontinuous positions.
-                    double ds=delta.lengthSqr();
-                    if(ds>.025 && ds<20 && age%2==0)
-                        emit(p,Kind.WAKE,chest(p),unit(delta,forward),q,(age/2)%10,first);
+                    // Keep dash clean without stray point-particle shards.
                 }
                 case DIVE_IMPACT -> {
-                    if(!s.painted&&age<=3){
-                        s.painted=true; emit(p,Kind.IMPACT,chest(p).add(forward.scale(.31)),forward,q,0,first);
-                    }
+                    // Clean impact without extra particle clutter.
                 }
                 default -> {}
             }
@@ -159,18 +160,22 @@ public final class AngelCombatPhotonFx {
             if(c.getMaxParticles()<8 || c.getMaxParticles()>80 || c.emission.getBursts().isEmpty())
                 throw new IllegalArgumentException("invalid native count/burst");
             c.setSimulationSpace(ParticleConfig.Space.World);c.setParallelUpdate(false);c.setParallelRendering(false);
-            c.shape.setShape(new FlowShape());c.physics.setEnable(false);c.trails.setEnable(false);
+            c.setStartColor(new Color(0xFFFFFFFF));
+            c.shape.setShape(new FlowShape());c.physics.setEnable(false);
             c.renderer.setLayer(RendererSetting.Layer.Translucent);c.renderer.setShade(false);c.renderer.setBloomEffect(false);
             c.renderer.setRenderMode(RendererSetting.Particle.Mode.Billboard);
             c.material.setMaterial(new TextureMaterial(WIND));c.material.setDepthMask(false);c.material.setCull(false);c.material.setDepthTest(true);
             var b=c.material.getBlendMode(); b.setEnableBlend(true);b.setBlendFunc(BlendMode.BlendFuc.ADD);
-            b.setSrcColorFactor(GlStateManager.SourceFactor.SRC_ALPHA);b.setDstColorFactor(GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            b.setSrcAlphaFactor(GlStateManager.SourceFactor.ONE);b.setDstAlphaFactor(GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-            c.lights.setEnable(true);c.lights.setBlockLight(new Constant(11));c.lights.setSkyLight(new Constant(13));
+            b.setSrcColorFactor(GlStateManager.SourceFactor.SRC_ALPHA);b.setDstColorFactor(GlStateManager.DestFactor.ONE);
+            b.setSrcAlphaFactor(GlStateManager.SourceFactor.ONE);b.setDstAlphaFactor(GlStateManager.DestFactor.ONE);
+            c.lights.setEnable(true);c.lights.setBlockLight(new Constant(15));c.lights.setSkyLight(new Constant(15));
+            int tint=switch(k){
+                case BUFFET,SLASH_RIGHT -> 0xF0E6FAFF; case HEAVY -> 0xFFF2FCFF;
+                case CHARGE -> 0xD8C8ECFF; case WAKE -> 0xDCE0F6FF; case IMPACT -> 0xF5EEFFFF;
+            };
             c.colorOverLifetime.setEnable(true);
-            c.colorOverLifetime.setColor(fade(switch(k){
-                case BUFFET -> 0xB1D1E9EF; case CHARGE -> 0x77B4D4E0; case WAKE -> 0x8FC0D9E4; case IMPACT -> 0xC7E0EEEB;
-            }));
+            c.colorOverLifetime.setColor(fade(tint));
+            c.trails.setEnable(false);
             CONFIGS.put(k,template);return template;
         }catch(Exception bad){
             if(FAILED.add(k))LOG.warn("Angel Photon effect {} could not be loaded",k.resource,bad);
@@ -211,30 +216,50 @@ public final class AngelCombatPhotonFx {
     private static final class FlowShape extends Dot {
         @Override public void nextPosVel(TileParticle particle,IParticleEmitter owner,Vector3f position,Vector3f rotation,Vector3f scale){
             var e=FRAMES.get(owner);if(e==null)return;
-            int i=e.index++,n=e.count,per=n/2;
-            int strand=i/per;
-            double t=(i%per)/(double)Math.max(1,per-1),side=(strand&1)==0?-1:1;
-            double taper=Math.sin(Math.PI*t),x,y,z,vx,vy,vz,q=e.q;
+            int i=e.index++,n=e.count;
+            double taper=Math.sin(Math.PI*((i%Math.max(1,n/2))/(double)Math.max(1,n/2-1)));
+            double x,y,z,vx,vy,vz,q=e.q;
             switch(e.kind){
-                case BUFFET -> {
-                    // Two swept wing tips carve curved, staggered ribbons outwards and then forward.
-                    double a=t*1.66-.53;
-                    x=side*(.69+1.45*Math.cos(a)); y=.40-.47*t+.16*taper;
-                    z=-.36+1.70*Math.sin(a);vx=side*.025;vy=-.012;vz=.087;
+                case BUFFET,SLASH_RIGHT -> {
+                    // Horizontal back-to-front single-wing crescent wind arc: 4 ribbon lanes sweeping across the front.
+                    int lane=i%4,per=Math.max(1,n/4),j=i/4;
+                    double t=(j%per)/(double)Math.max(1,per-1),side=e.kind==Kind.SLASH_RIGHT?1:-1;
+                    double angle=(t-0.15)*2.05; // sweeps from outer side forward across center
+                    double radius=1.15+lane*0.26;
+                    x=side*(Math.cos(angle)*radius);
+                    y=(lane-1.5)*0.11+0.12*Math.sin(t*Math.PI);
+                    z=0.35+Math.sin(angle)*radius*1.15;
+                    vx=-side*(0.10+0.08*t);vy=0.005*(lane-1.5);vz=0.22+0.14*t;
+                }
+                case HEAVY -> {
+                    // Wide horizontal two-wing crescent shock-gust wall surging forward across the 5.2-block sweep.
+                    int lane=i%5,per=Math.max(1,n/5),j=i/5;
+                    double t=(j%per)/(double)Math.max(1,per-1),side=(lane&1)==0?-1:1;
+                    double arc=t*2.15;
+                    double radius=1.55+lane*0.28;
+                    x=side*(Math.cos(arc)*radius*1.15);
+                    y=(lane-2)*0.14+0.18*Math.sin(t*Math.PI);
+                    z=0.55+Math.sin(arc)*radius*1.25;
+                    vx=side*(0.04-0.14*t);vy=0.006*(lane-2);vz=0.32+0.18*t;
                 }
                 case CHARGE -> {
                     // Short tapered helical arcs turn around the shoulders, open in the middle.
+                    double t=(i%Math.max(1,n/2))/(double)Math.max(1,n/2-1),strand=i/Math.max(1,n/2);
                     double a=e.phase*.62+t*1.66+strand*Math.PI;
                     double rad=.94+.23*q-.16*t; x=Math.cos(a)*rad; y=Math.sin(a)*rad*.74;
                     z=-.55-.53*(1-t)-.12*Math.sin(2*a);vx=-.016*x;vy=-.016*y;vz=.032;
                 }
                 case WAKE -> {
                     // Detached twin slipstreams (never a screen-centred speed-line overlay).
+                    int half=Math.max(1,n/2),strand=i/half;
+                    double t=(i%half)/(double)Math.max(1,half-1),side=(strand&1)==0?-1:1;
                     x=side*(.78+.36*t+.14*q); y=.20-.23*t+.09*Math.sin(t*Math.PI+e.phase*.46);
                     z=-.31-t*(1.04+.56*q);vx=side*.025;vy=-.014;vz=-.09;
                 }
                 case IMPACT -> {
                     // Two broken, tilted half-hoops expand radially in the actual contact plane.
+                    int half=Math.max(1,n/2),strand=i/half;
+                    double t=(i%half)/(double)Math.max(1,half-1),side=(strand&1)==0?-1:1;
                     double a=strand*Math.PI+.23+t*(Math.PI-.43), rad=.56+.14*q;
                     x=Math.cos(a)*rad; y=Math.sin(a)*rad;z=.12*taper+side*.07;
                     vx=Math.cos(a)*(.092+.055*q);vy=Math.sin(a)*(.092+.055*q);vz=-.025;
@@ -250,7 +275,7 @@ public final class AngelCombatPhotonFx {
         }
     }
     private static void stopFor(UUID id){LIVE.removeIf(x->{if(!x.id().equals(id))return false;x.emitter().remove(true);FRAMES.remove(x.emitter());return true;});}
-    private static void clear(){for(var e:LIVE)e.emitter().remove(true);LIVE.clear();FRAMES.clear();ACTORS.clear();}
+    private static void clear(){for(var e:LIVE)e.emitter().remove(true);LIVE.clear();FRAMES.clear();ACTORS.clear();STRIKE_SIDE.clear();}
     private static void syncWorld(ClientLevel next){if(world!=next){clear();world=next;}}
     @SubscribeEvent public static void leave(EntityLeaveLevelEvent e){if(e.getLevel()==world && e.getEntity() instanceof AbstractClientPlayer p){ACTORS.remove(p.getUUID());stopFor(p.getUUID());}}
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel()==world)syncWorld(null);}

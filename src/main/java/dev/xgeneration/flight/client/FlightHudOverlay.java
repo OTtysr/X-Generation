@@ -33,7 +33,11 @@ public final class FlightHudOverlay {
         GuiGraphics g = event.getGuiGraphics();
         int width = event.getWindow().getGuiScaledWidth(), height = event.getWindow().getGuiScaledHeight();
         if (!s.isFlying()) {
-            if (mc.player.onGround() && mc.player.isShiftKeyDown()) {
+            if (FlightClientState.isPoised(mc.player)) {
+                Component poised = Component.translatable("hud.xgeneration.flight.poised",
+                        mc.options.keyJump.getTranslatedKeyMessage());
+                g.drawString(mc.font, poised, 6, height - 14, 0xB8F0FF, true);
+            } else if (mc.player.onGround() && mc.player.isShiftKeyDown()) {
                 Component takeoff = Component.translatable("hud.xgeneration.flight.takeoff_hint",
                         mc.options.keyJump.getTranslatedKeyMessage());
                 g.drawCenteredString(mc.font, takeoff, width / 2, height - 68, 0xC0C8D5);

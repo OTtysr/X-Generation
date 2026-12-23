@@ -15,9 +15,12 @@ import java.util.*;
 public final class AngelWingCombatOverlay {
     private static final float D2R=(float)(Math.PI/180), HZ=40;
     private enum ClipId {
-        WING_SLASH_GROUND, WING_SLASH_AIR, DIVE_READY, DIVE_IMPACT, CHARGE_DRAW, CHARGE_HOLD, CHARGE_RELEASE;
+        WING_SLASH_LEFT_GROUND, WING_SLASH_LEFT_AIR, WING_SLASH_RIGHT_GROUND, WING_SLASH_RIGHT_AIR,
+        WING_HEAVY, WING_GUARD, DIVE_READY, DIVE_IMPACT, CHARGE_DRAW, CHARGE_HOLD, CHARGE_RELEASE;
         final String key=name().toLowerCase(Locale.ROOT);
     }
+    /** Which authored wing bones this clip is permitted to drive. */
+    private enum WingMask { BOTH, LEFT, RIGHT; boolean includes(String bone,boolean left){return this==BOTH||left==(this==LEFT);} }
     private static final class Clip {
         final Quaternionf[][] keys; final float length;
         Clip(Quaternionf[][] keys,float length){this.keys=keys;this.length=length;}
@@ -42,7 +45,8 @@ public final class AngelWingCombatOverlay {
         String[] names=foldedBase.keySet().stream().filter(n->!n.equals("body_mount")).toArray(String[]::new);
         if(names.length!=34||foldedBase.get("left_inner")==null) throw new JsonParseException("Wrong base wing rig");
         EnumMap<ClipId,Clip> clips=new EnumMap<>(ClipId.class);
-        decode(animations,names,clips,new ClipId[]{ClipId.WING_SLASH_GROUND,ClipId.WING_SLASH_AIR,ClipId.DIVE_READY,ClipId.DIVE_IMPACT});
+        decode(animations,names,clips,new ClipId[]{ClipId.WING_SLASH_LEFT_GROUND,ClipId.WING_SLASH_LEFT_AIR,
+                ClipId.WING_SLASH_RIGHT_GROUND,ClipId.WING_SLASH_RIGHT_AIR,ClipId.WING_HEAVY,ClipId.WING_GUARD,ClipId.DIVE_READY,ClipId.DIVE_IMPACT});
         return new Library(names,clips,foldedBase.get("left_inner"));
     }
     public static Library withCharge(Library attacks,Reader reader){
@@ -90,6 +94,9 @@ public final class AngelWingCombatOverlay {
     // Local delta at a switch, NOT a frozen world pose: keep locomotion moving underneath.
     private Quaternionf[] entryDelta, touchdownDelta;
     private boolean wasGrounded;
+    /** Light strikes alternate left, then right, one accepted sequence each. */
+    private boolean nextStrikeRight,lastStrikeRight;
+    private long lastStrikeSerial=Long.MIN_VALUE;
     private float touchdownAge=Float.NEGATIVE_INFINITY;
 
     public AngelWingCombatOverlay(Library library){this.lib=Objects.requireNonNull(library);}
@@ -111,6 +118,13 @@ public final class AngelWingCombatOverlay {
         if(previous==cue && previousSequence==sequence && lastBase==base && actorAge==lastActorAge && attackAge==lastCueAge
                 && onGround==wasGrounded) return lastResult;
         boolean changed=previous!=cue || previousSequence!=sequence || attackAge+.75f<lastCueAge || actorAge<lastActorAge;
+        boolean isStrike=cue==Cue.BUFFET_GROUND||cue==Cue.BUFFET_AIR;
+        if(isStrike && sequence!=lastStrikeSerial){
+            lastStrikeRight=nextStrikeRight;
+            nextStrikeRight=!nextStrikeRight;
+            lastStrikeSerial=sequence;
+        }
+        boolean rightStrike=lastStrikeRight;
         boolean recent=actorAge>=lastActorAge && actorAge-lastActorAge<=3.5f;
         if(changed){
             entryDelta=recent && (((cue==Cue.DIVE_RECOVER||cue==Cue.DIVE_IMPACT) && previous==Cue.DIVE_READY)
@@ -131,9 +145,17 @@ public final class AngelWingCombatOverlay {
             switch(cue) {
                 case BUFFET_GROUND,BUFFET_AIR -> {
                     boolean g=cue==Cue.BUFFET_GROUND;
-                    id=g?ClipId.WING_SLASH_GROUND:ClipId.WING_SLASH_AIR;
+                    id=g?(rightStrike?ClipId.WING_SLASH_RIGHT_GROUND:ClipId.WING_SLASH_LEFT_GROUND)
+                         :(rightStrike?ClipId.WING_SLASH_RIGHT_AIR:ClipId.WING_SLASH_LEFT_AIR);
                     // Total server recovery is 12 ticks; the animation is already finished at tick 9.
+                    // Each accepted strike alternates the side; the other wing keeps its locomotion pose.
                     w=ease(attackAge/1.85f)*(1-ease((attackAge-5.5f)/3.5f))*(g?.98f:.90f);
+                }
+                case HEAVY_SLASH -> {
+                    // Full 1.0s two-wing sweep: windup -> impact around tick 10-11 -> smooth fold recovery.
+                    id=ClipId.WING_HEAVY;
+                    t=attackAge*.05f;
+                    w=ease(attackAge/2.5f)*(1-ease((attackAge-18f)/4f))*.96f;
                 }
                 case DASH_CHARGE -> {
                     if(lib.clips.containsKey(ClipId.CHARGE_DRAW)){
@@ -158,10 +180,16 @@ public final class AngelWingCombatOverlay {
                     if(onGround)w*=openAmount(base);
                     pre=1-into;
                 }
+                case WING_GUARD -> {
+                    id=ClipId.WING_GUARD;
+                    t=Math.min(attackAge*.05f,lib.clips.get(id).length);
+                    // Lock both leading edges together once the entry blend ends, even during a downstroke.
+                    w=ease(attackAge/3f);
+                }
                 default -> {id=null;w=0;}
             }
             Map<String,Quaternionf> active=pre>0?carry(base,entryDelta,pre):base;
-            result=w>0 && id!=null?mix(active,lib.clips.get(id),t,w):active;
+            result=w>0 && id!=null?mix(active,lib.clips.get(id),t,w,maskFor(id)):active;
         }
         previous=cue;previousSequence=sequence;lastActorAge=actorAge;lastCueAge=attackAge;wasGrounded=onGround;
         lastBase=base;lastResult=result;return result;
@@ -189,12 +217,24 @@ public final class AngelWingCombatOverlay {
         return Collections.unmodifiableMap(out);
     }
     private Map<String,Quaternionf> mix(Map<String,Quaternionf> base,Clip c,float sec,float w){
+        return mix(base,c,sec,w,WingMask.BOTH);
+    }
+    private Map<String,Quaternionf> mix(Map<String,Quaternionf> base,Clip c,float sec,float w,WingMask mask){
         var out=new LinkedHashMap<>(base);Quaternionf target=new Quaternionf();
         for(int i=0;i<lib.names.length;i++){
-            String n=lib.names[i];c.get(i,Math.min(sec,c.length),target);
+            String n=lib.names[i];
+            if(!mask.includes(n,n.startsWith("left_")))continue;
+            c.get(i,Math.min(sec,c.length),target);
             out.put(n,new Quaternionf(base.get(n)).slerp(target,w).normalize());
         }
         return Collections.unmodifiableMap(out);
+    }
+    private static WingMask maskFor(ClipId id){
+        return switch(id){
+            case WING_SLASH_LEFT_GROUND,WING_SLASH_LEFT_AIR -> WingMask.LEFT;
+            case WING_SLASH_RIGHT_GROUND,WING_SLASH_RIGHT_AIR -> WingMask.RIGHT;
+            default -> WingMask.BOTH;
+        };
     }
     private static float ease(float v){float x=Math.max(0,Math.min(1,v));return x*x*(3-2*x);}
 }

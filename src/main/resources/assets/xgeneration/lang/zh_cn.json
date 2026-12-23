@@ -946,6 +946,7 @@
   "message.xgeneration.flight.preview": "试飞：%s。按住 %s 巡航，按住 %s 振翼爬升，按住 %s 刹车悬停。",
   "hud.xgeneration.flight.archangel": "大天使",
   "hud.xgeneration.flight.takeoff_hint": "按 %s 起飞",
+  "hud.xgeneration.flight.poised": "待飞  ·  抬头 / %s 瞬时拉起",
   "hud.xgeneration.flight.readout": "%1$s  ·  %2$s 格/秒",
   "hud.xgeneration.flight.ground": "地面",
   "hud.xgeneration.flight.takeoff": "起飞",
@@ -956,5 +957,13 @@
   "hud.xgeneration.flight.burst": "突进",
   "hud.xgeneration.flight.powered": "动力飞行",
   "hud.xgeneration.flight.sprint": "高速飞行",
-  "hud.xgeneration.flight.stall": "失速：低头，按 %s"
+  "hud.xgeneration.flight.stall": "失速：低头，按 %s",
+  "ability.xgeneration.angel.wing_guard": "合翼防御",
+  "ability.xgeneration.angel.wing_guard.desc": "按住将双翼合拢护在身前，大幅减免正面伤害并格挡弹射物。",
+  "ability.xgeneration.angel.wing_gust": "振翅掀风",
+  "ability.xgeneration.angel.wing_gust.desc": "双翼猛力向前横扇，吹飞敌怪、偏转反弹箭矢火球并扑灭身前火焰。",
+  "ability.xgeneration.angel.aerial_carry": "抓人携飞",
+  "ability.xgeneration.angel.aerial_carry.desc": "拎起身边生物或队友带飞，再次按下放下或高速甩出。",
+  "ability.xgeneration.angel.raptor_flare": "猛禽折返",
+  "ability.xgeneration.angel.raptor_flare.desc": "高速飞行或俯冲时急刹张翼拉升，并掀起气流震退周围敌怪。"
 }

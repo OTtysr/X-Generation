@@ -79,9 +79,49 @@ public final class AngelHeldOverlayRegression {
         for(int k=5;k<t;k++)flight.advance(signal(FlightState.POWERED,k),k);
         var next=flight.sample(signal(FlightState.POWERED,t),t);
         var visible=mixer.apply(next,Cue.BUFFET_AIR,4.5f,t,false);
-        var expected=new AngelWingCombatOverlay(combatClips).apply(next,Cue.BUFFET_AIR,4.5f,t,false);
+        var fresh=new AngelWingCombatOverlay(combatClips);
+        fresh.apply(first,Cue.BUFFET_AIR,4,4,false);
+        var expected=fresh.apply(next,Cue.BUFFET_AIR,4.5f,t,false);
         check(exact(visible,expected)&&difference(visible,next)>.01,
                 "new air buffet wrongly inherited last action's touchdown fade after missing a cooldown");
+    }
+    static void heavySlash(){
+        var flight=new AngelWingSampler(baseClips);var baseline=new AngelWingSampler(baseClips);
+        var mixer=new AngelWingCombatOverlay(combatClips);
+        boolean peaked=false;
+        for(int i=0;i<=4*24;i++){
+            float t=i*.25f;Cue c=t<22?Cue.HEAVY_SLASH:Cue.NONE;
+            var s=signal(FlightState.GROUND,t);var base=flight.sample(s,t);var ref=baseline.sample(s,t);
+            var q=mixer.apply(base,c,t,t,true,99L);
+            if(t==10f){
+                check(1-Math.abs(q.get("left_inner").dot(base.get("left_inner")))>.02,"heavy missing left wing peak");
+                check(1-Math.abs(q.get("right_inner").dot(base.get("right_inner")))>.02,"heavy missing right wing peak");
+                peaked=true;
+            }
+            if(c==Cue.NONE||t>=22f)check(q==base,"heavy slash overlay failed to clear at "+t);
+            check(exact(base,ref),"heavy slash mutated base locomotion");
+            check(q.get("body_mount")==base.get("body_mount"),"heavy slash rotated body_mount");
+        }
+        check(peaked,"heavy slash peak not reached");
+    }
+    static void wingGuard(){
+        Map<String,Quaternionf> held=null;
+        for(var state:List.of(FlightState.GROUND,FlightState.HOVER,FlightState.POWERED)){
+            var flight=new AngelWingSampler(baseClips);
+            var baseline=new AngelWingSampler(baseClips);
+            var mixer=new AngelWingCombatOverlay(combatClips);
+            for(int i=0;i<=80;i++){
+                float t=i*.25f;
+                var s=signal(state,t);
+                var base=flight.sample(s,t);
+                var pose=mixer.apply(base,Cue.WING_GUARD,t,t,state==FlightState.GROUND,99L);
+                check(exact(base,baseline.sample(s,t)),"guard mutated locomotion");
+                check(pose.get("body_mount")==base.get("body_mount"),"guard rotated mount");
+                if(t<8f)continue;
+                if(held==null)held=pose;
+                check(difference(held,pose)<1e-5f,"guard drift at "+state+" tick "+t);
+            }
+        }
     }
     public static void main(String[] args)throws Exception{
         Path dir=args.length==0?Path.of("src/main/resources/assets/xgeneration/animations/angel"):Path.of(args[0]);
@@ -108,7 +148,7 @@ public final class AngelHeldOverlayRegression {
                 capture=pose;
             }
         }
-        heldBuffet(Cue.BUFFET_GROUND);heldBuffet(Cue.BUFFET_AIR);sustainedDive();missedCooldownBetweenRenderPasses();
-        System.out.println("PASS 7 ground+7 air buffets, 6 dive entries (3 hits/3 misses), release, bit-identical base locomotion and offscreen same-age re-entry");
+        heldBuffet(Cue.BUFFET_GROUND);heldBuffet(Cue.BUFFET_AIR);sustainedDive();missedCooldownBetweenRenderPasses();heavySlash();wingGuard();
+        System.out.println("PASS 7 ground+7 air alternating buffets, heavy slash, 6 dive entries (3 hits/3 misses), release, bit-identical base locomotion and offscreen same-age re-entry");
     }
 }

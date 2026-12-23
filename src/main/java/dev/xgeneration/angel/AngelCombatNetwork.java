@@ -25,7 +25,18 @@ public final class AngelCombatNetwork {
         CHANNEL.messageBuilder(Intent.class,0,NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m,b)->b.writeByte(m.code)).decoder(b->new Intent(b.readUnsignedByte()))
                 .consumerMainThread((m,context)->{
-                    AngelCombat.Action a=switch(m.code){case 0->AngelCombat.Action.BUFFET;case 1->AngelCombat.Action.CHARGE_BEGIN;case 2->AngelCombat.Action.CHARGE_RELEASE;case 3->AngelCombat.Action.CHARGE_CANCEL;default->null;};
+                    AngelCombat.Action a=switch(m.code){
+                        case 0->AngelCombat.Action.BUFFET;
+                        case 1->AngelCombat.Action.CHARGE_BEGIN;
+                        case 2->AngelCombat.Action.CHARGE_RELEASE;
+                        case 3->AngelCombat.Action.CHARGE_CANCEL;
+                        case 4->AngelCombat.Action.HEAVY_SLASH;
+                        case 5->AngelCombat.Action.GUARD_BEGIN;
+                        case 6->AngelCombat.Action.GUARD_END;
+                        case 7->AngelCombat.Action.CARRY_TOGGLE;
+                        case 8->AngelCombat.Action.GUST_DEFLECT;
+                        default->null;
+                    };
                     if(a!=null)AngelCombat.request(context.get().getSender(),a);
                 }).add();
         CHANNEL.messageBuilder(Motion.class,1,NetworkDirection.PLAY_TO_CLIENT)
@@ -38,9 +49,15 @@ public final class AngelCombatNetwork {
         CHANNEL.messageBuilder(DashAck.class,3,NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m,b)->b.writeVarLong(m.token())).decoder(b->new DashAck(b.readVarLong()))
                 .consumerMainThread((m,ctx)->{var p=ctx.get().getSender();if(p!=null)AngelDashMotion.ack(p,m.token());}).add();
+        CHANNEL.messageBuilder(CarryLink.class,4,NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m,b)->{b.writeVarInt(m.carrierId());b.writeVarInt(m.targetId());})
+                .decoder(b->new CarryLink(b.readVarInt(),b.readVarInt()))
+                .consumerMainThread((m,ctx)->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                        ()->()->dev.xgeneration.angel.client.AngelCarryClient.sync(m.carrierId(),m.targetId()))).add();
     }
     private record Intent(int code){}
     private record DashAck(long token){}
+    private record CarryLink(int carrierId,int targetId){}
     public record DashFrame(ResourceLocation dimension,long token,int stage,double x,double y,double z){
         void write(FriendlyByteBuf b){b.writeResourceLocation(dimension);b.writeVarLong(token);b.writeByte(stage);b.writeDouble(x);b.writeDouble(y);b.writeDouble(z);}
         static DashFrame read(FriendlyByteBuf b){return new DashFrame(b.readResourceLocation(),b.readVarLong(),b.readUnsignedByte(),b.readDouble(),b.readDouble(),b.readDouble());}
@@ -52,7 +69,17 @@ public final class AngelCombatNetwork {
                 b.readUnsignedByte(),b.readVarLong(),b.readLong(),b.readUnsignedByte(),b.readFloat(),b.readFloat(),b.readFloat());}
     }
     public static void request(AngelCombat.Action a){
-        CHANNEL.sendToServer(new Intent(switch(a){case BUFFET->0;case CHARGE_BEGIN->1;case CHARGE_RELEASE->2;case CHARGE_CANCEL->3;}));
+        CHANNEL.sendToServer(new Intent(switch(a){
+            case BUFFET->0;
+            case CHARGE_BEGIN->1;
+            case CHARGE_RELEASE->2;
+            case CHARGE_CANCEL->3;
+            case HEAVY_SLASH->4;
+            case GUARD_BEGIN->5;
+            case GUARD_END->6;
+            case CARRY_TOGGLE->7;
+            case GUST_DEFLECT->8;
+        }));
     }
     public static void ackDash(long token){CHANNEL.sendToServer(new DashAck(token));}
     static void dash(ServerPlayer p,long token,int stage,net.minecraft.world.phys.Vec3 pos){
@@ -70,5 +97,11 @@ public final class AngelCombatNetwork {
     }
     static void sync(ServerPlayer viewer,ServerPlayer p,AngelCombat.Cue cue,long serial,long start,int held,net.minecraft.world.phys.Vec3 v){
         if(viewer.connection!=null)CHANNEL.send(PacketDistributor.PLAYER.with(()->viewer),msg(p,cue,serial,start,held,v));
+    }
+    static void broadcastCarry(ServerPlayer p,int targetId){
+        var m=new CarryLink(p.getId(),targetId);
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(()->p),m);
+        if(p.connection!=null && p.server.getPlayerList().getPlayer(p.getUUID())==p)
+            CHANNEL.send(PacketDistributor.PLAYER.with(()->p),m);
     }
 }
