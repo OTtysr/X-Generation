@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 同步天使与万磁王恢复的主线文档（仅文档）
+
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\angel-docs`，分支 `codex/OTtysr/angel-docs`，基线 `75def0d`（`origin/main`）。
+- **本次目标与涉及文件**：上一次天使整合（`75def0d`）只更新了个人记录与 `docs/angel-*.md`，`HANDOFF.md`、`README.md`、`CHANGELOG.md`、`docs/项目架构.md`、`使用说明.md` 仍停在 alpha.29 之前、没有天使。补写天使（飞行引擎、白羽挂件、白翼战斗、3 项技能、获取现状）与万磁王恢复（`7192888`）的主线记录，更新 `README.md` 版本号为 `1.0.0-alpha.29` 并加入天使与万磁王角色条目；只改 Markdown，不改代码、版号与发布包。
+- **验证**：仅文档改动，未构建、未启动游戏；已对照 `origin/main` 的提交历史（`d41d88a`、`0faaad9`、`ab6be5d`、`ebaf566`、`78eac40`、`7192888`、`75def0d`）与源码（`angel.json`、`FlightProfile`、`AngelCombat`、`Genetics` / `GeneSurvey`）。
+- **待处理事项 / 是否可合并**：天使生存获取路径未接入——`main` 的 `GeneSurvey.Lineage` 没有 `ANGEL`、`Genetics.PROFILES` 没有 `angel`（原工作区 `codex/OTtysr/aero-flight-engine` 的未提交改动里有这两处，但未随 `75def0d` 合入）；本轮未推送、未合入 `main`。
+
 ## 2026-12-23（北京时间） / @OTtysr / 工具 Gemini · 接手天使战斗更新并完成多轮实机调优（水平翼击、高速撞击、1 秒待飞与 3 项技能键）
 
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\angel-handoff-takeover`，分支 `codex/OTtysr/angel-handoff-takeover`，基线 `ebaf566`（关联 [草稿 PR #10](https://github.com/OTtysr/X-Generation/pull/10)）。原工作区 `D:\Chatgpt_Gemini`（`codex/OTtysr/aero-flight-engine`）与 `main`（`f437294`）保持未动。

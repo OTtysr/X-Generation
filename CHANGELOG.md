@@ -2,6 +2,12 @@
 
 以下为已核对的近期主线版本。更早的开发过程见[历史交接](docs/历史交接.md)。未发布任务见[个人记录](docs/developers/README.md)。
 
+## 未发布 · 2026-12-23 · main（天使 + 万磁王恢复）
+
+- **天使（Angel）**：新增通用飞行引擎 `dev/xgeneration/flight/`（`xgeneration:aero_flight` v2）与普通白翼天使正式能力 `xgeneration:angel`、白羽挂件（35 骨 / 178 立方 / 15 段动作，大天使保留金属翼），以及白翼战斗（空手左右翼交替轻击、地面双翼重击、空中蓄力准星冲撞、高速撞击与 ±0.5 秒预测无敌、缓落与落地 1 秒待飞）和 3 项 Palladium 技能（合翼防御、振翅掀风、抓人携飞）。
+- **万磁王恢复与角色成长界面**（`7192888`，@twelverusuo-liang）：恢复万磁王玩法（磁力截获/磁力聚集/磁悬浮、储磁、立方体与球体、金属刺、盾与投掷），等级与熟练度统一显示在 Powers 列表页标题右侧。
+- 校验与发布：`build.gradle` 仍为 `1.0.0-alpha.29`，未升版、未构建发布包；`78eac40` 离线编译与 `AngelHeavyInputCheck` / `AngelHeldOverlayRegression` 通过，委托人已多轮 `runClient` 实机试玩；`wing_guard` 动画实机截图、Oculus 光影、多人联机、大天使/非天使隔离待测。详见[个人记录](docs/developers/OTtysr.md)。
+
 ## 1.0.0-alpha.29 · 2026-12-21 · 预发布
 
 - **太阳黑子（Sunspot）**：吸光暗域线性变暗（支持原版与通用模组光源、无闪熄灭交接）、怪力重拳 / 擒抱压拳、陨星砸地、甩手拉弧、掌中黑日（元气弹）及纯方块直臂动作；同步新增商务西装套装。

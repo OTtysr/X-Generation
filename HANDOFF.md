@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-21 · 1.0.0-alpha.29 · 预发布（暴风女改版 PR #7 + 太阳黑子 + 西装 + 红坦克 + ETF/飞行动作修复 PR #8）**
+**2026-12-23 · main（未发版，版本仍为 1.0.0-alpha.29）· 天使（Angel）飞行引擎与白翼战斗 + 万磁王恢复与角色成长界面**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -10,6 +10,15 @@
 3. 任务交付随提交更新个人记录。整合人将已合入结果写到下方，保留来源、测试结论和遗留事项。新版本同时更新[版本记录](CHANGELOG.md)。
 
 ## 当前基线
+
+- **2026-12-23（北京时间） · 天使（Angel）合入 `main`（`75def0d`，合并远端万磁王/成长界面 `7192888`，未发版）**：
+  - **来源**：`codex/OTtysr/aero-flight-engine` 快照 `d41d88a` → WorkBuddy 保全并修复通道注册的 `codex/OTtysr/angel-handoff-takeover`（`ab6be5d`、`ebaf566`，[PR #10](https://github.com/OTtysr/X-Generation/pull/10)）→ Gemini `78eac40`（翼击/重击/蓄力冲撞/高速撞击/合翼防御/振翅掀风/抓人携飞、1 秒待飞）→ 与 `7192888` 合并为 `75def0d` 并推送 `origin/main`。原工作区 `D:\Chatgpt_Gemini`（`codex/OTtysr/aero-flight-engine`）保持未动。
+  - **飞行引擎**：新增 `dev/xgeneration/flight/`（`AeroFlightEngine`、`AeroPhysicsSolver`、`FlightProfile` 天使/大天使双预设、`FlightRegistry` 权能归属、`ServerFlightRelay`，`xgeneration:aero_flight` v2 通道）与 Mixin `AeroFlightTravelMixin` 等；默认 `H` 突进冲刺、`J` 切换飞行镜头（稳态/特技）。
+  - **正式天使**：能力 `xgeneration:angel`（`data/xgeneration/palladium/powers/angel.json`、`x_gene` 标签、`AngelFlightGene`、中英文界面键）；白羽挂件 `angel_wings.geo.json` / `angel_wings.animation.json` / `angel_wings.png`（35 骨、178 立方、128×128 图集、15 段动作）；大天使保留金属翼，`/xgenflight archangel` 仅为管理员试飞（权限 2）。
+  - **白翼战斗**（`dev/xgeneration/angel/`，`xgeneration:angel_combat` v2 通道）：空手左键左右翼交替轻击（12 刻间隔、3.5 格 / 55° / 最多 4 目标、2 点伤害）、空手地面右键双翼重击（36 刻冷却、5.2 格 / 75° / 最多 8 目标、5.5 点伤害 + 缓慢 II）、空手空中右键蓄力释放准星冲撞（11.0–22.5 格，蓄满 16 刻，不追踪，遇墙或首个目标即停）；高速撞击 `>= 0.72` 格/刻（14.4 格/秒，3–14 点伤害，碰撞前后 ±0.5 秒单体预测无敌）、失速缓落免摔伤、落地 1 秒待飞窗口；3 项 Palladium 技能：合翼防御（正面 110° 减伤 72% + 格挡/弹开投射物）、振翅掀风（第 10 刻 7.0 格 / 85° 吹飞并灭火）、抓人携飞（3.5 格内非 Boss 生物，失重禁攻，松手缓落/高速甩出）。
+  - **获取现状（务必留意）**：`main` 上 `GeneSurvey.Lineage` 未新增 `ANGEL`、`Genetics.PROFILES` 也未含 `angel`，化石/样本提取池尚无天使来源；原工作区未提交改动里的这两处没有进入 `75def0d`。测试可在开启作弊的世界用 `/superpower add xgeneration:angel @s` 授予，生存获取路径待补。
+  - **验证与未测**：`78eac40` 离线编译（`compileJava compileTestJava jar`）与 `AngelHeavyInputCheck` / `AngelHeldOverlayRegression` 断言通过，委托人已多轮 `runClient` 实机确认翼击、挖掘交互恢复、蓄力风带、高速撞击、待飞与 3 项技能；**未测**：`wing_guard` 合翼防御新动画实机截图、Oculus 光影、多人联机同步、大天使/非天使隔离、旧档迁移。
+  - **版本**：`build.gradle` 仍为 `1.0.0-alpha.29`，无新发布包；详见[个人记录](docs/developers/OTtysr.md)。
 
 - **2026-12-21（北京时间） · `1.0.0-alpha.29` 预发布（`@OTtysr` / Gemini · [PR #8](https://github.com/OTtysr/X-Generation/pull/8)）**：
   - 新增 `HandRenderScopeMixin`（`priority=2000`）并精简 `WolverineHandMixin` / 增补 `WolverineHandRenderScope.reset()`，修复 ETF（`entity_texture_features-7.2.8`）取消 `renderHand` 造成第三人称动作全失的问题；`SunspotFlightPose.Limbs` 避让 `SolarCombatClient.actionActive(player)`。
@@ -26,7 +35,7 @@
 - 暴风女后续补丁：化身风暴改中性灰；雷电气象统一普通/注入特效，右键画面放大 50%，原命中半径不变（满蓄 8 格）。在 Embeddium 0.3.31 中，启动时自动使用原版云渲染，不改玩家配置；体积云路径未验证。
 
 - GitHub 预发布标签 `v1.0.0-alpha.26` 指向 `d35e1de`，含野兽进化，未含秘客。主线合并 `25f934f` 已包含双方内容，旧本地合并包也标为 alpha.26。后续本地整合测试使用 alpha.27，保留旧标签和原校验值。
-- 当前八条可玩路线为镭射眼、凤凰镭射眼、金刚狼、黑蝠王、野兽、钢力士、夜行者、秘客。野兽的三种形态分别注册。天启、万磁王、琴·葛蕾、X 教授、快银和绯红女巫已退役。
+- 当前可玩角色以 [README 角色表](README.md#当前角色与新玩法) 为准（2026-12-23 新增天使；万磁王已由 `7192888` 恢复玩法）。仍退役的是天启、琴·葛蕾、X 教授、快银和绯红女巫。
 - 秘客、凤凰火翼与激光修订均已整合。试验裁缝台和衣柜已移除，原套装配方已恢复。详见[版本记录](CHANGELOG.md)及[个人记录](docs/developers/OTtysr.md)。
 - 待验证野兽和秘客同包实机联动、多人同步、光影及旧档迁移。测试前备份存档，同一实例仅安装一份 X 世代。
 - 本机已有的 dev/chatgpt 和 dev/gemini 工作区及未批准的审阅稿由原维护者保留。不要整条合入旧分支。旧目录与本地存档不会随克隆同步。
