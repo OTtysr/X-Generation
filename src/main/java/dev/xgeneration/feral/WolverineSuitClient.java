@@ -69,6 +69,14 @@ public final class WolverineSuitClient {
 
         for (int side : new int[]{-1, 1}) {
             boolean right = side < 0;
+            if (style != WolverineSuits.Style.ULTIMATE) {
+                // Blockbench to ModelPart reverses X and Y. Both fins share the same cutout.
+                head.addOrReplaceChild(right ? "right_fin" : "left_fin",
+                    CubeListBuilder.create().texOffs(0, 32).mirror(right)
+                        .addBox(-2, -3, -.25f, 4, 6, .5f),
+                    PartPose.offsetAndRotation(side * 5.2742f, -5.4f, -2.3962f,
+                        -.8428317f, -side * .545953f, side * 1.2175626f));
+            }
             var width = slim ? 3 : 4;
             float armX = right ? (slim ? -2 : -3) : -1;
             var armBox = CubeListBuilder.create().texOffs(slim?32:40,slim?48:16);

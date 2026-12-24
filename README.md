@@ -25,9 +25,9 @@
 | [![蓝毛野兽身穿暗金长裤](art/characters/gallery/beast.png)](art/characters/gallery/beast.png) | [![钢力士钢化形态正面，身穿黑红战衣](art/characters/gallery/colossus-card.png)](art/characters/gallery/colossus.png) | [![夜行者身穿红黑经典战衣](art/characters/gallery/nightcrawler.png)](art/characters/gallery/nightcrawler.png) |
 | 异变成长 · 攀墙扑击 | 金属化 · 强力重踏 | 瞬间移动 · 攀墙 |
 
-| 镭射眼 · 经典蓝金战衣 | 金刚狼 · 最新经典黄蓝 | 冰人 · 最新经典蓝白 |
+| 镭射眼 · 经典蓝金战衣 | 金刚狼 · 经典黄蓝（旧版实机） | 冰人 · 最新经典蓝白 |
 | :---: | :---: | :---: |
-| [![镭射眼经典蓝金战衣，带胸前和腰带 X 标志](art/characters/gallery/cyclops-current-card.png)](art/characters/gallery/cyclops-current.png) | [![金刚狼当前经典黄蓝战衣及艾德曼爪](art/characters/gallery/wolverine-current-card.png)](art/characters/gallery/wolverine-current.png) | [![冰人当前二级冰体与经典蓝白战衣](art/characters/gallery/iceman-current-card.png)](art/characters/gallery/iceman-current.png) |
+| [![镭射眼经典蓝金战衣，带胸前和腰带 X 标志](art/characters/gallery/cyclops-current-card.png)](art/characters/gallery/cyclops-current.png) | [![金刚狼旧版经典黄蓝战衣及艾德曼爪](art/characters/gallery/wolverine-current-card.png)](art/characters/gallery/wolverine-current.png) | [![冰人当前二级冰体与经典蓝白战衣](art/characters/gallery/iceman-current-card.png)](art/characters/gallery/iceman-current.png) |
 | 红石英护目镜 · 光束 | 合金骨骼 · 野性再生 | 冰体 · 冻结与滑行 |
 
 | 暴风女 · 97 / 电影战衣 | 幻影猫 · 经典 / 忍者战衣 | 黑蝠王 · 经典展翼 |
@@ -44,7 +44,11 @@
 
 ### 更多战衣与能力展示
 
-[![最新实机金刚狼五套、冰人四套、镭射眼三套](art/characters/gallery/updated-three-suits-preview.png)](art/characters/gallery/updated-three-suits-preview.png)
+**金刚狼 · 五套战衣模型预览（正面与背面）**
+
+[![经典黄蓝、经典黄棕、《死侍与金刚狼》、X 特攻队、终极版](art/characters/gallery/wolverine-five-models.png)](art/characters/gallery/wolverine-five-models.png)
+
+[冰人四套、镭射眼三套与旧版金刚狼实机合集](art/characters/gallery/updated-three-suits-preview.png)
 
 [![野兽、钢力士和夜行者六款战衣实机外观合集](art/characters/gallery/suits-extra-preview-current.png)](art/characters/gallery/suits-extra-preview-current.png)
 
