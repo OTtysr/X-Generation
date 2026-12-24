@@ -72,7 +72,7 @@ public final class QuicksilverVfx {
     private record ActiveFx(QuicksilverFx.FxKind kind, ResourceLocation dim, int ownerId, Vec3 pos, Vec3 endPos,
                             float yaw, float radius, long startTick, int duration) {}
 
-    private record Afterimage(ResourceLocation dim, ResourceLocation skin, boolean slim, Vec3 pos, float bodyYaw,
+    private record Afterimage(ResourceLocation dim, ResourceLocation skin, boolean slim, boolean showHat, Vec3 pos, float bodyYaw,
                               float headYaw, float headPitch, float limbSwing, float limbAmt, long startTick, int duration) {}
 
     private QuicksilverVfx() {}
@@ -89,7 +89,7 @@ public final class QuicksilverVfx {
 
         if (pkt.kind() == QuicksilverFx.FxKind.AFTERIMAGE) {
             ResourceLocation skin = FALLBACK_SKIN;
-            boolean slim = false;
+            boolean slim = false, showHat = true;
             float bodyYaw = pkt.yaw();
             float headYaw = 0f;
             float headPitch = 0f;
@@ -99,6 +99,8 @@ public final class QuicksilverVfx {
             if (ent instanceof AbstractClientPlayer acp) {
                 skin = acp.getSkinTextureLocation();
                 slim = "slim".equals(acp.getModelName());
+                showHat = acp.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.HAT)
+                    && !dev.xgeneration.clothing.SuitHeadCoverage.hidesHat(acp);
                 bodyYaw = acp.yBodyRot;
                 headYaw = Mth.wrapDegrees(acp.yHeadRot - acp.yBodyRot);
                 headPitch = acp.getXRot();
@@ -110,7 +112,7 @@ public final class QuicksilverVfx {
                 }
             }
             if (GHOSTS.size() >= 24) GHOSTS.remove(0);
-            GHOSTS.add(new Afterimage(pkt.dim(), skin, slim, spawnPos, bodyYaw, headYaw, headPitch,
+            GHOSTS.add(new Afterimage(pkt.dim(), skin, slim, showHat, spawnPos, bodyYaw, headYaw, headPitch,
                 limbSwing, limbAmt, now, Math.max(6, pkt.durationTicks())));
             return;
         }
@@ -189,6 +191,7 @@ public final class QuicksilverVfx {
 
                 // Keep all humanoid pivots at exact vanilla offsets so every joint stays 100% attached
                 model.setAllVisible(true);
+                model.hat.visible = g.showHat;
                 model.head.setPos(0f, 0f, 0f);
                 model.head.xRot = (g.headPitch + 12.0f * g.limbAmt) * Mth.DEG_TO_RAD;
                 model.head.yRot = g.headYaw * Mth.DEG_TO_RAD;

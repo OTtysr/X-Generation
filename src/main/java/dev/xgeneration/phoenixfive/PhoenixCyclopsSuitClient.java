@@ -53,11 +53,9 @@ public final class PhoenixCyclopsSuitClient {
         public static void onRenderPlayerPre(RenderPlayerEvent.Pre e) {
             var player = e.getEntity();
             PlayerModel<?> model = e.getRenderer().getModel();
-            boolean helmet = phoenixPiece(player, EquipmentSlot.HEAD);
             boolean chest = phoenixPiece(player, EquipmentSlot.CHEST);
             boolean legs = phoenixPiece(player, EquipmentSlot.LEGS);
             boolean boots = phoenixPiece(player, EquipmentSlot.FEET);
-            if (helmet) model.hat.visible = false; // Keep the inner head and face.
             if (chest) {
                 model.body.visible = false;
                 model.rightArm.visible = false;

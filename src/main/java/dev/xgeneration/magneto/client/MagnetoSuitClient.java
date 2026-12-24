@@ -282,7 +282,6 @@ public final class MagnetoSuitClient {
     }
 
     public static void coverSkinLayers(AbstractClientPlayer wearer, PlayerModel<?> model) {
-        if (wearer.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof MagnetoSuits.Piece) model.hat.visible=false;
         if (wearer.getItemBySlot(EquipmentSlot.CHEST).getItem() instanceof MagnetoSuits.Piece) {
             model.jacket.visible=false; model.leftSleeve.visible=false; model.rightSleeve.visible=false;
         }

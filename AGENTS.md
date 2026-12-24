@@ -9,7 +9,7 @@
 - **新增英雄的基因物品**：每次新增一个英雄，都必须同步增加该英雄对应的基因物品（创造物品栏中的预装基因存储器），复用现有基因存储器及其 NBT，适配人工基因编辑器的提取、装载与交换，并按角色来源正确归类；非 X 基因角色不得误加入 X 基因随机池。验收时检查物品唯一、名称及能力 ID 正确，并验证实际激活。
 - **磁力与质量**：先查 [金属分类](src/main/java/dev/xgeneration/magneto/MagnetoMetal.java)、[方块剩余质量](src/main/java/dev/xgeneration/magneto/MagneticBlockMass.java) 和[植入物重量](src/main/java/dev/xgeneration/feral/FeralWeight.java)。金属资格、可吸收质量、重量和硬度不等价。判断角色本体时，核对金刚狼**当前**植入的材质、钢力士**当前**是否钢化；装备另外按实际物品与标签判定。不要凭角色名把骨爪或未钢化形态永久算作金属，也不要把宿主各格装备都当成本体。
 - **寒冰与能量**：参考[暴风女寒风](src/main/java/dev/xgeneration/storm/StormColdGust.java)调用[冰人冰壳](src/main/java/dev/xgeneration/iceman/IceShatter.java)：可共享表现，技能的时长、抗性和叠加规则仍需单独确认。能量复用既有扣费、同步与 HUD 入口，不合并不同资源；例如[自身磁力](src/main/java/dev/xgeneration/magneto/MagneticReserve.java)不是[凝聚球质量](src/main/java/dev/xgeneration/magneto/MagneticGather.java)。
-- **体型与盔甲**：肌肉、肩宽、臂围等轮廓一改，盔甲适配就是同一功能的一部分；沿用[共享盔甲适配和验收清单](docs/armor-fit.md)，覆盖原版、MOD、第一与第三人称。兼容未知装备不能以强换模型、丢贴图为代价。
+- **体型与盔甲**：肌肉、肩宽、臂围等轮廓一改，盔甲适配就是同一功能的一部分；沿用[共享盔甲适配和验收清单](docs/armor-fit.md)，覆盖原版、MOD、第一与第三人称。兼容未知装备不能以强换模型、丢贴图为代价。 新增确实覆盖头部的头盔／兜帽时，一并通过共享覆盖判定隐藏玩家头部第二层皮肤；不隐藏基础头、眼睛或身体第二层，开放式眼镜、普通第三方装备默认不隐藏。
 - **验证联动与反例**：至少测一个应触发和一个不应触发的组合（例如金属植入／骨爪、钢化／常态、金属装备／无装备），再测切换与退出后不残留。角色、装备与资源判定以服务端为准；联机效果从施放者和旁观者分别检查。没有实测的组合明确标记，不把「代码支持」写成「已实测」。
 
 ## 技能条与右侧 HUD

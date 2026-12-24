@@ -85,7 +85,8 @@ public final class PhoenixFlightPose {
 
         PlayerModel<AbstractClientPlayer> m = modelFor(p);
         m.setAllVisible(true);
-        m.hat.visible = p.isModelPartShown(PlayerModelPart.HAT);
+        m.hat.visible = p.isModelPartShown(PlayerModelPart.HAT)
+            && !dev.xgeneration.clothing.SuitHeadCoverage.hidesHat(p);
         m.jacket.visible = p.isModelPartShown(PlayerModelPart.JACKET);
         m.leftPants.visible = p.isModelPartShown(PlayerModelPart.LEFT_PANTS_LEG);
         m.rightPants.visible = p.isModelPartShown(PlayerModelPart.RIGHT_PANTS_LEG);
