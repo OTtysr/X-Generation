@@ -86,14 +86,20 @@ public final class IcePhoton {
             case 3 -> wallSeed(level,from,finite(to) ? to.subtract(from) : Vec3.ZERO,advanced);
             case 4 -> surfaceFrost(level,from,advanced);
             case 5 -> wallCrest(level,from,finite(to) ? to.subtract(from) : Vec3.ZERO,advanced);
-            case 6 -> {
-                IceStompPose.confirmGroundImpact(sourceId);
+            case 6,20 -> {
+                boolean surge=kind==20; // explicit authoritative fist impact, even for late tracking observers
                 float scale=Float.isFinite(focus)?Mth.clamp(focus,1,1.65f):1;
-                IcePunchFloor.strike(level,from,advanced,sourceId,scale);
-                groundPunch(level,from,advanced);
-                if (STOMP_WAKES.size() >= 12) STOMP_WAKES.removeFirst();
-                STOMP_WAKES.addLast(new StompWake(from,advanced,scale,level.getGameTime()));
+                IceStompPose.confirmGroundImpact(sourceId,surge,scale);
+                IcePunchFloor.strike(level,from,advanced,sourceId,scale,to,surge);
+                groundPunch(level,from,advanced,surge,scale);
+                // Skill 3 has real forward crystal groups. Do not spawn a fictitious
+                // radial wake behind the player. Keep the original heel stomp unchanged.
+                if(!surge){
+                    if (STOMP_WAKES.size() >= 12) STOMP_WAKES.removeFirst();
+                    STOMP_WAKES.addLast(new StompWake(from,advanced,scale,level.getGameTime()));
+                }
             }
+            case 21 -> { if(finite(to)) IcePunchFloor.surgePulse(level,from,to,sourceId,focus); }
             case 7 -> { if (finite(to)) arcHands(level,from,to,sourceId); }
             case 8 -> { if (finite(to)) shieldFlash(level,from,to.subtract(from),focus); }
             case 9 -> { if (finite(to)) shieldShatter(level,from,to.subtract(from),focus); }
@@ -633,21 +639,47 @@ public final class IcePhoton {
         EMISSIONS[4]++;
     }
 
-    private static void groundPunch(ClientLevel level,Vec3 center,boolean advanced) {
-        // The heel bursts against the ground first; the frosted wave then follows the real radial spikes.
-        ParticleEmitter chips=burst("xgeneration_ice_stomp_impact_chips",SHARD,advanced?38:29,8,15,
-            .039f,.15f,1.25f,2.75f,0xFAF5FDFF,0xAF91DFFF,0x005EACE4,false);
-        sphere(chips, .30f);
+    private static void groundPunch(ClientLevel level,Vec3 center,boolean advanced,boolean surge,float scale) {
+        float charge=surge?Mth.clamp((scale-1f)/.65f,0f,1f):0f;
+        float mass=surge?1.16f+.39f*charge:1f;
+        // One crisp, concentrated contact from the real server event. The held
+        // fist empties here; the later forward groups supply their own location cues.
+        ParticleEmitter chips=burst("xgeneration_ice_stomp_impact_chips",SHARD,
+                (advanced?38:29)+(surge?12+Math.round(18*charge):0),surge?5:8,surge?11:15,
+                .039f*mass,.15f*mass,1.25f*mass,2.75f*mass,
+                0xFAF5FDFF,0xAF91DFFF,0x005EACE4,false);
+        sphere(chips, .30f*mass);
         chips.config.shape.setScale(new NumberFunction3(.48f,.085f,.48f));
+        if(surge){
+            chips.config.physics.setEnable(true);
+            chips.config.physics.setHasCollision(false);
+            chips.config.physics.setGravity(new Constant(.14f));
+        }
         submit(level,chips,center.add(0,.075,0),null);
-        ParticleEmitter frost=burst("xgeneration_ice_stomp_impact_frost",GRAINS,advanced?29:22,8,12,
-            .12f,.29f,.65f,1.56f,0xC2E3F8FF,0x849AD7EE,0x00509EC8,false);
-        sphere(frost, .38f);
+        ParticleEmitter frost=burst("xgeneration_ice_stomp_impact_frost",GRAINS,
+                (advanced?29:22)+(surge?6+Math.round(14*charge):0),surge?4:8,surge?9:12,
+                .12f*mass,.29f*mass,.65f*mass,1.56f*mass,
+                0xC2E3F8FF,0x849AD7EE,0x00509EC8,false);
+        sphere(frost, .38f*mass);
         frost.config.shape.setScale(new NumberFunction3(.62f,.10f,.62f));
         submit(level,frost,center.add(0,.053,0),null);
+        if(surge){
+            // A tight upward crown of sharp ice fragments marks the precise
+            // fist-floor collision, not a second terrain wave.
+            var crown=burst("xgeneration_ice_surge_fist_snap",SHARD,8+Math.round(10*charge),4,8,
+                    .043f*mass,.121f*mass,2.2f*mass,4.0f*mass,
+                    0xF8EFFBFF,0xC7B3E5FF,0x006198BE,false);
+            Cone cone=new Cone();
+            cone.setRadius(.12f+.07f*charge);
+            cone.setAngle(58);
+            crown.config.shape.setShape(cone);
+            crown.config.physics.setEnable(true);
+            crown.config.physics.setHasCollision(false);
+            crown.config.physics.setGravity(new Constant(.18f));
+            submit(level,crown,center.add(0,.08,0),null);
+        }
         EMISSIONS[6]++;
     }
-
     /** Overlapping twin jets: the visible meeting point seeds the arc's actual frost band. */
     private static final class StompWake {
         final Vec3 origin;

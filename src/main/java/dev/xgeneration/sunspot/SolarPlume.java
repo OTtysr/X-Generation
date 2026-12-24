@@ -1,5 +1,7 @@
 package dev.xgeneration.sunspot;
 
+import java.util.Map;
+
 import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.client.AbilityColorPass;
 
@@ -14,7 +16,6 @@ import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleConfig;
 import com.lowdragmc.photon.client.gameobject.emitter.particle.ParticleEmitter;
 import com.mojang.blaze3d.platform.GlStateManager;
 import java.util.List;
-import java.util.WeakHashMap;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraftforge.api.distmarker.Dist;
@@ -37,7 +38,7 @@ public final class SolarPlume {
     private static final ResourceLocation SPARK=ResourceLocation.tryParse("photon:textures/particle/kila_tail.png");
     private static final AbilityColorPass BUFFER = new AbilityColorPass("solar_plume", VertexFormat.Mode.QUADS, 262144, false, false);
     private static final AbilityColorPass GLOW = new AbilityColorPass("solar_plume_glow", VertexFormat.Mode.QUADS, 131072, true, false);
-    private static final WeakHashMap<AbstractClientPlayer,Jet[]> JETS=new WeakHashMap<>();
+    private static final Map<AbstractClientPlayer,Jet[]> JETS=SunspotLifeState.newMap();
     private record Jet(int tick,float focus,double length,SolarFire.JetAim aim){}
     private static double side(int slot){return slot==0?-.32:.32;}
 

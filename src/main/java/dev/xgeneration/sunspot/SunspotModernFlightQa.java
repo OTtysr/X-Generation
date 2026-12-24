@@ -31,7 +31,7 @@ import org.lwjgl.glfw.GLFW;
 public final class SunspotModernFlightQa {
     private static final String OUTPUT = System.getProperty("xgeneration.sunspotModernFlightQa", "");
     private static final String WORLD = "X-Generation 16-41 Clean QA";
-    private static final Trace CLIENT = new Trace("client", "ns,tick,camera,focused,menu,w,a,s,d,jump,shift,ctrl,attack,use,alt,form,flying,ground,x,y,z,yaw,pitch,bodyYaw,headYaw,abilitySpeed,energy,cameraYaw,cameraPitch,roll,fov,motionSprint,motionSpeed,launch,recovery,flightWiden");
+    private static final Trace CLIENT = new Trace("client", "ns,tick,camera,focused,menu,w,a,s,d,jump,shift,ctrl,attack,use,palmThrust,form,flying,ground,x,y,z,yaw,pitch,bodyYaw,headYaw,abilitySpeed,energy,cameraYaw,cameraPitch,roll,fov,motionSprint,motionSpeed,launch,recovery,flightWiden");
     private static final Trace SERVER = new Trace("server", "ns,tick,form,flying,mayfly,ground,x,y,z,yaw,pitch,abilitySpeed,energy,tracking");
     private static final Trace DAMAGE = new Trace("damage", "ns,tick,target,x,y,z,damage,hpBefore,px,py,pz,energy");
     private static final long START = System.nanoTime();
@@ -73,8 +73,7 @@ public final class SunspotModernFlightQa {
                         || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS,
                 GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS,
                 GLFW.glfwGetMouseButton(window, GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS,
-                GLFW.glfwGetKey(window, GLFW.GLFW_KEY_LEFT_ALT) == GLFW.GLFW_PRESS
-                        || GLFW.glfwGetKey(window, GLFW.GLFW_KEY_RIGHT_ALT) == GLFW.GLFW_PRESS,
+                PalmThrustClient.current(p).active(),
                 SolarFlight.powered(p), p.getAbilities().flying, p.onGround(), p.getX(), p.getY(), p.getZ(),
                 p.getYRot(), p.getXRot(), p.yBodyRot, p.yHeadRot, p.getAbilities().getFlyingSpeed(),
                 SolarFireClient.currentEnergy(), cameraYaw, cameraPitch, roll, fov, motion.sprinting(),

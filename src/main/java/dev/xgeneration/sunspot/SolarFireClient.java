@@ -1,5 +1,7 @@
 package dev.xgeneration.sunspot;
 
+import java.util.Map;
+
 import dev.xgeneration.client.ShaderCompat;
 
 import com.mojang.blaze3d.platform.InputConstants;
@@ -7,8 +9,16 @@ import com.mojang.math.Axis;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.xgeneration.XGeneration;
+import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import dev.xgeneration.mixin.VanillaHandInvoker;
-import java.util.WeakHashMap;
+import java.util.List;
+import dev.xgeneration.MasteryPanel;
+import net.minecraft.resources.ResourceLocation;
+import net.threetag.palladium.power.SuperpowerUtil;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.PlayerModel;
@@ -19,7 +29,6 @@ import dev.xgeneration.feral.WolverineHandRenderScope;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.Util;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.resources.ResourceLocation;
 import net.threetag.palladium.PalladiumConfig;
 import net.threetag.palladium.client.screen.AbilityBarRenderer;
 import net.minecraft.util.Mth;
@@ -52,8 +61,17 @@ import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class SolarFireClient {
-    private static float focus=.5f;
-    private static boolean tracking=true;
+    private static float focus=.5f,focusTarget=.5f,focusFrom=.5f;
+    private static long focusStartNs;
+    private static boolean tracking;
+    private static int trainingHits,trainingKills;
+    private static final ResourceLocation MODE_MANUAL=XGeneration.id("textures/gui/sunspot/mode_manual.png");
+    private static final ResourceLocation MODE_TRACKING=XGeneration.id("textures/gui/sunspot/mode_tracking.png");
+    private static final int MODE_GLYPH_SIZE=12, MODE_GLYPH_TEXTURE=16;
+    // A synchronized mode belongs to the current local player object, not a reused entity ID.
+    private static AbstractClientPlayer modeHudOwner;
+    record ModeGlyph(int x,int y,int size,boolean tracking){}
+    private static ModeGlyph lastModeGlyph;
     private static float manualFrom,manualTarget;
     private static long manualStartNs,manualCueStartNs,reticleFrameNs;
     private static boolean manualSizeCue;
@@ -107,8 +125,8 @@ public final class SolarFireClient {
     private static final RingGhost[] RING_GHOSTS=new RingGhost[2];
     private record ArmPulse(int tick,SolarFire.JetAim aim){}
     private record ModelPalm(Vector3f view,Vector3f axis,int tick,float pt){}
-    private static final WeakHashMap<AbstractClientPlayer,ArmPulse[]> PULSE=new WeakHashMap<>();
-    private static final WeakHashMap<AbstractClientPlayer,ModelPalm[]> MODEL_PALMS=new WeakHashMap<>();
+    private static final Map<AbstractClientPlayer,ArmPulse[]> PULSE=SunspotLifeState.newMap();
+    private static final Map<AbstractClientPlayer,ModelPalm[]> MODEL_PALMS=SunspotLifeState.newMap();
     private record PalmMark(AbstractClientPlayer owner,float x,float y,int tick,long time){}
     private static final PalmMark[] PALMS=new PalmMark[2];
     private static int palmScope=-1;
@@ -195,7 +213,92 @@ public final class SolarFireClient {
         return SolarAim.liveDirection(owner,slot,partial,aim);
     }
     private record Sun(int mode,long charge,int remaining,int tick){}
-    private static final WeakHashMap<AbstractClientPlayer,Sun> SUN=new WeakHashMap<>();
+    private static final Map<AbstractClientPlayer,Sun> SUN=SunspotLifeState.newMap();
+    private static final Map<AbstractClientPlayer,SparkVisual> SPARK_VISUALS=SunspotLifeState.newMap();
+
+    private static final class SparkVisual {
+        float priorSpark,spark,priorDanger,danger,priorPhase,phase;
+
+        void tick(float targetSpark,float targetDanger) {
+            priorSpark=spark;
+            spark=approach(spark,targetSpark,targetSpark>spark?.27f:.18f);
+            if(targetDanger<=0f){
+                // No lingering false alarm when a source runs dry or a safe release succeeds.
+                priorDanger=danger=priorPhase=phase=0f;
+                return;
+            }
+            priorDanger=danger;
+            danger=approach(danger,targetDanger,.30f);
+            priorPhase=phase;
+            // One continuous sine at a variable rate; no resetting phase, square wave,
+            // full-screen flash or frequency above 1.9 Hz as overload approaches.
+            float urgency=Mth.clamp((targetDanger-.40f)/.60f,0f,1f);
+            phase+=Mth.TWO_PI*(.85f+1.05f*urgency)/20f;
+            if(phase>Mth.TWO_PI){phase-=Mth.TWO_PI;priorPhase-=Mth.TWO_PI;}
+        }
+
+        boolean idle(){return spark==0f && priorSpark==0f && danger==0f;}
+    }
+
+    private static float approach(float from,float to,float alpha){
+        return Math.abs(from-to)<.003f?to:Mth.lerp(alpha,from,to);
+    }
+
+    private static float sparkTarget(Sun s) {
+        if(s==null)return 0f;
+        if(s.mode==SolarAbsorption.SPARKING)
+            return .78f+.22f*Mth.clamp(s.remaining/100f,0f,1f);
+        if(s.mode!=SolarAbsorption.SPARK_ABSORB && s.mode!=SolarAbsorption.SPARK_WARNING)return 0f;
+        // No invented reserve: the synced overcharge itself is the visual ramp.
+        if(s.charge<SolarAbsorption.SPARK_THRESHOLD){
+            float u=Mth.clamp(s.charge/(float)SolarAbsorption.SPARK_THRESHOLD,0f,1f);
+            return .60f*u*u*(3f-2f*u);
+        }
+        float u=Mth.clamp((s.charge-SolarAbsorption.SPARK_THRESHOLD)
+                /(float)(SolarAbsorption.SPARK_WARNING_THRESHOLD-SolarAbsorption.SPARK_THRESHOLD),0f,1f);
+        return .60f+.40f*u;
+    }
+
+    private static float dangerTarget(Sun s) {
+        if(s==null || s.mode!=SolarAbsorption.SPARK_WARNING)return 0f;
+        float severity=Mth.clamp((s.charge-SolarAbsorption.SPARK_WARNING_THRESHOLD)
+                /(float)(SolarAbsorption.SPARK_EXPLOSION_THRESHOLD-SolarAbsorption.SPARK_WARNING_THRESHOLD),0f,1f);
+        return .40f+.60f*severity;
+    }
+
+    static float sparkAura(AbstractClientPlayer p,float pt){
+        SparkVisual v=SPARK_VISUALS.get(p);
+        return v==null || p==null || !p.isAlive() || p.isRemoved()?0f:
+                Mth.lerp(Mth.clamp(pt,0f,1f),v.priorSpark,v.spark);
+    }
+
+    static float dangerAura(AbstractClientPlayer p,float pt){
+        if(dangerTarget(state(p))<=0f)return 0f;
+        SparkVisual v=SPARK_VISUALS.get(p);
+        return v==null?0f:Mth.lerp(Mth.clamp(pt,0f,1f),v.priorDanger,v.danger);
+    }
+
+    static float dangerPulse(AbstractClientPlayer p,float pt){
+        float amount=dangerAura(p,pt);
+        SparkVisual v=SPARK_VISUALS.get(p);
+        if(amount<=0f || v==null)return 0f;
+        float phase=Mth.lerp(Mth.clamp(pt,0f,1f),v.priorPhase,v.phase);
+        float wave=.5f+.5f*Mth.sin(phase);
+        return amount*(.35f+.65f*wave);
+    }
+
+    static int sparkingColor(int from,int to,float amount){
+        float a=Mth.clamp(amount,0f,1f);
+        int color=0;
+        for(int shift=0;shift<=24;shift+=8)
+            color|=Math.round(Mth.lerp(a,(from>>>shift)&255,(to>>>shift)&255))<<shift;
+        return color;
+    }
+
+    private static boolean drawingMode(int mode){
+        return mode==SolarAbsorption.ABSORB || mode==SolarAbsorption.SPARK_ABSORB
+                || mode==SolarAbsorption.SPARK_WARNING;
+    }
     static void sun(int id,int mode,long charge,int remaining){
         var level=Minecraft.getInstance().level;
         if(level==null || !(level.getEntity(id) instanceof AbstractClientPlayer p))return;
@@ -204,15 +307,15 @@ public final class SolarFireClient {
     }
     private static Sun state(AbstractClientPlayer p){
         Sun s=SUN.get(p);
-        return s!=null && p.tickCount-s.tick<12?s:null;
+        return s!=null && p.isAlive() && !p.isRemoved() && p.tickCount>=s.tick && p.tickCount-s.tick<12?s:null;
     }
     static boolean absorbing(AbstractClientPlayer p){
         Sun s=state(p);
-        return s!=null && s.mode==SolarAbsorption.ABSORB;
+        return s!=null && drawingMode(s.mode);
     }
     static float sunPower(AbstractClientPlayer p){
         Sun s=state(p);
-        return s!=null && s.mode==SolarAbsorption.POWER?SolarAbsorption.gain(s.charge):0;
+        return s!=null && (s.mode==SolarAbsorption.POWER || s.mode==SolarAbsorption.SPARKING)?SolarAbsorption.gain(s.charge):0;
     }
     static int sunMode(AbstractClientPlayer p){
         Sun s=state(p);
@@ -228,7 +331,9 @@ public final class SolarFireClient {
         if(s==null)return 0f;
         float fill=(p==Minecraft.getInstance().player && energy>=0)?Mth.clamp(energy/(float)SolarFire.ENERGY_CAP,0f,1f):0.6f;
         float over=Math.min(1.6f,SolarAbsorption.gain(s.charge)*0.95f);
-        if(s.mode==SolarAbsorption.ABSORB)return 0.15f+0.35f*fill+over;
+        if(drawingMode(s.mode))return 0.15f+0.35f*fill+over;
+        if(s.mode==SolarAbsorption.SPARKING)
+            return (.75f+over*1.15f)*(.78f+.22f*Mth.clamp(s.remaining/100f,0f,1f));
         if(s.mode==SolarAbsorption.POWER){
             float left=Mth.clamp(s.remaining/100f,0f,1f);
             return (0.4f+over*0.85f)*left;
@@ -237,11 +342,25 @@ public final class SolarFireClient {
     }
     @SubscribeEvent public static void sunlight(TickEvent.PlayerTickEvent event){
         if(event.phase!=TickEvent.Phase.END || !(event.player instanceof AbstractClientPlayer p))return;
+        if(!p.isAlive() || p.isRemoved() || p.isSpectator()){
+            SPARK_VISUALS.remove(p);
+            return;
+        }
         Sun s=state(p);
-        if(s==null || p.isInvisible())return;
+        float target=sparkTarget(s), danger=dangerTarget(s);
+        SparkVisual visual=SPARK_VISUALS.get(p);
+        if(target>0f || danger>0f || visual!=null){
+            if(visual==null){visual=new SparkVisual();SPARK_VISUALS.put(p,visual);}
+            visual.tick(target,danger);
+            if(visual.idle()){SPARK_VISUALS.remove(p);visual=null;}
+        }
+        if(p.isInvisible())return;
+        // Sparking's primary particles are the actual black-core spherical meshes
+        // rendered by SolarCombatVfx, not vanilla white sparks or orange flame puffs.
+        // Preserve the ordinary pre-Sparking power/leak particles only.
+        if(s==null || drawingMode(s.mode) || s.mode==SolarAbsorption.SPARKING
+                || (visual!=null && visual.spark>.02f))return;
         var rng=p.getRandom();
-        boolean draw=s.mode==SolarAbsorption.ABSORB;
-        if(draw)return;
         Vec3 center=p.position().add(0,1.25,0);
         for(int n=0;n<3;n++){
             Vec3 offset=new Vec3(rng.nextGaussian(),rng.nextGaussian(),rng.nextGaussian()).scale(.46);
@@ -252,18 +371,26 @@ public final class SolarFireClient {
         }
     }
     private static int energy=-1;
+    private static final float IDLE_RING=.72f;
     private static long focusChangedAt=-1;
+
+    private static boolean showFocus(AbstractClientPlayer p){
+        return p!=null && p.isAlive() && !p.isSpectator() && SolarFire.blackForm(p);
+    }
+
+    private static Point crosshairCenter(int width,int height){
+        return new Point((width-15)/2+7.5f,(height-15)/2+7.5f);
+    }
     private static long lastReticleFrame=-1;
     private static float reticleMix;
     private static final float[] push=new float[2],previousPush=new float[2];
     private static final float[] raise=new float[2], previousRaise=new float[2];
     private static AbstractClientPlayer handsOwner;
-    private static final ResourceLocation CROSSHAIR_TEXTURE=ResourceLocation.tryParse("minecraft:textures/gui/icons.png");
     private static final SolarFire.JetAim[] lastPoseAim=new SolarFire.JetAim[2];
     private record Firing(int until,int hands,SolarFire.JetAim left,SolarFire.JetAim right){
         SolarFire.JetAim aim(int slot){return slot==0?left:right;}
     }
-    private static final WeakHashMap<AbstractClientPlayer,Firing> FIRING=new WeakHashMap<>();
+    private static final Map<AbstractClientPlayer,Firing> FIRING=SunspotLifeState.newMap();
 
     static boolean flightArmBusy(AbstractClientPlayer p,String part,float pt){
         int slot="leftArm".equals(part)?0:"rightArm".equals(part)?1:-1;
@@ -275,7 +402,7 @@ public final class SolarFireClient {
 
     private static int activeHands(AbstractClientPlayer p){
         var state=FIRING.get(p);
-        return state!=null && state.until>=p.tickCount ? state.hands&SolarFire.availableHands(p) : 0;
+        return state!=null && state.until>=p.tickCount && state.until-p.tickCount<=3 ? state.hands&SolarFire.availableHands(p) : 0;
     }
 
     @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
@@ -298,14 +425,14 @@ public final class SolarFireClient {
     }
 
     private static float armWeight(ArmPulse pulse,AbstractClientPlayer p,float pt){
-        if(pulse==null)return 0;
+        if(pulse==null || p.tickCount<pulse.tick)return 0;
         float t=Mth.clamp((p.tickCount-pulse.tick+pt-1f)/5f,0f,1f);
         return 1f-t*t*(3-2*t);
     }
 
     // Cache the displayed rotation, so reversing or firing during a transition
     // starts at the current wrist pose instead of replaying a preset wind-up.
-    private static final WeakHashMap<AbstractClientPlayer,ArmBlend[]> BLENDS=new WeakHashMap<>();
+    private static final Map<AbstractClientPlayer,ArmBlend[]> BLENDS=SunspotLifeState.newMap();
     private static final class ArmBlend {
         final Quaternionf from=new Quaternionf(),shown=new Quaternionf();
         int mode;
@@ -417,10 +544,9 @@ public final class SolarFireClient {
         var mc=Minecraft.getInstance();
         if(mc.screen!=null || !SolarFire.enabled(mc.player))return;
         long window=mc.getWindow().getWindow();
-        if(!tracking && (InputConstants.isKeyDown(window,GLFW.GLFW_KEY_LEFT_ALT)
-                || InputConstants.isKeyDown(window,GLFW.GLFW_KEY_RIGHT_ALT))){
+        if(!tracking && mc.options.keyShift.isDown()){
             event.setCanceled(true);
-            SolarFlightClient.consumedAltScroll();
+            PalmThrustClient.consumedSneakScroll();
             long now=System.nanoTime();
             manualCueStartNs=now;
             manualSizeCue=false;
@@ -437,7 +563,11 @@ public final class SolarFireClient {
                 && !InputConstants.isKeyDown(window,GLFW.GLFW_KEY_RIGHT_CONTROL))return;
         event.setCanceled(true);
         SolarFlightClient.consumedControlScroll();
-        focus=Mth.clamp((float)(focus-event.getScrollDelta()*.025),0,1);
+        long now=System.nanoTime();
+        updateFocus(now);
+        focusFrom=focus;
+        focusTarget=Mth.clamp((float)(focusTarget-event.getScrollDelta()*.1),0,1);
+        focusStartNs=now;
         if(!tracking){
             manualCueStartNs=System.nanoTime();
             manualSizeCue=true;
@@ -447,6 +577,13 @@ public final class SolarFireClient {
 
     private static boolean splitPreview(){
         return !tracking && splitChangedAt>=0 && Util.getMillis()-splitChangedAt<1200;
+    }
+
+    private static void updateFocus(long now){
+        if(focusStartNs==0)return;
+        float t=Mth.clamp((now-focusStartNs)/95_000_000f,0f,1f);
+        focus=Mth.lerp(1-(1-t)*(1-t)*(1-t),focusFrom,focusTarget);
+        if(t>=1)focusStartNs=0;
     }
 
     static int focusByte(){return Math.round(focus*255);}
@@ -480,7 +617,7 @@ public final class SolarFireClient {
     private static int manualDisplayedHands(Minecraft mc) {
         int available=SolarFire.availableHands(mc.player);
         int active=planHands&available;
-        // With neither button held, Alt+scroll can still preview the available sides.
+        // With neither button held, Sneak+scroll can still preview the available sides.
         return active!=0?active:splitPreview()?available:0;
     }
 
@@ -497,8 +634,9 @@ public final class SolarFireClient {
         if(event.phase!=TickEvent.Phase.START)return;
         var mc=Minecraft.getInstance();
         long now=System.nanoTime();
+        updateFocus(now);
         reticleFrameNs=now;
-        manualFrame=tracking || !SolarFire.enabled(mc.player)?null
+        manualFrame=tracking || !showFocus(mc.player)?null
                 :buildManualFrame(mc,manualAngle(now),manualDisplayedHands(mc),focalScale,now);
     }
 
@@ -556,7 +694,7 @@ public final class SolarFireClient {
     @SubscribeEvent(priority=EventPriority.HIGHEST) public static void captureView(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         var mc=Minecraft.getInstance();
-        if(mc.player==null || mc.getCameraEntity()!=mc.player || !SolarFire.enabled(mc.player))return;
+        if(mc.player==null || mc.getCameraEntity()!=mc.player || !showFocus(mc.player))return;
         frameOwner=mc.player;
         frameLevel=mc.level;
         frameTime=Util.getMillis();
@@ -619,6 +757,7 @@ public final class SolarFireClient {
             updateFirstPersonPose(p,0);
             return;
         }
+        updateFocus(System.nanoTime());
         planHands=held(mc)&available;
         planDual=tracking||planHands==SolarFire.BOTH;
         float angle=manualAngle(System.nanoTime());
@@ -793,7 +932,27 @@ public final class SolarFireClient {
     static int currentEnergy(){return energy;}
     static boolean canStartBoost(){return energy>0;}
 
-    static void syncEnergy(int value,boolean mode){
+    public static MasteryPanel.Progress progress(net.minecraft.client.player.LocalPlayer player){
+        if(energy<0 || player==null || player!=modeHudOwner
+                || !SuperpowerUtil.hasSuperpower(player,XGeneration.id("sunspot")))return null;
+        int level=SolarFire.sparkingUnlocked(trainingHits,trainingKills)?3:
+                SolarFire.mastered(trainingHits,trainingKills)?2:1;
+        int hitGoal=level>=2?SolarFire.SPARKING_HIT_GOAL:SolarFire.HIT_GOAL;
+        int killGoal=level>=2?SolarFire.SPARKING_KILL_GOAL:SolarFire.KILL_GOAL;
+        String key="gui.xgeneration.sunspot.";
+        var goal=level==3?Component.translatable(key+"complete"):
+                Component.translatable(key+(level==2?"unlock_three":"unlock"),hitGoal,killGoal);
+        return new MasteryPanel.Progress(level,3,List.of(
+                MasteryPanel.Meter.count(key+"hits",Mth.clamp(trainingHits,0,hitGoal),hitGoal),
+                MasteryPanel.Meter.count(key+"kills",Mth.clamp(trainingKills,0,killGoal),killGoal)),
+                List.of(Component.translatable(key+"progress",level),goal));
+    }
+
+    static void syncEnergy(int value,boolean mode,int hits,int kills){
+        modeHudOwner=value>=0?Minecraft.getInstance().player:null;
+        lastModeGlyph=null;
+        trainingHits=hits;
+        trainingKills=kills;
         SolarFlightClient.energyChanged(value);
         energy=value;
         if(mode!=tracking){
@@ -815,10 +974,13 @@ public final class SolarFireClient {
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){
         energy=-1;
+        modeHudOwner=null;
+        lastModeGlyph=null;
         focusChangedAt=-1;
         lastReticleFrame=-1;
         reticleMix=0;
-        tracking=true;
+        tracking=false;
+        trainingHits=trainingKills=0;
         manualFrom=manualTarget=0;
         manualStartNs=0;
         manualCueStartNs=0;
@@ -834,7 +996,8 @@ public final class SolarFireClient {
         frameTime=0;
         clearLocks();
         FIRING.clear();
-        PULSE.clear();MODEL_PALMS.clear();BLENDS.clear();SUN.clear();
+        JET_LOOPS.clear();
+        PULSE.clear();MODEL_PALMS.clear();BLENDS.clear();SUN.clear();SPARK_VISUALS.clear();
         java.util.Arrays.fill(RING_GHOSTS,null);
         java.util.Arrays.fill(THIRD_RINGS,null);
         clearFirstManualRings();
@@ -853,8 +1016,7 @@ public final class SolarFireClient {
     private static float rightCueOpacity(ManualFrame frame){
         if(manualCueStartNs==0 || (!manualSizeCue && !nonDefaultManual(frame)))return 0;
         long elapsed=Math.max(0,frame.ns-manualCueStartNs);
-        // Only a deliberate wheel adjustment gets a brief preview. No idle timer
-        // can bring the ring back once the adjustment preview has expired.
+        // Wheel adjustments briefly brighten the persistent guide.
         final long hold=200_000_000L,release=600_000_000L;
         if(elapsed<=hold)return 1;
         if(elapsed>=hold+release)return 0;
@@ -900,19 +1062,17 @@ public final class SolarFireClient {
     }
 
     private static void drawManualOverlay(net.minecraft.client.gui.GuiGraphics gui,ManualFrame frame,
-                                          ManualRing left,ManualRing right,float crossOpacity){
-        if(left==null && right==null && crossOpacity<=0)return;
+                                          ManualRing left,ManualRing right){
+        if(left==null && (right==null || right.point.x<0 || right.point.x>frame.width
+                || right.point.y<0 || right.point.y>frame.height)){
+            right=new ManualRing(crosshairCenter(frame.width,frame.height),IDLE_RING);
+        }
         if(left!=null && right!=null && left.point.x==right.point.x && left.point.y==right.point.y)
             left=null; // Identical centers keep only the upper, right-hand marker.
         gui.flush();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         try{
-            if(crossOpacity>0){
-                RenderSystem.setShaderColor(1f,1f,1f,crossOpacity);
-                gui.blit(CROSSHAIR_TEXTURE,(frame.width-15)/2,(frame.height-15)/2,0,0,15,15);
-                RenderSystem.setShaderColor(1f,1f,1f,1f);
-            }
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             var matrix=gui.pose().last().pose();
             float radius=SolarAim.radius(focus);
@@ -932,20 +1092,12 @@ public final class SolarFireClient {
         boolean leftActive=(active&SolarFire.LEFT)!=0,rightFiring=(active&SolarFire.RIGHT)!=0;
         ManualRing left=leftActive?new ManualRing(frame.left,1):null;
         var rightShot=rightShotRing(MANUAL_FIRST_RIGHT,frame,rightFiring?frame.right:null);
-        ManualRing preview=rightFiring?null:rightAt(frame.right,rightCueOpacity(frame));
+        ManualRing preview=rightFiring?null:rightAt(frame.right,Math.max(active==0?IDLE_RING:0,rightCueOpacity(frame)));
         ManualRing target=MANUAL_FIRST_TARGET.update(1,
                 active==0 && manualRightHasTarget(player)?frame.right:null,frame.ns);
         // The idle target layer (including its fading copy) cannot cover a real firing marker.
         if(active!=0)target=null;
-        float crossOpacity=0;
-        if(leftActive || rightFiring){
-            event.setCanceled(true);
-            if(!leftActive){
-                crossOpacity=1-(rightShot==null?0:rightShot.opacity);
-            }
-        }
-        // A transient adjustment preview or firing tail never hides the vanilla crosshair.
-        drawManualOverlay(event.getGuiGraphics(),frame,left,strongerRing(rightShot,strongerRing(preview,target)),crossOpacity);
+        drawManualOverlay(event.getGuiGraphics(),frame,left,strongerRing(rightShot,strongerRing(preview,target)));
     }
 
     private static void drawThirdPersonManual(RenderGuiOverlayEvent.Post event,AbstractClientPlayer p,int hands){
@@ -957,7 +1109,7 @@ public final class SolarFireClient {
         Point right=rightActive && fire!=null?manualWorldRing(p,fire.aim(1),1,frame):null;
         var rightShot=rightShotRing(MANUAL_THIRD_RIGHT,frame,right);
         boolean hasTarget=hands==0 && manualRightHasTarget(p);
-        float previewOpacity=rightActive?0:rightCueOpacity(frame);
+        float previewOpacity=rightActive?0:Math.max(hands==0?IDLE_RING:0,rightCueOpacity(frame));
         Point projected=right;
         if(projected==null && (hasTarget || previewOpacity>.0025f)){
             Vec3 guide=SolarAim.manual(p.getViewVector(framePartial),p.getViewYRot(framePartial),1,frame.angle/90f);
@@ -967,7 +1119,7 @@ public final class SolarFireClient {
         ManualRing target=MANUAL_THIRD_TARGET.update(1,hasTarget?projected:null,frame.ns);
         if(hands!=0)target=null;
         var visibleRight=strongerRing(rightShot,strongerRing(preview,target));
-        drawManualOverlay(event.getGuiGraphics(),frame,left==null?null:new ManualRing(left,1),visibleRight,0);
+        drawManualOverlay(event.getGuiGraphics(),frame,left==null?null:new ManualRing(left,1),visibleRight);
         if(left!=null || visibleRight!=null)SunspotSprayQa.sawRing(p,hands!=0);
     }
 
@@ -1009,8 +1161,9 @@ public final class SolarFireClient {
     @SubscribeEvent public static void focusRing(RenderGuiOverlayEvent.Pre event){
         if(event.getOverlay()!=VanillaGuiOverlay.CROSSHAIR.type() || event.isCanceled())return;
         var mc=Minecraft.getInstance();
-        if(!SolarFire.enabled(mc.player) || mc.getCameraEntity()!=mc.player || mc.screen!=null || mc.options.hideGui
-                || !mc.options.getCameraType().isFirstPerson()){
+        boolean visible=showFocus(mc.player) && mc.getCameraEntity()==mc.player && mc.screen==null && !mc.options.hideGui;
+        if(visible)event.setCanceled(true);
+        if(!visible || !mc.options.getCameraType().isFirstPerson()){
             lastReticleFrame=-1;
             reticleMix=0;
             java.util.Arrays.fill(RING_GHOSTS,null);
@@ -1030,11 +1183,8 @@ public final class SolarFireClient {
         reticleMix=Mth.clamp(reticleMix+(onTarget?dt:-dt),0f,1f);
         float mix=reticleMix*reticleMix*(3f-2f*reticleMix);
         long elapsed=focusChangedAt<0?1050:now-focusChangedAt;
-        float preview=Mth.clamp((1050-elapsed)/240f,0f,1f);
-        boolean replaceCross=onTarget || dual || reticleMix>0;
+        float preview=Mth.clamp((1050-elapsed)/240f,IDLE_RING,1f);
         boolean fading=java.util.Arrays.stream(RING_GHOSTS).anyMatch(g->g!=null&&now-g.seen<160);
-        if(!replaceCross && preview<=0 && !fading)return;
-        if(replaceCross)event.setCanceled(true);
         float opacity=dual?1f:mix+(1f-mix)*preview;
         // Vanilla blits a 15x15 icon at integer (size - 15) / 2. Match its pixel center.
         int x=(event.getWindow().getGuiScaledWidth()-15)/2;
@@ -1045,12 +1195,6 @@ public final class SolarFireClient {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         try{
-            if(replaceCross && !dual && mix<1f){
-                // At either end let vanilla take over or omit the cross entirely.
-                RenderSystem.setShaderColor(1f,1f,1f,1f-mix);
-                g.blit(CROSSHAIR_TEXTURE,x,y,0,0,15,15);
-                RenderSystem.setShaderColor(1f,1f,1f,1f);
-            }
             if(opacity>0 || fading){
                 RenderSystem.setShader(GameRenderer::getPositionColorShader);
                 float cx=x+7.5f,cy=y+7.5f;
@@ -1076,7 +1220,7 @@ public final class SolarFireClient {
                             }else RING_GHOSTS[slot]=null;
                         }
                     }
-                    if(!didDraw && !onTarget && preview>0)drawRing(matrix,new Point(cx,cy),radius,preview,preferred,ns);
+                    if(!didDraw)drawRing(matrix,new Point(cx,cy),radius,preview,preferred,ns);
                 }
             }
         }finally{
@@ -1094,7 +1238,7 @@ public final class SolarFireClient {
         var mc=Minecraft.getInstance();
         var p=mc.player;
         if(p==null || mc.getCameraEntity()!=p || mc.screen!=null || mc.options.hideGui
-                || mc.options.getCameraType().isFirstPerson() || !SolarFire.enabled(p)
+                || mc.options.getCameraType().isFirstPerson() || !showFocus(p)
                ){
             java.util.Arrays.fill(THIRD_RINGS,null);
             clearThirdManualRings();
@@ -1133,7 +1277,11 @@ public final class SolarFireClient {
                 }else THIRD_RINGS[slot]=null;
             }
         }
-        if(points[0]==null && points[1]==null)return;
+        if(points[0]==null && points[1]==null){
+            int slot=preferredRingSlot(hands,available);
+            points[slot]=crosshairCenter(width,height);
+            opacity[slot]=IDLE_RING;
+        }
         var gui=event.getGuiGraphics();
         gui.flush();
         RenderSystem.enableBlend();
@@ -1168,7 +1316,9 @@ public final class SolarFireClient {
     }
 
     @SubscribeEvent public static void energyBar(RenderGuiOverlayEvent.Post event){
-        if(event.getOverlay()!=VanillaGuiOverlay.HOTBAR.type() || energy<0)return;
+        if(event.getOverlay()!=VanillaGuiOverlay.HOTBAR.type())return;
+        lastModeGlyph=null;
+        if(energy<0)return;
         var mc=Minecraft.getInstance();
         if(mc.player==null || !mc.player.isAlive() || mc.player.isSpectator() || mc.options.hideGui || mc.screen!=null)return;
         var pos=PalladiumConfig.Client.ABILITY_BAR_POSITION.get();
@@ -1181,16 +1331,92 @@ public final class SolarFireClient {
         boolean shares=dev.xgeneration.feral.FeralClient.hasRecoveryMeter();
         int x=left?27:width-33,y=top?29:height-137,w=5,h=110;
         if(shares)x+=left?9:-9;
+        ModeGlyph glyph=modeGlyphVisible(mc)?modeGlyphLayout(width,height,x,y,w,h,left,top,shares):null;
+        if(glyph!=null && railOverlaps(glyph,x,y,w,h)){
+            // Reserve the aligned glyph's space, keeping the energy rail's old bottom and width.
+            int nextTop=glyph.y()+glyph.size()+2;
+            h-=nextTop-y;
+            y=nextTop;
+        }
         var g=event.getGuiGraphics();
-        g.fill(x-1,y-1,x+w+1,y+h+1,0xd5786247);
-        g.fill(x,y,x+w,y+h,0xd32d251d);
+        float pt=event.getPartialTick();
+        float spark=sparkAura(mc.player,pt), danger=dangerAura(mc.player,pt);
+        float warning=danger>0f?.46f+.54f*dangerPulse(mc.player,pt):0f;
+        int rim=sparkingColor(sparkingColor(0xd5786247,0xebffbf45,spark),0xffec3029,warning);
+        int backing=sparkingColor(0xd32d251d,0xe2451b1c,danger*.60f);
+        g.fill(x-1,y-1,x+w+1,y+h+1,rim);
+        g.fill(x,y,x+w,y+h,backing);
         int filled=(h*energy+SolarFire.ENERGY_CAP-1)/SolarFire.ENERGY_CAP;
         if(filled>0){
             int surface=y+h-filled;
             boolean firing=activeHands(mc.player)!=0;
-            g.fillGradient(x,surface,x+w,y+h,firing?0xffffbd53:0xffffe092,0xffac6421);
-            g.fill(x,surface,x+w,surface+1,0xffffe9ab);
+            int topColor=sparkingColor(sparkingColor(firing?0xffffbd53:0xffffe092,0xfffff6d4,spark),0xffff3b35,warning);
+            int bottomColor=sparkingColor(sparkingColor(0xffac6421,0xffdf8f20,spark),0xff9c101b,warning);
+            int surfaceColor=sparkingColor(sparkingColor(0xffffe9ab,0xffffffe7,spark),0xffff8370,warning);
+            g.fillGradient(x,surface,x+w,y+h,topColor,bottomColor);
+            g.fill(x,surface,x+w,surface+1,surfaceColor);
         }
+        if(glyph!=null){
+            g.blit(glyph.tracking()?MODE_TRACKING:MODE_MANUAL,glyph.x(),glyph.y(),glyph.size(),glyph.size(),0,0,
+                    MODE_GLYPH_TEXTURE,MODE_GLYPH_TEXTURE,MODE_GLYPH_TEXTURE,MODE_GLYPH_TEXTURE);
+            lastModeGlyph=glyph;
+        }
+    }
+
+    private static boolean modeGlyphVisible(Minecraft mc){
+        return energy>=0 && mc.player!=null && mc.player==modeHudOwner
+                && mc.player.isAlive() && !mc.player.isSpectator()
+                && !mc.options.hideGui && mc.screen==null
+                && PalladiumConfig.Client.ABILITY_BAR_POSITION.get()!=AbilityBarRenderer.Position.HIDDEN
+                && AbilityBarRenderer.getSelectedList()!=null
+                && !(mc.options.renderDebug && (PalladiumConfig.Client.ABILITY_BAR_POSITION.get()==AbilityBarRenderer.Position.TOP_LEFT
+                    || PalladiumConfig.Client.ABILITY_BAR_POSITION.get()==AbilityBarRenderer.Position.TOP_RIGHT))
+                && SolarFire.mastered(trainingHits,trainingKills)
+                && SuperpowerUtil.hasSuperpower(mc.player,XGeneration.id("sunspot"));
+    }
+
+    static ModeGlyph lastModeGlyph(){
+        return modeGlyphVisible(Minecraft.getInstance()) && lastModeGlyph!=null
+                && lastModeGlyph.tracking()==tracking?lastModeGlyph:null;
+    }
+
+    private static ModeGlyph modeGlyphLayout(int width,int height,int railX,int railY,int railWidth,int railHeight,
+                                             boolean left,boolean top,boolean shares){
+        int size=MODE_GLYPH_SIZE;
+        var list=AbilityBarRenderer.getSelectedList();
+        if(list==null || width<size+2 || height<size+2)return null;
+        boolean compact=list.simple && AbilityBarRenderer.getAbilityLists().size()<=1;
+        var abilities=list.getDisplayedAbilities();
+        int first=0,limit=Math.min(abilities.length,compact?1:5);
+        while(first<limit && abilities[first]==null)first++;
+        if(first==limit)return null;
+
+        // Palladium 4.5.x draws full 18px slots at stackOrigin+3+22*i:
+        // full origin is 27 / (height-139); compact is 0 / (height-24).
+        int stackOrigin=compact?(top?0:height-24):(top?27:height-139);
+        int y=stackOrigin+12+22*first-size/2;
+        if(y<1 || y+size>=height)return null;
+        int centered=railX+Math.floorDiv(railWidth-size,2);
+        // Stay centered above our rail where possible, clear the 24px skill stack,
+        // and also leave a pixel clear of Wolverine's outer rail if both are present.
+        int x=left?Math.max(centered,shares?railX-2:25):
+                Math.min(centered,(shares?railX+7:width-25)-size);
+        if(x<1 || x+size>=width)return null;
+        ModeGlyph glyph=new ModeGlyph(x,y,size,tracking);
+        // Other selected lists can start on a much lower numbered slot. Put the
+        // glyph beside the rail in that case instead of reducing it to a stub.
+        if(railOverlaps(glyph,railX,railY,railWidth,railHeight)
+                && railY+railHeight-(y+size+2)<72){
+            x=left?railX+railWidth+3:railX-size-3;
+            if(x<1 || x+size>=width)return null;
+            glyph=new ModeGlyph(x,y,size,tracking);
+        }
+        return glyph;
+    }
+
+    private static boolean railOverlaps(ModeGlyph glyph,int x,int y,int w,int h){
+        return glyph.x()<x+w+1 && glyph.x()+glyph.size()>x-1
+                && glyph.y()<y+h+1 && glyph.y()+glyph.size()>y-1;
     }
 
     static void receive(int id,float value,int hands,SolarFire.JetAim left,SolarFire.JetAim right){
@@ -1199,8 +1425,50 @@ public final class SolarFireClient {
             emit(p,value,hands,left,right);
     }
 
+    private static final Map<AbstractClientPlayer,JetLoop> JET_LOOPS=SunspotLifeState.newMap();
+    private static final SoundEvent IGNITE=SoundEvent.createVariableRangeEvent(XGeneration.id("sunspot.ignite"));
+
+    static void startJetSound(AbstractClientPlayer p){
+        var mc=Minecraft.getInstance();
+        JetLoop previous=JET_LOOPS.get(p);
+        if(previous!=null && !previous.isStopped())return;
+        var loop=new JetLoop(p);
+        if(loop.isStopped())return;
+        JET_LOOPS.put(p,loop);
+        mc.getSoundManager().play(loop);
+        p.level().playLocalSound(p.getX(),p.getEyeY(),p.getZ(),IGNITE,SoundSource.PLAYERS,.52f,1f,false);
+    }
+
+    private static final class JetLoop extends AbstractTickableSoundInstance {
+        private static final SoundEvent JET=SoundEvent.createVariableRangeEvent(XGeneration.id("sunspot.jet"));
+        private final AbstractClientPlayer caster;
+
+        JetLoop(AbstractClientPlayer caster){
+            super(JET,SoundSource.PLAYERS,RandomSource.create());
+            this.caster=caster;
+            looping=true;
+            tick();
+        }
+
+        @Override public void tick(){
+            PalmThrust thrust=PalmThrustClient.current(caster);
+            int hands=activeHands(caster)|thrust.hands();
+            if(hands==0 || caster.isRemoved() || caster.level()!=Minecraft.getInstance().level){
+                JET_LOOPS.remove(caster,this);
+                stop();
+                return;
+            }
+            x=caster.getX();
+            y=caster.getEyeY();
+            z=caster.getZ();
+            volume=hands==SolarFire.BOTH?.65f:.48f;
+            pitch=thrust.active()?.88f:1f;
+        }
+    }
+
     private static void emit(AbstractClientPlayer p,float value,int hands,SolarFire.JetAim left,SolarFire.JetAim right){
         FIRING.put(p,new Firing(p.tickCount+3,hands,left,right));
+        startJetSound(p);
         var pulses=PULSE.computeIfAbsent(p,k->new ArmPulse[2]);
         if((hands&SolarFire.LEFT)!=0)pulses[0]=new ArmPulse(p.tickCount,left);
         if((hands&SolarFire.RIGHT)!=0)pulses[1]=new ArmPulse(p.tickCount,right);

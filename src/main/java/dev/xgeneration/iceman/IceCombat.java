@@ -44,7 +44,8 @@ final class IceCombat {
         boolean maintaining;
         int focus=40;
         int sprayColdCarry; // hundredths, retained across spray releases
-        float currentFocus=40;
+        float currentFocus=40, focusFrom=40;
+        float focusElapsedMs=95;
         Arc arc, resting;
     }
 
@@ -163,7 +164,8 @@ final class IceCombat {
             }
             if (s.pressed<0 && now>=s.ready) {
                 s.focus=Mth.clamp(requestedFocus,0,100);
-                s.currentFocus=s.focus;
+                s.currentFocus=s.focusFrom=s.focus;
+                s.focusElapsedMs=95;
                 s.pressed=s.lastSignal=now;
                 s.ready=now+WINDUP;
                 if (p.isShiftKeyDown() && !Iceman.gliding(p)) s.arcArmed=now;
@@ -172,7 +174,12 @@ final class IceCombat {
         }
         if (s==null || s.pressed<0) return;
         if (action==KEEP || action==FOCUS) {
-            s.focus=Mth.clamp(requestedFocus,0,100);
+            int target=Mth.clamp(requestedFocus,0,100);
+            if (s.focus!=target) {
+                s.focusFrom=s.currentFocus;
+                s.focusElapsedMs=0;
+                s.focus=target;
+            }
             if (action==KEEP) s.lastSignal=now;
         } else {
             stop(p,s,now);
@@ -215,7 +222,10 @@ final class IceCombat {
             else if (now-s.arcArmed>=WINDUP) tickArc(p,s,now);
             return false; // The independent wall state owns both-hand posture, not spray.
         }
-        s.currentFocus=IceStatus.advanceFocus(s.currentFocus,s.focus);
+        // Match the reticle's 95 ms ease-out over the two authoritative server ticks.
+        // A KEEP heartbeat with the same target never restarts the transition.
+        s.focusElapsedMs=Math.min(95,s.focusElapsedMs+50);
+        s.currentFocus=IceStatus.easeFocus(s.focusFrom,s.focus,s.focusElapsedMs);
         if (elapsed<WINDUP) return false;
         if ((elapsed-WINDUP)%8==0) {
             // Use the interpolated focus for consumption as well as damage.

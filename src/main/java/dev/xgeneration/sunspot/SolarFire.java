@@ -5,7 +5,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -33,13 +32,18 @@ import net.threetag.palladium.power.SuperpowerUtil;
 @Mod.EventBusSubscriber(modid=XGeneration.ID)
 public final class SolarFire {
     private static final SimpleChannel NET=NetworkRegistry.newSimpleChannel(
-            XGeneration.id("solar_fire"),()->"24","24"::equals,"24"::equals);
+            XGeneration.id("solar_fire"),()->"26","26"::equals,"26"::equals);
     static final int LEFT=1, RIGHT=2, BOTH=LEFT|RIGHT;
     private static final DeferredRegister<ConditionSerializer> CONDITIONS=
         DeferredRegister.create(ConditionSerializer.REGISTRY.getRegistryKey(),XGeneration.ID);
     static final net.minecraftforge.registries.RegistryObject<ConditionSerializer> TOGGLE=
         CONDITIONS.register("sunspot_toggle",SolarTrackingToggle.Serializer::new);
+    static final net.minecraftforge.registries.RegistryObject<ConditionSerializer> MASTERY=
+        CONDITIONS.register("sunspot_mastered",SolarMasteryCondition.Serializer::new);
     private static final String MANUAL_KEY="xgeneration:sunspot_manual";
+    private static final String HITS_KEY="xgeneration:sunspot_hits", KILLS_KEY="xgeneration:sunspot_kills";
+    static final int HIT_GOAL=100, KILL_GOAL=10;
+    static final int SPARKING_HIT_GOAL=200, SPARKING_KILL_GOAL=20;
     private static final int RAYS=49;
     static final int ENERGY_CAP=200;
     private static final int REGEN_DELAY=20;
@@ -49,9 +53,11 @@ public final class SolarFire {
         long input=-1,damage=-1,lastDemand=-100;
         int sent=-2;
         boolean sentTracking;
+        int sentHits=-1,sentKills=-1;
+        long nextTrainingTick;
         int firedHands;
     }
-    private static final WeakHashMap<ServerPlayer,Clock> CLOCKS=new WeakHashMap<>();
+    private static final Map<ServerPlayer,Clock> CLOCKS=SunspotLifeState.newMap();
     private record Fire(float focus,int hands,boolean dual,float split,float slope,int left,int right){
         void write(FriendlyByteBuf b){b.writeFloat(focus).writeByte(hands).writeBoolean(dual).writeFloat(split)
                 .writeFloat(slope); b.writeVarInt(left).writeVarInt(right);}
@@ -74,15 +80,12 @@ public final class SolarFire {
             return new Stream(id,f,h,(h&LEFT)!=0?JetAim.read(b):null,(h&RIGHT)!=0?JetAim.read(b):null);
         }
     }
-    private record Energy(int amount,boolean tracking){}
+    private record Energy(int amount,boolean tracking,int hits,int kills){}
     private record Boost(boolean holding,boolean moving){}
     private record FlightPose(int id,int mode){}
     private record Sun(int id,int mode,long charge,int remaining){}
     private record PalmInput(PalmThrust thrust){}
     private record PalmPose(int id,PalmThrust thrust){}
-    private record ArcFx(int playerId,int slot,float ax,float ay,float az,float bx,float by,float bz,
-                         float ox,float oy,float oz,float prevReach,float currReach,
-                         float focus,int lifetime,float intensity){}
     private record DrainFx(int playerId,float[] coords){}
     private record CombatAction(int playerId,int action,int duration,int param,float tx,float ty,float tz){}
     private record CombatFx(int playerId,int kind,float px,float py,float pz,float dx,float dy,float dz,float strength){}
@@ -105,9 +108,12 @@ public final class SolarFire {
             ctx.enqueueWork(()->SolarFireClient.receive(m.id,m.focus,m.hands,m.left,m.right));
             ctx.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        NET.registerMessage(2,Energy.class,(m,b)->b.writeVarInt(m.amount).writeBoolean(m.tracking),b->new Energy(b.readVarInt(),b.readBoolean()),(m,c)->{
+        NET.registerMessage(2,Energy.class,(m,b)->{
+            b.writeVarInt(m.amount).writeBoolean(m.tracking);
+            b.writeVarInt(m.hits).writeVarInt(m.kills);
+        },b->new Energy(b.readVarInt(),b.readBoolean(),b.readVarInt(),b.readVarInt()),(m,c)->{
             var ctx=c.get();
-            ctx.enqueueWork(()->SolarFireClient.syncEnergy(m.amount,m.tracking));
+            ctx.enqueueWork(()->SolarFireClient.syncEnergy(m.amount,m.tracking,m.hits,m.kills));
             ctx.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         NET.registerMessage(3,Boost.class,(m,b)->b.writeBoolean(m.holding).writeBoolean(m.moving),
@@ -137,27 +143,6 @@ public final class SolarFire {
                 b->new PalmPose(b.readVarInt(),PalmThrust.read(b)),(m,c)->{
             var ctx=c.get();
             ctx.enqueueWork(()->PalmThrustClient.receive(m.id,m.thrust));
-            ctx.setPacketHandled(true);
-        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        NET.registerMessage(8,ArcFx.class,(m,b)->{
-            b.writeVarInt(m.playerId).writeByte(m.slot);
-            b.writeFloat(m.ax).writeFloat(m.ay).writeFloat(m.az);
-            b.writeFloat(m.bx).writeFloat(m.by).writeFloat(m.bz);
-            b.writeFloat(m.ox).writeFloat(m.oy).writeFloat(m.oz);
-            b.writeFloat(m.prevReach).writeFloat(m.currReach).writeFloat(m.focus);
-            b.writeVarInt(m.lifetime).writeFloat(m.intensity);
-        },
-                b->new ArcFx(b.readVarInt(),b.readUnsignedByte(),
-                        b.readFloat(),b.readFloat(),b.readFloat(),
-                        b.readFloat(),b.readFloat(),b.readFloat(),
-                        b.readFloat(),b.readFloat(),b.readFloat(),
-                        b.readFloat(),b.readFloat(),
-                        b.readFloat(),b.readVarInt(),b.readFloat()),(m,c)->{
-            var ctx=c.get();
-            ctx.enqueueWork(()->SolarWhipClient.addArc(m.playerId,m.slot,
-                    new Vec3(m.ax,m.ay,m.az),new Vec3(m.bx,m.by,m.bz),
-                    new Vec3(m.ox,m.oy,m.oz),m.prevReach,m.currReach,
-                    m.focus,m.lifetime,m.intensity));
             ctx.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         NET.registerMessage(9,DrainFx.class,(m,b)->{
@@ -293,16 +278,6 @@ public final class SolarFire {
                 new MeteorWave(p.getId(),(float)origin.x,(float)origin.y,(float)origin.z,radius,dropHeight));
     }
 
-    static void syncArcFx(ServerPlayer p,int slot,Vec3 a,Vec3 b,Vec3 origin,
-                          float prevReach,float currReach,float focus,int lifetime,float intensity){
-        NET.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-                new ArcFx(p.getId(),slot,
-                        (float)a.x,(float)a.y,(float)a.z,
-                        (float)b.x,(float)b.y,(float)b.z,
-                        (float)origin.x,(float)origin.y,(float)origin.z,
-                        prevReach,currReach,focus,lifetime,intensity));
-    }
-
     static net.minecraft.world.damagesource.DamageSource damageSource(ServerPlayer p){
         return new net.minecraft.world.damagesource.DamageSource(p.level().registryAccess()
                 .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
@@ -335,11 +310,65 @@ public final class SolarFire {
         NET.sendToServer(new Fire(focus,hands,dual,split,slope,plan.left().target(),plan.right().target()));
     }
 
-    static boolean tracking(ServerPlayer p){
-        return !p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getBoolean(MANUAL_KEY);
+    static boolean mastered(int hits,int kills){
+        return hits>=HIT_GOAL && kills>=KILL_GOAL;
     }
+
+    static boolean mastered(ServerPlayer p){
+        var data=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        return mastered(data.getInt(HITS_KEY),data.getInt(KILLS_KEY));
+    }
+
+    static boolean sparkingUnlocked(int hits,int kills){
+        return hits>=SPARKING_HIT_GOAL && kills>=SPARKING_KILL_GOAL;
+    }
+
+    static boolean sparkingUnlocked(ServerPlayer p){
+        if(p==null)return false;
+        var data=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        return sparkingUnlocked(data.getInt(HITS_KEY),data.getInt(KILLS_KEY));
+    }
+
+    static boolean tracking(ServerPlayer p){
+        var data=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        return mastered(data.getInt(HITS_KEY),data.getInt(KILLS_KEY)) && !data.getBoolean(MANUAL_KEY);
+    }
+
+    static void damageJet(ServerPlayer p,LivingEntity target,net.minecraft.world.damagesource.DamageSource source,float damage){
+        if(!target.isAlive() || !target.hurt(source,damage))return;
+        var root=p.getPersistentData();
+        var data=root.getCompound(Player.PERSISTED_NBT_TAG);
+        int hits=data.getInt(HITS_KEY),kills=data.getInt(KILLS_KEY);
+        if(sparkingUnlocked(hits,kills))return;
+        boolean hadMastery=mastered(hits,kills);
+        // Retain existing first promotion thresholds; further genuine outcomes
+        // extend the same counters towards rank three with no migration/reset.
+        int hitGoal=hadMastery?SPARKING_HIT_GOAL:HIT_GOAL;
+        int killGoal=hadMastery?SPARKING_KILL_GOAL:KILL_GOAL;
+        var clock=CLOCKS.computeIfAbsent(p,k->new Clock());
+        long now=p.serverLevel().getGameTime();
+        if(hits<hitGoal && now>=clock.nextTrainingTick){
+            data.putInt(HITS_KEY,++hits);
+            clock.nextTrainingTick=now+10;
+        }
+        if(kills<killGoal && !target.isAlive() && target instanceof net.minecraft.world.entity.monster.Enemy)
+            data.putInt(KILLS_KEY,++kills);
+        boolean reachedMastery=!hadMastery && mastered(hits,kills);
+        boolean reachedSparking=sparkingUnlocked(hits,kills);
+        if(reachedMastery)data.putBoolean(MANUAL_KEY,true);
+        root.put(Player.PERSISTED_NBT_TAG,data);
+        if(reachedMastery)
+            p.displayClientMessage(Component.translatable("message.xgeneration.sunspot.mastered"),false);
+        if(reachedSparking)
+            p.displayClientMessage(Component.translatable("message.xgeneration.sunspot.sparking_unlocked"),false);
+        if(reachedMastery || reachedSparking)sync(p,clock,energy(p));
+    }
+
     static void toggleTracking(ServerPlayer p){
         if(!SuperpowerUtil.hasSuperpower(p,POWER))return;
+        var progress=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        int hits=progress.getInt(HITS_KEY),kills=progress.getInt(KILLS_KEY);
+        if(!mastered(hits,kills))return; // Level progress is shown in Powers, not in the action bar.
         boolean next=!tracking(p);
         var root=p.getPersistentData();
         var data=root.getCompound(Player.PERSISTED_NBT_TAG);
@@ -409,8 +438,12 @@ public final class SolarFire {
 
     private static void sync(ServerPlayer p,Clock clock,int value){
         boolean tracking=tracking(p);
-        if(clock.sent==value && clock.sentTracking==tracking)return;
-        NET.send(PacketDistributor.PLAYER.with(()->p),new Energy(value,tracking));
+        var data=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        int hits=data.getInt(HITS_KEY),kills=data.getInt(KILLS_KEY);
+        if(clock.sent==value && clock.sentTracking==tracking && clock.sentHits==hits && clock.sentKills==kills)return;
+        clock.sentHits=hits;
+        clock.sentKills=kills;
+        NET.send(PacketDistributor.PLAYER.with(()->p),new Energy(value,tracking,hits,kills));
         clock.sent=value;
         clock.sentTracking=tracking;
     }
@@ -424,7 +457,8 @@ public final class SolarFire {
         }
         if(clock==null)clock=CLOCKS.computeIfAbsent(p,k->new Clock());
         int charge=energy(p);
-        if(p.isAlive() && charge<ENERGY_CAP && p.serverLevel().getGameTime()-clock.lastDemand>REGEN_DELAY){
+        if(p.isAlive() && !SolarAbsorption.seekingSource(p) && charge<ENERGY_CAP
+                && p.serverLevel().getGameTime()-clock.lastDemand>REGEN_DELAY){
             setEnergy(p,++charge);
         }
         sync(p,clock,charge);
@@ -506,6 +540,7 @@ public final class SolarFire {
         if(now==clock.input)return;
         clock.input=now;
         clock.firedHands=0;
+        SolarSprayMelt.stop(p);
         int charge=energy(p);
         boolean tracking=tracking(p),dual=tracking||input.dual||hands==BOTH;
         var plan=SolarAim.resolve(p,focus,tracking,dual,split,slope,hands,input.left,input.right);
@@ -518,6 +553,7 @@ public final class SolarFire {
         int activeCount=Integer.bitCount(hands);
         setEnergy(p,charge-activeCount);
         sync(p,clock,charge-activeCount);
+        SolarSprayMelt.onFire(p,hands,plan,focus,now);
         NET.send(PacketDistributor.TRACKING_ENTITY.with(()->p),new Stream(p.getId(),focus,hands,
                 jet(plan.left(),tracking,slope),jet(plan.right(),tracking,slope)));
         SolarWhip.onFire(p,hands,plan,focus,now);
@@ -533,9 +569,7 @@ public final class SolarFire {
         if((hands&RIGHT)!=0)traceCone(p,plan.right().direction(),focus,hits);
         var source=damageSource(p);
         // A single damage event per victim avoids losing pellets to vanilla hurt resistance.
-        for(var entry:hits.entrySet())entry.getKey().hurt(source,total(focus)*(1+SolarAbsorption.power(p))*entry.getValue()/RAYS);
-        p.level().playSound(null,p.blockPosition(),net.minecraft.sounds.SoundEvents.FIRECHARGE_USE,
-                net.minecraft.sounds.SoundSource.PLAYERS,.35f,1.25f);
+        for(var entry:hits.entrySet())damageJet(p,entry.getKey(),source,total(focus)*(1+SolarAbsorption.power(p))*entry.getValue()/RAYS);
     }
 
     private static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> TYPE=

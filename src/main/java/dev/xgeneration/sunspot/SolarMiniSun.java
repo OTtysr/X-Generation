@@ -1,11 +1,12 @@
 package dev.xgeneration.sunspot;
 
+import java.util.Map;
+
 import dev.xgeneration.XGeneration;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -106,7 +107,7 @@ public final class SolarMiniSun {
         }
     }
 
-    private static final WeakHashMap<ServerPlayer, ChargeState> CHARGING = new WeakHashMap<>();
+    private static final Map<ServerPlayer, ChargeState> CHARGING = SunspotLifeState.newMap();
     private static final List<Orb> ORBS = new ArrayList<>();
 
     static boolean charging(ServerPlayer p) {
@@ -311,7 +312,8 @@ public final class SolarMiniSun {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         ServerLevel level = p.serverLevel();
         long now = level.getGameTime();
-        boolean powered = SolarFlight.powered(p);
+        // Level loss cancels through the idle cleanup below; it is not a key release that launches the sun.
+        boolean powered = SolarFlight.powered(p) && SolarFire.mastered(p);
         boolean held = powered && SolarFire.holdingMiniSun(p);
         ChargeState s = CHARGING.get(p);
 
@@ -461,6 +463,17 @@ public final class SolarMiniSun {
                 continue;
             }
             syncOrb(o.level, o.id, owner.getId(), true, false, o.pos, o.vel, o.radius(), o.charge, o.intensity());
+        }
+    }
+
+    @SubscribeEvent
+    public static void clonePlayer(PlayerEvent.Clone event) {
+        if (event.isWasDeath() && event.getOriginal() instanceof ServerPlayer original) {
+            ChargeState s = CHARGING.remove(original);
+            if (s != null && s.id > 0) {
+                syncOrb(original.serverLevel(), s.id, original.getId(), false, true,
+                        original.position(), Vec3.ZERO, 0f, 0f, 0f);
+            }
         }
     }
 

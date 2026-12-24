@@ -39,6 +39,7 @@ public final class MasteryPanel {
     private static final Map<ResourceLocation,Provider> PROVIDERS=Map.of(
         XGeneration.id("magneto"),MagnetoMasteryPanel::progress,
         XGeneration.id("storm"),StormMasteryPanel::progress,
+        XGeneration.id("sunspot"),dev.xgeneration.sunspot.SolarFireClient::progress,
         XGeneration.id("iceman"),IceMasteryPanel::progress,
         XGeneration.id("shadowcat"),ShadowcatMasteryPanel::progress,
         XGeneration.id("nightcrawler"),NightcrawlerMasteryPanel::progress);

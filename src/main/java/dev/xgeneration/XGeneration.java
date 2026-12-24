@@ -29,17 +29,10 @@ public final class XGeneration {
                     dev.xgeneration.genetics.GeneSurvey.fillTab(output);
                     dev.xgeneration.feral.ImplantChamber.fillTab(output);
                     dev.xgeneration.feral.AlloyFurnace.fillTab(output);
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("cyclops")));
-                    output.accept(dev.xgeneration.genetics.Genetics.freshFeralSample());
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("colossus")));
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("nightcrawler")));
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("beast")));
-                    output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("magik")));
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("storm")));
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("magneto")));
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("iceman")));
-                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("shadowcat")));
+                    for(var profile:dev.xgeneration.genetics.Genetics.CREATIVE_SAMPLE_POWERS){
+                        output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(profile));
+                        if(profile.equals(id("beast")))output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
+                    }
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());

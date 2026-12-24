@@ -1,11 +1,22 @@
 package dev.xgeneration.iceman.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.iceman.Iceman;
 import dev.xgeneration.iceman.IceStatus;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
+import org.lwjgl.glfw.GLFW;
 import net.minecraft.util.Mth;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -25,8 +36,16 @@ import net.minecraftforge.fml.common.Mod;
 public final class IceCombatClient {
     private static boolean held;
     private static int ticks;
-    private static int focus = 40;
-    private static float shownFocus = 40, previousFocus = 40;
+    // The existing wire format is spread (0=narrow,100=wide), the inverse of solar focus.
+    private static final float IDLE_RING=.72f;
+    private static float focusTarget=40, focusFrom=40, shownFocus=40;
+    private static long focusStartNs, focusChangedNs;
+    private static LocalPlayer inputOwner;
+    private static ClientLevel inputLevel;
+    private record Point(float x,float y) {}
+    private record View(LocalPlayer owner,ClientLevel level,Matrix4f worldToClip,Vec3 camera,
+                        float partialTick,long ns) {}
+    private static View view;
     private IceCombatClient() {}
 
     private static boolean able(Minecraft mc) {
@@ -49,6 +68,7 @@ public final class IceCombatClient {
     @SubscribeEvent public static void use(InputEvent.InteractionKeyMappingTriggered event) {
         if (!event.isUseItem()) return;
         var mc = Minecraft.getInstance();
+        syncOwner(mc);
         if (mc.screen != null || !able(mc)) return;
         if (!held && vanillaInteraction(mc)) return;
         event.setCanceled(true);
@@ -56,65 +76,142 @@ public final class IceCombatClient {
         if (!held) {
             held = true;
             ticks = 0;
-            IceStatus.sendCombat((byte)0,focus);
+            IceStatus.sendCombat((byte)0,focusByte());
         }
     }
 
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent event) {
         var mc=Minecraft.getInstance();
-        if (!showIceReticle() || !Screen.hasControlDown()) return;
+        if (!showIceReticle()) return;
+        long window=mc.getWindow().getWindow();
+        if (!InputConstants.isKeyDown(window,GLFW.GLFW_KEY_LEFT_CONTROL)
+                && !InputConstants.isKeyDown(window,GLFW.GLFW_KEY_RIGHT_CONTROL)) return;
         double delta=event.getScrollDelta();
-        if (delta == 0) return;
+        if (!Double.isFinite(delta) || delta==0) return;
         event.setCanceled(true);
-        int step=Mth.clamp((int)Math.round(Math.abs(delta)),1,4)*5;
-        int newFocus=Mth.clamp(focus + (delta > 0 ? -step : step),0,100);
-        if (newFocus != focus) {
-            focus=newFocus;
-            if (held && able(mc)) IceStatus.sendCombat((byte)4,focus);
-        }
+        applyFocusScroll(delta);
+    }
+
+    static void applyFocusScroll(double delta) {
+        if (!Double.isFinite(delta) || delta==0) return;
+        var mc=Minecraft.getInstance();
+        syncOwner(mc);
+        long now=System.nanoTime();
+        updateFocus(now);
+        // Same wheel direction and .1 step as Sunspot: up widens, down concentrates.
+        int before=focusByte();
+        focusTarget=Mth.clamp((float)(focusTarget+delta*10),0f,100f);
+        focusFrom=shownFocus;
+        focusStartNs=focusChangedNs=now;
+        if (held && able(mc) && focusByte()!=before) IceStatus.sendCombat((byte)4,focusByte());
+    }
+
+    static void updateFocus(long now) {
+        if (focusStartNs==0) return;
+        float elapsedMs=(now-focusStartNs)/1_000_000f;
+        shownFocus=IceStatus.easeFocus(focusFrom,focusTarget,elapsedMs);
+        if (elapsedMs>=95f) focusStartNs=0;
+    }
+
+    static int focusByte() { return Math.round(focusTarget); }
+
+    public static float displayedSpread() {
+        updateFocus(System.nanoTime());
+        return shownFocus;
+    }
+
+    static float focusRadius(float spread) { return IceStatus.focusRadius(spread); }
+
+    private static void syncOwner(Minecraft mc) {
+        if (inputOwner==mc.player && inputLevel==mc.level) return;
+        inputOwner=mc.player;
+        inputLevel=mc.level;
+        held=false;
+        ticks=0;
+        view=null;
+        shownFocus=focusFrom=focusTarget;
+        focusStartNs=focusChangedNs=0;
     }
 
     private static boolean showIceReticle() {
         var mc=Minecraft.getInstance();
-        return mc.player!=null && mc.level!=null && !mc.player.isSpectator() &&
-            mc.screen==null && !mc.options.hideGui && Iceman.iceForm(mc.player) && Iceman.powered(mc.player);
+        return mc.player!=null && mc.level!=null && mc.getCameraEntity()==mc.player &&
+            mc.player.isAlive() && !mc.player.isSpectator() && mc.screen==null && !mc.options.hideGui &&
+            Iceman.iceForm(mc.player) && Iceman.powered(mc.player);
+    }
+
+    @SubscribeEvent public static void captureView(RenderLevelStageEvent event) {
+        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
+        var mc=Minecraft.getInstance();
+        if (!showIceReticle() || mc.options.getCameraType().isFirstPerson()) return;
+        syncOwner(mc);
+        view=new View(mc.player,mc.level,new Matrix4f(event.getProjectionMatrix()).mul(event.getPoseStack().last().pose()),
+                event.getCamera().getPosition(),event.getPartialTick(),System.nanoTime());
     }
 
     @SubscribeEvent public static void replaceCrosshair(RenderGuiOverlayEvent.Pre event) {
-        if (event.getOverlay()==VanillaGuiOverlay.CROSSHAIR.type() && showIceReticle()) event.setCanceled(true);
+        if (event.getOverlay()!=VanillaGuiOverlay.CROSSHAIR.type() || event.isCanceled() || !showIceReticle()) return;
+        event.setCanceled(true);
+        if (Minecraft.getInstance().options.getCameraType().isFirstPerson())
+            drawReticles(event.getGuiGraphics(),event.getWindow().getGuiScaledWidth(),
+                    event.getWindow().getGuiScaledHeight(),false);
     }
 
     @SubscribeEvent public static void ring(RenderGuiOverlayEvent.Post event) {
         if (event.getOverlay()!=VanillaGuiOverlay.HOTBAR.type() || !showIceReticle() ||
-                !Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
-        var mc=Minecraft.getInstance();
-        int height=event.getWindow().getGuiScaledHeight(), width=event.getWindow().getGuiScaledWidth();
-        // Keep the tiny focused ring, but make the spread end visibly wider.
-        // Screen-space guide only: the synchronized 0..100 frost focus stays unchanged.
-        float wide = Mth.clamp(Math.min(width,height) * .12f, 14f, 23.5f);
-        float radius = Mth.lerp(Mth.lerp(event.getPartialTick(),previousFocus,shownFocus)/100f,3.7f,wide);
-        drawRing(event.getGuiGraphics(),width/2,height/2,radius);
+                Minecraft.getInstance().options.getCameraType().isFirstPerson()) return;
+        drawReticles(event.getGuiGraphics(),event.getWindow().getGuiScaledWidth(),
+                event.getWindow().getGuiScaledHeight(),true);
     }
 
-    private static void drawRing(GuiGraphics g,int x,int y,float r) {
-        // Coverage-based single rim, so the changing radius has no chunky outline
-        // and the ring remains readable against both ice mist and dark terrain.
-        double outer=(r+.90)*(r+.90), inner=(r-.90)*(r-.90);
-        for (int dy=-Mth.ceil(r+1);dy<=Mth.ceil(r+1);dy++) {
-            double y2=dy*(double)dy;
-            int start=(int)Math.floor(Math.sqrt(Math.max(0,inner-y2)));
-            int end=(int)Math.ceil(Math.sqrt(Math.max(0,outer-y2)));
-            float top=Mth.clamp(1-(dy+r)/(2f*r),0,1);
-            int rgb=(Math.round(Mth.lerp(top,137,214))<<16) |
-                (Math.round(Mth.lerp(top,207,247))<<8) | 255;
-            for (int dx=start;dx<=end;dx++) {
-                double error=Math.abs(Math.sqrt(y2+dx*(double)dx)-r);
-                int alpha=(int)Math.round(Math.max(0,1-error/.90)*218);
-                if (alpha==0) continue;
-                int color=(alpha<<24)|rgb;
-                g.fill(x+dx,y+dy,x+dx+1,y+dy+1,color);
-                if (dx!=0) g.fill(x-dx,y+dy,x-dx+1,y+dy+1,color);
-            }
+    private static Point crosshairCenter(int width,int height) {
+        return new Point((width-15)/2+7.5f,(height-15)/2+7.5f);
+    }
+
+    private static Point worldRing(LocalPlayer p,Vec3 direction,int width,int height,long now) {
+        View frame=view;
+        if (frame==null || frame.owner()!=p || frame.level()!=p.level()
+                || now-frame.ns()<0 || now-frame.ns()>120_000_000L) return null;
+        Vec3 eye=p.getEyePosition(frame.partialTick());
+        double range=IceStatus.focusRange(shownFocus);
+        var hit=p.level().clip(new ClipContext(eye,eye.add(direction.scale(range)),
+                ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,p));
+        Vec3 anchor=hit.getType()==HitResult.Type.MISS ? eye.add(direction.scale(range*.55)) : hit.getLocation();
+        Vec3 relative=anchor.subtract(frame.camera());
+        var clip=frame.worldToClip().transform(new Vector4f((float)relative.x,(float)relative.y,(float)relative.z,1));
+        if (!Float.isFinite(clip.w) || clip.w<=.001f) return null;
+        float x=(clip.x/clip.w*.5f+.5f)*width, y=(.5f-clip.y/clip.w*.5f)*height;
+        return Float.isFinite(x+y) && x>=0 && x<=width && y>=0 && y<=height ? new Point(x,y) : null;
+    }
+
+    private static float ringOpacity(LocalPlayer p,long now) {
+        if (held && IceStatus.clientSpraying(p)) return 1f;
+        if (focusChangedNs==0) return IDLE_RING;
+        long elapsed=Math.max(0,now-focusChangedNs);
+        if (elapsed<=200_000_000L) return 1f;
+        float t=Mth.clamp((elapsed-200_000_000L)/600_000_000f,0f,1f);
+        return Mth.lerp(t*t*(3-2*t),1f,IDLE_RING);
+    }
+
+    private static void drawReticles(GuiGraphics gui,int width,int height,boolean thirdPerson) {
+        var mc=Minecraft.getInstance();
+        syncOwner(mc);
+        long now=System.nanoTime();
+        updateFocus(now);
+        // The guide follows only our facing ray; it never locks or attracts the spray to a creature.
+        Point center=thirdPerson && view!=null
+                ? worldRing(mc.player,mc.player.getViewVector(view.partialTick()),width,height,now) : null;
+        if (center==null) center=crosshairCenter(width,height);
+        gui.flush();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        try {
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            IceFocusReticles.draw(gui.pose().last().pose(),center.x(),center.y(),focusRadius(shownFocus),
+                    ringOpacity(mc.player,now),now);
+        } finally {
+            RenderSystem.setShaderColor(1f,1f,1f,1f);
+            RenderSystem.disableBlend();
         }
     }
 
@@ -131,15 +228,15 @@ public final class IceCombatClient {
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         var mc = Minecraft.getInstance();
-        previousFocus = shownFocus;
-        shownFocus = IceStatus.advanceFocus(shownFocus, focus);
+        syncOwner(mc);
+        updateFocus(System.nanoTime());
         if (!held) return;
         boolean ok = mc.screen == null && able(mc);
         if (!ok || !mc.options.keyUse.isDown()) {
             held = false;
-            if (mc.getConnection() != null) IceStatus.sendCombat((byte)(ok ? 1 : 3),focus);
+            if (mc.getConnection() != null) IceStatus.sendCombat((byte)(ok ? 1 : 3),focusByte());
         } else if (++ticks % 12 == 0) {
-            IceStatus.sendCombat((byte)2,focus);
+            IceStatus.sendCombat((byte)2,focusByte());
         }
     }
 

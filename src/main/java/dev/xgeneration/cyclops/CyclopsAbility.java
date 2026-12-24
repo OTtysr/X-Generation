@@ -1,5 +1,6 @@
 package dev.xgeneration.cyclops;
 
+import com.google.common.collect.MapMaker;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.iceman.IceWallEntity;
 import dev.xgeneration.xavier.XavierAbility;
@@ -46,13 +47,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.WeakHashMap;
 
 /**
- * 7-slot Palladium ability implementation for Cyclops:
+ * 6-key Palladium ability implementation for Cyclops (original semantic slot IDs retained):
  *   0: Optic Blast (hold/tap, governed by 25/50/75/100% gear + 0-100 heat CD; uncontrolled burst if eyes closed)
+ *      Sneak + press = Kinetic Recoil (air soft-landing / ground slide + close knockback)
  *   1: Aperture Gear (tap = gear up, sneak+tap = gear down; 0 CD)
- *   2: Kinetic Recoil (air soft-landing / ground slide + close knockback)
+ *   2: Retired independent Kinetic Recoil slot; only the slot-0 modifier can activate it
  *   3: Ricochet Geometry (hold = live 3-bounce preview -> release to fire) / Sneak+tap = 80m Piercing Lance
  *   4: Wide-Angle Sweep (65 deg ruby-quartz wall clearing crowds & projectiles)
  *   5: Tactical Lock (mark target for +25% beam dmg & ricochet homing) / Sneak+tap = Thermal Vent shockwave
@@ -63,7 +64,9 @@ public final class CyclopsAbility extends Ability {
         DeferredRegister.create(Ability.REGISTRY.getRegistryKey(), XGeneration.ID);
     private static final IntegerProperty SLOT =
         (IntegerProperty) new IntegerProperty("slot").configurable("Cyclops skill slot");
-    private static final Map<ServerPlayer, State> STATES = new WeakHashMap<>();
+    // Entity equality uses reusable network IDs; a physical press belongs to one live player.
+    private static final Map<ServerPlayer, State> STATES = new MapMaker().weakKeys().makeMap();
+    private enum PrimaryPress { NONE, OPTIC, RECOIL }
 
     private static final DustParticleOptions RUBY_DUST = new DustParticleOptions(new Vector3f(1.00f, 0.22f, 0.68f), 1.25f);
     private static final DustParticleOptions CORE_DUST = new DustParticleOptions(new Vector3f(1.00f, 0.84f, 0.95f), 0.9f);
@@ -81,7 +84,10 @@ public final class CyclopsAbility extends Ability {
         long lastActionTick = Long.MIN_VALUE;
         int lastActionSlot = -1;
 
-        // Primary sustained firing state
+        // Latch the physical key edge, NEVER the current sneak state during a hold.
+        PrimaryPress primaryPress=PrimaryPress.NONE;
+        java.lang.ref.WeakReference<AbilityInstance> primaryEntry;
+        long lastPrimaryPress=Long.MIN_VALUE;
         boolean firingPrimary;
         int firingTicks;
         int windupRemaining;
@@ -171,9 +177,17 @@ public final class CyclopsAbility extends Ability {
         long t = now(p);
 
         if (slot == 0) {
-            beginPrimary(p, s);
+            // Only the native remappable held-key edge starts either branch. A
+            // cooldown-denied or completed recoil cannot turn into a blast mid-hold.
+            if (!entry.keyPressed || s.primaryPress!=PrimaryPress.NONE || s.lastPrimaryPress==t) return;
+            s.lastPrimaryPress=t;
+            s.primaryEntry=new java.lang.ref.WeakReference<>(entry);
+            s.primaryPress=p.isShiftKeyDown()?PrimaryPress.RECOIL:PrimaryPress.OPTIC;
+            if (s.primaryPress==PrimaryPress.RECOIL) castKineticRecoil(p,s);
+            else beginPrimary(p,s);
             return;
         }
+        if (slot == 2) return; // Retired key: no independent recoil path, even from a legacy power file.
         if (slot == 3) {
             if (Cyclops.eyesClosed(p)) {
                 warnNeedVisor(p);
@@ -193,14 +207,13 @@ public final class CyclopsAbility extends Ability {
             return;
         }
 
-        // Action slots (1, 2, 4, 5, 6): guard against duplicate edge triggers in the same tick
+        // Action slots (1, 4, 5, 6): guard against duplicate edge triggers in the same tick
         if (s.lastActionSlot == slot && s.lastActionTick == t) return;
         s.lastActionSlot = slot;
         s.lastActionTick = t;
 
         switch (slot) {
             case 1 -> cycleGear(p, s, p.isShiftKeyDown() ? -1 : 1);
-            case 2 -> castKineticRecoil(p, s);
             case 4 -> castWideSweep(p, s);
             case 5 -> {
                 if (p.isShiftKeyDown()) castThermalVent(p, s);
@@ -212,12 +225,14 @@ public final class CyclopsAbility extends Ability {
 
     @Override
     public void tick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
-        if (!enabled || !(entity instanceof ServerPlayer p) || !p.isAlive() || p.isSpectator() || !Cyclops.worn(p)) return;
-        int slot = entry.getProperty(SLOT);
-        State s = state(p);
-        if (slot == 0 && s.firingPrimary) {
-            tickPrimary(p, s);
+        if (!(entity instanceof ServerPlayer p) || entry.getProperty(SLOT)!=0) return;
+        State s=STATES.get(p);
+        if (s==null || s.primaryEntry==null || s.primaryEntry.get()!=entry) return;
+        if (!enabled || !entry.keyPressed || !p.isAlive() || p.isSpectator() || !Cyclops.worn(p)) {
+            endPrimaryPress(p,s,entry);
+            return;
         }
+        if (s.primaryPress==PrimaryPress.OPTIC && s.firingPrimary) tickPrimary(p,s);
     }
 
     @Override
@@ -226,8 +241,8 @@ public final class CyclopsAbility extends Ability {
         State s = STATES.get(p);
         if (s == null) return;
         int slot = entry.getProperty(SLOT);
-        if (slot == 0 && s.firingPrimary) {
-            stopPrimary(p, s, false);
+        if (slot == 0) {
+            endPrimaryPress(p,s,entry);
         } else if (slot == 3 && s.aimingRicochet) {
             s.aimingRicochet = false;
             if (p.isAlive() && !p.isSpectator() && Cyclops.hasVisor(p)) {
@@ -237,6 +252,13 @@ public final class CyclopsAbility extends Ability {
                 syncStatus(p, s, 0f);
             }
         }
+    }
+
+    private static void endPrimaryPress(ServerPlayer p,State s,AbilityInstance entry) {
+        if (s.primaryEntry==null || s.primaryEntry.get()!=entry) return;
+        s.primaryEntry=null;
+        s.primaryPress=PrimaryPress.NONE;
+        if (s.firingPrimary) stopPrimary(p,s,false);
     }
 
     // --- Slot 0: Primary Optic Blast (25/50/75/100% Gear + Heat) ---
@@ -343,7 +365,7 @@ public final class CyclopsAbility extends Ability {
         syncStatus(p, s, 0f);
     }
 
-    // --- Slot 2: Kinetic Recoil (X-Men '97 soft landing / reverse slide) ---
+    // --- Slot 0 sneak press: Kinetic Recoil (X-Men '97 soft landing / reverse slide) ---
     private static void castKineticRecoil(ServerPlayer p, State s) {
         if (Cyclops.eyesClosed(p)) { warnNeedVisor(p); return; }
         long t = now(p);
@@ -636,11 +658,15 @@ public final class CyclopsAbility extends Ability {
     private static void onPlayerTick(TickEvent.PlayerTickEvent e) {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
         State s = STATES.get(p);
-        if (!Cyclops.worn(p)) {
-            if (s != null) {
-                STATES.remove(p);
-            }
+        if (!p.isAlive() || p.isRemoved() || !Cyclops.worn(p)) {
+            if (s != null) STATES.remove(p);
             return;
+        }
+        if (s!=null && s.primaryEntry!=null && s.primaryEntry.get()==null) {
+            // The native ability instance was removed, so its held receipt is no longer valid.
+            s.primaryEntry=null;
+            s.primaryPress=PrimaryPress.NONE;
+            if (s.firingPrimary) stopPrimary(p,s,false);
         }
         if (s == null) s = state(p);
         long t = now(p);

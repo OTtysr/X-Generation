@@ -24,6 +24,8 @@ abstract class ColossusProportionsMixin {
     }
     @Inject(method="setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",at=@At("TAIL"))
     private void xgeneration$solarFireArms(LivingEntity e,float a,float b,float c,float d,float f,CallbackInfo ci){
+        if(e instanceof net.minecraft.client.player.AbstractClientPlayer p)
+            dev.xgeneration.sunspot.SunspotFlightPose.applyModelPose((PlayerModel<?>)(Object)this,p);
         dev.xgeneration.sunspot.SolarFireClient.applySprayPose((PlayerModel<?>)(Object)this,e);
         dev.xgeneration.sunspot.SolarCombatClient.applyModelPose((PlayerModel<?>)(Object)this,e);
     }

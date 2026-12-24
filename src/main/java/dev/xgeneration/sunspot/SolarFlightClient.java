@@ -21,7 +21,6 @@ final class SolarFlightClient {
     private static ClientLevel world;
     private static boolean ctrlDown, tap, usedWheel, pendingToggle, requested;
     private static boolean sentBoost, wasMoving;
-    private static long ctrlStartNs;
 
     private SolarFlightClient() {}
 
@@ -29,21 +28,6 @@ final class SolarFlightClient {
     static void consumedControlScroll() {
         usedWheel = true;
         pendingToggle = false;
-    }
-
-    static void consumedAltScroll() {
-        PalmThrustClient.consumedAltScroll();
-    }
-
-    static void ignorePairedAltGrControl(long rightAltStart) {
-        // On Windows ALT_GR may also report a left Ctrl edge. Only suppress a nearly
-        // simultaneous left edge after right Alt actually did something.
-        long window = Minecraft.getInstance().getWindow().getWindow();
-        if (rightAltStart > 0L && ctrlStartNs > 0L && Math.abs(ctrlStartNs - rightAltStart) <= 25_000_000L
-                && InputConstants.isKeyDown(window, GLFW.GLFW_KEY_LEFT_CONTROL)
-                && !InputConstants.isKeyDown(window, GLFW.GLFW_KEY_RIGHT_CONTROL)) {
-            tap = false;
-        }
     }
 
     static void energyChanged(int amount) {
@@ -74,13 +58,11 @@ final class SolarFlightClient {
             world = level;
             owner = player;
             ctrlDown = down;
-            ctrlStartNs = 0;
             tap = usedWheel = pendingToggle = requested = sentBoost = wasMoving = false;
         }
         if (!eligible) {
             tap = pendingToggle = requested = wasMoving = false;
         } else if (down && !ctrlDown) {
-            ctrlStartNs = System.nanoTime();
             tap = true;
             usedWheel = false;
         } else if (!down && ctrlDown) {
@@ -110,8 +92,8 @@ final class SolarFlightClient {
         var keys = mc.options;
         int forward = axis(keys.keyUp.isDown(), keys.keyDown.isDown());
         int strafe = axis(keys.keyRight.isDown(), keys.keyLeft.isDown());
-        int vertical = axis(keys.keyJump.isDown(), keys.keyShift.isDown());
-        // Alt alone supplies lift and counts as movement even if WASD is released.
+        int vertical = axis(keys.keyJump.isDown(), keys.keyShift.isDown() && !PalmThrustClient.adjustingAim());
+        // Palm thrust alone supplies lift and counts as movement even if WASD is released.
         boolean moving = forward != 0 || strafe != 0 || vertical != 0 || PalmThrustClient.current(p).active();
 
         if (wasMoving && !moving) {

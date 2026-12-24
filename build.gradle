@@ -98,7 +98,47 @@ minecraft {
     }
 }
 
+// Optional official recipe-viewer APIs. Use a verified, tiny local Maven mirror
+// in Gradle's existing cache when available, so offline development is unchanged.
+def recipeViewerMirror = new File(gradle.gradleUserHomeDir, 'xgeneration-recipe-viewer-maven')
 repositories {
+    if (recipeViewerMirror.isDirectory()) {
+        maven {
+            name = 'XGenerationRecipeViewerCache'
+            url = uri(recipeViewerMirror)
+            metadataSources { mavenPom(); artifact(); ignoreGradleMetadataRedirection() }
+            content {
+                includeGroup 'mezz.jei'
+                includeGroup 'dev.emi'
+                includeGroup 'me.shedaniel'
+                includeGroup 'me.shedaniel.cloth'
+                includeGroup 'dev.architectury'
+            }
+        }
+    }
+    maven {
+        name = 'JEI'
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
+    maven {
+        name = 'EMI'
+        url = 'https://repo.sleeping.town/'
+        content { includeGroup 'dev.emi' }
+    }
+    maven {
+        name = 'REI'
+        url = 'https://maven.shedaniel.me/'
+        content {
+            includeGroup 'me.shedaniel'
+            includeGroup 'me.shedaniel.cloth'
+        }
+    }
+    maven {
+        name = 'Architectury'
+        url = 'https://maven.architectury.dev/'
+        content { includeGroup 'dev.architectury' }
+    }
     if (providers.gradleProperty('coexist').isPresent() || providers.gradleProperty('externalNeedle').isPresent()) {
         maven { url = uri('qa-repo'); content { includeGroup 'qa.compat' } }
     }
@@ -129,6 +169,15 @@ dependencies {
     implementation fg.deobf('maven.modrinth:ldlib:YSOP0G6O')
     implementation fg.deobf('maven.modrinth:photon-editor:a7chTVuf')
     implementation fg.deobf('maven.modrinth:playeranimator:xe2EVE6q')
+
+    // APIs only: do not install any viewer automatically or package third-party classes.
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-common-api:15.74.0.233') { transitive = false }
+    compileOnly fg.deobf('mezz.jei:jei-1.20.1-forge-api:15.74.0.233') { transitive = false }
+    compileOnly fg.deobf('dev.emi:emi-forge:1.1.24+1.20.1:api') { transitive = false }
+    compileOnly fg.deobf('me.shedaniel:RoughlyEnoughItems-api-forge:12.1.785') { transitive = false }
+    // REI's public API exposes Cloth math and Architectury fluid types.
+    compileOnly fg.deobf('me.shedaniel.cloth:cloth-config-forge:11.1.136') { transitive = false }
+    compileOnly fg.deobf('dev.architectury:architectury-forge:9.2.14') { transitive = false }
 }
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

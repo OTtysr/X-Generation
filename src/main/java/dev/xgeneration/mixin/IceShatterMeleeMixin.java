@@ -21,6 +21,6 @@ abstract class IceShatterMeleeMixin {
 
     @Inject(method="attack(Lnet/minecraft/world/entity/Entity;)V",at=@At("RETURN"))
     private void xgeneration$iceFistAfterVanillaKnock(Entity target,CallbackInfo callback) {
-        IceHumanFist.finish((Player)(Object)this);
+        IceHumanFist.finish((Player)(Object)this,target);
     }
 }

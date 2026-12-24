@@ -65,7 +65,7 @@ public final class IceShatter {
         if (!(actor instanceof ServerPlayer player) || !(entity instanceof LivingEntity target) ||
                 source.getEntity()!=player || source.getDirectEntity()!=player || damage<=0)
             return entity.hurt(source,damage);
-        if (IceHumanFist.sprintReady(player,target)) return IceHumanFist.sprintHit(player,target,source,damage);
+        if (IceHumanFist.chargedReady(player,target)) return IceHumanFist.chargedHit(player,target,source,damage);
         Coat coat=COATS.get(target);
         if (coat==null || !coat.owner().equals(player.getUUID()) || coat.expires()<=target.level().getGameTime()
                 || coat.world()!=target.level().dimension() || !Iceman.powered(player) || !IceCombat.canDamage(player,target))

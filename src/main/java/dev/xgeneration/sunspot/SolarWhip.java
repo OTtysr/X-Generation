@@ -1,30 +1,20 @@
 package dev.xgeneration.sunspot;
 
 import dev.xgeneration.XGeneration;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Deque;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
-import java.util.WeakHashMap;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -33,7 +23,7 @@ import net.minecraftforge.fml.common.Mod;
  * Solar Whip / Arc Sweep:
  * Automatically triggered when either hand sweeps its firing direction quickly
  * (manual mouse flick, fast tracking switch, or dual-hand pull-apart).
- * Deals a swept slash hit and leaves a lingering burning plasma arc in world space.
+ * Deals a swept slash hit.
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 final class SolarWhip {
@@ -43,11 +33,7 @@ final class SolarWhip {
     private static final double SWEEP_MIN_ANGLE = Math.acos(SWEEP_MIN_DOT);
     private static final double SWEEP_MAX_ANGLE = 1.65; // ~95 deg safety clamp
     private static final int MAX_TICK_GAP = 2;
-    private static final int MAX_ARCS_PER_PLAYER = 42;
     private static final int SLASH_COOLDOWN_TICKS = 6;
-    private static final int BURN_INTERVAL_TICKS = 10;
-    private static final int SOUND_COOLDOWN_TICKS = 4;
-    private static final int BASE_ARC_LIFE = 52; // ~2.6s
 
     private static final class HandState {
         long lastTick = -100;
@@ -60,36 +46,9 @@ final class SolarWhip {
     private static final class PlayerState {
         final HandState[] hands = {new HandState(), new HandState()};
         final Map<Integer, Long> slashCooldowns = new HashMap<>();
-        long lastSoundTick = -100;
     }
 
-    private static final class ResidualArc {
-        final UUID ownerId;
-        final ResourceKey<Level> dimension;
-        final Vec3 a;
-        final Vec3 b;
-        final float focus;
-        final long bornTick;
-        final long expireTick;
-        final float intensity;
-        final float powerMul;
-
-        ResidualArc(UUID ownerId, ResourceKey<Level> dimension, Vec3 a, Vec3 b,
-                    float focus, long bornTick, int life, float intensity, float powerMul) {
-            this.ownerId = ownerId;
-            this.dimension = dimension;
-            this.a = a;
-            this.b = b;
-            this.focus = focus;
-            this.bornTick = bornTick;
-            this.expireTick = bornTick + life;
-            this.intensity = intensity;
-            this.powerMul = powerMul;
-        }
-    }
-
-    private static final WeakHashMap<ServerPlayer, PlayerState> STATES = new WeakHashMap<>();
-    private static final Map<UUID, Deque<ResidualArc>> ARCS = new HashMap<>();
+    private static final Map<ServerPlayer, PlayerState> STATES = SunspotLifeState.newMap();
 
     static void onFire(ServerPlayer p, int activeHands, SolarAim.Plan plan, float focus, long now) {
         if (p == null || activeHands == 0) return;
@@ -129,19 +88,6 @@ final class SolarWhip {
                         applySweepSlash(level, p, state, eye, prev.dir, dir, prevClip.rawDist, curr.rawDist,
                                 angle, focus, intensity, powerMul, source, now, a, b);
 
-                        // Spawn lingering residual arc floating slightly off impacted surfaces.
-                        int life = Mth.clamp(Math.round(BASE_ARC_LIFE + 12f * intensity), 44, 68);
-                        addResidualArc(p.getUUID(), level.dimension(), a, b, focus, now, life, intensity, powerMul);
-
-                        SolarFire.syncArcFx(p, slot, a, b, eye,
-                                (float) prevClip.rawDist, (float) curr.rawDist, focus, life, intensity);
-
-                        if (now - state.lastSoundTick >= SOUND_COOLDOWN_TICKS) {
-                            state.lastSoundTick = now;
-                            level.playSound(null, p.blockPosition(), SoundEvents.FIRECHARGE_USE,
-                                    SoundSource.PLAYERS, 0.22f + 0.14f * Math.min(1f, intensity),
-                                    1.52f + 0.28f * Math.min(1f, intensity));
-                        }
                     }
                 }
             }
@@ -231,7 +177,7 @@ final class SolarWhip {
         float dmg = (3.2f + 2.6f * Math.min(1.4f, intensity)) * (1f + powerMul);
         for (LivingEntity target : hitNow) {
             state.slashCooldowns.put(target.getId(), now);
-            target.hurt(source, dmg);
+            SolarFire.damageJet(p, target, source, dmg);
             target.setSecondsOnFire(2);
             if (sweepTangent.lengthSqr() > 0.5) {
                 double kb = 0.22 + 0.16 * Math.min(1f, intensity);
@@ -251,80 +197,10 @@ final class SolarWhip {
         return a.scale(wa).add(b.scale(wb)).normalize();
     }
 
-    private static void addResidualArc(UUID ownerId, ResourceKey<Level> dimension, Vec3 a, Vec3 b,
-                                       float focus, long bornTick, int life, float intensity, float powerMul) {
-        Deque<ResidualArc> list = ARCS.computeIfAbsent(ownerId, k -> new ArrayDeque<>());
-        while (list.size() >= MAX_ARCS_PER_PLAYER) list.pollFirst();
-        list.addLast(new ResidualArc(ownerId, dimension, a, b, focus, bornTick, life, intensity, powerMul));
-    }
-
-    private static double distPointToSegmentSqr(Vec3 p, Vec3 a, Vec3 b) {
-        Vec3 ab = b.subtract(a);
-        double lenSqr = ab.lengthSqr();
-        if (lenSqr < 1e-6) return p.distanceToSqr(a);
-        double t = Mth.clamp(p.subtract(a).dot(ab) / lenSqr, 0.0, 1.0);
-        return p.distanceToSqr(a.add(ab.scale(t)));
-    }
-
-    @SubscribeEvent
-    public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || ARCS.isEmpty()) return;
-        var server = event.getServer();
-
-        Iterator<Map.Entry<UUID, Deque<ResidualArc>>> mapIt = ARCS.entrySet().iterator();
-        while (mapIt.hasNext()) {
-            var entry = mapIt.next();
-            ServerPlayer owner = server.getPlayerList().getPlayer(entry.getKey());
-            Deque<ResidualArc> list = entry.getValue();
-            if (owner == null || !owner.isAlive()) {
-                list.removeIf(arc -> {
-                    ServerLevel lvl = server.getLevel(arc.dimension);
-                    return lvl == null || lvl.getGameTime() >= arc.expireTick;
-                });
-                if (list.isEmpty()) mapIt.remove();
-                continue;
-            }
-            DamageSource source = null;
-            Iterator<ResidualArc> it = list.iterator();
-            while (it.hasNext()) {
-                ResidualArc arc = it.next();
-                ServerLevel level = server.getLevel(arc.dimension);
-                if (level == null) {
-                    it.remove();
-                    continue;
-                }
-                long levelNow = level.getGameTime();
-                if (levelNow >= arc.expireTick) {
-                    it.remove();
-                    continue;
-                }
-                if (levelNow <= arc.bornTick || (levelNow - arc.bornTick) % BURN_INTERVAL_TICKS != 0) continue;
-
-                double radius = 0.95 + SolarFire.spread(arc.focus) * 0.7;
-                double radSqr = radius * radius;
-                AABB box = new AABB(arc.a, arc.b).inflate(radius + 0.5);
-                List<LivingEntity> victims = level.getEntitiesOfClass(LivingEntity.class, box,
-                        e -> SolarAim.eligible(owner, e));
-                if (victims.isEmpty()) continue;
-
-                float burnDmg = (1.5f + 1.0f * Math.min(1.2f, arc.intensity)) * (1f + arc.powerMul);
-                for (LivingEntity victim : victims) {
-                    Vec3 center = victim.getBoundingBox().getCenter();
-                    if (distPointToSegmentSqr(center, arc.a, arc.b) > radSqr) continue;
-                    if (source == null) source = SolarFire.damageSource(owner);
-                    victim.hurt(source, burnDmg);
-                    victim.setSecondsOnFire(2);
-                }
-            }
-            if (list.isEmpty()) mapIt.remove();
-        }
-    }
-
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer p) {
             STATES.remove(p);
-            ARCS.remove(p.getUUID());
         }
     }
 

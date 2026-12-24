@@ -6,14 +6,11 @@ import dev.xgeneration.iceman.Iceman;
 import dev.xgeneration.mixin.VanillaHandInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.npc.AbstractVillager;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -31,7 +28,6 @@ import net.minecraftforge.fml.common.Mod;
 public final class IceFistClient {
     private static LocalPlayer local;
     private static boolean claimed;
-    private static int sprintSyncTick = Integer.MIN_VALUE;
 
     private IceFistClient() {}
 
@@ -58,10 +54,11 @@ public final class IceFistClient {
         // Leave off-hand items alone: arbitrary items can implement their own right-click action.
         if (!player.getItemInHand(rightSlot).isEmpty() || !player.getOffhandItem().isEmpty()
             || prefersVanillaInteraction(mc)) return;
-        if (!claimed && IceStatus.clientIcedFist(player)) return;
         event.setCanceled(true);
         event.setSwingHand(false);
         if (!claimed) {
+            // Ask once on a real new press even if an old visual receipt has not
+            // cleared yet. Only the server may accept/reject a charge or charge cold.
             claimed = true;
             IceStatus.sendFistCharge();
         }
@@ -71,30 +68,6 @@ public final class IceFistClient {
         if (local == player) return;
         local = player;
         claimed = false;
-        sprintSyncTick = Integer.MIN_VALUE;
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void sprintAttack(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!event.isAttack() || event.isCanceled() || event.getHand() != InteractionHand.MAIN_HAND) return;
-        var mc = Minecraft.getInstance();
-        var player = mc.player;
-        var connection = mc.getConnection();
-        if (player == null || connection == null || mc.screen != null || !player.isAlive() || player.isSpectator()
-            || !player.isSprinting() || !mc.options.keyUp.isDown() || !player.input.hasForwardImpulse()
-            || mc.options.keyShift.isDown() || player.isShiftKeyDown() || player.isPassenger()
-            || player.isFallFlying() || player.getAbilities().flying || player.isUsingItem()
-            || !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()
-            || !Iceman.powered(player) || !IceStatus.clientIcedFist(player)) return;
-        if (!(mc.hitResult instanceof EntityHitResult hit) || !(hit.getEntity() instanceof LivingEntity target)
-            || target == player || !target.isAlive() || target.isSpectator() || player.isAlliedTo(target)
-            || (target instanceof Player other && !player.canHarmPlayer(other))) return;
-        updatePlayer(player);
-        if (sprintSyncTick == player.tickCount) return;
-        sprintSyncTick = player.tickCount;
-        // A successful server hit clears sprint; the local mob prediction need not.
-        // Reassert the player's real sprint before vanilla queues this normal attack.
-        connection.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_SPRINTING));
     }
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -105,7 +78,7 @@ public final class IceFistClient {
         var player = mc.player;
         if (event.isCanceled() || event.getHand() != InteractionHand.OFF_HAND || !event.getItemStack().isEmpty()
             || player == null || player.isInvisible() || player.getMainArm() != HumanoidArm.LEFT
-            || !IceStatus.clientIcedFist(player)) return;
+            || !IceFistAppearance.visibleFist(player)) return;
         var pose = event.getPoseStack();
         pose.pushPose();
         try {

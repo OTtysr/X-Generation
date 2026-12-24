@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.iceman.IceWallEntity;
+import dev.xgeneration.iceman.IceTerrain;
 import dev.xgeneration.iceman.IceTrailEntity;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.world.level.ChunkPos;
@@ -42,22 +43,74 @@ public final class IcePunchFloor {
     private static final ArrayDeque<Patch> PATCHES = new ArrayDeque<>();
     private static final int MAX_PATCHES = 12, RESAMPLE_PERIOD = 4, MAX_FACES = 768;
     private static final double OFFSET = .014, MIN_SAMPLE = .008, MAX_STEP = .504;
+    private static final double SURGE_REVEAL=2.4, SURGE_BACK=1.75;
     private static ClientLevel world;
 
     private IcePunchFloor() {}
 
-    static void strike(ClientLevel level, Vec3 center, boolean advanced, int sourceId, float scale) {
+    static void strike(ClientLevel level, Vec3 center, boolean advanced, int sourceId, float scale, Vec3 end,
+                       boolean leadFist) {
         switchWorld(level);
         long now = level.getGameTime();
         for (Patch patch : PATCHES) {
+            if(leadFist && patch.surgeField && patch.source==sourceId && now-patch.start<=3
+                    && patch.center.distanceToSqr(center)<.0025)return;
             if (patch.source == sourceId && now - patch.start <= 2
                     && patch.center.distanceToSqr(center) < .0016) return;
         }
-        double radius = (advanced ? 3.0 : 2.05)*scale + IceWallEntity.radialFront(advanced) + .14;
-        Patch patch = new Patch(center, radius, now, sourceId);
+        double radius = leadFist ? .88+.62*Mth.clamp((scale-1f)/.65f,0f,1f) :
+                (advanced ? 3.0 : 2.05)*scale + IceWallEntity.radialFront(advanced) + .14;
+        Vec3 path=end.subtract(center);
+        double reach=path.horizontalDistance();
+        boolean surge=!leadFist && reach>1 && reach<12;
+        Patch patch = new Patch(center, surge ? reach+4.5 : radius, now, sourceId,
+                surge ? path.normalize() : Vec3.ZERO,leadFist);
         patch.refresh(level, now);
         while (PATCHES.size() >= MAX_PATCHES) PATCHES.removeFirst();
         PATCHES.addLast(patch);
+    }
+
+    /**
+     * An actual accepted forward crystal round updates the SAME floor patch.
+     * The server sends the stable impact origin, furthest accepted base edge
+     * projected onto the cast axis, and actual lateral half-width. No later
+     * round or unsupported terrain is predicted here.
+     */
+    static void surgePulse(ClientLevel level,Vec3 origin,Vec3 front,int source,float halfWidth){
+        if(!Float.isFinite(halfWidth) || halfWidth<.35f || halfWidth>6.5f)return;
+        Vec3 delta=new Vec3(front.x-origin.x,0,front.z-origin.z);
+        double reach=delta.horizontalDistance();
+        if(!Double.isFinite(reach) || reach<.30 || reach>IceTerrain.SURGE_MAX_REACH+3.0
+                || Math.abs(front.y-origin.y)>.12)return;
+        Vec3 axis=delta.scale(1/reach);
+        switchWorld(level);
+        long now=level.getGameTime();
+        Patch field=null;
+        for(Patch p:PATCHES){
+            if(p.surgeField && p.source==source && p.center.distanceToSqr(origin)<.0025
+                    && p.direction.dot(axis)>.995 && now-p.start<=60){
+                field=p;
+                break;
+            }
+        }
+        if(field==null){
+            // Merge the existing contact crack into this single surface. Holding
+            // a separate patch at the strike location would stack identical quads.
+            double near=1.70;
+            for(java.util.Iterator<Patch> it=PATCHES.iterator();it.hasNext();){
+                Patch p=it.next();
+                if(p.leadFist && p.source==source && now-p.start<=5
+                        && p.center.distanceToSqr(origin)<.09){
+                    near=Math.max(near,p.radius+.40);
+                    it.remove();
+                }
+            }
+            field=new Patch(origin,IceTerrain.SURGE_MAX_REACH+4.5,now,source,axis,false,true);
+            field.nearWidth=near;
+            while(PATCHES.size()>=MAX_PATCHES) PATCHES.removeFirst();
+            PATCHES.addLast(field);
+        }
+        if(field.acceptFront(reach,halfWidth,now))field.refresh(level,now);
     }
 
     private static void switchWorld(ClientLevel level) {
@@ -78,7 +131,7 @@ public final class IcePunchFloor {
         switchWorld(level);
         if (level == null || PATCHES.isEmpty()) return;
         long now = level.getGameTime();
-        PATCHES.removeIf(p -> now - p.start >= IceWallEntity.LIFE);
+        PATCHES.removeIf(p -> now >= p.expiresAt());
         for (Patch patch : PATCHES) {
             if (now >= patch.nextRefresh) patch.refresh(level, now);
         }
@@ -97,17 +150,17 @@ public final class IcePunchFloor {
             if (patch.faces.isEmpty() || eye.distanceToSqr(patch.center) > 62 * 62
                     || event.getFrustum() != null && !event.getFrustum().isVisible(patch.bounds)) continue;
             double age = world.getGameTime() - patch.start + event.getPartialTick();
-            if (age < 0 || age >= IceWallEntity.LIFE) continue;
+            if (age < 0 || world.getGameTime()+event.getPartialTick()>=patch.expiresAt()) continue;
             if (vertices == null) vertices = buffers.getBuffer(GLAZE);
-            double travel = smooth(age / 8.8);
-            double wave = Mth.lerp(travel, .28, patch.radius + .32);
-            double fade = smooth((IceWallEntity.LIFE - age) / 17);
+            double wave = patch.wave(age);
+            double fade = smooth((patch.expiresAt()-world.getGameTime()-event.getPartialTick())/17);
+            double drawRadius=patch.drawRadius(wave);
             stack.pushPose();
             stack.translate(patch.center.x - eye.x, patch.center.y - eye.y, patch.center.z - eye.z);
             PoseStack.Pose pose = stack.last();
             for (Face face : patch.faces) {
-                if (face.distanceSqr(patch.center.x,patch.center.z) < wave * wave) {
-                    drawFace(vertices, pose, patch, face, wave, fade, age < 8.8);
+                if (face.distanceSqr(patch.center.x,patch.center.z) < drawRadius * drawRadius) {
+                    drawFace(vertices, pose, patch, face, wave, fade, patch.surgeField || age < (patch.leadFist?2.5:patch.direction==Vec3.ZERO ? 8.8 : 22));
                 }
             }
             stack.popPose();
@@ -117,7 +170,14 @@ public final class IcePunchFloor {
 
     private static void drawFace(VertexConsumer out, PoseStack.Pose pose, Patch patch, Face face,
                                  double wave, double fade, boolean spreading) {
-        // Subdivide for the leading soft edge only; settled cells use a single quad.
+        // Keep the old pixel-soft edge; the new irregular field subdivides
+        // only border cells, not fully frozen interiors.
+        if(patch.surgeField && patch.cover(face.x0-patch.center.x,face.z0-patch.center.z,wave)>.999
+                && patch.cover(face.x1-patch.center.x,face.z0-patch.center.z,wave)>.999
+                && patch.cover(face.x0-patch.center.x,face.z1-patch.center.z,wave)>.999
+                && patch.cover(face.x1-patch.center.x,face.z1-patch.center.z,wave)>.999)
+            spreading=false;
+        double drawRadius=patch.drawRadius(wave);
         int cols = spreading ? Math.max(1, Mth.ceil((face.x1 - face.x0) / .21)) : 1;
         int rows = spreading ? Math.max(1, Mth.ceil((face.z1 - face.z0) / .21)) : 1;
         double dx = (face.x1 - face.x0) / cols, dz = (face.z1 - face.z0) / rows;
@@ -125,7 +185,12 @@ public final class IcePunchFloor {
         for (int iz = 0; iz < rows; iz++) for (int ix = 0; ix < cols; ix++) {
             double x0 = face.x0 + dx * ix, z0 = face.z0 + dz * iz;
             double x1 = ix == cols-1 ? face.x1 : x0 + dx, z1 = iz == rows-1 ? face.z1 : z0 + dz;
-            if (spreading && distanceSqr(patch.center.x, patch.center.z, x0,z0,x1,z1) >= wave * wave) continue;
+            if (spreading && distanceSqr(patch.center.x, patch.center.z, x0,z0,x1,z1) >= drawRadius * drawRadius) continue;
+            if(patch.surgeField
+                    && patch.cover(x0-patch.center.x,z0-patch.center.z,wave)<=0
+                    && patch.cover(x0-patch.center.x,z1-patch.center.z,wave)<=0
+                    && patch.cover(x1-patch.center.x,z0-patch.center.z,wave)<=0
+                    && patch.cover(x1-patch.center.x,z1-patch.center.z,wave)<=0)continue;
             point(out, pose, patch, face.light, x0,z0,y,wave,fade);
             point(out, pose, patch, face.light, x0,z1,y,wave,fade);
             point(out, pose, patch, face.light, x1,z1,y,wave,fade);
@@ -136,7 +201,7 @@ public final class IcePunchFloor {
     private static void point(VertexConsumer out, PoseStack.Pose pose, Patch patch, int light,
                               double x, double z, float y, double wave, double fade) {
         double px = x - patch.center.x, pz = z - patch.center.z;
-        double natural = smooth((wave - Math.sqrt(px * px + pz * pz)) / .29);
+        double natural = patch.cover(px,pz,wave);
         float u = (float)(.5 + px / (2 * patch.radius)), v = (float)(.5 + pz / (2 * patch.radius));
         // Whole-cast orientation is stable across block edges and steps.
         switch (patch.rotation) {
@@ -160,6 +225,7 @@ public final class IcePunchFloor {
         for (int bz = z0; bz <= z1; bz++) for (int bx = x0; bx <= x1; bx++) {
             if (distanceSqr(x,z,bx,bz,bx+1,bz+1) >= side * side
                     || !level.hasChunkAt(new BlockPos(bx,Mth.floor(y),bz))) continue;
+            if (patch.direction!=Vec3.ZERO && patch.margin(bx+.5-x,bz+.5-z)<-1) continue;
             sampleColumn(level, patch, faces, bx, bz);
             if (faces.size() > MAX_FACES) return List.of(); // Pathological multipart terrain: skip a cosmetic only.
         }
@@ -307,17 +373,18 @@ public final class IcePunchFloor {
             var faces=p.columns.get(key);
             if (faces==null) continue;
             double age=time-p.start;
-            if (age<0 || age>=IceWallEntity.LIFE) continue;
-            double wave=Mth.lerp(smooth(age/8.8),.28,p.radius+.32);
-            if (distanceSqr(p.center.x,p.center.z,tile.minX,tile.minZ,tile.maxX,tile.maxZ)>=wave*wave) continue;
-            double fade=smooth((IceWallEntity.LIFE-age)/17);
+            if (age<0 || time>=p.expiresAt()) continue;
+            double wave=p.wave(age);
+            double drawRadius=p.drawRadius(wave);
+            if (distanceSqr(p.center.x,p.center.z,tile.minX,tile.minZ,tile.maxX,tile.maxZ)>=drawRadius*drawRadius) continue;
+            double fade=smooth((p.expiresAt()-time)/17);
             for (Face f : faces) {
                 if (Math.abs(f.y-base)>.025) continue; // No hiding on another storey or unsupported terrain.
                 for (int j=0; j<=8; j++) for (int i=0; i<=8; i++) {
                     double x=Mth.lerp(i*.125,tile.minX,tile.maxX), z=Mth.lerp(j*.125,tile.minZ,tile.maxZ);
                     if (x<f.x0-1e-6 || x>f.x1+1e-6 || z<f.z0-1e-6 || z>f.z1+1e-6) continue;
                     double dx=x-p.center.x,dz=z-p.center.z,d=Math.sqrt(dx*dx+dz*dz);
-                    double edge=smooth((wave-d)/.29);
+                    double edge=p.cover(dx,dz,wave);
                     if (edge<=0) continue;
                     double u=.5+dx/(2*p.radius), v=.5+dz/(2*p.radius), a;
                     byte[] tex=glazeAlpha;
@@ -365,8 +432,14 @@ public final class IcePunchFloor {
         }
     }
 
+    private record SurgeFront(double reach,double halfWidth) {}
+
     private static final class Patch {
-        final Vec3 center;
+        final Vec3 center, direction;
+        final boolean leadFist,surgeField;
+        final ArrayList<SurgeFront> fronts=new ArrayList<>();
+        double nearWidth=1.70,targetReach,revealFrom,revealAt;
+        long lastGrowth;
         final AABB bounds;
         final double radius;
         final int rotation, source;
@@ -375,7 +448,93 @@ public final class IcePunchFloor {
         List<Face> faces = List.of();
         final Long2ObjectOpenHashMap<List<Face>> columns=new Long2ObjectOpenHashMap<>();
 
-        Patch(Vec3 center, double radius, long start, int source) {
+        long expiresAt(){return (surgeField?lastGrowth:start)+IceWallEntity.LIFE;}
+
+        boolean acceptFront(double reach,double halfWidth,long now){
+            if(!surgeField)return false;
+            double shown=wave(now-start);
+            if(!fronts.isEmpty()){
+                SurgeFront last=fronts.get(fronts.size()-1);
+                reach=Math.max(last.reach,reach);
+                halfWidth=Math.max(last.halfWidth,halfWidth);
+                if(reach-last.reach<.001 && halfWidth-last.halfWidth<.001)return false;
+                if(reach-last.reach<.025)fronts.remove(fronts.size()-1);
+            }
+            halfWidth=Math.max(nearWidth,halfWidth);
+            if(fronts.size()>=32)return false;
+            fronts.add(new SurgeFront(reach,halfWidth));
+            targetReach=reach;
+            revealFrom=Math.min(shown,targetReach);
+            revealAt=now-start;
+            lastGrowth=now;
+            return true;
+        }
+
+        // Like the old directional glaze, one continuous tapered field links
+        // the real accepted wave fronts. Each newly received extent is revealed
+        // over a couple of ticks, while already visible ice never disappears.
+        double wave(double age) {
+            if(surgeField)return fronts.isEmpty()?.72:
+                    Mth.lerp(smooth((age-revealAt)/SURGE_REVEAL),revealFrom,targetReach);
+            if (direction==Vec3.ZERO) return Mth.lerp(smooth(age/(leadFist?2.5:8.8)),leadFist?.42:.28,radius+.32);
+            return Math.min(radius,2.15+age*IceTerrain.ROW_SPACING/IceTerrain.ROW_TICKS);
+        }
+
+        double drawRadius(double wave){
+            return surgeField?Math.min(radius,Math.hypot(Math.max(SURGE_BACK,wave),widthAt(wave))+.68):wave;
+        }
+
+        double widthAt(double along){
+            if(along<0){
+                double q=Mth.clamp(-along/SURGE_BACK,0,1);
+                return nearWidth*Math.sqrt(Math.max(.10,1-q*q));
+            }
+            double previousReach=0,width=nearWidth;
+            for(SurgeFront front:fronts){
+                if(along<=front.reach){
+                    double t=(along-previousReach)/Math.max(.01,front.reach-previousReach);
+                    return Mth.lerp(smooth(t),width,front.halfWidth);
+                }
+                previousReach=front.reach;width=front.halfWidth;
+            }
+            return width;
+        }
+
+        double margin(double x,double z) {
+            double along=x*direction.x+z*direction.z;
+            double across=Math.abs(x*direction.z-z*direction.x);
+            if(surgeField)return Math.min(Math.min(along+SURGE_BACK,targetReach-along),widthAt(along)-across);
+            return Math.min(along+2.2,2.6+along*.29-across);
+        }
+
+        double cover(double x,double z,double wave) {
+            if(surgeField){
+                double along=x*direction.x+z*direction.z,signed=x*direction.z-z*direction.x;
+                double width=widthAt(along);
+                // Only the fringe is irregular: broad ice remains continuous
+                // between pillars, and the authored old crystal-crack texture
+                // keeps its stable world-relative projection across every block.
+                double sidePhase=signed>=0?1.7:4.1;
+                double rough=.11*Math.sin(along*5.9+rotation+sidePhase)
+                        +.075*Math.sin(along*12.4+sidePhase*3.1);
+                double side=smooth((width-Math.abs(signed)+rough)/.44);
+                double back=smooth((along+SURGE_BACK)/.57);
+                double advance=smooth((wave-along)/.38);
+                return side*back*advance;
+            }
+            double reach=smooth((wave-Math.sqrt(x*x+z*z))/.29);
+            return direction==Vec3.ZERO ? reach : reach*smooth(margin(x,z)/.75);
+        }
+
+        Patch(Vec3 center,double radius,long start,int source,Vec3 direction,boolean leadFist){
+            this(center,radius,start,source,direction,leadFist,false);
+        }
+
+        Patch(Vec3 center,double radius,long start,int source,Vec3 direction,boolean leadFist,boolean surgeField){
+            this.surgeField=surgeField;
+            this.lastGrowth=start;
+            this.direction=direction;
+            this.leadFist=leadFist;
             this.center = center;
             this.radius = radius;
             this.start = start;

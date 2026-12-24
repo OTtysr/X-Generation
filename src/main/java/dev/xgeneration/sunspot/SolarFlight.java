@@ -1,7 +1,8 @@
 package dev.xgeneration.sunspot;
 
+import java.util.Map;
+
 import dev.xgeneration.XGeneration;
-import java.util.WeakHashMap;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -17,10 +18,10 @@ public final class SolarFlight {
     private static final int INPUT_TIMEOUT_TICKS = 12;
     private static final String GRANT = "XGenerationSunspotFlight";
     private static final String LEGACY_SPEED = "XGenerationSunspotBoost";
-    private static final WeakHashMap<ServerPlayer, Sprint> SPRINTS = new WeakHashMap<>();
-    private static final WeakHashMap<ServerPlayer, Integer> SHOWN = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Sprint> SPRINTS = SunspotLifeState.newMap();
+    private static final Map<ServerPlayer, Integer> SHOWN = SunspotLifeState.newMap();
 
-    private static final WeakHashMap<ServerPlayer, Drive> DRIVES = new WeakHashMap<>();
+    private static final Map<ServerPlayer, Drive> DRIVES = SunspotLifeState.newMap();
 
     private static final class Drive {
         PalmThrust requested = PalmThrust.OFF, shown = PalmThrust.OFF;
@@ -38,14 +39,20 @@ public final class SolarFlight {
         return p != null && p.isAlive() && !p.isSpectator() && SolarFire.blackForm(p);
     }
 
-    public static boolean canBoost(Player p) {
-        if (p instanceof ServerPlayer sp && SolarAbsorption.absorbing(sp)) return false;
+    /** A legitimate flight already active independently of the Blackout intake. */
+    static boolean activeHover(Player p) {
         return powered(p) && p.getAbilities().mayfly && p.getAbilities().flying
                 && !p.onGround() && !p.isPassenger() && !p.isSleeping()
                 && !p.isSwimming() && !p.isFallFlying();
     }
 
+    public static boolean canBoost(Player p) {
+        if (p instanceof ServerPlayer sp && SolarAbsorption.absorbing(sp)) return false;
+        return activeHover(p);
+    }
+
     static boolean canThrust(Player p) {
+        if (p.onGround()) return false;
         if (p instanceof ServerPlayer sp && SolarAbsorption.absorbing(sp)) return false;
         return powered(p) && !p.isPassenger() && !p.isSleeping() && !p.isUsingItem()
                 && !p.isSwimming() && !p.isFallFlying() && SolarFire.enabled(p);
@@ -94,13 +101,15 @@ public final class SolarFlight {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         if (updateGrant(p)) p.onUpdateAbilities();
 
-        boolean flying = canBoost(p);
+        // Active absorption keeps a previously valid hover, but is never a boost.
+        boolean channeling = SolarAbsorption.absorbing(p);
+        boolean flying = activeHover(p);
         Sprint sprint = SPRINTS.get(p);
-        if (!flying || (sprint != null && p.serverLevel().getGameTime() - sprint.lastInput > INPUT_TIMEOUT_TICKS)) {
+        if (!flying || channeling || (sprint != null && p.serverLevel().getGameTime() - sprint.lastInput > INPUT_TIMEOUT_TICKS)) {
             SPRINTS.remove(p);
             sprint = null;
         }
-        if (SolarAbsorption.absorbing(p)) {
+        if (channeling) {
             SPRINTS.remove(p);
             sprint = null;
             if (DRIVES.remove(p) != null) SolarFire.syncThrust(p, PalmThrust.OFF);
@@ -130,7 +139,12 @@ public final class SolarFlight {
             data.remove(GRANT);
             return false;
         }
-        if (!powered(p) || SolarAbsorption.absorbing(p)) return revokeGrant(p);
+        if (!powered(p)) return revokeGrant(p);
+        if (SolarAbsorption.absorbing(p)) {
+            // Keep an existing airborne grant so the pilot can hover during intake.
+            // Never give or activate a flight grant in the middle of a ground/falling cast.
+            return activeHover(p) ? false : revokeGrant(p);
+        }
         if (abilities.mayfly) return false;
         data.putBoolean(GRANT, true);
         abilities.mayfly = true;
@@ -192,7 +206,8 @@ public final class SolarFlight {
     public static void tracking(PlayerEvent.StartTracking event) {
         if (event.getEntity() instanceof ServerPlayer observer && event.getTarget() instanceof ServerPlayer p) {
             int mode = SHOWN.getOrDefault(p, 0);
-            if (mode != 0 && canBoost(p)) SolarFire.syncFlightPoseTo(observer, p, mode);
+            if (mode != 0 && activeHover(p)) SolarFire.syncFlightPoseTo(observer, p,
+                    SolarAbsorption.absorbing(p) ? 1 : mode);
         }
     }
 }

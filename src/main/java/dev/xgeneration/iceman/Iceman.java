@@ -38,6 +38,7 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingFallEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -57,6 +58,9 @@ public final class Iceman extends Ability {
     private static final double ELITE_FLIGHT_SCALE = 1.15;
     private static final int FLIGHT_HOLD_LEASE_TICKS = 12;
     public static final int PUNCH_IMPACT = 7, PUNCH_DURATION = 18;
+    public static final int SURGE_IMPACT=7, SURGE_DURATION=16, SURGE_COST=30;
+    public static final int SURGE_CHARGE_TICKS=60;
+    private static final int SURGE_MIN_CHARGE=6, SURGE_COOLDOWN=160;
     private static final String DATA = "xgeneration.iceman", COLD = "cold", STEPS = "trail_steps", BLOCKED = "wall_blocked";
     private static final String ELITE_SHOTS="mastery_iii_projectiles", ELITE_TARGETS="mastery_iii_shells";
     private static final String LEVEL_II_SHOT="level_ii_projectile";
@@ -73,6 +77,12 @@ public final class Iceman extends Ability {
         float landedDistance;
         Vec3 landedPos;
         boolean punchPending;
+        long surgeReady, surgeStarted=-1, surgeLastChargeSync=-10;
+        long surgePunchStart=-1, surgeWaveStart=-1;
+        int nextSurgeStep, surgePulseLimit, surgeReleaseCharge;
+        boolean surgeEmitted;
+        Vec3 surgeOrigin;
+        IceTerrain.SurgeCast surgeCast;
         int upkeepTicks;
         Vec3 previous, flightPoint;
         ResourceLocation dimension;
@@ -89,6 +99,7 @@ public final class Iceman extends Ability {
         ABILITIES.register("iceman_power", Iceman::new);
         ABILITIES.register(bus);
         EFFECTS.register(bus);
+        IceSurgeMastery.register(bus);
         var forge = MinecraftForge.EVENT_BUS;
         forge.addListener(Iceman::onPlayerTick);
         forge.addListener(EventPriority.LOWEST, IceBodyGuard::defend);
@@ -96,11 +107,13 @@ public final class Iceman extends Ability {
         forge.addListener(IceShatter::tick);
         forge.addListener(IceHumanFist::tick);
         forge.addListener(EventPriority.LOWEST, Iceman::onFall);
+        forge.addListener(EventPriority.LOWEST, Iceman::death);
         forge.addListener(EventPriority.LOWEST, Iceman::projectile);
         forge.addListener(EventPriority.LOWEST, Iceman::shieldBlast);
         forge.addListener(Iceman::logout);
         forge.addListener(Iceman::login);
         forge.addListener(Iceman::respawn);
+        forge.addListener(Iceman::cloneFist);
         forge.addListener(Iceman::changeDimension);
         forge.addListener(Iceman::trackForm);
         IceStatus.register();
@@ -199,8 +212,32 @@ public final class Iceman extends Ability {
         });
     }
     @Override public void firstTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
-        if (enabled && entity instanceof ServerPlayer p) activate(p, entry.getProperty(SLOT));
+        if (!enabled || !(entity instanceof ServerPlayer p)) return;
+        int slot = entry.getProperty(SLOT);
+        if (slot == 3) {
+            // Skill 3 responds only to native remappable held input, not a standalone action call.
+            if (entry.keyPressed) startSurge(p);
+        } else activate(p, slot);
     }
+
+    @Override public void tick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
+        if (!(entity instanceof ServerPlayer p) || entry.getProperty(SLOT) != 3) return;
+        State s=ACTIVE.get(p);
+        if (s == null || s.surgeStarted < 0) return;
+        // Only lastTick is the release edge; this fallback safely cancels an invalid
+        // enabled state instead of manufacturing a second ground punch.
+        if (!enabled || !entry.keyPressed) stopSurge(p,s,true);
+        else tickSurgeCharge(p,s,p.level().getGameTime());
+    }
+
+    @Override public void lastTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
+        if (!(entity instanceof ServerPlayer p) || entry.getProperty(SLOT) != 3) return;
+        State s=ACTIVE.get(p);
+        // Palladium may pass the former enabled value here. Only one live
+        // charge can be consumed on the native release edge.
+        if (s != null) releaseSurge(p,s,p.level().getGameTime());
+    }
+
     public static boolean activate(ServerPlayer p, int slot) {
         if (!valid(p)) return false;
         var s = state(p);
@@ -208,19 +245,14 @@ public final class Iceman extends Ability {
         int cold = cold(p);
         switch (slot) {
             case 1 -> {
-                if (p.isPassenger() || time < s.wallReady) return false;
-                if (cold < WALL_COST) {
-                    return false;
-                }
-                if (!canPunchGround(p)) {
-                    return false;
-                }
+                if (groundPunching(p) || p.isPassenger() || time < s.wallReady || cold < WALL_COST
+                        || !canPunchGround(p)) return false;
                 IceCombat.forget(p);
                 s.spraying=false;
                 s.punchStart=time;
                 s.punchPending=true;
                 s.wallReady=time+100;
-                IceStatus.punch(p,time);
+                IceStatus.punch(p,time,false);
                 sync(p,s);
                 return true;
             }
@@ -237,6 +269,8 @@ public final class Iceman extends Ability {
                     return false;
                 }
                 if (!p.addEffect(new MobEffectInstance(BODY.get(), 60, 0, false, false, false))) return false;
+                // A real full-body transformation retires any human-only charge immediately.
+                IceHumanFist.clear(p,true);
                 s.form = true;
                 IceBodyGuard.formStarted(p);
                 setCold(p,cold-5);
@@ -248,6 +282,166 @@ public final class Iceman extends Ability {
             default -> { return false; }
         }
     }
+    /** Total cold remains at most the old thirty points, charged only for
+     * successful progressive groups rather than one up-front payment. */
+    private static int surgePulseCost(int step) {
+        return SURGE_COST*(step+1)/IceTerrain.SURGE_PULSES - SURGE_COST*step/IceTerrain.SURGE_PULSES;
+    }
+
+    private static boolean surgeFormEligible(ServerPlayer p,State s) {
+        return valid(p) && level(p)>=2 && s.form && iceForm(p);
+    }
+
+    private static boolean surgeGroundEligible(ServerPlayer p,State s) {
+        return surgeFormEligible(p,s) && !s.gliding && canPunchGround(p);
+    }
+
+    private static void startSurge(ServerPlayer p) {
+        if (!valid(p)) return;
+        State s=state(p);
+        long now=p.level().getGameTime();
+        if (groundPunching(p) || s.surgePulseLimit>0) return;
+        String reason=level(p)<2?"locked":!s.form||!iceForm(p)?"form":
+                now<s.surgeReady?"cooldown":cold(p)<surgePulseCost(0)?"cold":null;
+        if (reason!=null) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    "message.xgeneration.iceman.surge."+reason,Math.max(0,(s.surgeReady-now+19)/20)),true);
+            return;
+        }
+        if (!surgeGroundEligible(p,s)) return;
+        IceCombat.forget(p);
+        s.spraying=false;
+        s.surgeStarted=now;
+        s.surgeLastChargeSync=now-3;
+        tickSurgeCharge(p,s,now);
+        sync(p,s);
+    }
+
+    private static void tickSurgeCharge(ServerPlayer p,State s,long now) {
+        if (s.surgeStarted<0) return;
+        long elapsed=now-s.surgeStarted;
+        if (elapsed<0 || !surgeGroundEligible(p,s) || cold(p)<surgePulseCost(0)) {
+            stopSurge(p,s,true);
+            return;
+        }
+        // Hands build cold, but do not spend skill cold or create ground spikes.
+        // Keep refreshing even at the cap; holding max never auto-releases.
+        if (now-s.surgeLastChargeSync>=3) {
+            s.surgeLastChargeSync=now;
+            IceStatus.surgeCharge(p,(int)Math.min(SURGE_CHARGE_TICKS,elapsed));
+        }
+    }
+
+    private static void releaseSurge(ServerPlayer p,State s,long now) {
+        if (s.surgeStarted<0) return;
+        long elapsed=now-s.surgeStarted;
+        s.surgeStarted=-1;
+        IceStatus.surgeCharge(p,-1); // Consume the only charge BEFORE validating the release.
+        if (elapsed<SURGE_MIN_CHARGE || now<s.surgeReady || !surgeGroundEligible(p,s)
+                || cold(p)<surgePulseCost(0)) return;
+
+        int ticks=(int)Math.min(SURGE_CHARGE_TICKS,elapsed);
+        // Charge scales the number of distinct rounds, independent of the
+        // travel interval. Six ticks yields one round; three seconds yields all seven.
+        s.surgePulseLimit=Math.min(IceTerrain.SURGE_PULSES,
+                (ticks*IceTerrain.SURGE_PULSES+SURGE_CHARGE_TICKS-1)/SURGE_CHARGE_TICKS);
+        s.surgeReleaseCharge=ticks;
+        s.surgePunchStart=now;
+        s.surgeWaveStart=-1;
+        s.surgeOrigin=p.position(); // drift guard during wind-up only; impact captures the actual floor/aim
+        s.surgeCast=null;
+        s.nextSurgeStep=0;
+        s.surgeEmitted=false;
+        IceCombat.forget(p);
+        s.spraying=false;
+        IceStatus.punch(p,now,true);
+        sync(p,s);
+    }
+
+    private static void tickReleasedSurge(ServerPlayer p,State s,long now) {
+        if (s.surgePulseLimit<=0) return;
+        if (!surgeFormEligible(p,s)) { stopSurge(p,s,true); return; }
+        if (s.surgeCast==null) {
+            // Wait until the charged fist actually reaches the floor. No
+            // concurrent scheduled rows, and nothing from a canceled wind-up.
+            if (now<s.surgePunchStart || !surgeGroundEligible(p,s) || s.surgeOrigin==null
+                    || p.distanceToSqr(s.surgeOrigin)>2.25 || cold(p)<surgePulseCost(0)) {
+                stopSurge(p,s,true);
+                return;
+            }
+            if (now-s.surgePunchStart<SURGE_IMPACT) return;
+            var cast=IceTerrain.beginSurge(p);
+            if (cast==null) { stopSurge(p,s,true); return; }
+            s.surgeCast=cast;
+            s.surgeWaveStart=now;
+            s.surgeOrigin=cast.origin;
+            surgeStrikeFeedback(p,IceTerrain.surgeImpactPoint(p,cast),
+                    s.surgeReleaseCharge/(float)SURGE_CHARGE_TICKS);
+        }
+
+        // The punch sends the wave into the ground. Its captured origin and
+        // direction no longer follow subsequent walking/turning of the caster.
+        long age=now-s.surgeWaveStart;
+        if (age<0) { stopSurge(p,s,true); return; }
+        int step=(int)(age/IceTerrain.SURGE_PULSE_TICKS);
+        if (step>=s.surgePulseLimit) { finishSurgeWave(p,s); return; }
+        if (step<s.nextSurgeStep) return;
+        s.nextSurgeStep=step+1;
+        int cost=surgePulseCost(step);
+        if (cold(p)<cost) { finishSurgeWave(p,s); return; }
+        // A lagging server must never catch up by spawning several groups at once.
+        if (IceTerrain.surgePulse(p,s.surgeCast,step)) {
+            setCold(p,cold(p)-cost);
+            s.surgeEmitted=true;
+            sync(p,s);
+        }
+        if (s.nextSurgeStep>=s.surgePulseLimit) finishSurgeWave(p,s);
+    }
+
+    private static void surgeStrikeFeedback(ServerPlayer p,Vec3 contact,float charge) {
+        float strength=net.minecraft.util.Mth.clamp(charge,0,1);
+        var impactPos=net.minecraft.core.BlockPos.containing(contact);
+        // A low, weighty ground contact and a sharper ice fracture layer;
+        // both scale with actual stored charge, not the number of visual spawns.
+        p.level().playSound(null,impactPos,SoundEvents.IRON_GOLEM_STEP,
+                SoundSource.PLAYERS,.78f+.62f*strength,.66f-.12f*strength);
+        p.level().playSound(null,impactPos,SoundEvents.GENERIC_EXPLODE,
+                SoundSource.PLAYERS,.34f+.48f*strength,.75f-.13f*strength);
+        p.level().playSound(null,impactPos,SoundEvents.GLASS_BREAK,
+                SoundSource.PLAYERS,.52f+.40f*strength,1.18f-.24f*strength);
+        // Dedicated surge contact: local supported crack + camera kick. Actual
+        // moving ice entities, not a fake whole-route splash, draw the wave.
+        IceAttackVisuals.surgeImpact(p.serverLevel(),contact,p.getId(),1f+.65f*strength);
+    }
+
+    private static void finishSurgeWave(ServerPlayer p,State s) {
+        if (s.surgePulseLimit<=0) return;
+        // Any actual group pays the original eight-second cooldown; a blocked
+        // contact cannot be spammed but also doesn't waste a full successful CD.
+        s.surgeReady=p.level().getGameTime()+(s.surgeEmitted?SURGE_COOLDOWN:16);
+        s.surgeCast=null;
+        s.surgeOrigin=null;
+        s.surgeWaveStart=-1;
+        s.surgePulseLimit=0;
+        s.surgeReleaseCharge=0;
+        s.nextSurgeStep=0;
+        s.surgeEmitted=false;
+        // Leave the one ground-punch pose to finish recovering naturally.
+    }
+
+    private static void stopSurge(ServerPlayer p,State s,boolean notify) {
+        boolean charging=s.surgeStarted>=0;
+        boolean punching=s.surgePunchStart>=0
+                && p.level().getGameTime()-s.surgePunchStart<SURGE_DURATION;
+        s.surgeStarted=-1;
+        if (s.surgePulseLimit>0) finishSurgeWave(p,s);
+        s.surgePunchStart=-1;
+        if (notify && p.connection!=null) {
+            if (charging) IceStatus.surgeCharge(p,-1);
+            if (punching) IceStatus.cancelPunch(p);
+        }
+    }
+
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         var s = ACTIVE.get(p);
@@ -274,6 +468,7 @@ public final class Iceman extends Ability {
             }
         } else if (iceForm(p)) stopForm(p,s);
         IceBodyGuard.tick(p,s.form && iceForm(p));
+        if (s.surgeStarted>=0 && !surgeGroundEligible(p,s)) stopSurge(p,s,true);
         if (s.gliding) {
             if (!canContinueFlight(p,s) || time > s.flightInputUntil) {
                 stopFlight(p,s);
@@ -317,6 +512,7 @@ public final class Iceman extends Ability {
             }
         }
         tickPunch(p,s,time);
+        tickReleasedSurge(p,s,time);
         boolean attacking = IceCombat.tick(p);
         s.spraying = attacking && iceForm(p) && cold(p) > 0;
         if (cold(p) <= 0) {
@@ -337,7 +533,10 @@ public final class Iceman extends Ability {
 
     static boolean groundPunching(ServerPlayer p) {
         var s=ACTIVE.get(p);
-        return s!=null && s.punchStart>=0 && p.level().getGameTime()-s.punchStart<PUNCH_DURATION;
+        long now=p.level().getGameTime();
+        return s!=null && (s.surgeStarted>=0
+                || (s.surgePunchStart>=0 && now-s.surgePunchStart<SURGE_DURATION)
+                || (s.punchStart>=0 && now-s.punchStart<PUNCH_DURATION));
     }
 
     private static boolean naturalTrainingSurface(ServerPlayer p) {
@@ -370,7 +569,7 @@ public final class Iceman extends Ability {
         if (!canPunchGround(p)) return;
         float distance=s.landedDistance;
         s.landedPos=null;
-        if (s.gliding || now<s.wallReady || cold(p)<WALL_COST) return;
+        if (groundPunching(p) || s.gliding || now<s.wallReady || cold(p)<WALL_COST) return;
         float scale=1f+.65f*net.minecraft.util.Mth.clamp((distance-4f)/16f,0,1);
         if (!IceTerrain.spikeRing(p,true,p.position(),scale)) return;
         IceCombat.forget(p);
@@ -378,8 +577,8 @@ public final class Iceman extends Ability {
         s.wallReady=now+100;
         s.punchPending=false;
         s.punchStart=now-PUNCH_IMPACT;
-        IceStatus.punch(p,s.punchStart);
-        strikeFeedback(p,p.position(),true,scale);
+        IceStatus.punch(p,s.punchStart,false);
+        strikeFeedback(p,p.position(),true,scale,WALL_COST,p.position());
     }
 
     private static boolean canPunchGround(ServerPlayer p) {
@@ -394,7 +593,9 @@ public final class Iceman extends Ability {
     }
 
     private static void tickPunch(ServerPlayer p,State s,long now) {
-        if (!s.punchPending || now-s.punchStart<PUNCH_IMPACT) return;
+        if (!s.punchPending) return;
+        long age=now-s.punchStart;
+        if (age<PUNCH_IMPACT) return;
         s.punchPending=false;
         int cold=cold(p);
         boolean advanced=s.form && iceForm(p);
@@ -403,15 +604,15 @@ public final class Iceman extends Ability {
             s.wallReady=now+16;
             return;
         }
-        strikeFeedback(p,center,advanced,1);
+        strikeFeedback(p,center,advanced,1,WALL_COST,center);
     }
 
-    private static void strikeFeedback(ServerPlayer p,Vec3 center,boolean advanced,float scale) {
-        setCold(p,cold(p)-WALL_COST);
+    private static void strikeFeedback(ServerPlayer p,Vec3 center,boolean advanced,float scale,int cost,Vec3 end) {
+        setCold(p,cold(p)-cost);
         p.level().playSound(null,p.blockPosition(),SoundEvents.IRON_GOLEM_STEP,SoundSource.PLAYERS,1.0f,.59f);
         p.level().playSound(null,p.blockPosition(),SoundEvents.GENERIC_EXPLODE,SoundSource.PLAYERS,.58f,.72f);
         sound(p,.90f);
-        IceAttackVisuals.groundPunch(p.serverLevel(),center,advanced,p.getId(),scale);
+        IceAttackVisuals.groundPunch(p.serverLevel(),center,advanced,p.getId(),scale,end);
     }
 
     static boolean useCombatCold(ServerPlayer p, int amount) {
@@ -428,19 +629,41 @@ public final class Iceman extends Ability {
             !(event.getRayTraceResult() instanceof EntityHitResult hit) ||
             !(hit.getEntity() instanceof IceWallEntity wall) ||
             !(wall.level() instanceof ServerLevel level)) return;
-        // Keep vanilla projectile bounce. Only forged round shields spend durability.
-        var source=event.getProjectile().getOwner();
+        var projectile=event.getProjectile();
+        if (!wall.canBeCollidedWith()) return;
+        Vec3 contact=hit.getLocation();
+        if (IceProjectilePins.vanillaArrow(projectile)) {
+            AbstractArrow arrow=(AbstractArrow)projectile;
+            if (IceProjectilePins.isPinned(arrow)) {
+                event.setImpactResult(ProjectileImpactEvent.ImpactResult.SKIP_ENTITY);
+                return;
+            }
+            // The vanilla Level overload reports an entity anchor rather than the
+            // true ray point. Only a verified physical ice contact can pin an arrow.
+            contact=IceProjectilePins.contact(arrow,wall);
+            if (contact==null) {
+                event.setImpactResult(ProjectileImpactEvent.ImpactResult.SKIP_ENTITY);
+                return;
+            }
+            if (!IceProjectilePins.pin(arrow,wall,contact)) return;
+            // SKIP_ENTITY avoids vanilla's rejected hurt() rebound. The existing
+            // arrow tick hook re-parks after Forge finishes this capture tick.
+            event.setImpactResult(ProjectileImpactEvent.ImpactResult.SKIP_ENTITY);
+        }
+        // Only forged round shields spend their existing durability; a pinned
+        // arrow cannot repeat this impact or the distinct-projectile mastery credit.
+        var source=projectile.getOwner();
         var owner=wall.ownerId();
         if (owner==null || (source!=null && owner.equals(source.getUUID()))) return;
-        boolean blockedByIce=wall.canBeCollidedWith();
-        if (wall.roundShield() && event.getProjectile() instanceof AbstractArrow)
+        boolean blockedByIce=true;
+        if (wall.roundShield() && projectile instanceof AbstractArrow)
             wall.damageRoundShield(2f);
         if (!(source instanceof LivingEntity shooter)) return;
         var player=level.getServer().getPlayerList().getPlayer(owner);
         if (player==null || player.serverLevel()!=level || !valid(player) ||
-                player.distanceToSqr(hit.getLocation())>144) return;
+                player.distanceToSqr(contact)>144) return;
         int tier=level(player);
-        UUID shot=event.getProjectile().getUUID();
+        UUID shot=projectile.getUUID();
         if (tier==1) {
             // The original Lv2 unlock criterion is deliberately unchanged.
             var data=edit(player);
@@ -595,7 +818,9 @@ public final class Iceman extends Ability {
     }
     private static void stopForm(ServerPlayer p,State s) {
         boolean wasVisible=s.form || iceForm(p);
+        if(wasVisible) IceHumanFist.clear(p,true);
         IceBodyGuard.setAnchored(p,false);
+        stopSurge(p,s,true);
         stopFlight(p, s);
         s.spraying=false;
         s.form=false;
@@ -604,11 +829,15 @@ public final class Iceman extends Ability {
         speed(p,false);
     }
     private static void forget(ServerPlayer p,boolean notify) {
+        IceHumanFist.clear(p,notify);
         IceBodyGuard.setAnchored(p,false);
         IceCombat.forget(p);
         State s = ACTIVE.remove(p);
         boolean wasVisible=(s!=null && s.form) || iceForm(p);
-        if (s != null) stopFlight(p, s);
+        if (s != null) {
+            stopSurge(p,s,notify);
+            stopFlight(p, s);
+        }
         if (iceForm(p)) p.removeEffect(BODY.get());
         if(wasVisible) IceStatus.bodyForm(p,BODY.get(),null,null);
         speed(p,false);
@@ -617,6 +846,10 @@ public final class Iceman extends Ability {
     private static void trackForm(PlayerEvent.StartTracking event) {
         if (!(event.getEntity() instanceof ServerPlayer observer) || !(event.getTarget() instanceof ServerPlayer target)
                 || observer==target || observer.connection==null || observer.serverLevel()!=target.serverLevel()) return;
+        // A newly tracking client must see the very same live charge without
+        // waiting for the periodic advertisement, and never replay formation FX.
+        int fistTicks=IceHumanFist.remaining(target);
+        if(fistTicks>0) IceStatus.fistTo(observer,target,fistTicks);
         State s=ACTIVE.get(target);
         // The vanilla spawn bundle precedes the tracking event. Send the real effect as-is,
         // not a new morph cue or an effect mutation that would reset body recovery.
@@ -625,16 +858,41 @@ public final class Iceman extends Ability {
         IceStatus.bodyForm(target,BODY.get(),effect,observer);
         if(effect!=null) IceStatus.bodyIntegrityFor(observer,target,IceBodyGuard.visualStage(target));
     }
+    private static void death(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        IceHumanFist.clear(p,true);
+        State s=ACTIVE.get(p);
+        if (s!=null) stopSurge(p,s,true);
+    }
+
+    private static void cloneFist(PlayerEvent.Clone event){
+        // Forge may replace a player with a new object reusing the same entity ID
+        // before an end-of-tick cleanup. The new incarnation never inherits a fist.
+        if(event.getOriginal() instanceof ServerPlayer original) IceHumanFist.clear(original,false);
+    }
+
     private static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,false);
+        if(event.getEntity() instanceof ServerPlayer p){
+            IceHumanFist.clear(p,false);
+            if(ACTIVE.containsKey(p) || iceForm(p)) forget(p,false);
+        }
     }
     private static void login(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,true);
+        if(event.getEntity() instanceof ServerPlayer p){
+            IceHumanFist.clear(p,true);
+            if(ACTIVE.containsKey(p) || iceForm(p)) forget(p,true);
+        }
     }
     private static void respawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,true);
+        if(event.getEntity() instanceof ServerPlayer p){
+            IceHumanFist.clear(p,true);
+            if(ACTIVE.containsKey(p) || iceForm(p)) forget(p,true);
+        }
     }
     private static void changeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p && (ACTIVE.containsKey(p) || iceForm(p))) forget(p,true);
+        if(event.getEntity() instanceof ServerPlayer p){
+            IceHumanFist.clear(p,true);
+            if(ACTIVE.containsKey(p) || iceForm(p)) forget(p,true);
+        }
     }
 }

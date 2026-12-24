@@ -62,20 +62,14 @@ public final class CyclopsPhotonFx {
         SUSTAINED.clear();
     }
 
-    /** Computes an eye/visor origin that looks sleek & centered in both 1st person and 3rd person. */
-    static Vec3 computeBeamOrigin(ClientLevel level, int ownerId, Vec3 fallback, float pt) {
-        Entity owner = level.getEntity(ownerId);
-        if (!(owner instanceof LivingEntity liv) || !liv.isAlive()) return fallback;
-        Minecraft mc = Minecraft.getInstance();
-        Vec3 eye = liv.getEyePosition(pt);
-        Vec3 look = liv.getViewVector(pt).normalize();
-        if (owner == mc.player && mc.options.getCameraType().isFirstPerson()) {
-            Vec3 worldUp = Math.abs(look.y) > 0.96 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
-            Vec3 right = look.cross(worldUp).normalize();
-            Vec3 camUp = right.cross(look).normalize();
-            return eye.add(look.scale(0.55)).subtract(camUp.scale(0.18));
-        }
-        return eye.add(look.scale(0.32)).add(0, -0.05, 0);
+    /** Real posed eye/slit; non-player shots retain their server supplied origin. */
+    static Vec3 computeBeamOrigin(ClientLevel level,int ownerId,Vec3 fallback,float pt) {
+        return muzzle(CyclopsBeamOwner.capture(level,ownerId),fallback,pt);
+    }
+
+    private static Vec3 muzzle(CyclopsBeamOwner.Owner owner,Vec3 fallback,float pt) {
+        var eye=CyclopsBeamPath.anchor(owner,pt);
+        return eye==null?fallback:eye.origin();
     }
 
     /** Sleek camera-distance width multiplier so 1st-person beams stay razor-sharp without filling the viewport. */
@@ -88,15 +82,17 @@ public final class CyclopsPhotonFx {
     }
 
     /** Called when a BeamPacket arrives on the client. Spawns or updates Photon Unreal Bloom emitters. */
-    static void onPacket(ClientLevel level, CyclopsFx.BeamPacket pkt) {
-        if (level == null || pkt.points().isEmpty()) return;
+    static void onPacket(ClientLevel level,CyclopsFx.BeamPacket pkt,CyclopsBeamOwner.Owner owner,
+                         CyclopsBeamPath.Segment firedFirst) {
+        if(level==null || pkt.points().isEmpty() || (pkt.kind()!=CyclopsFx.Kind.VENT_RING &&
+                (owner==null || !owner.valid())))return;
         try {
             switch (pkt.kind()) {
-                case BEAM, VISOR_OFF -> handleSustainedBeam(level, pkt);
-                case LANCE -> handleOneShotBeam(level, pkt, true);
-                case RECOIL_PULSE -> handleRecoilBurst(level, pkt);
-                case RICOCHET -> handleRicochet(level, pkt);
-                case WIDE_SWEEP -> handleWideSweep(level, pkt);
+                case BEAM, VISOR_OFF -> handleSustainedBeam(level,pkt,owner);
+                case LANCE -> handleOneShotBeam(level,pkt,owner,true);
+                case RECOIL_PULSE -> handleRecoilBurst(level,pkt,owner);
+                case RICOCHET -> handleRicochet(level,pkt,owner,firedFirst);
+                case WIDE_SWEEP -> handleWideSweep(level,pkt,owner);
                 case VENT_RING -> handleThermalVent(level, pkt);
             }
         } catch (Throwable ignored) {
@@ -104,7 +100,7 @@ public final class CyclopsPhotonFx {
         }
     }
 
-    private static void handleSustainedBeam(ClientLevel level, CyclopsFx.BeamPacket pkt) {
+    private static void handleSustainedBeam(ClientLevel level,CyclopsFx.BeamPacket pkt,CyclopsBeamOwner.Owner owner) {
         if (pkt.points().size() < 2) return;
         boolean ult = pkt.kind() == CyclopsFx.Kind.VISOR_OFF;
         int ownerId = pkt.ownerId();
@@ -114,49 +110,48 @@ public final class CyclopsPhotonFx {
         long expireAt = level.getGameTime() + dur;
 
         SustainedBeam existing = SUSTAINED.get(ownerId);
-        if (existing != null && existing.isAlive() && existing.ult == ult) {
-            existing.refresh(to, radius, expireAt);
-        } else {
-            if (existing != null) existing.destroy();
-            SustainedBeam created = new SustainedBeam(level, ownerId, pkt.points().get(0), to, radius, expireAt, ult);
+        if(existing!=null && existing.owner.same(owner) && existing.isAlive() && existing.ult==ult){
+            existing.refresh(pkt.points().get(0),to,radius,expireAt);
+        }else{
+            if(existing!=null)existing.destroy();
+            SustainedBeam created=new SustainedBeam(level,ownerId,owner,pkt.points().get(0),to,radius,expireAt,ult);
             created.start();
-            SUSTAINED.put(ownerId, created);
+            if(created.isAlive())SUSTAINED.put(ownerId,created);
         }
 
         // Periodic impact plasma sparks & muzzle flare via Photon
         if ((level.getGameTime() & 1) == 0) {
             spawnImpactBurst(level, to, ult ? radius * 1.45f : radius * 0.95f, ult ? 18 : 8, ult);
-            Vec3 muzzle = computeBeamOrigin(level, ownerId, pkt.points().get(0), 1.0f);
-            spawnMuzzleFlare(level, muzzle, ult ? 0.55f : Math.max(0.22f, radius * 0.65f), ult);
+            spawnMuzzleFlare(level,owner,pkt.points().get(0),ult?0.55f:Math.max(0.22f,radius*.65f),ult);
         }
     }
 
-    private static void handleOneShotBeam(ClientLevel level, CyclopsFx.BeamPacket pkt, boolean lance) {
-        if (pkt.points().size() < 2) return;
-        Vec3 from = computeBeamOrigin(level, pkt.ownerId(), pkt.points().get(0), 1.0f);
-        Vec3 to = pkt.points().get(1);
+    private static void handleOneShotBeam(ClientLevel level,CyclopsFx.BeamPacket pkt,CyclopsBeamOwner.Owner owner,boolean lance) {
+        if(pkt.points().size()<2)return;
+        Vec3 from=pkt.points().get(0);
+        Vec3 to=pkt.points().get(1);
         int dur = Math.max(8, pkt.durationTicks());
 
         // Keep Photon's Unreal Bloom aura sleek along the flat slit beam so it never looks like a round tube
         float vs = visualScaleFor(level, pkt.ownerId());
-        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * (lance ? 0.72f : 0.85f), dur,
-            0xCCFF1A94, 0xFFFF249C, 2.5f, true);
-        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * (lance ? 0.30f : 0.36f), dur,
-            0xFFFFECFA, 0xFFFF78CC, 3.6f, true);
-
-        spawnMuzzleFlare(level, from, lance ? 0.62f : 0.36f, lance);
+        emitTrackingBeam(level,owner,from,to,pkt.radius()*vs*(lance?.72f:.85f),dur,
+            0xCCFF1A94,0xFFFF249C,2.5f);
+        emitTrackingBeam(level,owner,from,to,pkt.radius()*vs*(lance?.30f:.36f),dur,
+            0xFFFFECFA,0xFFFF78CC,3.6f);
+        spawnMuzzleFlare(level,owner,from,lance?.62f:.36f,lance);
         spawnImpactBurst(level, to, lance ? 1.35f : 0.85f, lance ? 26 : 14, lance);
         spawnShockRing(level, to, lance ? 2.4f : 1.4f, 10, 0xFFFF2CA4);
     }
 
-    private static void handleRecoilBurst(ClientLevel level, CyclopsFx.BeamPacket pkt) {
-        if (pkt.points().size() < 2) return;
-        Vec3 from = computeBeamOrigin(level, pkt.ownerId(), pkt.points().get(0), 1.0f);
-        Vec3 to = pkt.points().get(1);
+    private static void handleRecoilBurst(ClientLevel level,CyclopsFx.BeamPacket pkt,CyclopsBeamOwner.Owner owner) {
+        if(pkt.points().size()<2)return;
+        Vec3 packetFrom=pkt.points().get(0);
+        Vec3 from=muzzle(owner,packetFrom,1f);
+        Vec3 to=pkt.points().get(1);
         int dur = Math.max(8, pkt.durationTicks());
         float vs = visualScaleFor(level, pkt.ownerId());
-        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * 0.85f, dur, 0xDDFF209C, 0xFFFF249E, 2.6f, false);
-        emitTrackingBeam(level, pkt.ownerId(), from, to, pkt.radius() * vs * 0.36f, dur, 0xFFFFEEFA, 0xFFFF84D2, 3.6f, false);
+        emitTrackingBeam(level,owner,packetFrom,to,pkt.radius()*vs*.85f,dur,0xDDFF209C,0xFFFF249E,2.6f);
+        emitTrackingBeam(level,owner,packetFrom,to,pkt.radius()*vs*.36f,dur,0xFFFFEEFA,0xFFFF84D2,3.6f);
 
         // Explosive impact shock ring + upward-rebounding plasma embers
         spawnImpactBurst(level, to, 1.35f, 22, true);
@@ -164,16 +159,17 @@ public final class CyclopsPhotonFx {
         spawnConeBlast(level, from, to.subtract(from).normalize(), 16, 0.7f);
     }
 
-    private static void handleRicochet(ClientLevel level, CyclopsFx.BeamPacket pkt) {
+    private static void handleRicochet(ClientLevel level,CyclopsFx.BeamPacket pkt,CyclopsBeamOwner.Owner owner,
+                                       CyclopsBeamPath.Segment firedFirst) {
         List<Vec3> pts = pkt.points();
         if (pts.size() < 2) return;
         int dur = Math.max(12, pkt.durationTicks());
         for (int i = 0; i < pts.size() - 1; i++) {
-            Vec3 a = (i == 0) ? computeBeamOrigin(level, pkt.ownerId(), pts.get(0), 1.0f) : pts.get(i);
+            Vec3 a=i==0 && firedFirst!=null?firedFirst.from():pts.get(i);
             Vec3 b = pts.get(i + 1);
             float mult = 1.0f + i * 0.18f;
-            emitStaticBeam(level, a, b, pkt.radius() * 2.2f * mult, dur, 0xEEFF209C, 0xFFFF249E, 1.9f);
-            emitStaticBeam(level, a, b, pkt.radius() * 0.92f * mult, dur, 0xFFFFECFA, 0xFFFF84D0, 2.8f);
+            emitStaticBeam(level,owner,a,b,pkt.radius()*2.2f*mult,dur,0xEEFF209C,0xFFFF249E,1.9f);
+            emitStaticBeam(level,owner,a,b,pkt.radius()*.92f*mult,dur,0xFFFFECFA,0xFFFF84D0,2.8f);
             // Dazzling bounce flare + shockwave ring at every wall reflection node!
             spawnImpactBurst(level, b, 0.95f * mult, 16, i >= 1);
             spawnShockRing(level, b, 1.65f * mult, 10, 0xFFFF38AE);
@@ -186,67 +182,42 @@ public final class CyclopsPhotonFx {
      *  - ONE single Unreal-Bloom beam that smoothly sweeps from -34 deg (left) to +34 deg (right)
      *    synchronized 1:1 with Cyclops's turning head, plus trailing plasma embers along the cut!
      */
-    private static void handleWideSweep(ClientLevel level, CyclopsFx.BeamPacket pkt) {
-        if (pkt.points().size() < 2) return;
-        Vec3 fallbackFrom = pkt.points().get(0);
-        Vec3 from = computeBeamOrigin(level, pkt.ownerId(), fallbackFrom, 1.0f);
-        Vec3 dir = pkt.points().get(1).subtract(fallbackFrom);
-        double reach = Math.max(4.0, dir.length());
-        Vec3 forward = dir.normalize();
-        Vec3 worldUp = Math.abs(forward.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 right = forward.cross(worldUp).normalize();
-        int dur = Math.max(10, pkt.durationTicks());
-        long startTick = level.getGameTime();
-        int ownerId = pkt.ownerId();
-        float vs = visualScaleFor(level, ownerId);
+    private static void handleWideSweep(ClientLevel level,CyclopsFx.BeamPacket pkt,CyclopsBeamOwner.Owner owner) {
+        if(pkt.points().size()<2)return;
+        Vec3 packetFrom=pkt.points().get(0), packetTo=pkt.points().get(1);
+        var start=CyclopsBeamPath.sweep(owner,packetFrom,packetTo,0f,1f);
+        if(start==null)return;
+        Vec3 from=start.head().from(),startTip=start.head().to();
+        int dur=Math.max(10,pkt.durationTicks());
+        long startTick=level.getGameTime();
+        float vs=visualScaleFor(level,pkt.ownerId());
+        BeamEmitter outer=makeBeamEmitter(from,startTip,.72f*vs,dur,0xCCFF1E98,0xFFFF229C,3.0f,false);
+        BeamEmitter core=makeBeamEmitter(from,startTip,.30f*vs,dur,0xFFFFECFA,0xFFFF7CD0,4.2f,false);
 
-        // ONE sweeping Unreal-Bloom outer glow + ONE hot inner core sweeping from -34° to +34°
-        Vec3 startRay = forward.scale(Math.cos(Math.toRadians(-34.0)))
-            .add(right.scale(Math.sin(Math.toRadians(-34.0)))).normalize();
-        Vec3 startTip = from.add(startRay.scale(reach));
-
-        BeamEmitter outer = makeBeamEmitter(from, startTip, 0.72f * vs, dur, 0xCCFF1E98, 0xFFFF229C, 3.0f, false);
-        BeamEmitter core = makeBeamEmitter(from, startTip, 0.30f * vs, dur, 0xFFFFECFA, 0xFFFF7CD0, 4.2f, false);
-
-        IEffect sweepEffect = new IEffect() {
-            private long lastSparkTick = -1;
-
-            @Override
-            public Level getLevel() {
-                return level;
+        IEffect sweepEffect=new IEffect(){
+            private long lastSparkTick=-1;
+            @Override public Level getLevel(){return level;}
+            @Override public void updateFXObjectTick(IFXObject obj){
+                if(!owner.valid() && obj instanceof BeamEmitter beam)beam.remove(true);
             }
-
-            @Override
-            public void updateFXObjectFrame(IFXObject obj, float pt) {
-                float age = (level.getGameTime() - startTick) + pt;
-                float prog = Mth.clamp(age / dur, 0.0f, 1.0f);
-                // Smooth cubic ease-in-out matching CyclopsAnimation.animateWideSweep (-34° -> +34°)
-                float eased = prog < 0.5f ? 4f * prog * prog * prog : 1f - (float) Math.pow(-2f * prog + 2f, 3) / 2f;
-                double angle = Math.toRadians(Mth.lerp(eased, -34.0f, 34.0f));
-                Vec3 liveFrom = computeBeamOrigin(level, ownerId, fallbackFrom, pt);
-                Vec3 ray = forward.scale(Math.cos(angle)).add(right.scale(Math.sin(angle))).normalize();
-                Vec3 tip = liveFrom.add(ray.scale(reach));
-
-                obj.updatePos(toVec3f(liveFrom));
-                if (obj instanceof BeamEmitter be) {
-                    be.getConfig().getEnd().set(
-                        (float) (tip.x - liveFrom.x), (float) (tip.y - liveFrom.y), (float) (tip.z - liveFrom.z));
-                }
-
-                // Spawn glowing bloom spark trail along the sweeping cut once per tick
-                long now = level.getGameTime();
-                if (obj == core && now != lastSparkTick && prog < 0.95f) {
-                    lastSparkTick = now;
-                    spawnImpactBurst(level, liveFrom.add(ray.scale(reach * 0.55)), 0.65f, 6, true);
-                    spawnImpactBurst(level, tip, 0.75f, 6, false);
+            @Override public void updateFXObjectFrame(IFXObject obj,float pt){
+                float age=(level.getGameTime()-startTick)+pt;
+                float prog=Mth.clamp(age/dur,0f,1f);
+                var sweep=CyclopsBeamPath.sweep(owner,packetFrom,packetTo,prog,pt);
+                if(sweep==null){if(obj instanceof BeamEmitter beam)beam.remove(true);return;}
+                Vec3 a=sweep.head().from(),b=sweep.head().to();
+                moveBeam(obj,a,b);
+                long now=level.getGameTime();
+                if(obj==core && now!=lastSparkTick && prog<.95f){
+                    lastSparkTick=now;
+                    spawnImpactBurst(level,a.lerp(b,.55),.65f,6,true);
+                    spawnImpactBurst(level,b,.75f,6,false);
                 }
             }
         };
-
-        Vector3f originVec = toVec3f(from);
-        outer.emmit(sweepEffect, originVec, null, null);
-        core.emmit(sweepEffect, originVec, null, null);
-        spawnMuzzleFlare(level, from, 0.65f, true);
+        outer.emmit(sweepEffect,toVec3f(from),null,null);
+        core.emmit(sweepEffect,toVec3f(from),null,null);
+        spawnMuzzleFlare(level,owner,packetFrom,.65f,true);
     }
 
     /**
@@ -430,7 +401,9 @@ public final class CyclopsPhotonFx {
         emitAt(level, emitter, pos);
     }
 
-    private static void spawnMuzzleFlare(ClientLevel level, Vec3 pos, float size, boolean intense) {
+    private static void spawnMuzzleFlare(ClientLevel level,CyclopsBeamOwner.Owner owner,Vec3 fallback,float size,boolean intense) {
+        if(owner==null || !owner.valid() || CyclopsBeamPath.firstPerson(owner))return;
+        Vec3 pos=muzzle(owner,fallback,1f);
         ParticleEmitter emitter = new ParticleEmitter();
         ParticleConfig c = emitter.config;
         c.setDuration(4);
@@ -438,6 +411,7 @@ public final class CyclopsPhotonFx {
         c.setMaxParticles(8);
         c.setStartLifetime(new Constant(4));
         c.setStartSpeed(new Constant(0.01f));
+        c.setSimulationSpace(ParticleConfig.Space.Local);
         c.setStartSize(new NumberFunction3(size, size, size));
         c.setStartColor(new Color(intense ? 0xFFFFE4F8 : 0xEEFF3CB4));
         c.emission.setEmissionRate(new Constant(0));
@@ -457,7 +431,15 @@ public final class CyclopsPhotonFx {
         c.renderer.setLayer(RendererSetting.Layer.Translucent);
         c.material.setMaterial(new TextureMaterial(TEX_RING));
         setAdditive(c.material);
-        emitAt(level, emitter, pos);
+        IEffect attached=new IEffect(){
+            @Override public Level getLevel(){return level;}
+            @Override public void updateFXObjectTick(IFXObject obj){if(!owner.valid())emitter.remove(true);}
+            @Override public void updateFXObjectFrame(IFXObject obj,float pt){
+                if(!owner.valid() || CyclopsBeamPath.firstPerson(owner)){emitter.remove(true);return;}
+                obj.updatePos(toVec3f(muzzle(owner,fallback,pt)));
+            }
+        };
+        emitter.emmit(attached,toVec3f(pos),null,null);
     }
 
     private static void spawnShockRing(ClientLevel level, Vec3 pos, float size, int lifetime, int bloomRgb) {
@@ -547,32 +529,37 @@ public final class CyclopsPhotonFx {
         return beam;
     }
 
-    private static void emitStaticBeam(ClientLevel level, Vec3 from, Vec3 to, float width, int duration,
-                                       int argb, int bloomArgb, float scrollRate) {
-        BeamEmitter beam = makeBeamEmitter(from, to, width, duration, argb, bloomArgb, scrollRate, false);
-        IEffect eff = () -> level;
-        beam.emmit(eff, toVec3f(from), null, null);
+    private static void emitStaticBeam(ClientLevel level,CyclopsBeamOwner.Owner owner,Vec3 from,Vec3 to,
+                                       float width,int duration,int argb,int bloomArgb,float scrollRate) {
+        BeamEmitter beam=makeBeamEmitter(from,to,width,duration,argb,bloomArgb,scrollRate,false);
+        IEffect eff=new IEffect(){
+            @Override public Level getLevel(){return level;}
+            @Override public void updateFXObjectTick(IFXObject obj){if(!owner.valid())beam.remove(true);}
+        };
+        beam.emmit(eff,toVec3f(from),null,null);
     }
 
-    private static void emitTrackingBeam(ClientLevel level, int ownerId, Vec3 from, Vec3 to, float width, int duration,
-                                         int argb, int bloomArgb, float scrollRate, boolean trackOrigin) {
-        BeamEmitter beam = makeBeamEmitter(from, to, width, duration, argb, bloomArgb, scrollRate, false);
-        IEffect eff = new IEffect() {
-            @Override
-            public Level getLevel() {
-                return level;
-            }
-
-            @Override
-            public void updateFXObjectFrame(IFXObject obj, float pt) {
-                if (!trackOrigin) return;
-                Vec3 liveFrom = computeBeamOrigin(level, ownerId, from, pt);
-                obj.updatePos(toVec3f(liveFrom));
-                beam.getConfig().getEnd().set(
-                    (float) (to.x - liveFrom.x), (float) (to.y - liveFrom.y), (float) (to.z - liveFrom.z));
+    private static void emitTrackingBeam(ClientLevel level,CyclopsBeamOwner.Owner owner,Vec3 packetFrom,Vec3 to,
+                                         float width,int duration,int argb,int bloomArgb,float scrollRate) {
+        var initial=CyclopsBeamPath.anchored(owner,packetFrom,to,1f);
+        if(initial==null)return;
+        BeamEmitter beam=makeBeamEmitter(initial.from(),initial.to(),width,duration,argb,bloomArgb,scrollRate,false);
+        IEffect eff=new IEffect(){
+            @Override public Level getLevel(){return level;}
+            @Override public void updateFXObjectTick(IFXObject obj){if(!owner.valid())beam.remove(true);}
+            @Override public void updateFXObjectFrame(IFXObject obj,float pt){
+                var segment=CyclopsBeamPath.anchored(owner,packetFrom,to,pt);
+                if(segment==null){beam.remove(true);return;}
+                moveBeam(obj,segment.from(),segment.to());
             }
         };
-        beam.emmit(eff, toVec3f(from), null, null);
+        beam.emmit(eff,toVec3f(initial.from()),null,null);
+    }
+
+    private static void moveBeam(IFXObject object,Vec3 from,Vec3 to){
+        object.updatePos(toVec3f(from));
+        if(object instanceof BeamEmitter beam)beam.getConfig().getEnd().set(
+                (float)(to.x-from.x),(float)(to.y-from.y),(float)(to.z-from.z));
     }
 
     private static void emitAt(ClientLevel level, ParticleEmitter emitter, Vec3 pos) {
@@ -638,114 +625,83 @@ public final class CyclopsPhotonFx {
     private static final class SustainedBeam implements IEffect {
         private final ClientLevel level;
         private final int ownerId;
-        private final Vec3 fallbackFrom;
+        private final CyclopsBeamOwner.Owner owner;
         private final boolean ult;
-        private Vec3 target;
+        private Vec3 packetFrom,target;
         private float radius;
         private long expireTick;
-        private BeamEmitter leftRail;
-        private BeamEmitter rightRail;
-        private BeamEmitter centerGlow;
+        private BeamEmitter leftRail,rightRail,centerGlow;
         private boolean destroyed;
 
-        SustainedBeam(ClientLevel level, int ownerId, Vec3 fallbackFrom, Vec3 target,
-                      float radius, long expireTick, boolean ult) {
-            this.level = level;
-            this.ownerId = ownerId;
-            this.fallbackFrom = fallbackFrom;
-            this.target = target;
-            this.radius = radius;
-            this.expireTick = expireTick;
-            this.ult = ult;
+        SustainedBeam(ClientLevel level,int ownerId,CyclopsBeamOwner.Owner owner,Vec3 packetFrom,Vec3 target,
+                      float radius,long expireTick,boolean ult){
+            this.level=level;this.ownerId=ownerId;this.owner=owner;this.packetFrom=packetFrom;this.target=target;
+            this.radius=radius;this.expireTick=expireTick;this.ult=ult;
         }
 
-        private Vec3 horizontalRight(Vec3 from) {
-            Vec3 dir = target.subtract(from);
-            if (dir.lengthSqr() < 1e-5) return new Vec3(1, 0, 0);
-            Vec3 fwd = dir.normalize();
-            Vec3 worldUp = Math.abs(fwd.y) > 0.96 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
-            return fwd.cross(worldUp).normalize();
+        void start(){
+            var segment=CyclopsBeamPath.continuous(owner,packetFrom,target,1f);
+            if(segment==null){destroy();return;}
+            Vec3 from=segment.from(),to=segment.to();
+            float vs=visualScaleFor(level,ownerId);
+            float railW=Math.max(.08f,radius*vs*(ult?.58f:.42f));
+            float coreW=Math.max(.10f,radius*vs*(ult?.80f:.56f));
+            leftRail=makeBeamEmitter(from,to,railW,20,0xAAFF1A94,0xFFCC1078,ult?3.2f:2.4f,true);
+            rightRail=makeBeamEmitter(from,to,railW,20,0xAAFF1A94,0xFFCC1078,ult?3.2f:2.4f,true);
+            centerGlow=makeBeamEmitter(from,to,coreW,20,0xDDFFECFA,0xFFCC1480,ult?4.4f:3.2f,true);
+            Vector3f p=toVec3f(from);
+            leftRail.emmit(this,p,null,null);rightRail.emmit(this,p,null,null);centerGlow.emmit(this,p,null,null);
         }
 
-        void start() {
-            Vec3 from = computeBeamOrigin(level, ownerId, fallbackFrom, 1.0f);
-            float vs = visualScaleFor(level, ownerId);
-            float railW = Math.max(0.08f, radius * vs * (ult ? 0.58f : 0.42f));
-            float coreW = Math.max(0.10f, radius * vs * (ult ? 0.80f : 0.56f));
-
-            // Left & right horizontal bloom edge rails + bright central pink plasma pulse (Oculus-safe bloom color!)
-            leftRail = makeBeamEmitter(from, target, railW, 20, 0xAAFF1A94, 0xFFCC1078, ult ? 3.2f : 2.4f, true);
-            rightRail = makeBeamEmitter(from, target, railW, 20, 0xAAFF1A94, 0xFFCC1078, ult ? 3.2f : 2.4f, true);
-            centerGlow = makeBeamEmitter(from, target, coreW, 20, 0xDDFFECFA, 0xFFCC1480, ult ? 4.4f : 3.2f, true);
-
-            Vector3f p = toVec3f(from);
-            leftRail.emmit(this, p, null, null);
-            rightRail.emmit(this, p, null, null);
-            centerGlow.emmit(this, p, null, null);
+        void refresh(Vec3 newFrom,Vec3 newTarget,float newRadius,long newExpireTick){
+            packetFrom=newFrom;target=newTarget;radius=newRadius;expireTick=newExpireTick;
+            float vs=visualScaleFor(level,ownerId);
+            float railW=Math.max(.08f,radius*vs*(ult?.58f:.42f));
+            float coreW=Math.max(.10f,radius*vs*(ult?.80f:.56f));
+            if(leftRail!=null)leftRail.getConfig().setWidth(new Constant(railW));
+            if(rightRail!=null)rightRail.getConfig().setWidth(new Constant(railW));
+            if(centerGlow!=null)centerGlow.getConfig().setWidth(new Constant(coreW));
         }
 
-        void refresh(Vec3 newTarget, float newRadius, long newExpireTick) {
-            this.target = newTarget;
-            this.radius = newRadius;
-            this.expireTick = newExpireTick;
-            float vs = visualScaleFor(level, ownerId);
-            float railW = Math.max(0.08f, radius * vs * (ult ? 0.58f : 0.42f));
-            float coreW = Math.max(0.10f, radius * vs * (ult ? 0.80f : 0.56f));
-            if (leftRail != null) leftRail.getConfig().setWidth(new Constant(railW));
-            if (rightRail != null) rightRail.getConfig().setWidth(new Constant(railW));
-            if (centerGlow != null) centerGlow.getConfig().setWidth(new Constant(coreW));
+        boolean isAlive(){
+            return !destroyed && owner.valid() && centerGlow!=null && centerGlow.isAlive() &&
+                    level.getGameTime()<=expireTick;
         }
-
-        boolean isAlive() {
-            return !destroyed && centerGlow != null && centerGlow.isAlive() && level.getGameTime() <= expireTick;
+        void destroy(){
+            if(destroyed)return;
+            destroyed=true;
+            if(leftRail!=null)leftRail.remove(true);
+            if(rightRail!=null)rightRail.remove(true);
+            if(centerGlow!=null)centerGlow.remove(true);
         }
-
-        void destroy() {
-            if (destroyed) return;
-            destroyed = true;
-            if (leftRail != null) leftRail.remove(true);
-            if (rightRail != null) rightRail.remove(true);
-            if (centerGlow != null) centerGlow.remove(true);
-        }
-
-        @Override
-        public Level getLevel() {
-            return level;
-        }
-
-        @Override
-        public void updateFXObjectTick(IFXObject obj) {
-            if (destroyed) return;
-            Entity owner = level.getEntity(ownerId);
-            if (level.getGameTime() > expireTick || !(owner instanceof LivingEntity liv) || !liv.isAlive()) {
-                destroy();
-                SUSTAINED.remove(ownerId, this);
+        @Override public Level getLevel(){return level;}
+        @Override public void updateFXObjectTick(IFXObject obj){
+            if(!destroyed && (level.getGameTime()>expireTick || !owner.valid())){
+                destroy();SUSTAINED.remove(ownerId,this);
             }
         }
-
-        @Override
-        public void updateFXObjectFrame(IFXObject obj, float pt) {
-            if (destroyed) return;
-            Vec3 from = computeBeamOrigin(level, ownerId, fallbackFrom, pt);
-            Vec3 right = horizontalRight(from);
-            float vs = visualScaleFor(level, ownerId);
-            double startOff = Math.max(0.14, Math.min(0.32, radius * 0.35));
-            double endOff = Math.max(0.22, radius * vs * (ult ? 1.15 : 0.92));
-
-            Vec3 a = from;
-            Vec3 b = target;
-            if (obj == leftRail) {
-                a = from.subtract(right.scale(startOff));
-                b = target.subtract(right.scale(endOff));
-            } else if (obj == rightRail) {
-                a = from.add(right.scale(startOff));
-                b = target.add(right.scale(endOff));
+        @Override public void updateFXObjectFrame(IFXObject obj,float pt){
+            if(destroyed)return;
+            var segment=CyclopsBeamPath.continuous(owner,packetFrom,target,pt);
+            if(segment==null){destroy();SUSTAINED.remove(ownerId,this);return;}
+            Vec3 from=segment.from(),to=segment.to(),right=segment.right();
+            float vs=visualScaleFor(level,ownerId);
+            // Both rails start INSIDE the actual two-eye/visor slit and use its
+            // real horizontal axis even when the head is tilted vertically.
+            if(from.distanceToSqr(to)<1e-8){moveBeam(obj,to,to);return;}
+            double startOff=CyclopsBeamPath.firstPerson(owner)?.045:Math.max(.14,Math.min(.22,radius*.35));
+            double endOff=Math.max(.22,radius*vs*(ult?1.15:.92));
+            Vec3 a=from,b=to;
+            if(obj==leftRail){a=from.subtract(right.scale(startOff));b=to.subtract(right.scale(endOff));}
+            else if(obj==rightRail){a=from.add(right.scale(startOff));b=to.add(right.scale(endOff));}
+            if(obj==leftRail || obj==rightRail){
+                Vec3 ray=b.subtract(a);
+                double current=ray.length(), accepted=packetFrom.distanceTo(target);
+                if(current>accepted && current>1e-6)b=a.add(ray.scale(accepted/current));
+                b=CyclopsBeamPath.clip(owner,a,b);
             }
-            obj.updatePos(toVec3f(a));
-            if (obj instanceof BeamEmitter be) {
-                be.getConfig().getEnd().set(
-                    (float) (b.x - a.x), (float) (b.y - a.y), (float) (b.z - a.z));
-            }
+            moveBeam(obj,a,b);
         }
     }
+
 }

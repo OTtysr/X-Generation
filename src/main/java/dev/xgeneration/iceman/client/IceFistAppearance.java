@@ -1,6 +1,14 @@
 package dev.xgeneration.iceman.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import dev.xgeneration.client.ShaderCompat;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.iceman.IceStatus;
 import net.minecraft.client.model.PlayerModel;
@@ -27,6 +35,9 @@ import net.minecraftforge.fml.common.Mod;
 public final class IceFistAppearance extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private static final RenderType ICE = RenderType.entityCutoutNoCull(
         XGeneration.id("textures/entity/iceman/right_fist.png"));
+    // Use the same environmental-light ice facets as the real terrain crystals.
+    private static final RenderType CHARGE_ICE = RenderType.entityTranslucentCull(
+        XGeneration.id("textures/fx/ice_crystal_facets.png"));
     private static final ModelPart WIDE = fist(4), SLIM = fist(3);
 
     private IceFistAppearance(PlayerRenderer parent) { super(parent); }
@@ -58,18 +69,38 @@ public final class IceFistAppearance extends RenderLayer<AbstractClientPlayer, P
     @Override
     public void render(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
             float limb, float distance, float partial, float age, float yaw, float pitch) {
-        draw(pose, buffers, light, LivingEntityRenderer.getOverlayCoords(player, 0), player, getParentModel().rightArm);
+        int overlay=LivingEntityRenderer.getOverlayCoords(player,0);
+        var model=getParentModel();
+        draw(pose,buffers,light,overlay,player,model.rightArm);
+        boolean right=player.getMainArm()==HumanoidArm.RIGHT;
+        drawCharge(pose,buffers,light,overlay,player,right?model.rightArm:model.leftArm,right,partial,false);
     }
 
     /** Called after the actual first-person anatomical right arm draws, so swings follow vanilla. */
     public static void firstPerson(PoseStack pose, MultiBufferSource buffers, int light,
             AbstractClientPlayer player, ModelPart arm, boolean right) {
         if (right) draw(pose, buffers, light, OverlayTexture.NO_OVERLAY, player, arm);
+        if(right==(player.getMainArm()==HumanoidArm.RIGHT))
+            drawCharge(pose,buffers,light,OverlayTexture.NO_OVERLAY,player,arm,right,
+                    Minecraft.getInstance().getFrameTime(),true);
+    }
+
+    /**
+     * A charge can remain reserved temporarily while a player holds an item,
+     * or is using an item, but the right-fist shell must not falsely imply that a
+     * normal attack in those states can trigger it. Keep the server receipt;
+     * reveal it again as soon as the actual empty-handed human stance returns.
+     */
+    static boolean visibleFist(Player p){
+        return p!=null && p.isAlive() && !p.isRemoved() && !p.isSpectator()
+                && !p.isSleeping() && !p.isUsingItem()
+                && p.getMainHandItem().isEmpty() && p.getOffhandItem().isEmpty()
+                && IceStatus.clientIcedFist(p);
     }
 
     private static void draw(PoseStack pose, MultiBufferSource buffers, int light, int overlay,
             AbstractClientPlayer player, ModelPart arm) {
-        if (!arm.visible || player.isInvisible() || !IceStatus.clientIcedFist(player)) return;
+        if (!arm.visible || player.isInvisible() || !visibleFist(player)) return;
         pose.pushPose();
         try {
             arm.translateAndRotate(pose);
@@ -78,5 +109,94 @@ public final class IceFistAppearance extends RenderLayer<AbstractClientPlayer, P
         } finally {
             pose.popPose();
         }
+    }
+
+    /**
+     * Crystal energy and spiral rime are rendered in the actual posed distal-hand frame.
+     * This avoids camera-relative/world-point guesses, particularly on slim and left hands.
+     * No invisible emitter persists after the charge or its real ground contact.
+     */
+    private static void drawCharge(PoseStack pose,MultiBufferSource buffers,int light,int overlay,
+                                   AbstractClientPlayer player,ModelPart arm,boolean right,float partial,
+                                   boolean firstPerson){
+        if(!arm.visible || player.isInvisible() || player.isUsingItem() || ShaderCompat.shadowPass())return;
+        float q=IceStompPose.chargeVisual(player,partial);
+        if(q<.003f)return;
+        float clock=player.tickCount+partial;
+        float grow=smooth(q/.18f),visibility=grow*(.55f+.45f*q);
+        boolean slim="slim".equals(player.getModelName());
+        int side=right?1:-1;
+        float radius=(.074f+.116f*q)*grow;
+        pose.pushPose();
+        try{
+            arm.translateAndRotate(pose);
+            pose.translate(-side*(slim?.5f:1f)/16f,.646f,-.012f);
+            VertexConsumer out=buffers.getBuffer(CHARGE_ICE);
+            // A compact, slowly twisting crystal core hugs the knuckles;
+            // its facets and converging motes become larger/dense with actual charge.
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(clock*7.5f*side));
+            pose.mulPose(Axis.XP.rotationDegrees(14));
+            crystal(pose.last(),out,radius,radius*1.08f,8,Math.round(222*visibility),light,overlay);
+            pose.popPose();
+
+            float density=5+12*q;
+            for(int i=0;i<17;i++){
+                float admission=Mth.clamp(density-i,0f,1f);
+                if(admission<=0f)continue;
+                float t=clock/(18f+i%4*2f)+i*.618034f;
+                float age=t-Mth.floor(t);
+                float fade=smooth(age/.16f)*(1f-smooth((age-.82f)/.18f));
+                float angle=(i*2.39996f+age*4.6f+clock*.10f)*side;
+                float orbit=radius+(.11f+.15f*q)*(1f-age)*(firstPerson?.8f:1f);
+                float height=(.12f+.07f*q)*(1f-age)*(i%2==0?1f:-1f);
+                float r=(.013f+.021f*q)*(.72f+.12f*(i%4))*grow;
+                int a=Math.round(215*visibility*fade*admission);
+                if(a<3)continue;
+                pose.pushPose();
+                pose.translate(Mth.cos(angle)*orbit,height,Mth.sin(angle)*orbit);
+                pose.mulPose(Axis.YP.rotation(angle));
+                pose.mulPose(Axis.ZP.rotationDegrees(32+15*(i%3)));
+                crystal(pose.last(),out,r,r*(1.7f+.25f*(i%3)),4,a,light,overlay);
+                pose.popPose();
+            }
+        }finally{pose.popPose();}
+    }
+
+    /** Convex faceted grains use outward triangle normals and the existing ice texture. */
+    private static void crystal(PoseStack.Pose pose,VertexConsumer out,float radius,float height,
+                                int sides,int alpha,int light,int overlay){
+        if(radius<.001f || height<.001f || alpha<1)return;
+        Vec3 top=new Vec3(0,-height,0),bottom=new Vec3(0,height,0);
+        for(int i=0;i<sides;i++){
+            double t=2*Math.PI*i/sides,n=2*Math.PI*(i+1)/sides;
+            Vec3 a=new Vec3(Math.cos(t)*radius,0,Math.sin(t)*radius);
+            Vec3 b=new Vec3(Math.cos(n)*radius,0,Math.sin(n)*radius);
+            triangle(pose,out,top,a,b,alpha,light,overlay,i);
+            triangle(pose,out,bottom,b,a,alpha,light,overlay,i+1);
+        }
+    }
+
+    private static void triangle(PoseStack.Pose pose,VertexConsumer out,Vec3 a,Vec3 b,Vec3 c,
+                                 int alpha,int light,int overlay,int i){
+        Vec3 n=b.subtract(a).cross(c.subtract(a)).normalize();
+        float u=(i%3)*.23f;
+        // NEW_ENTITY QUADS: a repeated last vertex supplies a degenerate second triangle.
+        point(pose,out,a,n,u+.11f,.05f,alpha,light,overlay);
+        point(pose,out,b,n,u,.82f,alpha,light,overlay);
+        point(pose,out,c,n,u+.22f,.82f,alpha,light,overlay);
+        point(pose,out,c,n,u+.22f,.82f,alpha,light,overlay);
+    }
+
+    private static void point(PoseStack.Pose pose,VertexConsumer out,Vec3 p,Vec3 n,float u,float v,
+                              int a,int light,int overlay){
+        out.vertex(pose.pose(),(float)p.x,(float)p.y,(float)p.z)
+            .color(209,241,255,a).uv(u,v).overlayCoords(overlay).uv2(light)
+            .normal(pose.normal(),(float)n.x,(float)n.y,(float)n.z).endVertex();
+    }
+
+    private static float smooth(float q){
+        q=Mth.clamp(q,0f,1f);
+        return q*q*(3f-2f*q);
     }
 }

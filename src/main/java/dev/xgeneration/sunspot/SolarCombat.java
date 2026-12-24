@@ -1,5 +1,7 @@
 package dev.xgeneration.sunspot;
 
+import java.util.Map;
+
 import dev.xgeneration.XGeneration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -7,7 +9,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.WeakHashMap;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -120,7 +121,7 @@ public final class SolarCombat {
         }
     }
 
-    private static final WeakHashMap<ServerPlayer, State> STATES = new WeakHashMap<>();
+    private static final Map<ServerPlayer, State> STATES = SunspotLifeState.newMap();
     private static final List<Launched> LAUNCHED = new ArrayList<>();
 
     static boolean busy(ServerPlayer p) {
@@ -447,7 +448,8 @@ public final class SolarCombat {
         State s = STATES.get(p);
         boolean powered = SolarFlight.powered(p);
         boolean hayHeld = powered && SolarFire.holdingHaymaker(p);
-        boolean metHeld = powered && SolarFire.holdingMeteor(p);
+        boolean canMeteor = powered && SolarFire.mastered(p);
+        boolean metHeld = canMeteor && SolarFire.holdingMeteor(p);
 
         if (s == null && !hayHeld && !metHeld) return;
         if (s == null) {
@@ -464,6 +466,11 @@ public final class SolarCombat {
             return;
         }
 
+        if (!canMeteor && (s.action == ACTION_METEOR_LEAP || s.action == ACTION_METEOR_DIVE || s.action == ACTION_METEOR_LAND)) {
+            // Losing mastery during a wind-up is a cancel, never an impact.
+            s.meteorEnergySpent = 0;
+            setAction(p, s, ACTION_NONE, 0, 0);
+        }
         if (s.punchCooldown > 0) s.punchCooldown--;
         if (s.meteorCooldown > 0) s.meteorCooldown--;
 
@@ -668,6 +675,15 @@ public final class SolarCombat {
             } else {
                 l.prevHorizSpeed = horizSpeed;
             }
+        }
+    }
+
+    // Respawn may replace the player before an END tick processes death.
+    @SubscribeEvent
+    public static void clonePlayer(PlayerEvent.Clone event) {
+        if (event.isWasDeath() && event.getOriginal() instanceof ServerPlayer original) {
+            State s = STATES.remove(original);
+            if (s != null) releaseGrabSafe(s);
         }
     }
 

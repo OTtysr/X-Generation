@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -536,31 +537,308 @@ public final class IceTerrain {
                 Vec3 base=spikeFloor(player,point.x,origin.y,point.z);
                 if (base==null || !stompLaneSupported(player,origin,base)) continue;
                 float height=(float)((lows[tier]+ranges[tier]*(.5+.5*Math.sin(i*2.399+heading)))*heightScale);
-                AABB box=IceWallEntity.radialClearance(base,outward,advanced,height);
-                var border=level.getWorldBorder();
-                if (box.minX<border.getMinX() || box.maxX>border.getMaxX() ||
-                        box.minZ<border.getMinZ() || box.maxZ>border.getMaxZ()) continue;
-                Vec3 laneStart=origin.add(0,.71,0), laneEnd=base.add(0,.36,0);
-                AABB sight=new AABB(laneStart,laneEnd).inflate(.002);
-                if (!level.hasChunksAt(BlockPos.containing(sight.minX,sight.minY,sight.minZ),
-                        BlockPos.containing(sight.maxX,sight.maxY,sight.maxZ)) ||
-                        level.clip(new ClipContext(laneStart,laneEnd,ClipContext.Block.COLLIDER,
-                                ClipContext.Fluid.NONE,player)).getType()!=HitResult.Type.MISS) continue;
-                boolean screened=level.getEntitiesOfClass(IceWallEntity.class,sight,
-                        wall->!wave.contains(wall) && wall.canBeCollidedWith()).stream().anyMatch(wall->{
-                            AABB exact=wall.roundShield() ? wall.shieldProjectileBox() :
-                                    wall.radial() ? wall.radialProjectileBox() : wall.getBoundingBox();
-                            return exact.contains(laneStart) || exact.clip(laneStart,laneEnd).isPresent();
-                        });
-                if (screened || !spikeSectorOpen(player,base,outward,advanced,box,wave,true)) continue;
-                IceWallEntity barrier=IceWallEntity.TYPE.get().create(level);
-                if (barrier==null) continue;
-                int delay=tier*4+(i&1);
-                barrier.initializeRadial(player.getUUID(),advanced,base,outward,height,delay,hits);
-                if (level.addFreshEntity(barrier)) wave.add(barrier);
+                spawnSpike(player,origin,base,outward,advanced,height,tier*4+(i&1),hits,wave);
             }
         }
         return !wave.isEmpty();
+    }
+
+    // The original seven spreading waves, now emitted one round at a time
+    // after real fist contact instead of pre-creating delayed entities.
+    public static final int SURGE_ROWS=7, ROW_TICKS=3;
+    public static final double ROW_SPACING=1.32, FIRST_ROW=1.55;
+    public static final int SURGE_PULSES=SURGE_ROWS, SURGE_PULSE_TICKS=ROW_TICKS;
+    public static final double SURGE_MAX_REACH=FIRST_ROW+(SURGE_ROWS-1)*ROW_SPACING;
+
+    /** One ground-strike wave: stable impact origin, direction, procedural seed and shared hit history. */
+    static final class SurgeCast {
+        final ServerLevel world;
+        final java.util.UUID owner;
+        final Vec3 origin, forward, across;
+        final long seed;
+        final Map<java.util.UUID,net.minecraft.world.damagesource.DamageSource> surgeHits=new java.util.HashMap<>();
+        Vec3 impactPoint;
+        final Set<IceWallEntity> wave=new java.util.HashSet<>();
+        final List<Vec3> roots=new ArrayList<>();
+        final Set<java.util.UUID> cageTargets=new java.util.HashSet<>();
+        final Set<IceWallEntity> cageSpikes=new java.util.HashSet<>();
+        final Map<java.util.UUID,SurgeCage> cages=new java.util.HashMap<>();
+        int lastStep=-1;
+
+        private SurgeCast(ServerPlayer player,Vec3 origin,Vec3 forward){
+            world=player.serverLevel(); owner=player.getUUID();
+            this.origin=origin; this.forward=forward;
+            across=new Vec3(-forward.z,0,forward.x);
+            seed=world.random.nextLong();
+        }
+    }
+
+    @Nullable
+    static SurgeCast beginSurge(ServerPlayer player) {
+        if (!canBuild(player) || !player.onGround() || player.getAbilities().flying
+                || player.isFallFlying() || player.isPassenger() || player.isInWater() || player.isInLava()
+                || player.isSleeping()) return null;
+        Vec3 origin=spikeFloor(player,player.getX(),player.getY(),player.getZ());
+        if (origin==null) return null;
+        return new SurgeCast(player,origin,Vec3.directionFromRotation(0,player.getYRot()));
+    }
+
+    /** The fist hits the actual supported surface, not a guessed Y above a cliff or inside a step. */
+    static Vec3 surgeImpactPoint(ServerPlayer player, SurgeCast cast) {
+        // Freeze the real fist contact as the stable floor-effect origin.
+        if(cast.impactPoint!=null)return cast.impactPoint;
+        Vec3 expected=cast.origin.add(cast.forward.scale(.85));
+        Vec3 floor=spikeFloor(player,expected.x,expected.y,expected.z);
+        if(floor==null || !stompLaneSupported(player,cast.origin,floor))return cast.impactPoint=cast.origin;
+        Vec3 from=cast.origin.add(0,.71,0), to=floor.add(0,.36,0);
+        AABB sight=new AABB(from,to).inflate(.002);
+        if(!cast.world.hasChunksAt(BlockPos.containing(sight.minX,sight.minY,sight.minZ),
+                BlockPos.containing(sight.maxX,sight.maxY,sight.maxZ))
+                || cast.world.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE,player)).getType()!=HitResult.Type.MISS)return cast.impactPoint=cast.origin;
+        return cast.impactPoint=floor;
+    }
+
+    static double surgeReach(int step) {
+        double progress=Math.max(0,Math.min(SURGE_PULSES-1,step))/(double)(SURGE_PULSES-1);
+        return FIRST_ROW+(SURGE_MAX_REACH-FIRST_ROW)*progress;
+    }
+
+    /**
+     * Advance only the current front. Every root is supported and independently
+     * admitted. No later cluster is pre-created or queued by this method.
+     */
+    static boolean surgePulse(ServerPlayer player,SurgeCast cast,int step) {
+        if (cast==null || step<0 || step>=SURGE_PULSES || step<=cast.lastStep
+                || player.serverLevel()!=cast.world || !player.getUUID().equals(cast.owner)
+                || !canBuild(player) || !strokeGround(player,cast.origin)) return false;
+        // A successfully grounded punch releases an autonomous wave. The fixed
+        // origin, not the owner's later movement or look, owns each new pulse.
+        cast.lastStep=step;
+        RandomSource rng=RandomSource.create(cast.seed+step*0x9E3779B97F4A7C15L);
+        double progress=step/(double)(SURGE_PULSES-1);
+        double reach=surgeReach(step);
+        // Restore the initial 3/3/5/5/5/7/7 thin-spike fans. Distinct advancing
+        // rounds are preserved, but roots, heights and headings are staggered.
+        int half=1+(step+1)/3, count=half*2+1;
+        double spine=((step&1)==0?-.11:.11)+(rng.nextDouble()*2-1)*.22;
+        int sideSign=rng.nextBoolean()?1:-1;
+        double minSpacing=.54;
+        Vec3 first=null;
+        double front=0, halfWidth=.65;
+        var hits=new IceWallEntity.RadialHits(cast);
+        for(int n=0;n<count;n++){
+            int lane=n==0?0:sideSign*((n+1)/2)*(n%2==1?1:-1);
+            // Small irregular offsets are bounded well below the 1.32-block
+            // advance. Near to far remains monotonic even on an uneven edge.
+            for(int attempt=0;attempt<6;attempt++){
+                double side=lane*1.05+spine+(rng.nextDouble()*2-1)*.23;
+                double distance=reach+(rng.nextDouble()*2-1)*(.20+.06*progress)
+                        +.11*Math.sin(lane*2.17+step*1.31);
+                Vec3 point=cast.origin.add(cast.forward.scale(distance)).add(cast.across.scale(side));
+                Vec3 base=spikeFloor(player,point.x,cast.origin.y,point.z);
+                if(base==null || !stompLaneSupported(player,cast.origin,base))continue;
+                if(cast.roots.stream().anyMatch(root->root.distanceToSqr(base)<minSpacing*minSpacing))continue;
+
+                // The initial thin, sharp, faceted silhouette: grow primarily
+                // in HEIGHT, not width. Keep the central peak and satellites
+                // irregular instead of turning clusters into rocky towers.
+                double height=1.58+6.55*progress+(rng.nextDouble()*2-1)*(.35+.32*progress)-.16*Math.abs(lane);
+                if(lane!=0)height*=.79+.21*rng.nextDouble();
+                float peakHeight=(float)Math.max(1.10,Math.min(8.8,height));
+                double scatter=(rng.nextDouble()*2-1)*.46+.14*lane/half;
+                Vec3 bearing=cast.forward.yRot((float)Math.max(-.62,Math.min(.62,scatter)));
+                // Non-unit magnitudes retain the initial tapered surge
+                // profile and the faster climb; regular stomp remains unit-width.
+                double width=rng.nextBoolean()?.77+.20*rng.nextDouble():1.04+.18*rng.nextDouble();
+                Vec3 profile=new Vec3((float)(bearing.x*width),0,(float)(bearing.z*width));
+                Vec3 outward=profile.normalize();
+                double widthScale=IceWallEntity.radialWidthScale(profile);
+                if(!spawnSpike(player,cast.origin,base,outward,profile,widthScale,true,peakHeight,0,hits,cast.wave))continue;
+                cast.roots.add(base);
+                hits.admittedRoots.add(base);
+                if(first==null)first=base;
+                // The floor follows only the actual ADMITTED basal footprint,
+                // never the much farther elevated peaks or unspawned rows.
+                AABB footprint=IceWallEntity.radialClearance(base,outward,true,0,widthScale);
+                for(double x:new double[]{footprint.minX,footprint.maxX})
+                    for(double z:new double[]{footprint.minZ,footprint.maxZ}){
+                        Vec3 offset=new Vec3(x-cast.origin.x,0,z-cast.origin.z);
+                        front=Math.max(front,offset.dot(cast.forward)+.16);
+                        halfWidth=Math.max(halfWidth,Math.abs(offset.dot(cast.across))+.16);
+                    }
+                break;
+            }
+        }
+        if(first==null)return false;
+        Vec3 contact=surgeImpactPoint(player,cast);
+        double contactAlong=contact.subtract(cast.origin).dot(cast.forward);
+        Vec3 floorEnd=cast.origin.add(cast.forward.scale(Math.max(contactAlong+.25,front)));
+        floorEnd=new Vec3(floorEnd.x,contact.y,floorEnd.z);
+        // One receipt per real wave. The client connects these successive
+        // extents on real terrain, rather than planting blocks or predicting.
+        IceStatus.sendFX(cast.world,21,contact,floorEnd,true,player.getId(),(float)Math.min(6,halfWidth));
+        // One compact breaking cue per actual round. The initial punch
+        // already provides the heavy contact; don't stack a second transient.
+        cast.world.sendParticles(net.minecraft.core.particles.ParticleTypes.SNOWFLAKE,
+                first.x,first.y+.18,first.z,7+(int)(5*progress),.25+.22*progress,.18,.25+.22*progress,.07);
+        if(step>0){
+            cast.world.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                            net.minecraft.core.particles.ParticleTypes.BLOCK,Blocks.PACKED_ICE.defaultBlockState()),
+                    first.x,first.y+.20,first.z,4+(int)(4*progress),.22+.18*progress,.12,.22+.18*progress,.095);
+            BlockPos at=BlockPos.containing(first);
+            cast.world.playSound(null,at,net.minecraft.sounds.SoundEvents.GLASS_BREAK,
+                    net.minecraft.sounds.SoundSource.BLOCKS,
+                    (float)(.36+.20*progress),(float)(1.03-.31*progress+rng.nextFloat()*.13));
+            if(step%3==0)cast.world.playSound(null,at,net.minecraft.sounds.SoundEvents.STONE_BREAK,
+                    net.minecraft.sounds.SoundSource.BLOCKS,(float)(.22+.18*progress),.67f);
+        }
+        return true;
+    }
+
+    private static void spawnSpike(ServerPlayer player,Vec3 origin,Vec3 base,Vec3 outward,
+                                   boolean advanced,float height,int delay,IceWallEntity.RadialHits hits,
+                                   java.util.Set<IceWallEntity> wave) {
+        spawnSpike(player,origin,base,outward,outward,1,advanced,height,delay,hits,wave);
+    }
+
+    private static boolean spawnSpike(ServerPlayer player,Vec3 origin,Vec3 base,Vec3 outward,Vec3 profile,
+                                   double widthScale,boolean advanced,float height,int delay,IceWallEntity.RadialHits hits,
+                                   java.util.Set<IceWallEntity> wave) {
+        if(!canSpawnSpike(player,origin,base,outward,widthScale,advanced,height,wave,true))return false;
+        return spawnPreparedSpike(player,base,profile,advanced,height,delay,hits,wave)!=null;
+    }
+
+    private static boolean canSpawnSpike(ServerPlayer player,Vec3 origin,Vec3 base,Vec3 outward,
+                                         double widthScale,boolean advanced,float height,
+                                         java.util.Set<IceWallEntity> wave,boolean probeClaims){
+        ServerLevel level=player.serverLevel();
+        AABB box=IceWallEntity.radialClearance(base,outward,advanced,height,widthScale);
+        var border=level.getWorldBorder();
+        if (box.minX<border.getMinX() || box.maxX>border.getMaxX() ||
+                box.minZ<border.getMinZ() || box.maxZ>border.getMaxZ()) return false;
+        Vec3 laneStart=origin.add(0,.71,0), laneEnd=base.add(0,.36,0);
+        AABB sight=new AABB(laneStart,laneEnd).inflate(.002);
+        if (!level.hasChunksAt(BlockPos.containing(sight.minX,sight.minY,sight.minZ),
+                BlockPos.containing(sight.maxX,sight.maxY,sight.maxZ)) ||
+                level.clip(new ClipContext(laneStart,laneEnd,ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE,player)).getType()!=HitResult.Type.MISS) return false;
+        boolean screened=level.getEntitiesOfClass(IceWallEntity.class,sight,
+                wall->!wave.contains(wall) && wall.canBeCollidedWith()).stream().anyMatch(wall->{
+                    AABB exact=wall.roundShield() ? wall.shieldProjectileBox() :
+                            wall.radial() ? wall.radialProjectileBox() : wall.getBoundingBox();
+                    return exact.contains(laneStart) || exact.clip(laneStart,laneEnd).isPresent();
+                });
+        return !screened && spikeSectorOpen(player,base,outward,advanced,widthScale,box,wave,probeClaims);
+    }
+
+    @Nullable
+    private static IceWallEntity spawnPreparedSpike(ServerPlayer player,Vec3 base,Vec3 profile,
+                                                     boolean advanced,float height,int delay,
+                                                     @Nullable IceWallEntity.RadialHits hits,
+                                                     java.util.Set<IceWallEntity> wave){
+        ServerLevel level=player.serverLevel();
+        IceWallEntity barrier=IceWallEntity.TYPE.get().create(level);
+        if (barrier==null) return null;
+        barrier.initializeRadial(player.getUUID(),advanced,base,profile,height,delay,hits);
+        if (!level.addFreshEntity(barrier)) return null;
+        wave.add(barrier);
+        return barrier;
+    }
+
+    private record CageSpike(Vec3 base,Vec3 outward,Vec3 profile,double width,float height) {}
+    private record SurgeCage(LivingEntity target,Vec3 feet,Set<IceWallEntity> sides) {
+        boolean stillSurrounds(LivingEntity victim){
+            return target==victim && Math.abs(victim.getY()-feet.y)<.80
+                    && victim.position().subtract(feet).horizontalDistanceSqr()<.45*.45
+                    && sides.stream().filter(w->w.isAlive() && w.remainingTicks()>0).count()>=3;
+        }
+    }
+
+    /**
+     * An actually hit, surviving grounded enemy can acquire a few *physical*
+     * surrounding spikes. No target status, position lock, or artificial wall.
+     * Reuse nearby real spikes when possible; the added spikes have no damage
+     * tracker and expire/break like the rest of the temporary surge.
+     */
+    static boolean trySurgeCage(ServerPlayer owner,SurgeCast cast,IceWallEntity.RadialHits round,
+                                LivingEntity victim){
+        if(cast==null || round==null
+                || !canBuild(owner) || owner.serverLevel()!=cast.world || victim.level()!=cast.world
+                || !victim.isAlive() || victim.isSpectator() || !IceCombat.canDamage(owner,victim)
+                || victim instanceof net.minecraft.world.entity.TamableAnimal pet && pet.isOwnedBy(owner)
+                || victim.getBbWidth()>1.5f || victim.getBbHeight()>3.2f)return false;
+        SurgeCage prior=cast.cages.get(victim.getUUID());
+        if(prior!=null)return prior.stillSurrounds(victim); // Never re-create a cage after an escape.
+        if(cast.cageTargets.size()>=3)return false;
+        AABB body=victim.getBoundingBox();
+        Vec3 feet=spikeFloor(owner,victim.getX(),body.minY,victim.getZ());
+        if(feet==null || Math.abs(feet.y-body.minY)>.34 || !stompLaneSupported(owner,cast.origin,feet))return false;
+        // The target must stand next to a root actually admitted by THIS round,
+        // not merely touch the far end of a tall leaning tip in the air.
+        if(round.admittedRoots.stream().noneMatch(root->Math.abs(root.y-feet.y)<=.65
+                && root.subtract(feet).horizontalDistanceSqr()<1.22*1.22))return false;
+        if(!cast.cageTargets.add(victim.getUUID()))return false;
+        ServerLevel world=cast.world;
+        AABB clearBody=body.inflate(.055,0,.055);
+        double phase=.09*Math.sin(cast.seed+victim.getUUID().getLeastSignificantBits());
+        var planned=new ArrayList<CageSpike>(4);
+        var existing=new java.util.HashSet<IceWallEntity>();
+        for(int side=0;side<4;side++){
+            double angle=side*Math.PI*.5+phase+.055*Math.sin(side*2.71+phase);
+            Vec3 outward=new Vec3(Math.cos(angle),0,Math.sin(angle));
+            double width=.88+.035*Math.sin(side*3.9+phase);
+            Vec3 profile=outward.scale(width);
+            // The target's actual horizontal box determines the clearance.
+            // The thin base stays just outside it; the tapered peak leans AWAY.
+            double support=.5*(body.getXsize()*Math.abs(outward.x)+body.getZsize()*Math.abs(outward.z));
+            double radius=support+IceWallEntity.radialBack(true)*width+.105;
+            float height=(float)Mth.clamp(victim.getBbHeight()+.48+.11*Math.sin(side*2.4),1.85,3.2);
+            CageSpike candidate=null;
+            for(int adjust=0;adjust<3;adjust++){
+                Vec3 expected=feet.add(outward.scale(radius+adjust*.11));
+                Vec3 root=spikeFloor(owner,expected.x,feet.y,expected.z);
+                if(root==null || Math.abs(root.y-feet.y)>.50
+                        || !stompLaneSupported(owner,cast.origin,root))continue;
+                AABB box=IceWallEntity.radialClearance(root,outward,true,height,width);
+                if(box.intersects(clearBody))continue;
+                IceWallEntity nearby=cast.wave.stream().filter(w->w.isAlive() && w.radial()
+                        && w.radialFullHeight()>=victim.getBbHeight()*.76
+                        && w.position().distanceToSqr(root)<.39*.39).findFirst().orElse(null);
+                if(nearby!=null){existing.add(nearby);break;}
+                // Never put a new cage spike through the owner, a teammate, pet,
+                // protected actor, or bystander. A blocked side stays a real gap.
+                if(!world.getEntitiesOfClass(LivingEntity.class,box.inflate(.015),
+                        living->living.isAlive() && !living.isSpectator()).isEmpty())continue;
+                candidate=new CageSpike(root,outward,profile,width,height);
+                break;
+            }
+            if(candidate!=null && canSpawnSpike(owner,cast.origin,candidate.base,candidate.outward,
+                    candidate.width,true,candidate.height,cast.wave,true))planned.add(candidate);
+        }
+        if(existing.size()+planned.size()<3)return false;
+        // Claim handlers might have changed the terrain while checking another
+        // side. Recheck without a second claim event before adding anything.
+        planned.removeIf(spike->!canSpawnSpike(owner,cast.origin,spike.base,spike.outward,spike.width,
+                        true,spike.height,cast.wave,false)
+                || !world.getEntitiesOfClass(LivingEntity.class,
+                    IceWallEntity.radialClearance(spike.base,spike.outward,true,spike.height,spike.width).inflate(.015),
+                    living->living.isAlive() && !living.isSpectator()).isEmpty());
+        if(existing.size()+planned.size()<3)return false;
+        var added=new ArrayList<IceWallEntity>(4);
+        for(CageSpike spike:planned){
+            IceWallEntity ice=spawnPreparedSpike(owner,spike.base,spike.profile,true,spike.height,0,null,cast.wave);
+            if(ice!=null)added.add(ice);
+        }
+        if(existing.size()+added.size()<3){
+            // A spawn veto must not leave a spurious isolated extra spike behind.
+            for(IceWallEntity ice:added){cast.wave.remove(ice);ice.discard();}
+            return false;
+        }
+        cast.cageSpikes.addAll(added);
+        existing.addAll(added);
+        cast.cages.put(victim.getUUID(),new SurgeCage(victim,feet,Set.copyOf(existing)));
+        return true;
     }
 
     /** The traveling front can climb a low step, but never reappears beyond a broken floor. */
@@ -588,12 +866,12 @@ public final class IceTerrain {
     }
 
     private static boolean spikeSectorOpen(ServerPlayer player, Vec3 base, Vec3 outward, boolean advanced,
-                                           AABB box,java.util.Set<IceWallEntity> wave,boolean probeClaims) {
+                                           double widthScale,AABB box,java.util.Set<IceWallEntity> wave,boolean probeClaims) {
         ServerLevel level = player.serverLevel();
         Vec3 tangent = new Vec3(-outward.z,0,outward.x);
-        double span = IceWallEntity.radialHalfWidth(advanced)*.79;
-        Vec3 rim = outward.scale(IceWallEntity.radialFront(advanced)*.74);
-        Vec3 back = outward.scale(-IceWallEntity.radialBack(advanced)*.82);
+        double span = IceWallEntity.radialHalfWidth(advanced)*.79*widthScale;
+        Vec3 rim = outward.scale(IceWallEntity.radialFront(advanced)*.74*widthScale);
+        Vec3 back = outward.scale(-IceWallEntity.radialBack(advanced)*.82*widthScale);
         if (!strokeGround(player,base) || !strokeGround(player,base.add(tangent.scale(-span)))
                 || !strokeGround(player,base.add(tangent.scale(span)))
                 || !strokeGround(player,base.add(rim)) || !strokeGround(player,base.add(back))) return false;
@@ -613,7 +891,7 @@ public final class IceTerrain {
                     BlockSnapshot.create(level.dimension(),level,at),Direction.UP)) return false;
         }
         // Recheck once without posting another probe if another listener changed the world.
-        return !probeClaims || spikeSectorOpen(player,base,outward,advanced,box,wave,false);
+        return !probeClaims || spikeSectorOpen(player,base,outward,advanced,widthScale,box,wave,false);
     }
 
     /** The short-range wall retains its straight-ahead line-of-sight check. */

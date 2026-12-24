@@ -44,16 +44,31 @@ final class SunspotOrbs {
         }
     }
 
-    static void render(PoseStack pose,MultiBufferSource buffers,float time,float progress,boolean releasing){
+    private static float sparkingDensity(float spark){
+        // This is exactly the original transformation effect at zero: just
+        // progressively admit more of the same blackbody particles during Sparking.
+        return 26f+36f*Mth.clamp(spark,0f,1f);
+    }
+
+    static int sparkingOrbCount(float spark){
+        return Mth.ceil(sparkingDensity(spark));
+    }
+
+    static void render(PoseStack pose,MultiBufferSource buffers,float time,float progress,boolean releasing,float spark){
         var out=buffers.getBuffer(TYPE);
         float scatter=releasing?1-progress:0;
-        for(int i=0;i<26;i++){
+        float density=sparkingDensity(spark);
+        int count=sparkingOrbCount(spark);
+        for(int i=0;i<count;i++){
             float life=(time/(32+i%9*3)+i*.618034f)%1;
             float angle=i*2.4f+time*(i%2==0?.029f:-.022f);
             float h=life*2.18f;
             float fade=Mth.sin(life*Mth.PI)*Mth.clamp((progress*2.45f-h+scatter*1.7f)*4,0,1)
                     *Math.min(1,progress*3);
             float radius=(.021f+.012f*(i%5))*fade;
+            // Fractional density fades in/out only the additional orbs; the
+            // first 26 keep their original size, animation, and exact palette.
+            if(i>=26)radius*=Mth.clamp(density-i,0f,1f);
             if(radius<.004f)continue;
             float orbit=.48f+.14f*Mth.sin(i*3.7f+life*5)+scatter*(.4f+.15f*(i%4));
             Vector3f center=pose.last().pose().transformPosition(orbit*Mth.cos(angle),1.5f-h-scatter*.46f,

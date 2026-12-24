@@ -67,9 +67,11 @@ public final class AlloyFurnace {
     public static final RegistryObject<BlockEntityType<Furnace>> FURNACE = ENTITIES.register("alloy_furnace",
         () -> BlockEntityType.Builder.of(Furnace::new,BLOCK.get()).build(null));
     public static final RegistryObject<MenuType<Menu>> MENU = MENUS.register("alloy_furnace", () -> IForgeMenuType.create(Menu::new));
-    static final int ALIEN_IN=0, IRON_IN=1, VIB_IN=2, FUEL=3, OUT=4, SIZE=5, TIME=320, YIELD=2;
-    static final int LAVA_BUCKET_MB=1000, LAVA_CAPACITY=4*LAVA_BUCKET_MB;
-    private static final net.minecraft.resources.ResourceLocation VIBRANIUM = new net.minecraft.resources.ResourceLocation("palladium","vibranium_ingot");
+    static final int ALIEN_IN=0, IRON_IN=1, VIB_IN=2, FUEL=3, OUT=4, SIZE=5;
+    public static final int TIME=320, YIELD=2;
+    static final int LAVA_BUCKET_MB=1000;
+    public static final int LAVA_CAPACITY=4*LAVA_BUCKET_MB;
+    public static final ResourceLocation VIBRANIUM = new ResourceLocation("palladium","vibranium_ingot");
     private static final ResourceLocation VOLCANITE = new ResourceLocation("projecte","volcanite_amulet");
     private AlloyFurnace(){}
     public static void register(IEventBus bus){

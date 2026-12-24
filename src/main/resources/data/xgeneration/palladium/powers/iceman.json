@@ -52,6 +52,35 @@
           }
         ]
       }
+    },
+    "ice_surge": {
+      "type": "xgeneration:iceman_power",
+      "slot": 3,
+      "title": {
+        "translate": "ability.xgeneration.iceman.ice_surge"
+      },
+      "description": {
+        "translate": "ability.xgeneration.iceman.ice_surge.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/iceman/surge.png"
+      },
+      "list_index": 2,
+      "conditions": {
+        "unlocking": [
+          {
+            "type": "xgeneration:iceman_mastered"
+          }
+        ],
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
     }
   },
   "icon": {

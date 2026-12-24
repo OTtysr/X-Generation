@@ -51,11 +51,11 @@ import net.minecraftforge.registries.*;
 public final class ImplantChamber {
     public static final int METAL = 8, WATER = 4;
     static final int FILL_TICKS = 36, TIME = 100, DRAIN_TICKS = 24;
-    static final int TOTAL_TICKS = FILL_TICKS + TIME + DRAIN_TICKS;
+    public static final int TOTAL_TICKS = FILL_TICKS + TIME + DRAIN_TICKS;
     static final int ENERGY_CAPACITY = 16_000, ENERGY_INPUT = 256, ENERGY_PER_TICK = 50;
-    static final int SURGERY_FE = TOTAL_TICKS * ENERGY_PER_TICK;
+    public static final int SURGERY_FE = TOTAL_TICKS * ENERGY_PER_TICK;
     static final int SLOT_COUNT = 2, WATER_SLOT = 1;
-    static final int CAPACITY = WATER * ChamberWater.BUCKET;
+    public static final int CAPACITY = WATER * ChamberWater.BUCKET;
     static final int POUR_PER_TICK=50;
     private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, XGeneration.ID);
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, XGeneration.ID);

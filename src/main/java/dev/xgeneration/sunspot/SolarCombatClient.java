@@ -1,5 +1,7 @@
 package dev.xgeneration.sunspot;
 
+import java.util.Map;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.kosmx.playerAnim.api.TransformType;
@@ -11,7 +13,6 @@ import dev.kosmx.playerAnim.impl.animation.IBendHelper;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.feral.WolverineHandRenderScope;
-import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -52,7 +53,7 @@ public final class SolarCombatClient {
         Vec3 diveTarget = Vec3.ZERO;
     }
 
-    private static final WeakHashMap<AbstractClientPlayer, ClientState> STATES = new WeakHashMap<>();
+    private static final Map<AbstractClientPlayer, ClientState> STATES = SunspotLifeState.newMap();
 
     private static float shakeMag;
     private static float shakePrev;
@@ -61,7 +62,7 @@ public final class SolarCombatClient {
 
     static void receiveAction(int playerId, int action, int duration, int param, Vec3 diveTarget) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(playerId) instanceof AbstractClientPlayer p)) return;
+        if (mc.level == null || !(mc.level.getEntity(playerId) instanceof AbstractClientPlayer p) || !p.isAlive() || p.isRemoved()) return;
         if (action == SolarCombat.ACTION_NONE) {
             STATES.remove(p);
             return;
@@ -87,14 +88,18 @@ public final class SolarCombatClient {
     static ClientState state(AbstractClientPlayer p) {
         ClientState s = STATES.get(p);
         if (s == null) return null;
-        if (s.action != SolarCombat.ACTION_HAYMAKER_CHARGE
-                && s.action != SolarCombat.ACTION_GRAB_HOLD
-                && s.action != SolarCombat.ACTION_MINISUN_CHARGE
-                && p.tickCount - s.startTick > s.duration + 4) {
+        if (actionExpired(p,s)) {
             STATES.remove(p);
             return null;
         }
         return s;
+    }
+
+    private static boolean actionExpired(AbstractClientPlayer p, ClientState s) {
+        int age = p.tickCount - s.startTick;
+        // Haymaker alone may hold twelve ticks past the charge animation before auto-throw.
+        int grace = s.action == SolarCombat.ACTION_HAYMAKER_CHARGE ? 16 : 4;
+        return age < 0 || age > s.duration + grace || p.isRemoved() || !p.isAlive();
     }
 
     static boolean actionActive(AbstractClientPlayer p) {
@@ -133,6 +138,31 @@ public final class SolarCombatClient {
     }
 
     /** Directly applies crisp articulated poses to PlayerModel every rendered frame. */
+    private record ChargePose(float previous, float current, float previousAir, float currentAir) {}
+    private static final Map<AbstractClientPlayer, ChargePose> CHARGE_POSE = SunspotLifeState.newMap();
+
+    @SubscribeEvent
+    public static void chargeTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof AbstractClientPlayer p)) return;
+        if (!p.isAlive() || p.isRemoved() || p.isSpectator()) {
+            CHARGE_POSE.remove(p);
+            return;
+        }
+        ChargePose pose = CHARGE_POSE.get(p);
+        boolean charging = SolarFireClient.absorbing(p);
+        if (pose == null && !charging) return;
+        float from = pose == null ? 0f : pose.current;
+        float to = Mth.clamp(from + (charging ? 1f / 8f : -1f / 6f), 0f, 1f);
+        // Only a genuine accepted hover gets the aerial stance. During release keep
+        // that stance while its charge weight fades into the live flight baseline.
+        boolean airborne = charging ? SunspotFlightPose.absorbingHover(p)
+                : pose != null && pose.currentAir > 0f && !p.onGround();
+        float airFrom = pose == null ? (airborne ? 1f : 0f) : pose.currentAir;
+        float airTo = Mth.clamp(airFrom + (airborne ? 1f / 6f : -1f / 6f), 0f, 1f);
+        if (from == 0f && to == 0f) CHARGE_POSE.remove(p);
+        else CHARGE_POSE.put(p, new ChargePose(from, to, airFrom, airTo));
+    }
+
     public static void applyModelPose(PlayerModel<?> model, LivingEntity entity) {
         if (!(entity instanceof AbstractClientPlayer p) || WolverineHandRenderScope.active()
                 || FirstPersonMode.isFirstPersonPass()) return;
@@ -158,8 +188,10 @@ public final class SolarCombatClient {
             return;
         }
 
-        if (SolarFireClient.absorbing(p)) {
-            poseBlackout(model, clock);
+        ChargePose pose = CHARGE_POSE.get(p);
+        if (pose != null) {
+            poseBlackout(model, clock, smooth(Mth.lerp(pt, pose.previous, pose.current)),
+                    smooth(Mth.lerp(pt, pose.previousAir, pose.currentAir)));
             syncOverlays(model);
         }
     }
@@ -214,17 +246,27 @@ public final class SolarCombatClient {
         part.zRot = Mth.lerp(w, part.zRot, z);
     }
 
-    private static void poseBlackout(PlayerModel<?> m, float clock) {
-        // Pure blocky Minecraft A-frame power-up: straight proud chest, straight flared arms, straight wide legs, head slightly up!
+    private static void poseBlackout(PlayerModel<?> m, float clock, float w, float air) {
+        // Ground: the established planted A-frame. Air: relaxed hovering legs and
+        // open hands at the sides, both drawing inward without a prone sprint pose.
         float pulse = Mth.sin(clock * 0.30f) * 0.03f;
         float tremor = Mth.sin(clock * 4.0f) * 0.015f;
-        m.body.setRotation(0f, 0f, 0f);
-        m.head.setRotation(-0.16f + tremor * 0.4f, 0f, 0f);
-        m.rightArm.setRotation(0.08f + tremor, 0.08f, 0.48f + pulse);
-        m.leftArm.setRotation(0.08f - tremor, -0.08f, -0.48f - pulse);
-        m.rightLeg.setRotation(0f, 0.06f, 0.13f);
-        m.leftLeg.setRotation(0f, -0.06f, -0.13f);
-        zeroBends(m);
+        mixRot(m.body, 0f, 0f, 0f, w);
+        mixRot(m.head, Mth.lerp(air, -0.16f + tremor * 0.4f, m.head.xRot),
+                Mth.lerp(air, 0f, m.head.yRot), Mth.lerp(air, 0f, m.head.zRot), w);
+        float armPitch = Mth.lerp(air, 0.08f, -0.06f);
+        float armSpread = Mth.lerp(air, 0.48f, 0.57f);
+        float armYaw = Mth.lerp(air, 0.08f, 0.11f);
+        mixRot(m.rightArm, armPitch + tremor, armYaw, armSpread + pulse, w);
+        mixRot(m.leftArm, armPitch - tremor, -armYaw, -armSpread - pulse, w);
+        float legSpread = Mth.lerp(air, 0.13f, 0.065f);
+        mixRot(m.rightLeg, -0.18f * air, 0.06f, legSpread, w);
+        mixRot(m.leftLeg, 0.10f * air, -0.06f, -legSpread, w);
+        float gather = 4f * w * (1f - w);
+        m.body.xRot += 0.10f * gather * (1f - 0.72f * air);
+        m.rightArm.xRot -= 0.30f * gather;
+        m.leftArm.xRot -= 0.30f * gather;
+        if (w >= 0.99f) zeroBends(m);
     }
 
     private static void zeroBends(PlayerModel<?> m) {
@@ -376,17 +418,14 @@ public final class SolarCombatClient {
         if (blackoutVignette < 0.01f) blackoutVignette = 0f;
 
         if (mc.level == null) {
+            CHARGE_POSE.clear();
             STATES.clear();
             return;
         }
         STATES.entrySet().removeIf(e -> {
             AbstractClientPlayer p = e.getKey();
             ClientState s = e.getValue();
-            if (p.level() != mc.level || p.isRemoved() || !p.isAlive()) return true;
-            return s.action != SolarCombat.ACTION_HAYMAKER_CHARGE
-                    && s.action != SolarCombat.ACTION_GRAB_HOLD
-                    && s.action != SolarCombat.ACTION_MINISUN_CHARGE
-                    && p.tickCount - s.startTick > s.duration + 4;
+            return p.level() != mc.level || actionExpired(p,s);
         });
     }
 
@@ -397,16 +436,14 @@ public final class SolarCombatClient {
         blackoutVignette = blackoutVignettePrev = 0f;
     }
 
-    /** Prevent walking, strafing, jumping, or flying while channeling Blackout. */
+    /** Prevent pilot input while actually absorbing; an existing flight may hover. */
     @SubscribeEvent
     public static void lockBlackoutMovement(MovementInputUpdateEvent event) {
         Minecraft mc = Minecraft.getInstance();
         var p = mc.player;
         if (p == null || event.getEntity() != p) return;
-        boolean channeling = SolarFireClient.absorbing(p)
-                || (SolarFlight.powered(p) && SolarFire.holdingBlackout(p)
-                && SolarFire.availableHands(p) == SolarFire.BOTH
-                && state(p) == null && !p.isUsingItem() && !p.isPassenger() && !p.isSleeping());
+        // The server may be searching without any energy source. A held key alone is not an intake.
+        boolean channeling = SolarFireClient.absorbing(p);
         ClientState cs = state(p);
         if (!channeling && cs != null && cs.action == SolarCombat.ACTION_MINISUN_CHARGE) {
             event.getInput().forwardImpulse *= 0.58f;
@@ -423,10 +460,8 @@ public final class SolarCombatClient {
         input.right = false;
         input.jumping = false;
         input.shiftKeyDown = false;
-        if (p.getAbilities().flying) {
-            p.getAbilities().flying = false;
-            p.onUpdateAbilities();
-        }
+        // Flight is preserved when already active. SolarAerobatics holds its velocity
+        // at zero; the server alone owns entitlement and the successful intake state.
     }
 
     @SubscribeEvent

@@ -476,9 +476,12 @@ public final class CyclopsAnimation extends PalladiumAnimation {
         b.get(PlayerModelPart.BODY)
             .rotateXDegrees(-18f + vib * 1.4f)
             .animate(Easing.OUTCUBIC, w);
+        // Preserve the actual inherited view pitch and cancel this move's
+        // own backward body recoil, rather than imposing a clipped head angle.
+        // Eyes and their optic ray can still aim straight up/down throughout.
         b.get(PlayerModelPart.HEAD)
-            .setXRotDegrees(Mth.clamp(headPitch - 10f, -55f, 45f) + vib * 2f)
-            .animate(Easing.OUTSINE, w);
+            .rotateXDegrees(18f-vib*1.4f)
+            .animate(Easing.OUTCUBIC, w);
         b.get(PlayerModelPart.RIGHT_LEG)
             .rotateXDegrees(18f).rotateZDegrees(12f)
             .animate(Easing.OUTCUBIC, w);

@@ -68,18 +68,10 @@ final class SolarAim {
             // Both hands share the configured angle; the input mask decides which actually fires.
             float offset=slope;
             Vec3 left=manual(look,p.getYRot(),0,offset),right=manual(look,p.getYRot(),1,offset);
-            boolean free=split>=1 && offset>0;
-            boolean leftHit=free||SolarFire.hasTarget(p,left,focus);
-            boolean rightHit=free||(offset==0?leftHit:SolarFire.hasTarget(p,right,focus));
-            // An empty cone can still fire at wide split, but that is not a target cue.
-            // Only the HUD asks for an extra physical check in that mode.
-            boolean manualRightHit=viewport!=null
-                    && (!free?rightHit:(requested&SolarFire.RIGHT)==0 && SolarFire.hasTarget(p,right,focus));
-            if(requested!=0){
-                leftHit&=(requested&SolarFire.LEFT)!=0;
-                rightHit&=(requested&SolarFire.RIGHT)!=0;
-            }
-            return new Plan(new Ray(left,-1,leftHit),new Ray(right,-1,rightHit),-1,manualRightHit);
+            // Target detection only drives the reticle. Manual jets can fire into empty space.
+            boolean cue=viewport!=null && (requested&SolarFire.RIGHT)==0 && SolarFire.hasTarget(p,right,focus);
+            return new Plan(new Ray(left,-1,(requested&SolarFire.LEFT)!=0),
+                    new Ray(right,-1,(requested&SolarFire.RIGHT)!=0),-1,cue);
         }
         Vec3 eye=p.getEyePosition(),right=screenRight(p.getYRot()),up=right.cross(look);
         double reach=SolarFire.range(focus);

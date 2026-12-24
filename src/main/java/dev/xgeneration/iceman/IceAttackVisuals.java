@@ -36,8 +36,12 @@ final class IceAttackVisuals {
         IceStatus.sendFX(level, 4, at, at, true, 0, 1f);
     }
 
-    static void groundPunch(ServerLevel level, Vec3 center, boolean advanced, int caster, float scale) {
-        IceStatus.sendFX(level, 6, center, center, advanced, caster, scale);
+    static void groundPunch(ServerLevel level, Vec3 center, boolean advanced, int caster, float scale, Vec3 end) {
+        IceStatus.sendFX(level, 6, center, end, advanced, caster, scale);
+    }
+
+    static void surgeImpact(ServerLevel level, Vec3 actualContact, int caster, float scale) {
+        IceStatus.sendFX(level, 20, actualContact, actualContact, true, caster, scale);
     }
 
     static void wallPieceShatter(ServerLevel level, Vec3 center, Vec3 along, float scale, int caster) {

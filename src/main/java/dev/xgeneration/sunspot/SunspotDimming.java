@@ -56,7 +56,7 @@ public final class SunspotDimming {
             this.originalLight = originalLight;
             this.currentLight = originalLight;
             this.durationTicks = Math.max(8, durationTicks);
-            this.lastTouchedTick = now;
+            this.lastTouchedTick = now - 1; // allow the first actual drain this tick
         }
     }
 

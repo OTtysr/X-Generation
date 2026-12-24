@@ -49,6 +49,7 @@ import org.joml.Vector3f;
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 final class SolarCombatVfx {
     private static final MultiBufferSource.BufferSource WORLD_BUFFERS = MultiBufferSource.immediate(new BufferBuilder(32768));
+
     private SolarCombatVfx() {}
 
     private static final AbilityColorPass ALPHA_BUF = new AbilityColorPass("solar_wave", VertexFormat.Mode.QUADS, 65536, false, false);
@@ -429,6 +430,7 @@ final class SolarCombatVfx {
         if (!DRAIN_ORBS.isEmpty() || !BURST_ORBS.isEmpty() || !MINI_SUNS.isEmpty() || anyActivePlayer) {
             VertexConsumer orbOut = buffers.getBuffer(SunspotOrbs.renderType());
 
+
             // 2.0 Giant Mini-Sun / Spirit Bomb spheres + spiraling intake orbs!
             for (ClientMiniSun sun : MINI_SUNS.values()) {
                 Vec3 pos;
@@ -508,7 +510,7 @@ final class SolarCombatVfx {
                 int sunMode = SolarFireClient.sunMode(p);
                 float intensity = SolarFireClient.sunIntensity(p);
 
-                if (sunMode == SolarAbsorption.ABSORB) {
+                if (SolarFireClient.absorbing(p)) {
                     // Blackout escalation: orb count 14 -> 58, size 0.03m -> 0.21m, radius 2.8m -> 5.0m, speed scales up!
                     int count = Mth.clamp(Math.round(14f + intensity * 22f), 14, 58);
                     float maxDist = 2.8f + Math.min(2.2f, intensity * 1.1f);
@@ -590,6 +592,7 @@ final class SolarCombatVfx {
             }
 
             buffers.endBatch(SunspotOrbs.renderType());
+
         }
 
         // 3. Linear block-dimming shroud (works in daylight/night/Embeddium/Oculus/modded lights) + shockwave rings.

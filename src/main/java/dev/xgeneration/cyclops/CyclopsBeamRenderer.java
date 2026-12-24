@@ -32,40 +32,53 @@ import java.util.List;
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class CyclopsBeamRenderer {
-    private static final List<ActiveBeam> BEAMS = new ArrayList<>();
+    private static final List<ActiveBeam> BEAMS=new ArrayList<>();
+    private static ClientLevel activeWorld;
 
-    private record ActiveBeam(CyclopsFx.Kind kind, ResourceLocation dim, int ownerId, List<Vec3> points,
-                              float radius, long startTick, int duration, int gearPercent) {}
+    private record ActiveBeam(CyclopsFx.Kind kind,ResourceLocation dim,int ownerId,CyclopsBeamOwner.Owner owner,
+                              List<Vec3> points,CyclopsBeamPath.Segment firedFirst,float radius,long startTick,
+                              int duration,int gearPercent) {}
 
     private CyclopsBeamRenderer() {}
 
+    private static void switchWorld(ClientLevel level){
+        if(activeWorld==level)return;
+        BEAMS.clear();CyclopsPhotonFx.clear();activeWorld=level;
+    }
+
     static void receive(CyclopsFx.BeamPacket pkt) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || !level.dimension().location().equals(pkt.dim())) return;
-
-        // Dispatch native Photon Unreal Bloom beams, particle bursts, and trails
-        CyclopsPhotonFx.onPacket(level, pkt);
-
-        if (pkt.kind() == CyclopsFx.Kind.BEAM || pkt.kind() == CyclopsFx.Kind.VISOR_OFF) {
-            BEAMS.removeIf(b -> b.ownerId == pkt.ownerId() && b.kind == pkt.kind());
-        }
-        if (BEAMS.size() >= 48) BEAMS.remove(0);
-        BEAMS.add(new ActiveBeam(pkt.kind(), pkt.dim(), pkt.ownerId(), pkt.points(),
-            pkt.radius(), level.getGameTime(), Math.max(2, pkt.durationTicks()), pkt.gearPercent()));
+        ClientLevel level=Minecraft.getInstance().level;
+        if(level==null || !level.dimension().location().equals(pkt.dim()))return;
+        switchWorld(level);
+        CyclopsBeamOwner.Owner owner=CyclopsBeamOwner.capture(level,pkt.ownerId());
+        if(owner==null && pkt.kind()!=CyclopsFx.Kind.VENT_RING)return;
+        // A fired ricochet is a cast-time world path, not a new direction
+        // recomputed after the caster looks or moves away.
+        CyclopsBeamPath.Segment first=pkt.kind()==CyclopsFx.Kind.RICOCHET && pkt.points().size()>=2
+                ? CyclopsBeamPath.anchored(owner,pkt.points().get(0),pkt.points().get(1),1f):null;
+        CyclopsPhotonFx.onPacket(level,pkt,owner,first);
+        if(pkt.kind()==CyclopsFx.Kind.BEAM || pkt.kind()==CyclopsFx.Kind.VISOR_OFF)
+            BEAMS.removeIf(b->b.ownerId==pkt.ownerId() &&
+                    (b.kind==CyclopsFx.Kind.BEAM || b.kind==CyclopsFx.Kind.VISOR_OFF));
+        if(BEAMS.size()>=48)BEAMS.remove(0);
+        BEAMS.add(new ActiveBeam(pkt.kind(),pkt.dim(),pkt.ownerId(),owner,pkt.points(),first,
+                pkt.radius(),level.getGameTime(),Math.max(2,pkt.durationTicks()),pkt.gearPercent()));
     }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut e) {
         BEAMS.clear();
         CyclopsPhotonFx.clear();
+        activeWorld=null;
     }
 
     @SubscribeEvent
     public static void onRenderWorld(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null) return;
+        ClientLevel level=mc.level;
+        switchWorld(level);
+        if(level==null)return;
 
         long now = level.getGameTime();
         float pt = e.getPartialTick();
@@ -74,7 +87,8 @@ public final class CyclopsBeamRenderer {
         Iterator<ActiveBeam> it = BEAMS.iterator();
         while (it.hasNext()) {
             ActiveBeam b = it.next();
-            if (!b.dim.equals(curDim) || now - b.startTick >= b.duration) {
+            if(!b.dim.equals(curDim) || now-b.startTick>=b.duration ||
+                    (b.kind!=CyclopsFx.Kind.VENT_RING && (b.owner==null || !b.owner.valid()))){
                 it.remove();
             }
         }
@@ -104,29 +118,30 @@ public final class CyclopsBeamRenderer {
             switch (b.kind) {
                 case BEAM, VISOR_OFF, LANCE, RECOIL_PULSE -> {
                     if (b.points.size() >= 2) {
-                        Vec3 from = CyclopsPhotonFx.computeBeamOrigin(level, b.ownerId, b.points.get(0), pt);
-                        Vec3 to = b.points.get(1);
-                        float pulse = 1.0f + 0.08f * Mth.sin(time * 1.6f);
-                        float r = b.radius * pulse;
-                        drawVolumetricBeam(mat, vc, cam, from, to, r, fade, time,
-                            b.kind == CyclopsFx.Kind.LANCE, b.kind == CyclopsFx.Kind.VISOR_OFF);
-                        drawShockRings(mat, vc, from, to, r, fade, time, b.kind == CyclopsFx.Kind.VISOR_OFF ? 7 : 3);
+                        var ray=(b.kind==CyclopsFx.Kind.BEAM || b.kind==CyclopsFx.Kind.VISOR_OFF)
+                                ? CyclopsBeamPath.continuous(b.owner,b.points.get(0),b.points.get(1),pt)
+                                : CyclopsBeamPath.anchored(b.owner,b.points.get(0),b.points.get(1),pt);
+                        if(ray!=null){
+                            float pulse=1f+.08f*Mth.sin(time*1.6f),r=b.radius*pulse;
+                            drawVolumetricBeam(mat,vc,cam,ray.from(),ray.to(),ray.right(),r,fade,time,
+                                    b.kind==CyclopsFx.Kind.LANCE,b.kind==CyclopsFx.Kind.VISOR_OFF);
+                            drawShockRings(mat,vc,ray.from(),ray.to(),ray.right(),r,fade,time,
+                                    b.kind==CyclopsFx.Kind.VISOR_OFF?7:3);
+                        }
                     }
                 }
                 case RICOCHET -> {
                     for (int i = 0; i < b.points.size() - 1; i++) {
-                        Vec3 a = i == 0
-                            ? CyclopsPhotonFx.computeBeamOrigin(level, b.ownerId, b.points.get(0), pt)
-                            : b.points.get(i);
-                        Vec3 c = b.points.get(i + 1);
-                        float mult = 1.0f + i * 0.14f;
-                        drawVolumetricBeam(mat, vc, cam, a, c, b.radius * mult, fade, time + i * 2.0f, false, false);
+                        var ray=i==0 && b.firedFirst!=null?b.firedFirst:
+                                CyclopsBeamPath.fixed(b.points.get(i),b.points.get(i+1),null);
+                        float mult=1f+i*.14f;
+                        drawVolumetricBeam(mat,vc,cam,ray.from(),ray.to(),ray.right(),b.radius*mult,fade,time+i*2f,false,false);
                     }
                 }
                 case WIDE_SWEEP -> {
                     if (b.points.size() >= 2) {
-                        Vec3 from = CyclopsPhotonFx.computeBeamOrigin(level, b.ownerId, b.points.get(0), pt);
-                        drawWideSweepCrescent(mat, vc, from, b.points.get(1).subtract(b.points.get(0)), prog, fade);
+                        var sweep=CyclopsBeamPath.sweep(b.owner,b.points.get(0),b.points.get(1),prog,pt);
+                        if(sweep!=null)drawWideSweepCrescent(mat,vc,b.owner,sweep,fade);
                     }
                 }
                 case VENT_RING -> {
@@ -142,9 +157,10 @@ public final class CyclopsBeamRenderer {
 
         // 2. Live 3D 3-bounce Ricochet Geometry Preview Polyline while holding Slot 3
         if (showRicochetPreview) {
-            Vec3 eye = CyclopsPhotonFx.computeBeamOrigin(level, mc.player.getId(),
-                mc.player.getEyePosition(pt).add(mc.player.getViewVector(pt).scale(0.32)), pt);
-            Vec3 look = mc.player.getViewVector(pt).normalize();
+            var owner=CyclopsBeamOwner.capture(level,mc.player.getId());
+            var anchor=CyclopsBeamPath.anchor(owner,pt);
+            Vec3 look=anchor==null?mc.player.getViewVector(pt).normalize():anchor.forward();
+            Vec3 eye=anchor==null?mc.player.getEyePosition(pt):anchor.origin();
             LivingEntity locked = lockedEnt instanceof LivingEntity liv && liv.isAlive() ? liv : null;
             List<Vec3> preview = CyclopsAbility.computeRicochetPath(level, mc.player, eye, look, locked);
             float pulse = 0.55f + 0.25f * Mth.sin(time * 0.5f);
@@ -176,8 +192,8 @@ public final class CyclopsBeamRenderer {
      * Starts at true visor-slit aspect ratio (wide horizontally, razor-thin vertically) and expands
      * into a crisp beveled horizontal ruby-quartz energy sheet with 3 nested luminous layers.
      */
-    private static void drawVolumetricBeam(Matrix4f mat, VertexConsumer vc, Vec3 cam, Vec3 from, Vec3 to,
-                                           float radius, float fade, float time, boolean lance, boolean ult) {
+    private static void drawVolumetricBeam(Matrix4f mat,VertexConsumer vc,Vec3 cam,Vec3 from,Vec3 to,Vec3 eyeRight,
+                                          float radius,float fade,float time,boolean lance,boolean ult) {
         Vec3 delta = to.subtract(from);
         if (delta.lengthSqr() < 1e-4) return;
         Minecraft mc = Minecraft.getInstance();
@@ -195,26 +211,25 @@ public final class CyclopsBeamRenderer {
         float endH = Math.max(startH * 1.15f, radius * (ult ? 0.36f : (lance ? 0.14f : 0.24f)) * scale) * flicker;
 
         // Layer 1: Soft outer magenta-pink aura blade
-        drawSlitPrism(mat, vc, from, to, startW * 1.26f, startH * 1.75f, endW * 1.32f, endH * 1.70f,
+        drawSlitPrism(mat, vc, from, to, eyeRight, startW * 1.26f, startH * 1.75f, endW * 1.32f, endH * 1.70f,
             1.00f, 0.10f, 0.58f, 0.34f * fade);
         // Layer 2: Vivid neon hot-pink horizontal beam sheet
-        drawSlitPrism(mat, vc, from, to, startW, startH, endW, endH,
+        drawSlitPrism(mat, vc, from, to, eyeRight, startW, startH, endW, endH,
             1.00f, 0.34f, 0.76f, 0.72f * fade);
         // Layer 3: Incandescent white-pink razor core slit
-        drawSlitPrism(mat, vc, from, to, startW * 0.76f, startH * 0.44f, endW * 0.74f, endH * 0.42f,
+        drawSlitPrism(mat, vc, from, to, eyeRight, startW * 0.76f, startH * 0.44f, endW * 0.74f, endH * 0.42f,
             1.00f, 0.91f, 0.98f, 0.96f * fade);
     }
 
     /** Draws a tapered 3D flat rectangular visor-slit beam prism (wide along right, thin along up). */
-    private static void drawSlitPrism(Matrix4f mat, VertexConsumer vc, Vec3 a, Vec3 b,
+    private static void drawSlitPrism(Matrix4f mat,VertexConsumer vc,Vec3 a,Vec3 b,Vec3 eyeRight,
                                       float w0, float h0, float w1, float h1,
                                       float r, float g, float bl, float alpha) {
         Vec3 delta = b.subtract(a);
         if (delta.lengthSqr() < 1e-5 || alpha <= 1e-3f) return;
-        Vec3 fwd = delta.normalize();
-        Vec3 worldUp = Math.abs(fwd.y) > 0.96 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
-        Vec3 right = fwd.cross(worldUp).normalize();
-        Vec3 up = right.cross(fwd).normalize();
+        Vec3 fwd=delta.normalize();
+        Vec3 right=CyclopsBeamPath.right(fwd,eyeRight);
+        Vec3 up=right.cross(fwd).normalize();
 
         // 4 corners at start (a) and 4 corners at end (b)
         Vec3 aTL = a.subtract(right.scale(w0)).add(up.scale(h0));
@@ -239,15 +254,14 @@ public final class CyclopsBeamRenderer {
     }
 
     /** Traveling flat horizontal slit shockwave frames racing along the flat optic beam (NOT round rings!). */
-    private static void drawShockRings(Matrix4f mat, VertexConsumer vc, Vec3 from, Vec3 to,
+    private static void drawShockRings(Matrix4f mat,VertexConsumer vc,Vec3 from,Vec3 to,Vec3 eyeRight,
                                        float radius, float fade, float time, int count) {
         Vec3 delta = to.subtract(from);
         double len = delta.length();
         if (len < 2.0) return;
-        Vec3 fwd = delta.scale(1.0 / len);
-        Vec3 worldUp = Math.abs(fwd.y) > 0.96 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
-        Vec3 right = fwd.cross(worldUp).normalize();
-        Vec3 up = right.cross(fwd).normalize();
+        Vec3 fwd=delta.scale(1.0/len);
+        Vec3 right=CyclopsBeamPath.right(fwd,eyeRight);
+        Vec3 up=right.cross(fwd).normalize();
 
         for (int i = 0; i < count; i++) {
             double phase = ((time * 0.18 + (double) i / count) % 1.0);
@@ -287,25 +301,19 @@ public final class CyclopsBeamRenderer {
      *  - ONE seamless translucent glowing crimson light-sheet afterimage trailing behind the beam
      *  - ZERO multi-ray forks!
      */
-    private static void drawWideSweepCrescent(Matrix4f mat, VertexConsumer vc, Vec3 from, Vec3 dirVec, float prog, float fade) {
-        double maxLen = dirVec.length();
-        if (maxLen < 0.5) return;
-        Vec3 forward = dirVec.scale(1.0 / maxLen);
-        Vec3 worldUp = Math.abs(forward.y) > 0.96 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-        Vec3 right = forward.cross(worldUp).normalize();
-        Vec3 up = right.cross(forward).normalize();
-
-        // Smooth cubic ease matching CyclopsAnimation & CyclopsPhotonFx (-34° -> +34°)
-        float eased = prog < 0.5f ? 4f * prog * prog * prog : 1f - (float) Math.pow(-2f * prog + 2f, 3) / 2f;
-        double headDeg = Mth.lerp(eased, -34.0f, 34.0f);
-        double tailDeg = Math.max(-34.0, headDeg - 38.0); // Smooth glowing afterimage wake behind the beam
-
-        // 1. Primary single flat horizontal sweeping beam at headDeg
-        double headRad = Math.toRadians(headDeg);
-        Vec3 headDir = forward.scale(Math.cos(headRad)).add(right.scale(Math.sin(headRad))).normalize();
-        Vec3 headTip = from.add(headDir.scale(maxLen));
-        drawSlitPrism(mat, vc, from, headTip, 0.24f, 0.055f, 0.85f, 0.16f, 1.00f, 0.18f, 0.68f, 0.58f * fade);
-        drawSlitPrism(mat, vc, from, headTip, 0.18f, 0.025f, 0.52f, 0.07f, 1.00f, 0.91f, 0.98f, 0.94f * fade);
+    private static void drawWideSweepCrescent(Matrix4f mat,VertexConsumer vc,CyclopsBeamOwner.Owner owner,
+                                             CyclopsBeamPath.Sweep sweep,float fade) {
+        Vec3 from=sweep.head().from();
+        double maxLen=sweep.reach();
+        if(maxLen<.5)return;
+        Vec3 forward=sweep.baseForward(),right=sweep.baseRight();
+        Vec3 up=right.cross(forward).normalize();
+        double headDeg=sweep.angle(),tailDeg=Math.max(-34.0,headDeg-38.0);
+        // The model already performs the head sweep, so use the same head
+        // segment as the Photon core rather than applying the turn twice.
+        Vec3 headTip=sweep.head().to(),eyeRight=sweep.head().right();
+        drawSlitPrism(mat,vc,from,headTip,eyeRight,.24f,.055f,.85f,.16f,1f,.18f,.68f,.58f*fade);
+        drawSlitPrism(mat,vc,from,headTip,eyeRight,.18f,.025f,.52f,.07f,1f,.91f,.98f,.94f*fade);
 
         // 2. Seamless continuous glowing ruby-quartz light-sheet wake trailing behind the sweeping beam
         if (headDeg > tailDeg + 1.0) {
@@ -320,10 +328,12 @@ public final class CyclopsBeamRenderer {
 
                 // Fades smoothly from 0 at tail edge to bright ruby right behind the sweeping beam!
                 float wakeA = (float) Math.pow((t0 + t1) * 0.5, 1.6) * 0.42f * fade;
-                Vec3 near0 = from.add(d0.scale(0.35));
-                Vec3 near1 = from.add(d1.scale(0.35));
-                Vec3 far0 = from.add(d0.scale(maxLen));
-                Vec3 far1 = from.add(d1.scale(maxLen));
+                Vec3 origin=sweep.origin();
+                Vec3 far0=CyclopsBeamPath.clip(owner,origin,origin.add(d0.scale(maxLen)));
+                Vec3 far1=CyclopsBeamPath.clip(owner,origin,origin.add(d1.scale(maxLen)));
+                double near=Math.max(.35,sweep.nearClip());
+                Vec3 near0=origin.add(d0.scale(Math.min(near,origin.distanceTo(far0))));
+                Vec3 near1=origin.add(d1.scale(Math.min(near,origin.distanceTo(far1))));
 
                 drawDoubleSidedQuad(mat, vc, near0, far0, far1, near1, 1.0f, 0.20f, 0.68f, wakeA);
                 // Soft vertical glow curtain along the outer sweeping arc

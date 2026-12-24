@@ -1,4 +1,8 @@
 {
+  "sunspot.ignite": { "sounds": ["xgeneration:sunspot/ignite"] },
+  "sunspot.jet": {
+    "sounds": ["xgeneration:sunspot/jet"]
+  },
   "storm.lightning_loop": {
     "subtitle": "subtitles.xgeneration.storm.lightning_loop",
     "sounds": [

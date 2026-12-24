@@ -19,11 +19,39 @@ public final class SolarAerobatics {
     private static ClientLevel world;
     private static Vec3 inertia = Vec3.ZERO;
     private static FlightMotion motion = IDLE;
+    private static int motionTick = -1;
+    private static final FlightMotion HOVER_POSE = new FlightMotion(true, false, 0, 0, 0, 0, 0, 0);
 
     private SolarAerobatics() {}
 
     public static FlightMotion sample(LocalPlayer p) {
         return p != null && p == owner && Minecraft.getInstance().level == world && isFlight(p) ? motion : IDLE;
+    }
+
+    /**
+     * Read-only presentation sample. Keep the raw movement state for the original camera/QA;
+     * an idle GUI, skipped travel, or collision must not leave the third-person rig diving
+     * using last frame's intent. Pose code separately interpolates adjacent tick samples.
+     */
+    static FlightMotion samplePose(LocalPlayer p) {
+        var mc = Minecraft.getInstance();
+        if (p == null || !isFlight(p)) return IDLE;
+        if (SolarFireClient.absorbing(p)) return HOVER_POSE;
+        if (p != owner || mc.level != world || !SolarFlightClient.ready(mc, p))
+            return HOVER_POSE;
+        long age = (long) p.tickCount - motionTick;
+        if (motionTick < 0 || age < 0 || age > 1 || !motion.flying())
+            return HOVER_POSE;
+
+        // At a wall or the start of motion, the rig should lean with actual travel,
+        // not assume full forward/side speed from the keys. Do not project the
+        // old velocity against the new camera aim: that creates false side-banks.
+        float speed = Float.isFinite(motion.speed()) ? Math.max(0, motion.speed()) : 0;
+        float u = Math.min(1f, speed / .16f);
+        float moving = u*u*(3f - 2f*u);
+        return new FlightMotion(true, motion.sprinting(), motion.forward()*moving,
+                motion.strafe()*moving, motion.vertical()*moving, speed,
+                motion.launch()*moving, motion.recovery());
     }
 
     private static boolean isFlight(LocalPlayer player) {
@@ -35,14 +63,34 @@ public final class SolarAerobatics {
         world = player == null ? null : Minecraft.getInstance().level;
         inertia = Vec3.ZERO;
         motion = IDLE;
+        motionTick = -1;
     }
 
     /** Invoked from the local player's normal travel call; still uses Minecraft collision resolution. */
     public static boolean travel(LocalPlayer player) {
-        PalmThrust thrust = PalmThrustClient.current(player);
+        boolean channeling = SolarFireClient.absorbing(player);
+        if (channeling && SolarFlight.activeHover(player)) {
+            // The server confirmed an actual source and this pilot was already flying.
+            // Freeze in-place with no queued boost or momentum, keeping the native flight
+            // flags intact. Release/loss of source immediately returns to normal travel.
+            if (owner != player || world != Minecraft.getInstance().level) reset(player);
+            SolarFlightClient.sample(Minecraft.getInstance(), player); // disarms sprint, sends stop if needed
+            inertia = Vec3.ZERO;
+            player.setDeltaMovement(Vec3.ZERO);
+            player.fallDistance = 0;
+            player.walkAnimation.update(0f, .4f);
+            motion = HOVER_POSE;
+            motionTick = player.tickCount;
+            return true;
+        }
+        PalmThrust thrust = channeling ? PalmThrust.OFF : PalmThrustClient.current(player);
         float multiplier=1+.4f*SolarFireClient.sunPower(player);
         if (!isFlight(player)) {
             // Preserve vanilla collision, gravity and landing outside powered flight.
+            if (channeling) {
+                Vec3 velocity = player.getDeltaMovement();
+                player.setDeltaMovement(0, Math.min(0, velocity.y), 0);
+            }
             if (thrust.active()) {
                 Vec3 velocity = player.getDeltaMovement();
                 Vec3 wanted = thrust.velocity(player, 1).scale(multiplier);
@@ -104,8 +152,11 @@ public final class SolarAerobatics {
         Vec3 moved = player.position().subtract(start);
         // Reset blocked components so accumulated speed cannot fire the player out of a wall.
         inertia = new Vec3(unblocked(next.x, moved.x), unblocked(next.y, moved.y), unblocked(next.z, moved.z));
+        // Custom travel skips vanilla's walk cycle update. Fade the last ground stride.
+        player.walkAnimation.update(0f, .4f);
         player.setDeltaMovement(inertia);
         motion = new FlightMotion(true, sprint, forward, strafe, vertical, (float) inertia.length(), launch, recovery);
+        motionTick = player.tickCount;
         return true;
     }
 

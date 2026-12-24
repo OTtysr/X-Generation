@@ -44,6 +44,7 @@ import java.util.UUID;
 public final class IceWallEntity extends Entity {
     public static final int LIFE = 120, GROUND_WALL_LIFE = 180;
     public static final int CRYSTAL_BUILD_TICKS = 8, STROKE_SEED_TICKS = 3, RADIAL_RISE_TICKS = 9;
+    public static final int SURGE_RISE_TICKS = 5;
     public static final double STROKE_HALF_THICKNESS = .08, STROKE_INITIAL_HEIGHT = .24;
     static final double STROKE_HEIGHT_STEP = .16;
     static final double HALF_THICKNESS = .125;
@@ -53,6 +54,7 @@ public final class IceWallEntity extends Entity {
     public static final int SHIELD_FRACTURE_STAGES=4;
     public static final float MAX_GROUND_WALL_HEALTH=8f;
     private static final Map<Level,Integer> ROUND_SHIELDS=new WeakHashMap<>();
+    private static final Map<Level,Integer> RADIAL_SPIKES=new WeakHashMap<>();
     private static final int AXIS_X = 1, ADVANCED = 2, AXIS_Y = 4, SHORT_EDGE = 8, SEGMENT = 16, STROKE = 32;
     private static final int SHIELD = 64, SHIELD_NEGATIVE = 128;
     public static final RegistryObject<EntityType<IceWallEntity>> TYPE =
@@ -67,7 +69,7 @@ public final class IceWallEntity extends Entity {
             SynchedEntityData.defineId(IceWallEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Float> STROKE_HEIGHT =
             SynchedEntityData.defineId(IceWallEntity.class, EntityDataSerializers.FLOAT);
-    // x/z: outward unit vector. y: full grown spike height.
+    // x/z: outward bearing, length 1 for normal stomp or the synced surge width. y: final height.
     private static final EntityDataAccessor<Vector3f> RADIAL_PROFILE =
             SynchedEntityData.defineId(IceWallEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Byte> RADIAL_DELAY =
@@ -85,16 +87,69 @@ public final class IceWallEntity extends Entity {
     private static final EntityDataAccessor<Float> SHIELD_NORMAL_Y =
             SynchedEntityData.defineId(IceWallEntity.class,EntityDataSerializers.FLOAT);
     private float groundWallHealth=MAX_GROUND_WALL_HEALTH;
-    private boolean countedShield;
+    private boolean surgeCage;
+    private boolean countedShield, countedRadial;
     @Nullable private List<AABB> shieldChords;
     private List<AABB> radialPrisms=List.of();
     private double lastRadialPrismHeight=-1;
+    // Movement uses a higher-fidelity cache independently of projectile tracing.
+    private double lastRadialMovementHeight=-1;
+    @Nullable private AABB radialMovementBounds;
+    @Nullable private List<RadialMovementGeometry.Strip> radialMovementBoxes;
     private double fromShieldRadius, toShieldRadius=-1;
     private long shieldVisualTick;
     private long lastStrokeRaise = Long.MIN_VALUE;
     private double fromArcBottom, fromArcTop, toArcBottom=-1, toArcTop;
     private long arcVisualTick;
-    static final class RadialHits { final Set<UUID> hit = new HashSet<>(); }
+    static final class RadialHits {
+        final Set<UUID> hit = new HashSet<>();
+        // Each surge round owns its own hit set. The shared map only identifies
+        // the last actual successful source from this cast, not arbitrary hits.
+        final Map<UUID,DamageSource> surgeHits;
+        @Nullable final IceTerrain.SurgeCast surgeCast;
+        final List<Vec3> admittedRoots=new ArrayList<>();
+
+        RadialHits() { this(null,null); }
+        RadialHits(Map<UUID,DamageSource> surgeHits) { this(surgeHits,null); }
+        RadialHits(IceTerrain.SurgeCast cast) { this(cast.surgeHits,cast); }
+        private RadialHits(Map<UUID,DamageSource> surgeHits,@Nullable IceTerrain.SurgeCast surgeCast) {
+            this.surgeHits=surgeHits;
+            this.surgeCast=surgeCast;
+        }
+
+        void strike(ServerPlayer owner, LivingEntity victim, float damage) {
+            UUID id=victim.getUUID();
+            if (!hit.add(id)) return;
+            DamageSource source=owner.damageSources().playerAttack(owner);
+            DamageSource previous=surgeHits==null?null:surgeHits.get(id);
+            int cooldown=victim.invulnerableTime;
+            // A new actual wave may deal full damage during its OWN preceding
+            // row's vanilla hurt window. A successful intervening attack has a
+            // different source object, even a melee strike by this same owner.
+            boolean repeat=previous!=null && victim.getLastDamageSource()==previous && cooldown>10;
+            if (repeat) victim.invulnerableTime=0;
+            Vec3 beforeMotion=victim.getDeltaMovement();
+            try {
+                if (victim.hurt(source,damage) && surgeHits!=null){
+                    surgeHits.put(id,source);
+                    // Keep normal damage and any ordinary combat feedback unless
+                    // the actual nearby terrain accepted a real physical ice cage.
+                    // Only then undo this hit's automatic ejection. Do not cancel
+                    // the target's prior movement or apply any control effect.
+                    if(surgeCast!=null && IceTerrain.trySurgeCage(owner,surgeCast,this,victim)
+                            && victim.isAlive() && victim.level()==owner.level()){
+                        victim.setDeltaMovement(beforeMotion);
+                        victim.hurtMarked=true;
+                        if(victim instanceof ServerPlayer player && player.connection!=null)
+                            player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(player));
+                    }
+                }
+            } finally {
+                // Never permanently erase the target's hurt immunity.
+                if (repeat) victim.invulnerableTime=Math.max(cooldown,victim.invulnerableTime);
+            }
+        }
+    }
     private RadialHits radialHits;
     private double lastRadialHitHeight;
 
@@ -174,6 +229,7 @@ public final class IceWallEntity extends Entity {
     void initializeRadial(UUID owner, boolean advanced, Vec3 center, Vec3 outward, float height, int delay,
                           RadialHits hits) {
         radialHits = hits;
+        surgeCage=hits==null && radialWidthScale(outward)!=1;
         int axis = Math.abs(outward.x) > Math.abs(outward.z) ? AXIS_X : 0;
         entityData.set(LAYOUT, (byte) (axis | (advanced ? ADVANCED : 0)));
         entityData.set(RADIAL_DELAY, (byte) delay);
@@ -333,9 +389,20 @@ public final class IceWallEntity extends Entity {
         synchronized (ROUND_SHIELDS) { ROUND_SHIELDS.merge(level(),1,Integer::sum); }
     }
 
+    public static boolean hasRadialSpikes(Level level) {
+        synchronized(RADIAL_SPIKES){return RADIAL_SPIKES.containsKey(level);}
+    }
+
+    private void countRadialSpike() {
+        if(countedRadial || !radial() || !isAddedToWorld())return;
+        countedRadial=true;
+        synchronized(RADIAL_SPIKES){RADIAL_SPIKES.merge(level(),1,Integer::sum);}
+    }
+
     @Override public void onAddedToWorld() {
         super.onAddedToWorld();
         countRoundShield();
+        countRadialSpike();
     }
 
     @Override public void onRemovedFromWorld() {
@@ -343,6 +410,12 @@ public final class IceWallEntity extends Entity {
             countedShield=false;
             synchronized (ROUND_SHIELDS) {
                 ROUND_SHIELDS.computeIfPresent(level(),(world,count)->count<=1 ? null : count-1);
+            }
+        }
+        if(countedRadial){
+            countedRadial=false;
+            synchronized(RADIAL_SPIKES){
+                RADIAL_SPIKES.computeIfPresent(level(),(world,count)->count<=1?null:count-1);
             }
         }
         super.onRemovedFromWorld();
@@ -357,11 +430,28 @@ public final class IceWallEntity extends Entity {
         return new Vec3(profile.x, 0, profile.z).normalize();
     }
 
+    /** Only the directional surge uses non-unit horizontal bearings. Unit stomp
+     * float rounding is explicitly ignored so normal radial geometry is unchanged. */
+    static double radialWidthScale(Vec3 profile) {
+        double size=Math.hypot(profile.x,profile.z);
+        if (!Double.isFinite(size) || Math.abs(size-1)<.0001) return 1;
+        return Mth.clamp(size,.70,1.24);
+    }
+
+    private double radialWidthScale() {
+        Vector3f profile=entityData.get(RADIAL_PROFILE);
+        return radialWidthScale(new Vec3(profile.x,0,profile.z));
+    }
+
     public double radialHeight(float partialTick) {
         long expiry = entityData.get(EXPIRY);
         if (!radial() || expiry == 0) return 0;
         double age = level().getGameTime() - (expiry - lifetimeTicks()) + partialTick - entityData.get(RADIAL_DELAY);
-        double t = net.minecraft.util.Mth.clamp(age / RADIAL_RISE_TICKS, 0, 1);
+        // The same synced geometry profile selects the rise clock on the
+        // renderer and authoritative hit/collision sides. The unit-bearing
+        // original stomp retains its own exact nine-tick timing.
+        int rise=radialWidthScale()!=1 ? SURGE_RISE_TICKS : RADIAL_RISE_TICKS;
+        double t = net.minecraft.util.Mth.clamp(age / rise, 0, 1);
         return radialFullHeight() * t * t * (3 - 2 * t);
     }
 
@@ -440,9 +530,13 @@ public final class IceWallEntity extends Entity {
     }
 
     static AABB radialBounds(Vec3 center, Vec3 outward, boolean advanced, double height) {
+        return radialBounds(center,outward,advanced,height,1);
+    }
+
+    private static AABB radialBounds(Vec3 center, Vec3 outward, boolean advanced, double height,double widthScale) {
         Vec3 tangent=new Vec3(outward.z,0,-outward.x);
         double minX=Double.POSITIVE_INFINITY, minZ=minX, maxX=Double.NEGATIVE_INFINITY, maxZ=maxX;
-        for (RadialShard shard:radialShards(center,advanced,height)) {
+        for (RadialShard shard:radialShards(center,advanced,height,widthScale)) {
             for (Vec3[] points:new Vec3[][]{shard.root,shard.knee,{shard.peak}}) {
                 for (Vec3 v:points) {
                     double x=center.x+tangent.x*v.x+outward.x*v.z;
@@ -456,8 +550,13 @@ public final class IceWallEntity extends Entity {
     }
 
     static AABB radialClearance(Vec3 center,Vec3 outward,boolean advanced,double maxHeight) {
+        return radialClearance(center,outward,advanced,maxHeight,1);
+    }
+
+    static AABB radialClearance(Vec3 center,Vec3 outward,boolean advanced,double maxHeight,double widthScale) {
         // Every vertex is linear over growth. Union endpoints to include the whole sweep.
-        return radialBounds(center,outward,advanced,0).minmax(radialBounds(center,outward,advanced,maxHeight));
+        return radialBounds(center,outward,advanced,0,widthScale)
+                .minmax(radialBounds(center,outward,advanced,maxHeight,widthScale));
     }
 
     private List<AABB> radialCollisionPrisms() {
@@ -492,7 +591,57 @@ public final class IceWallEntity extends Entity {
     }
 
     public void appendRadialCollisions(AABB volume,List<VoxelShape> shapes) {
-        for (AABB prism:radialCollisionPrisms()) if (prism.intersects(volume)) shapes.add(Shapes.create(prism));
+        appendRadialCollisions(null,volume,shapes);
+    }
+
+    public void appendRadialCollisions(@Nullable Entity mover,AABB volume,List<VoxelShape> shapes) {
+        // Even before the client's entity removal packet, an expired spike
+        // is not an invisible collider. The caster remains able to pass.
+        if(!radial() || !canBeCollidedWith() || remainingTicks()<=0 || (mover!=null && isOwner(mover)))return;
+        double height=radialHeight(0);
+        if(height<=.012)return;
+        double width=radialWidthScale();
+        if(height!=lastRadialMovementHeight || radialMovementBounds==null){
+            lastRadialMovementHeight=height;
+            radialMovementBounds=radialBounds(position(),radialNormal(),advanced(),height,width);
+            radialMovementBoxes=null;
+        }
+        // A wide entity-section query may include distant spikes. Only
+        // tessellate those whose currently visible geometry reaches this move.
+        if(!radialMovementBounds.intersects(volume))return;
+        if(radialMovementBoxes==null){
+            Vec3 outward=radialNormal(),tangent=new Vec3(outward.z,0,-outward.x);
+            var boxes=new ArrayList<RadialMovementGeometry.Strip>();
+            for(RadialShard shard:radialShards(height)){
+                double knee=shard.knee[0].y;
+                // Split a fixed per-shard budget at its actual knee. Even very
+                // tall spikes never omit their tips or exceed forty bands.
+                int bands=Math.max(2,Math.min(RadialMovementGeometry.MAX_BANDS_PER_SHARD,
+                        (int)Math.ceil(shard.peak.y/RadialMovementGeometry.HEIGHT_STEP)));
+                int lower=Mth.clamp((int)Math.round(knee/shard.peak.y*bands),1,bands-1);
+                addMovementBands(boxes,shard,tangent,outward,0,knee,lower);
+                addMovementBands(boxes,shard,tangent,outward,knee,shard.peak.y,bands-lower);
+            }
+            radialMovementBoxes=List.copyOf(boxes);
+        }
+        // Only the directional skill traps actual overlapping living bodies.
+        // Unit-width stomp continues allowing the original depenetration.
+        AABB occupied=width!=1 && mover instanceof LivingEntity ? mover.getBoundingBox():null;
+        for(RadialMovementGeometry.Strip strip:radialMovementBoxes)
+            RadialMovementGeometry.append(strip,volume,occupied,shapes);
+    }
+
+    private void addMovementBands(List<RadialMovementGeometry.Strip> out,RadialShard shard,Vec3 tangent,Vec3 outward,
+                                  double lo,double hi,int count){
+        for(int i=0;i<count;i++){
+            double lower=Mth.lerp(i/(double)count,lo,hi),upper=Mth.lerp((i+1)/(double)count,lo,hi);
+            Vec3[] a=new Vec3[shard.root.length],b=new Vec3[shard.root.length];
+            for(int j=0;j<a.length;j++){
+                a[j]=strikeWorldPoint(crystalSection(shard,j,lower),tangent,outward);
+                b[j]=strikeWorldPoint(crystalSection(shard,j,upper),tangent,outward);
+            }
+            RadialMovementGeometry.addBand(out,a,b);
+        }
     }
 
     public AABB radialProjectileBox() {
@@ -540,7 +689,7 @@ public final class IceWallEntity extends Entity {
 
     @Override protected AABB makeBoundingBox() {
         if (roundShield()) return RoundShieldGeometry.bounds(position(),shieldNormal(),shieldRadius());
-        if (radial()) return radialBounds(position(), radialNormal(), advanced(), radialHeight(0));
+        if (radial()) return radialBounds(position(), radialNormal(), advanced(), radialHeight(0),radialWidthScale());
         if (!segment()) return bounds(getX(), getY(), getZ(), normalAxis(), advanced(),
                 (entityData.get(LAYOUT) & SHORT_EDGE) != 0);
         if (arcStroke()) return strokeBounds(position().add(0,arcBottom(),0),strokeDelta(),strokeHeight());
@@ -552,7 +701,7 @@ public final class IceWallEntity extends Entity {
 
     @Override public AABB getBoundingBoxForCulling() {
         if (roundShield()) return getBoundingBox().inflate(.13);
-        if (radial()) return radialBounds(position(), radialNormal(), advanced(), radialFullHeight());
+        if (radial()) return radialBounds(position(), radialNormal(), advanced(), radialFullHeight(),radialWidthScale());
         if (arcStroke()) return getBoundingBox().inflate(.15);
         if (stroke()) return strokeBounds(position(), strokeDelta(), advanced() ? 3 : 2);
         if (segment()) return segmentBounds(getX(), getY(), getZ(), normalAxis(), advanced());
@@ -564,6 +713,13 @@ public final class IceWallEntity extends Entity {
 
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
         super.onSyncedDataUpdated(accessor);
+        if (RADIAL_PROFILE.equals(accessor)) {
+            lastRadialPrismHeight=-1;
+            lastRadialMovementHeight=-1;
+            radialMovementBounds=null;
+            radialMovementBoxes=null;
+            countRadialSpike();
+        }
         if (ARC_SPAN.equals(accessor)) syncArcVisual();
         if (SHIELD_NORMAL_Y.equals(accessor)) shieldChords=null;
         if (ROUND_SHIELD.equals(accessor)) {
@@ -590,7 +746,11 @@ public final class IceWallEntity extends Entity {
 
     @Override public boolean isPickable() { return canBeCollidedWith(); }
     @Override public boolean isPushable() { return false; }
-    @Override public boolean isAttackable() { return groundArcTarget(); }
+    /** Non-unit radial profiles are the real third-skill spikes, including its small cages. */
+    public boolean surgeRadial(){return radial() && radialWidthScale()!=1;}
+    public boolean isSurgeCage(){return surgeCage;}
+    @Override public boolean isAttackable() { return groundArcTarget() || surgeSpikeTarget(); }
+    private boolean surgeSpikeTarget(){return surgeRadial() && canBeCollidedWith();}
     @Override public boolean isPushedByFluid() { return false; }
     @Override public boolean canChangeDimensions() { return false; }
 
@@ -618,13 +778,32 @@ public final class IceWallEntity extends Entity {
     @Override public boolean hurt(DamageSource source, float amount) {
         if (!(source.getEntity() instanceof ServerPlayer attacker)
             || !source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
-            || !groundArcTarget() || attacker.isSpectator() || level()!=attacker.level()) return false;
+            || (!groundArcTarget() && !surgeSpikeTarget()) || attacker.isSpectator() || level()!=attacker.level()) return false;
         Vec3 eye=attacker.getEyePosition();
         Vec3 reach=eye.add(attacker.getLookAngle().scale(attacker.getEntityReach()));
         var solid=level().clip(new net.minecraft.world.level.ClipContext(eye,reach,
             net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,attacker));
+        if(surgeSpikeTarget()){
+            var contact=radialProjectileBox().clip(eye,solid.getLocation());
+            return contact.isPresent() && damageSurgeSpike(amount,contact.get());
+        }
         if (groundWallContact(eye,solid.getLocation()).isEmpty()) return false;
         return damageGroundWall(amount);
+    }
+
+    /** Real surge ice can be broken out of, but never an unseen bounding-box corner. */
+    private boolean damageSurgeSpike(float amount,Vec3 contact){
+        if(!(level() instanceof ServerLevel world) || !surgeSpikeTarget() || !Float.isFinite(amount) || amount<=0)
+            return false;
+        groundWallHealth=Math.max(0,groundWallHealth-amount);
+        Vec3 normal=radialNormal();
+        Vec3 across=new Vec3(normal.z,0,-normal.x).scale(.85*radialWidthScale());
+        float scale=(float)Mth.clamp(radialHeight(0)*.48,.32,1.70);
+        if(groundWallHealth<=0){
+            IceAttackVisuals.wallPieceShatter(world,contact,across,scale,getId());
+            discard();
+        }else IceAttackVisuals.wallPieceChip(world,contact,across,scale,getId());
+        return true;
     }
 
     /** Server-side damage for sources that have already traced an exact panel contact. */
@@ -645,9 +824,14 @@ public final class IceWallEntity extends Entity {
 
     @Override public void tick() {
         super.tick();
-        if (segment() || radial()) {
-            double height = radial() ? radialHeight(0) : stroke() ? strokeHeight() : advanced() ? 3 : 2;
-            if (getBoundingBox().getYsize() + .00001 < height) setBoundingBox(makeBoundingBox());
+        if(radial()){
+            // Both local and server collision bounds follow the current
+            // growth clock, including a client time correction downward.
+            double height=Math.max(.001,radialHeight(0));
+            if(Math.abs(getBoundingBox().getYsize()-height)>.00001)setBoundingBox(makeBoundingBox());
+        }else if(segment()){
+            double height=stroke()?strokeHeight():advanced()?3:2;
+            if(getBoundingBox().getYsize()+.00001<height)setBoundingBox(makeBoundingBox());
         }
         if (!(level() instanceof ServerLevel world)) return;
         if (ownerId() == null) { discard(); return; }
@@ -675,20 +859,32 @@ public final class IceWallEntity extends Entity {
     /** Positions in the shard's tangent/up/outward frame. Used by the mesh and the hit test. */
     public record RadialShard(Vec3[] root, Vec3[] knee, Vec3 peak) {}
 
-    public List<RadialShard> radialShards(double height) { return radialShards(position(),advanced(),height); }
+    public List<RadialShard> radialShards(double height) {
+        return radialShards(position(),advanced(),height,radialWidthScale());
+    }
 
-    private static List<RadialShard> radialShards(Vec3 center,boolean advanced,double height) {
-        double span=radialHalfWidth(advanced), front=radialFront(advanced), back=radialBack(advanced);
+    private static List<RadialShard> radialShards(Vec3 center,boolean advanced,double height,double widthScale) {
+        double span=radialHalfWidth(advanced)*widthScale, front=radialFront(advanced)*widthScale,
+                back=radialBack(advanced)*widthScale;
+        boolean varied=widthScale!=1;
         long seed=Double.doubleToLongBits(center.x)^Long.rotateLeft(Double.doubleToLongBits(center.z),22);
         var shapes = new ArrayList<RadialShard>(4);
         for (int part = 0; part < 4; part++) {
             boolean tallest = part == 0, frontShard = part == 3;
             double u = (part == 1 ? -.51 : part == 2 ? .52 : frontShard ? .09 : -.02) * span;
             double d = frontShard ? front * .48 : (front - back) * .14;
-            double h = height * (tallest ? 1 : frontShard ? .47 : .76 + .17 * punchNoise(seed,part*7));
+            double h = height * (tallest ? 1 : frontShard ? .47 : .76+.17*punchNoise(seed,part*7));
             double ru = span * (tallest ? .56 : frontShard ? .32 : .44);
             double rd = (front + back) * (frontShard ? .25 : .43);
-            double lean=.405+.052*punchNoise(seed,part*11); // 22–25 degrees outward, never tangentially tilted.
+            double lean=.405+.052*punchNoise(seed,part*11);
+            // The surge may vary outward pitch and tangential tilt together with
+            // its width. The default stomp keeps its original exact geometry.
+            double lateralLean=0;
+            if(varied){
+                lean*=.66+.58*punchNoise(seed,part*17+59);
+                lateralLean=-.14+.28*punchNoise(seed,part*19+81);
+            } // 22–25 degrees outward, never tangentially tilted.
+            // Restore the steep initial tip taper and thin crystal shoulders.
             double kneeY=h*(.49+.16*punchNoise(seed,part*13+4));
             double rootU=0, rootD=0;
             Vec3[] root=new Vec3[6], knee=new Vec3[6];
@@ -698,12 +894,14 @@ public final class IceWallEntity extends Entity {
                 double d0 = Mth.clamp(d+b,-back,front*.90), u0 = Mth.clamp(u+a,-span,span);
                 double d1=Mth.clamp(d+b*.69,-back,front)+kneeY*lean;
                 double u1=Mth.clamp(u+a*.72,-span,span);
+                if(varied)u1+=kneeY*lateralLean;
                 root[j]=new Vec3(u0,0,d0);
                 knee[j]=new Vec3(u1,kneeY,d1);
                 rootU+=u0; rootD+=d0;
             }
             // Keep the planted cross section. Only the elevated sections travel outward.
-            shapes.add(new RadialShard(root,knee,new Vec3(rootU/root.length,h,rootD/root.length+h*lean)));
+            shapes.add(new RadialShard(root,knee,new Vec3(rootU/root.length+(varied?h*lateralLean:0),
+                    h,rootD/root.length+h*lean)));
         }
         return shapes;
     }
@@ -723,23 +921,44 @@ public final class IceWallEntity extends Entity {
             lastRadialHitHeight = height;
             ServerPlayer owner = world.getServer().getPlayerList().getPlayer(ownerId());
             if (owner != null && owner.level() == world && owner.isAlive() && !owner.isSpectator()) {
+                boolean surge=cast.surgeHits!=null;
                 var victims = world.getEntitiesOfClass(LivingEntity.class, getBoundingBox(),
                         e -> e.isAlive() && !e.isSpectator() && !cast.hit.contains(e.getUUID())
-                                && IceCombat.canDamage(owner,e));
+                                && IceCombat.canDamage(owner,e)
+                                && (!surge || (!e.isAlliedTo(owner)
+                                    && !(e instanceof net.minecraft.world.entity.TamableAnimal pet && pet.isOwnedBy(owner)))));
                 if (!victims.isEmpty()) {
                     Vec3 outward = radialNormal(), tangent = new Vec3(outward.z,0,-outward.x);
                     List<RadialShard> shards = radialShards(height);
                     for (LivingEntity victim : victims) {
                         AABB body = victim.getBoundingBox();
+                        // Only the ice currently rising and actually touching the body
+                        // can hit. No invisible area pulse ahead of the visual pillars.
                         if (shards.stream().noneMatch(shard -> touchesShard(body,shard,tangent,outward))) continue;
-                        if (cast.hit.add(victim.getUUID())) victim.hurt(owner.damageSources().playerAttack(owner),
-                                advanced() ? 6f : 4f);
+                        if (surge && !surgeHitVisible(world,body,height)) continue;
+                        cast.strike(owner,victim,advanced() ? 6f : 4f);
                     }
                 }
             }
         }
         // Do not retain cast history or deal damage once growth ends.
         if (height >= radialFullHeight() - .00001) radialHits = null;
+    }
+
+    private boolean surgeHitVisible(ServerLevel world,AABB body,double height) {
+        // The wave is autonomous after ground impact. Check terrain occlusion
+        // from the actual rising shard root, NOT the owner's later position.
+        Vec3 from=position().add(0,Math.min(.48,height*.5),0);
+        Vec3 to=new Vec3(Mth.clamp(from.x,body.minX,body.maxX),
+                Mth.clamp(from.y,body.minY,body.maxY),Mth.clamp(from.z,body.minZ,body.maxZ));
+        if (from.distanceToSqr(to)<1e-8) return true;
+        AABB path=new AABB(from,to).inflate(.002);
+        if (!world.hasChunksAt(net.minecraft.core.BlockPos.containing(path.minX,path.minY,path.minZ),
+                net.minecraft.core.BlockPos.containing(path.maxX,path.maxY,path.maxZ))) return false;
+        return world.clip(new net.minecraft.world.level.ClipContext(from,to,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.NONE,this)).getType()
+                ==net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
     private boolean touchesShard(AABB body, RadialShard shard, Vec3 tangent, Vec3 outward) {
