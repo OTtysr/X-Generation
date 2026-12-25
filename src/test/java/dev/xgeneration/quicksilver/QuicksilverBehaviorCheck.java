@@ -23,11 +23,25 @@ public final class QuicksilverBehaviorCheck {
         check(Quicksilver.Gear.STRIDE.step(-1) == Quicksilver.Gear.BLITZ, "wrap backward");
         check(Quicksilver.Gear.BLITZ.step(1) == Quicksilver.Gear.STRIDE, "wrap forward");
 
-        // Entity-only Left-Click 6-dash combo + recovery constants
+        // Entity-only Left-Click 6-dash combo + recovery + ±0.5s strike invulnerability
         check(Math.abs(QuicksilverStrike.LOCK_RANGE - 14.0) < 1e-9, "LOCK_RANGE must be 14.0");
         check(QuicksilverStrike.MAX_COMBO_DASHES == 6, "MAX_COMBO_DASHES must be 6");
         check(QuicksilverStrike.RECOVERY_TICKS == 16, "RECOVERY_TICKS must be 16");
+        check(QuicksilverStrike.STRIKE_IMMUNE_TICKS == 10, "STRIKE_IMMUNE_TICKS must be 10 (0.5s)");
         check(QuicksilverStrike.MAX_CHARGE_TICKS == 30, "MAX_CHARGE_TICKS must be 30");
+
+        // Verify ±0.5s predictive strike guard: pre-0.5s hit forgiven on impact, post-0.5s immune, miss replays after 0.5s
+        var guard = new QuicksilverStrike.StrikeGuard();
+        guard.defer(null, 4.0f, 100L);
+        check(guard.pollExpired(108L).isEmpty(), "deferred hit must not settle before 0.5s");
+        guard.onImpact(108L);
+        check(guard.pollExpired(110L).isEmpty(), "impact within 0.5s must forgive deferred pre-impact hit");
+        check(guard.isImmune(108L) && guard.isImmune(118L), "must stay immune for 0.5s (10t) after impact");
+        check(!guard.isImmune(119L), "post-impact immunity must expire after 10t");
+        guard.defer(null, 6.0f, 200L);
+        check(guard.pollExpired(209L).isEmpty(), "miss hit must wait full 10t");
+        var due = guard.pollExpired(210L);
+        check(due.size() == 1 && due.get(0).amount() == 6.0f, "missed pre-impact hit must settle after 0.5s");
 
         // Crouch-start burst curves: scales with charge & gear, speed decays, turn resistance decays (turn rate increases)
         check(QuicksilverStrike.burstPeakSpeed(3, 1.0f) > QuicksilverStrike.burstPeakSpeed(3, 0.3f), "charge scales burst speed");

@@ -1,7 +1,9 @@
 package dev.xgeneration.quicksilver;
 
 import dev.xgeneration.XGeneration;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
@@ -9,8 +11,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
@@ -21,6 +25,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -38,6 +43,7 @@ public final class QuicksilverStrike {
     public static final double LOCK_RANGE = 14.0;
     public static final int MAX_COMBO_DASHES = 6;
     public static final int RECOVERY_TICKS = 16; // 0.8s post-combo recovery
+    public static final int STRIKE_IMMUNE_TICKS = 10; // ±0.5s invulnerability around Left-Click strike impact
     public static final int MAX_CHARGE_TICKS = 30; // 1.5s charge cap
     public static final int MIN_CHARGE_TICKS = 4;
     private static final double REQUEST_RANGE = LOCK_RANGE + 2.0;
@@ -52,6 +58,42 @@ public final class QuicksilverStrike {
     private static final Map<UUID, Long> NEXT_PUNCH = new HashMap<>();
     private static final Map<UUID, Long> CHARGE_START = new HashMap<>();
     private static final Map<UUID, Burst> BURSTS = new HashMap<>();
+    private static final Map<UUID, StrikeGuard> GUARDS = new HashMap<>();
+
+    record DeferredHit(DamageSource source, float amount, long expireTick) {}
+
+    static final class StrikeGuard {
+        ServerLevel level;
+        long immuneUntil = Long.MIN_VALUE;
+        boolean replaying;
+        final List<DeferredHit> deferred = new ArrayList<>();
+
+        boolean isImmune(long now) { return now <= immuneUntil; }
+
+        void defer(DamageSource source, float amount, long now) {
+            deferred.add(new DeferredHit(source, amount, now + STRIKE_IMMUNE_TICKS));
+        }
+
+        void onImpact(long now) {
+            immuneUntil = Math.max(immuneUntil, now + STRIKE_IMMUNE_TICKS);
+            deferred.clear();
+        }
+
+        List<DeferredHit> pollExpired(long now) {
+            if (deferred.isEmpty()) return List.of();
+            List<DeferredHit> due = null;
+            var it = deferred.iterator();
+            while (it.hasNext()) {
+                var h = it.next();
+                if (now >= h.expireTick()) {
+                    it.remove();
+                    if (due == null) due = new ArrayList<>();
+                    due.add(h);
+                }
+            }
+            return due == null ? List.of() : due;
+        }
+    }
 
     private static final class ComboState {
         int remaining = MAX_COMBO_DASHES;
@@ -293,6 +335,24 @@ public final class QuicksilverStrike {
         UUID id = p.getUUID();
         long now = p.level().getGameTime();
 
+        // Settle any pre-impact deferred hits whose 0.5s window elapsed without a Left-Click strike landing
+        StrikeGuard guard = GUARDS.get(id);
+        if (guard != null) {
+            if (guard.level != p.serverLevel()) {
+                guard.deferred.clear();
+                guard.level = p.serverLevel();
+            } else if (!guard.deferred.isEmpty()) {
+                for (var h : guard.pollExpired(now)) {
+                    if (p.isAlive() && !p.isRemoved()) {
+                        guard.replaying = true;
+                        try { p.hurt(h.source(), h.amount()); }
+                        finally { guard.replaying = false; }
+                    }
+                }
+            }
+            if (guard.deferred.isEmpty() && !guard.isImmune(now)) GUARDS.remove(id);
+        }
+
         // Crouch-start charging hold: keep grounded (Photon renders the coiling energy rings)
         Long chargeStart = CHARGE_START.get(id);
         if (chargeStart != null) {
@@ -371,6 +431,11 @@ public final class QuicksilverStrike {
     }
 
     private static void punch(ServerPlayer p, LivingEntity target) {
+        long now = p.level().getGameTime();
+        StrikeGuard guard = GUARDS.computeIfAbsent(p.getUUID(), k -> new StrikeGuard());
+        guard.level = p.serverLevel();
+        guard.onImpact(now); // forgive pre-0.5s deferred hits & grant post-0.5s invulnerability
+
         float damage = (float) (5.0 + Quicksilver.gear(p).tier * 0.9);
         p.swing(InteractionHand.MAIN_HAND, true);
         QuicksilverNet.sendDashSync(p, (byte) 2, Vec3.ZERO, 6);
@@ -427,6 +492,38 @@ public final class QuicksilverStrike {
         return canSee(p, e);
     }
 
+    /** ±0.5s invulnerability around Left-Click strike impact (predictive pre-0.5s deferral + post-0.5s immunity). */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onPlayerAttacked(LivingAttackEvent e) {
+        if (!(e.getEntity() instanceof ServerPlayer p)) return;
+        if (e.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        UUID id = p.getUUID();
+        long now = p.serverLevel().getGameTime();
+        StrikeGuard guard = GUARDS.get(id);
+        if (guard != null) {
+            if (guard.replaying) return;
+            if (guard.level == p.serverLevel() && guard.isImmune(now)) {
+                e.setCanceled(true);
+                return;
+            }
+        }
+        if (canPredictStrikeImpact(p, id, now)) {
+            if (guard == null) guard = GUARDS.computeIfAbsent(id, k -> new StrikeGuard());
+            guard.level = p.serverLevel();
+            guard.defer(e.getSource(), e.getAmount(), now);
+            e.setCanceled(true);
+        }
+    }
+
+    private static boolean canPredictStrikeImpact(ServerPlayer p, UUID id, long now) {
+        if (!canStrike(p) || !p.getMainHandItem().isEmpty() || CHARGE_START.containsKey(id)) return false;
+        if (DASHES.containsKey(id)) return true;
+        ComboState cs = COMBOS.get(id);
+        if (cs != null && cs.recoveryUntil - now >= STRIKE_IMMUNE_TICKS) return false;
+        return !p.serverLevel().getEntitiesOfClass(LivingEntity.class,
+                p.getBoundingBox().inflate(LOCK_RANGE), c -> validTarget(p, c)).isEmpty();
+    }
+
     /** Suppress vanilla bare-handed punch on Gear 2+ when attacking an entity so Left-Click combo never double-hits. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onVanillaAttack(AttackEntityEvent e) {
@@ -437,7 +534,7 @@ public final class QuicksilverStrike {
 
     private static void clear(UUID id) {
         DASHES.remove(id); COMBOS.remove(id); NEXT_PUNCH.remove(id);
-        CHARGE_START.remove(id); BURSTS.remove(id);
+        CHARGE_START.remove(id); BURSTS.remove(id); GUARDS.remove(id);
     }
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) { clear(e.getEntity().getUUID()); }
     @SubscribeEvent public static void onClone(PlayerEvent.Clone e) { clear(e.getOriginal().getUUID()); }
