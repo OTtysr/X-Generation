@@ -103,27 +103,18 @@ public final class QuicksilverAnim {
                 };
             }
 
-            // Real-time crouch-start pose: twists, banks, counter-balances arms & pivot-steps legs on mouse drag
+            // Rock-solid Blockbench track-sprinter crouch: zero idle jitter; smooth upper-body twist only when turning mouse
             if (current == State.CHARGE) {
-                float c = charge01;
-                float tremor = c > 0.85f ? Mth.sin(owner.tickCount * 2.6f) * 0.025f * (c - 0.85f) / 0.15f : 0f;
-                float step = Mth.sin(pivotPhase * 4.2f) * Math.min(1f, absTv * 2.2f);
+                float turn = absTv > 0.08f ? tv : 0f;
                 return switch (part) {
                     case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-0.46f - 0.10f * c, tv * 0.34f, tv * 0.16f), Vec3f.ZERO));
-                    case "body" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(0.08f * c + tremor, tv * 0.12f, tv * 0.18f),
-                            new Vec3f(0f, 0f, 0.25f * c)));
+                            new Vec3f(-1.10f, turn * 0.25f, turn * 0.08f), Vec3f.ZERO));
                     case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(0.08f * c, tv * 0.44f, tv * 0.14f), Vec3f.ZERO));
+                            new Vec3f(0f, turn * 0.22f, turn * 0.08f), Vec3f.ZERO));
                     case "rightArm" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-0.18f * c + tv * 0.32f, tv * 0.28f, 0.10f * c - tv * 0.26f), Vec3f.ZERO));
+                            new Vec3f(turn * 0.10f, 0f, -turn * 0.08f), Vec3f.ZERO));
                     case "leftArm" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-0.18f * c - tv * 0.32f, tv * 0.28f, -0.10f * c - tv * 0.26f), Vec3f.ZERO));
-                    case "rightLeg" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(step * 0.36f + 0.10f * c, -tv * 0.22f, tv * 0.10f), Vec3f.ZERO));
-                    case "leftLeg" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-step * 0.36f - 0.08f * c, -tv * 0.22f, tv * 0.10f), Vec3f.ZERO));
+                            new Vec3f(-turn * 0.10f, 0f, -turn * 0.08f), Vec3f.ZERO));
                     default -> Optional.empty();
                 };
             }
