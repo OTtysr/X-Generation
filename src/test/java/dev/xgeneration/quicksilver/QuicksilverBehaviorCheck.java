@@ -13,15 +13,15 @@ public final class QuicksilverBehaviorCheck {
 
     public static void main(String[] args) throws Exception {
         var gears = Quicksilver.Gear.values();
-        check(gears.length == 7, "expected 7 gears");
-        double[] expectedSpeed = {0.0, 0.10, 0.30, 0.60, 0.90, 1.30, 1.90};
+        check(gears.length == 6, "expected 6 gears (Gear 1 removed, toggled by Skill 1 Speedforce)");
+        double[] expectedSpeed = {0.10, 0.30, 0.60, 0.90, 1.30, 1.90};
         for (int i = 0; i < gears.length; i++) {
-            check(gears[i].tier == i, "tier mismatch at " + i);
+            check(gears[i].tier == i + 1, "tier mismatch at " + i);
             check(Math.abs(gears[i].speedBonus - expectedSpeed[i]) < 1e-9, "speedBonus mismatch at " + i);
             check(Quicksilver.Gear.byOrdinal(i) == gears[i], "byOrdinal mismatch at " + i);
         }
-        check(Quicksilver.Gear.NORMAL.step(-1) == Quicksilver.Gear.BLITZ, "wrap backward");
-        check(Quicksilver.Gear.BLITZ.step(1) == Quicksilver.Gear.NORMAL, "wrap forward");
+        check(Quicksilver.Gear.STRIDE.step(-1) == Quicksilver.Gear.BLITZ, "wrap backward");
+        check(Quicksilver.Gear.BLITZ.step(1) == Quicksilver.Gear.STRIDE, "wrap forward");
 
         // Entity-only Left-Click 4-dash combo + recovery constants
         check(Math.abs(QuicksilverStrike.LOCK_RANGE - 14.0) < 1e-9, "LOCK_RANGE must be 14.0");
@@ -51,6 +51,6 @@ public final class QuicksilverBehaviorCheck {
             check(obj.get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
             check(!obj.getAsJsonObject("bones").has("head"), "head bone must stay unlocked for mouse tracking: " + clip);
         }
-        System.out.println("PASS QuicksilverBehaviorCheck (7 gears, entity-only 4-dash, crouch-start burst + decaying turn resistance, 9 unlocked-head clips)");
+        System.out.println("PASS QuicksilverBehaviorCheck (6 gears + Skill 1 Speedforce, entity-only 4-dash, crouch-start burst + decaying turn resistance, 9 unlocked-head clips)");
     }
 }

@@ -45,7 +45,7 @@ public final class QuicksilverClient {
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || mc.screen != null || !Quicksilver.powered(mc.player)) return;
+        if (mc.player == null || mc.level == null || mc.screen != null || !Quicksilver.speedforceActive(mc.player)) return;
         long win = mc.getWindow().getWindow();
         if (!InputConstants.isKeyDown(win, GLFW.GLFW_KEY_LEFT_CONTROL)
                 && !InputConstants.isKeyDown(win, GLFW.GLFW_KEY_RIGHT_CONTROL)) return;
@@ -64,7 +64,7 @@ public final class QuicksilverClient {
                 || mc.options.hideGui || mc.screen != null || !Quicksilver.powered(p)) return;
 
         int gears = Quicksilver.Gear.values().length;
-        int lit = gear(p.getUUID(), Quicksilver.Gear.NORMAL).ordinal() + 1;
+        int lit = Quicksilver.speedforceActive(p) ? gear(p.getUUID(), Quicksilver.Gear.STRIDE).ordinal() + 1 : 0;
         int sw = event.getWindow().getGuiScaledWidth(), sh = event.getWindow().getGuiScaledHeight();
         var pos = PalladiumConfig.Client.ABILITY_BAR_POSITION.get();
         boolean vis = pos != null && pos != AbilityBarRenderer.Position.HIDDEN;
@@ -97,10 +97,10 @@ public final class QuicksilverClient {
         var p = mc.player;
         if (p == null || event.player != p || mc.level == null) return;
 
-        // Water-skimming on gear 3+
+        // Water-skimming on gear 2+ (DASH+) when Speedforce is active
         if (p.isAlive() && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying
-                && !p.isShiftKeyDown() && !mc.options.keyJump.isDown() && Quicksilver.powered(p)
-                && gear(p.getUUID(), Quicksilver.Gear.NORMAL).ordinal() >= Quicksilver.Gear.DASH.ordinal()) {
+                && !p.isShiftKeyDown() && !mc.options.keyJump.isDown() && Quicksilver.speedforceActive(p)
+                && gear(p.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.DASH.ordinal()) {
             BlockPos water = Quicksilver.findWaterSurface(p.level(), p);
             if (water != null) {
                 double surfaceY = water.getY() + 0.96;
@@ -120,7 +120,7 @@ public final class QuicksilverClient {
         Vec3 v = p.getDeltaMovement();
         boolean jumped = jumpWasOnGround && !onGround && v.y > 0.15 && !p.isInWater() && !p.onClimbable()
                 && !p.getAbilities().flying && !p.isFallFlying() && !p.isPassenger() && !p.isSpectator()
-                && p.isAlive() && Quicksilver.powered(p);
+                && p.isAlive() && Quicksilver.speedforceActive(p);
         jumpWasOnGround = onGround;
         if (!jumped) return;
         double speed01 = Mth.clamp((Math.hypot(v.x, v.z) - 0.10) / 5.00, 0.0, 1.0);

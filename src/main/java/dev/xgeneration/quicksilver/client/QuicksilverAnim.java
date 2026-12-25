@@ -132,8 +132,8 @@ public final class QuicksilverAnim {
         private boolean eligible() {
             return owner.isAlive() && !owner.isRemoved() && !owner.isSpectator() && !owner.isPassenger()
                     && !owner.isSwimming() && !owner.isSleeping() && !owner.isFallFlying()
-                    && !owner.isAutoSpinAttack() && !owner.isUsingItem() && Quicksilver.powered(owner)
-                    && (QuicksilverClient.gear(owner.getUUID(), Quicksilver.Gear.NORMAL).ordinal() >= Quicksilver.Gear.STRIDE.ordinal()
+                    && !owner.isAutoSpinAttack() && !owner.isUsingItem()
+                    && (Quicksilver.speedforceActive(owner)
                         || QuicksilverStrikeClient.isDashing(owner)
                         || QuicksilverStrikeClient.isCharging(owner)
                         || QuicksilverStrikeClient.isBursting(owner));
@@ -213,7 +213,7 @@ public final class QuicksilverAnim {
             if (!onGround && (smoothSpeed > 0.24f || Math.abs(owner.getDeltaMovement().y) > 0.14)) { transition(State.LEAP, 3, 1.0f); return; }
             if (backward) { transition(State.BACKPEDAL, 2, Mth.clamp(0.95f + smoothSpeed * 0.85f, 0.95f, 1.95f)); return; }
             if (onGround && smoothSpeed > 0.16f) {
-                boolean superFast = QuicksilverClient.gear(owner.getUUID(), Quicksilver.Gear.NORMAL).ordinal() >= Quicksilver.Gear.SONIC.ordinal() && smoothSpeed > 0.45f;
+                boolean superFast = QuicksilverClient.gear(owner.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.SONIC.ordinal() && smoothSpeed > 0.45f;
                 transition(superFast ? State.SUPER_RUN : State.RUN, 3, Mth.clamp(0.95f + smoothSpeed * (superFast ? 0.55f : 0.90f), 0.95f, 2.15f));
                 return;
             }

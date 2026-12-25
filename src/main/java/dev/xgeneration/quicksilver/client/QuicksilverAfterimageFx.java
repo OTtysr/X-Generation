@@ -218,10 +218,10 @@ public final class QuicksilverAfterimageFx {
     }
 
     private static void update(AbstractClientPlayer player, Vec3 pos, float partial, double now) {
-        int tier = Mth.clamp(QuicksilverClient.gear(player.getUUID(), Quicksilver.Gear.NORMAL).ordinal(),
-                0, Quicksilver.Gear.values().length - 1);
-        boolean eligible = Quicksilver.powered(player)
-                && tier >= Quicksilver.Gear.STRIDE.ordinal()
+        int tier = Quicksilver.speedforceActive(player)
+                ? QuicksilverClient.gear(player.getUUID(), Quicksilver.Gear.STRIDE).tier
+                : 0;
+        boolean eligible = tier >= 1
                 && player.isAlive() && !player.isSpectator() && !player.isPassenger()
                 && !player.isInvisible()
                 && !player.getAbilities().flying && !player.isFallFlying();

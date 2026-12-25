@@ -106,12 +106,11 @@ public final class QuicksilverStrikeClient {
     }
 
     private static boolean canPower(Player p) {
-        return p != null && p.isAlive() && !p.isSpectator() && !p.isPassenger() && Quicksilver.powered(p);
+        return p != null && p.isAlive() && !p.isSpectator() && !p.isPassenger() && Quicksilver.speedforceActive(p);
     }
 
     private static boolean canStrike(Player p) {
-        return canPower(p) && p.getMainHandItem().isEmpty()
-                && QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.NORMAL).ordinal() >= Quicksilver.Gear.STRIDE.ordinal();
+        return canPower(p) && p.getMainHandItem().isEmpty();
     }
 
     private static boolean canChargeStart(Player p) {

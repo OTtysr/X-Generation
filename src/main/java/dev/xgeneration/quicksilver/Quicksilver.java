@@ -25,10 +25,12 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.threetag.palladium.power.PowerUtil;
 import net.threetag.palladium.power.SuperpowerUtil;
+import net.threetag.palladium.power.ability.AbilityUtil;
 
-/** Server-authoritative Quicksilver speed gears (1x..20x sprint, step-up, water-skim). */
+/** Server-authoritative Quicksilver Speedforce toggle (Skill 1) + 6 speed gears (step-up, water-skim). */
 public final class Quicksilver {
     public static final ResourceLocation POWER = XGeneration.id("quicksilver");
+    public static final String SPEEDFORCE_ABILITY = "speedforce";
     private static final UUID SPEED_MOD_UUID = UUID.fromString("6f48c9a1-2e54-4f88-a2b7-9c12015a7701");
     private static final UUID STEP_MOD_UUID = UUID.fromString("6f48c9a1-2e54-4f88-a2b7-9c12015a7702");
     private static final AttributeModifier STEP_MOD = new AttributeModifier(
@@ -38,7 +40,6 @@ public final class Quicksilver {
     private Quicksilver() {}
 
     public enum Gear {
-        NORMAL(0, "normal", 0.0),
         STRIDE(1, "stride", 0.10),
         DASH(2, "dash", 0.30),
         SONIC(3, "sonic", 0.60),
@@ -76,11 +77,11 @@ public final class Quicksilver {
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(Quicksilver::onPlayerTick);
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof ServerPlayer p) setGear(p, Gear.NORMAL, false);
+            if (e.getEntity() instanceof ServerPlayer p) setGear(p, Gear.STRIDE, false);
         });
         bus.addListener((PlayerEvent.Clone e) -> {
             GEARS.remove(e.getOriginal().getUUID());
-            if (e.getEntity() instanceof ServerPlayer p) setGear(p, Gear.NORMAL, false);
+            if (e.getEntity() instanceof ServerPlayer p) setGear(p, Gear.STRIDE, false);
         });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> {
             if (e.getEntity() instanceof ServerPlayer p) setGear(p, gear(p), false);
@@ -93,12 +94,17 @@ public final class Quicksilver {
                 && (PowerUtil.hasPower(l, POWER) || SuperpowerUtil.getSuperpowerIds(l).contains(POWER));
     }
 
+    /** True only when Quicksilver power is active AND Skill 1 (Speedforce) is toggled ON. */
+    public static boolean speedforceActive(Entity entity) {
+        return entity instanceof LivingEntity l && powered(l) && AbilityUtil.isEnabled(l, POWER, SPEEDFORCE_ABILITY);
+    }
+
     public static Gear gear(ServerPlayer player) {
-        return GEARS.getOrDefault(player.getUUID(), Gear.NORMAL);
+        return GEARS.getOrDefault(player.getUUID(), Gear.STRIDE);
     }
 
     public static void cycle(ServerPlayer player, int delta) {
-        if (player != null && player.isAlive() && !player.isSpectator() && powered(player)) {
+        if (player != null && player.isAlive() && !player.isSpectator() && speedforceActive(player)) {
             setGear(player, gear(player).step(Mth.clamp(delta, -1, 1)), true);
         }
     }
@@ -106,7 +112,7 @@ public final class Quicksilver {
     public static void setGear(ServerPlayer player, Gear gear, boolean feedback) {
         if (player == null || gear == null) return;
         GEARS.put(player.getUUID(), gear);
-        syncAttributes(player, gear, true);
+        syncAttributes(player, speedforceActive(player) ? gear : null, true);
         QuicksilverNet.sync(player, gear);
         if (feedback) {
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -114,21 +120,22 @@ public final class Quicksilver {
         }
     }
 
-    private static void syncAttributes(ServerPlayer p, Gear gear, boolean force) {
+    private static void syncAttributes(ServerPlayer p, Gear activeGear, boolean force) {
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
-            boolean has = speed.getModifier(SPEED_MOD_UUID) != null;
-            if (force || (gear.speedBonus > 0.0) != has) {
+            boolean want = activeGear != null && activeGear.speedBonus > 0.0;
+            AttributeModifier cur = speed.getModifier(SPEED_MOD_UUID);
+            if (force || want != (cur != null) || (want && Math.abs(cur.getAmount() - activeGear.speedBonus) > 1e-6)) {
                 speed.removeModifier(SPEED_MOD_UUID);
-                if (gear.speedBonus > 0.0) {
+                if (want) {
                     speed.addTransientModifier(new AttributeModifier(
-                            SPEED_MOD_UUID, "quicksilver.gear", gear.speedBonus, AttributeModifier.Operation.ADDITION));
+                            SPEED_MOD_UUID, "quicksilver.gear", activeGear.speedBonus, AttributeModifier.Operation.ADDITION));
                 }
             }
         }
         AttributeInstance step = p.getAttribute(ForgeMod.STEP_HEIGHT_ADDITION.get());
         if (step != null) {
-            boolean want = gear.ordinal() >= Gear.STRIDE.ordinal();
+            boolean want = activeGear != null;
             if (force || (step.getModifier(STEP_MOD_UUID) != null) != want) {
                 step.removeModifier(STEP_MOD_UUID);
                 if (want) step.addTransientModifier(STEP_MOD);
@@ -149,10 +156,14 @@ public final class Quicksilver {
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         if (!powered(p)) {
-            if (GEARS.remove(p.getUUID()) != null) syncAttributes(p, Gear.NORMAL, true);
+            if (GEARS.remove(p.getUUID()) != null) syncAttributes(p, null, true);
             return;
         }
-        Gear gear = GEARS.computeIfAbsent(p.getUUID(), k -> Gear.NORMAL);
+        Gear gear = GEARS.computeIfAbsent(p.getUUID(), k -> Gear.STRIDE);
+        if (!speedforceActive(p)) {
+            syncAttributes(p, null, false);
+            return;
+        }
         syncAttributes(p, gear, false);
         if (gear.ordinal() >= Gear.DASH.ordinal() && !p.isShiftKeyDown()
                 && findWaterSurface(p.level(), p) != null && p.getDeltaMovement().y <= 0.05) {

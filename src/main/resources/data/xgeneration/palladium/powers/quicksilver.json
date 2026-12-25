@@ -5,5 +5,26 @@
   "icon": "minecraft:feather",
   "primary_color": "#b8c7d9",
   "secondary_color": "#38bdf8",
-  "abilities": {}
+  "abilities": {
+    "speedforce": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.quicksilver.speedforce"
+      },
+      "description": {
+        "translate": "ability.xgeneration.quicksilver.speedforce.desc"
+      },
+      "icon": "minecraft:feather",
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:toggle",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
 }

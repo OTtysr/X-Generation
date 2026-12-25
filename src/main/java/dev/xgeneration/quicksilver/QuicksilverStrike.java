@@ -125,12 +125,10 @@ public final class QuicksilverStrike {
 
     private static boolean canPowerAct(ServerPlayer p) {
         return p != null && p.isAlive() && !p.isSpectator() && !p.isPassenger()
-                && Quicksilver.powered(p) && !dev.xgeneration.storm.StormParalysis.active(p);
+                && Quicksilver.speedforceActive(p) && !dev.xgeneration.storm.StormParalysis.active(p);
     }
 
-    private static boolean canStrike(ServerPlayer p) {
-        return canPowerAct(p) && Quicksilver.gear(p).ordinal() >= Quicksilver.Gear.STRIDE.ordinal();
-    }
+    private static boolean canStrike(ServerPlayer p) { return canPowerAct(p); }
 
     /**
      * kind=0: Left-Click entity-only target strike (up to 4 in a row, then RECOVERY_TICKS cooldown).
@@ -169,7 +167,7 @@ public final class QuicksilverStrike {
         Vec3 dir = raw.normalize();
 
         float charge01 = Mth.clamp((float) held / MAX_CHARGE_TICKS, 0.15f, 1.0f);
-        double peak = burstPeakSpeed(Quicksilver.gear(p).ordinal(), charge01);
+        double peak = burstPeakSpeed(Quicksilver.gear(p).tier, charge01);
         int ticks = burstDuration(charge01);
 
         BURSTS.put(id, new Burst(dir, peak, ticks));
@@ -256,7 +254,7 @@ public final class QuicksilverStrike {
             zipFlankAndPunch(p, cs, target);
             return true;
         }
-        int ord = Mth.clamp(Quicksilver.gear(p).ordinal(), 0, 6);
+        int ord = Mth.clamp(Quicksilver.gear(p).tier, 1, 6);
         double speed = Mth.clamp(dist * 0.55, 1.60 + 0.35 * ord, 2.45 + 0.38 * ord);
         int maxTicks = Mth.clamp(Mth.ceil(dist / Math.min(speed, 1.8)) + 3, 4, 12);
         Vec3 vel = to.subtract(from).normalize().scale(speed);
