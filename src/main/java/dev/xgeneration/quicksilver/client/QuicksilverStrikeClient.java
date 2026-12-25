@@ -7,11 +7,14 @@ import dev.xgeneration.quicksilver.QuicksilverStrike;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
@@ -23,10 +26,13 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 
-/** Invisible-radius target lock and right-click strike / free dash controls for Quicksilver. */
+/**
+ * Target lock (strict LOS, 14-block range), crouch-start multi-dash charging,
+ * and airborne free-dash controls for Quicksilver.
+ */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class QuicksilverStrikeClient {
-    private static final float RING_RADIUS = 62f;
+    private static final float RING_RADIUS = 96f;
     private static final double LOCK_RANGE = QuicksilverStrike.LOCK_RANGE;
 
     private static float projection00 = 1f, projection11 = 1f;
@@ -34,19 +40,76 @@ public final class QuicksilverStrikeClient {
     private static int lockedEntityId = -1;
     private static Vec3 localVel = Vec3.ZERO;
     private static int localTicksLeft;
+    private static boolean localTargetDash;
     private static boolean airDashUsed;
     private static boolean rightWasDown;
+    private static boolean localCharging;
+    private static int localChargeTicks;
+    private static int comboChargesLeft;
+    private static int comboWindowLeft;
     private static int requestCooldown;
+    private static long lastPunchTick = Long.MIN_VALUE;
+    private static boolean lastPunchLeft;
 
     private QuicksilverStrikeClient() {}
 
     public static void receiveSync(byte kind, float vx, float vy, float vz, byte ticks) {
-        if (kind == 0) {
+        if (kind == 0 || kind == 3) {
             localVel = new Vec3(vx, vy, vz);
             localTicksLeft = Math.max(1, ticks);
+            localTargetDash = (kind == 3);
+            localCharging = false;
+            localChargeTicks = 0;
         } else if (kind == 1) {
             airDashUsed = ticks != 0;
+        } else if (kind == 2) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                lastPunchTick = mc.level.getGameTime();
+                lastPunchLeft = !lastPunchLeft;
+            }
+            localTicksLeft = 0;
+            localTargetDash = false;
+        } else if (kind == 4) {
+            localCharging = vx > 0.5f;
+            localChargeTicks = Math.round(vy);
+            comboChargesLeft = Math.round(vz);
+            comboWindowLeft = Math.max(0, ticks);
         }
+    }
+
+    public static boolean isDashing(AbstractClientPlayer p) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && p == mc.player && localTicksLeft > 0;
+    }
+
+    public static boolean isCharging(AbstractClientPlayer p) {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && p == mc.player && localCharging;
+    }
+
+    public static boolean isTargetDash(AbstractClientPlayer p) {
+        return isDashing(p) && localTargetDash;
+    }
+
+    public static Vec3 dashVelocity(AbstractClientPlayer p) {
+        return isDashing(p) ? localVel : Vec3.ZERO;
+    }
+
+    public static float punchAge(AbstractClientPlayer p, float partial) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || p != mc.player || mc.level == null || lastPunchTick == Long.MIN_VALUE) return -1f;
+        long elapsed = mc.level.getGameTime() - lastPunchTick;
+        if (elapsed < 0 || elapsed > 8) return -1f;
+        return elapsed + partial;
+    }
+
+    public static boolean lastPunchLeft(AbstractClientPlayer p) {
+        return lastPunchLeft;
+    }
+
+    public static boolean nextPunchLeft(AbstractClientPlayer p) {
+        return !lastPunchLeft;
     }
 
     @SubscribeEvent
@@ -66,7 +129,6 @@ public final class QuicksilverStrikeClient {
         var p = mc.player;
         if (p == null || mc.screen != null || !Quicksilver.powered(p)
                 || QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.NORMAL).ordinal() < Quicksilver.Gear.STRIDE.ordinal()) return;
-        // Shift + right-click stays available for normal block interaction (chests, doors, placing).
         if (p.isShiftKeyDown()) return;
         event.setCanceled(true);
         event.setSwingHand(false);
@@ -82,32 +144,83 @@ public final class QuicksilverStrikeClient {
             return;
         }
         if (requestCooldown > 0) requestCooldown--;
+        if (comboWindowLeft > 0 && !localCharging) {
+            comboWindowLeft--;
+            if (comboWindowLeft == 0) comboChargesLeft = 0;
+        }
+        if (localCharging) {
+            localChargeTicks = Math.min(QuicksilverStrike.CHARGE_MAX_TICKS, localChargeTicks + 1);
+        }
+
         if (!Quicksilver.powered(p) || !p.isAlive() || p.isSpectator()
                 || QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.NORMAL).ordinal() < Quicksilver.Gear.STRIDE.ordinal()) {
+            if (localCharging) {
+                QuicksilverNet.sendStrike((byte) 4, -1, Vec3.ZERO);
+                localCharging = false;
+                localChargeTicks = 0;
+            }
             rightWasDown = mc.options.keyUse.isDown();
             return;
         }
+
         boolean held = mc.options.keyUse.isDown();
         boolean active = held && mc.screen == null && !p.isShiftKeyDown() && !mc.isPaused();
+        LivingEntity target = findLockTarget(mc, 0f);
+        Vec3 look = p.getLookAngle();
+
         if (!active) {
+            // Released right-click while crouch-start charging -> launch 1st dash with earned combo charges!
+            if (localCharging) {
+                QuicksilverNet.sendStrike((byte) 3, target != null ? target.getId() : -1, look);
+                localCharging = false;
+                localChargeTicks = 0;
+                requestCooldown = 3;
+            }
             rightWasDown = held;
             return;
         }
 
-        LivingEntity target = findLockTarget(mc, 0f);
-        Vec3 look = p.getLookAngle();
-        if (target != null) {
-            if (requestCooldown <= 0) {
-                QuicksilverNet.sendStrike((byte) 0, target.getId(), look);
-                requestCooldown = 3;
+        // Right-click pressed/held:
+        if (comboChargesLeft > 0 && comboWindowLeft > 0 && !localCharging) {
+            // Holding OR tapping right-click during the combo window chains remaining charges automatically.
+            // Keep chaining smoothly on locked targets even in brief hops; block air free-dash if airDashUsed.
+            boolean airBlocked = !p.onGround() && airDashUsed && target == null;
+            if (!airBlocked && localTicksLeft <= 0 && requestCooldown <= 0) {
+                QuicksilverNet.sendStrike((byte) 0, target != null ? target.getId() : -1, look);
+                if (!p.onGround() && target == null) airDashUsed = true;
+                requestCooldown = 4;
             }
         } else if (!rightWasDown) {
-            if (p.onGround() || !airDashUsed) {
-                QuicksilverNet.sendStrike((byte) 1, -1, look);
-                airDashUsed = true;
+            // Fresh press with no active combo charges:
+            if (!p.onGround() && target == null) {
+                // Airborne free dash (unchanged: instant, 1 per landing).
+                if (!airDashUsed) {
+                    QuicksilverNet.sendStrike((byte) 1, -1, look);
+                    airDashUsed = true;
+                }
+            } else if (p.onGround() || !airDashUsed) {
+                // First ground dash or target-lock strike: start crouch-start charge windup!
+                QuicksilverNet.sendStrike((byte) 2, -1, look);
+                localCharging = true;
+                localChargeTicks = 0;
             }
         }
         rightWasDown = true;
+    }
+
+    /** Freeze WASD and Jump while planted in crouch-start charge. */
+    @SubscribeEvent
+    public static void onMovementInput(net.minecraftforge.client.event.MovementInputUpdateEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.getEntity() != mc.player || !localCharging) return;
+        var input = event.getInput();
+        input.forwardImpulse = 0f;
+        input.leftImpulse = 0f;
+        input.up = false;
+        input.down = false;
+        input.left = false;
+        input.right = false;
+        input.jumping = false;
     }
 
     /** Keep client velocity aligned with server-driven dash motion during the short dash window. */
@@ -121,8 +234,11 @@ public final class QuicksilverStrikeClient {
             mc.player.fallDistance = 0f;
             localTicksLeft--;
             if (localTicksLeft == 0) {
-                mc.player.setDeltaMovement(mc.player.getDeltaMovement().scale(0.35));
+                mc.player.setDeltaMovement(mc.player.getDeltaMovement().scale(0.30));
             }
+        } else if (localCharging) {
+            Vec3 dm = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement(0.0, Math.min(0.0, dm.y), 0.0);
         }
     }
 
@@ -136,7 +252,7 @@ public final class QuicksilverStrikeClient {
                 || QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.NORMAL).ordinal() < Quicksilver.Gear.STRIDE.ordinal()) return;
 
         GuiGraphics g = event.getGuiGraphics();
-        // Invisible lock radius (RING_RADIUS) — no on-screen circle. Only show a small marker on the locked enemy.
+        // Target lock brackets (strict LOS, 14-block range).
         LivingEntity target = findLockTarget(mc, event.getPartialTick());
         if (target != null) {
             float[] screen = project(mc, target.getBoundingBox().getCenter());
@@ -144,6 +260,31 @@ public final class QuicksilverStrikeClient {
                 int tx = Math.round(screen[0]), ty = Math.round(screen[1]);
                 drawBracketBox(g, tx, ty, 11, 5, 0xF5F2FAFF);
             }
+        }
+
+        // Minimal 4-pip charge / combo dash indicator right beneath crosshair.
+        int cx = event.getWindow().getGuiScaledWidth() / 2;
+        int cy = event.getWindow().getGuiScaledHeight() / 2 + 13;
+        if (localCharging) {
+            int filled = localChargeTicks < QuicksilverStrike.CHARGE_MIN_TICKS ? 0
+                    : localChargeTicks < 14 ? 1
+                    : localChargeTicks < 22 ? 2
+                    : localChargeTicks < QuicksilverStrike.CHARGE_MAX_TICKS ? 3 : 4;
+            drawChargePips(g, cx, cy, filled, 0xFF7CE8FF, true);
+        } else if (comboChargesLeft > 0 && comboWindowLeft > 0) {
+            drawChargePips(g, cx, cy, comboChargesLeft, 0xFFE8FAFF, false);
+        }
+    }
+
+    private static void drawChargePips(GuiGraphics g, int cx, int cy, int lit, int litColor, boolean charging) {
+        int pipW = 7, pipH = 3, gap = 2;
+        int totalW = 4 * pipW + 3 * gap;
+        int x0 = cx - totalW / 2;
+        for (int i = 0; i < 4; i++) {
+            int x = x0 + i * (pipW + gap);
+            g.fill(x - 1, cy - 1, x + pipW + 1, cy + pipH + 1, 0x99000000);
+            int col = i < lit ? litColor : (charging ? 0x55446677 : 0x44223344);
+            g.fill(x, cy, x + pipW, cy + pipH, col);
         }
     }
 
@@ -159,7 +300,6 @@ public final class QuicksilverStrikeClient {
         }
     }
 
-    /** Lock the living enemy inside the center ring whose screen position is closest to crosshair. */
     private static LivingEntity findLockTarget(Minecraft mc, float partial) {
         var p = mc.player;
         if (p == null || mc.level == null) return null;
@@ -168,7 +308,6 @@ public final class QuicksilverStrikeClient {
         float guiW = mc.getWindow().getGuiScaledWidth();
         float guiH = mc.getWindow().getGuiScaledHeight();
         float cx = guiW * 0.5f, cy = guiH * 0.5f;
-        Vec3 camPos = camera.getPosition();
         Vec3 eye = p.getEyePosition(partial);
         var box = p.getBoundingBox().inflate(LOCK_RANGE);
 
@@ -183,18 +322,19 @@ public final class QuicksilverStrikeClient {
             if (screen == null) continue;
             double d = Math.hypot(screen[0] - cx, screen[1] - cy);
             double limit = e.getId() == lockedEntityId ? RING_RADIUS * 1.25 : RING_RADIUS;
+            // Close-range enemies (<= 4.5 blocks) lock even more generously so running/chaining never drops lock.
+            if (rangeSq <= 20.25) limit = Math.max(limit, 145.0);
             if (d > limit) continue;
-            if (e.getId() == lockedEntityId) d *= 0.92; // small stickiness to avoid flickering between overlapping mobs
+            if (e.getId() == lockedEntityId) d *= 0.92;
             if (d < bestDist) {
                 bestDist = d;
                 best = e;
             }
         }
         if (best == null && lockedTarget != null && lockedTarget.getId() == lockedEntityId) {
-            // Keep previous target briefly while still within the relaxed radius.
-            if (lockedTarget.isAlive() && p.distanceTo(lockedTarget) <= LOCK_RANGE) {
+            if (lockedTarget.isAlive() && validLockCandidate(p, lockedTarget) && p.distanceTo(lockedTarget) <= LOCK_RANGE) {
                 float[] screen = project(mc, lockedTarget.getBoundingBox().getCenter());
-                if (screen != null && Math.hypot(screen[0] - cx, screen[1] - cy) <= RING_RADIUS * 1.25) {
+                if (screen != null && Math.hypot(screen[0] - cx, screen[1] - cy) <= RING_RADIUS * 1.20) {
                     return lockedTarget;
                 }
             }
@@ -204,34 +344,27 @@ public final class QuicksilverStrikeClient {
         return best;
     }
 
+    /** Strict collider line-of-sight: never locks targets behind solid walls. */
     private static boolean canSeeClient(Player p, LivingEntity e) {
+        if (!p.hasLineOfSight(e)) return false;
         Vec3 from = p.getEyePosition();
-        Vec3[] points = {
-                e.getEyePosition(),
-                e.getBoundingBox().getCenter(),
-                new Vec3(e.getX(), e.getY() + 0.35, e.getZ())
-        };
+        Vec3[] points = {e.getEyePosition(), e.getBoundingBox().getCenter()};
         for (Vec3 to : points) {
-            var hit = p.level().clip(new net.minecraft.world.level.ClipContext(from, to,
-                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
-            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceToSqr(to) < 0.25) return true;
+            var hit = p.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+            if (hit.getType() == HitResult.Type.MISS) return true;
         }
         return false;
     }
+
     private static boolean validLockCandidate(Player p, LivingEntity e) {
         if (e == p || !e.isAlive() || e.isRemoved() || e.isSpectator() || !e.isPickable() || e.isInvulnerable()) return false;
-        if (!canSeeClient(p, e)) return false;
         if (e instanceof ArmorStand || e.isInvisible() || p.isAlliedTo(e)) return false;
         if (e instanceof TamableAnimal t && t.getOwnerUUID() != null && t.getOwnerUUID().equals(p.getUUID())) return false;
         if (e instanceof Player q && (q.isCreative() || !p.canHarmPlayer(q))) return false;
-        if (e.isVehicle() || e.isPassenger()) {
-            // Still allow mobs on horses to be targeted; skip entities stacked on the local player.
-            if (e.isPassengerOfSameVehicle(p)) return false;
-        }
-        return true;
+        if (e.isPassengerOfSameVehicle(p)) return false;
+        return canSeeClient(p, e);
     }
 
-    /** Project a world-space point into GUI pixel coordinates using captured projection matrix. */
     private static float[] project(Minecraft mc, Vec3 world) {
         Camera camera = mc.gameRenderer.getMainCamera();
         if (camera == null) return null;
@@ -255,8 +388,15 @@ public final class QuicksilverStrikeClient {
         lockedEntityId = -1;
         localVel = Vec3.ZERO;
         localTicksLeft = 0;
+        localTargetDash = false;
         airDashUsed = false;
         rightWasDown = false;
+        localCharging = false;
+        localChargeTicks = 0;
+        comboChargesLeft = 0;
+        comboWindowLeft = 0;
         requestCooldown = 0;
+        lastPunchTick = Long.MIN_VALUE;
+        lastPunchLeft = false;
     }
 }
