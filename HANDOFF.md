@@ -1,6 +1,6 @@
 # 《X世代》主线交接
 
-**2026-12-23 · main（未发版，版本仍为 1.0.0-alpha.29）· 天使（Angel）飞行引擎与白翼战斗 + 万磁王恢复与角色成长界面**
+**2026-12-25 · main · `1.0.0-alpha.30` 预发布 · 快银重做 + 冰人交互/凝聚特效 + 远端太阳黑子重做/万磁王战衣 + 天使正式打包**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 
 ## 接手前
@@ -10,6 +10,12 @@
 3. 任务交付随提交更新个人记录。整合人将已合入结果写到下方，保留来源、测试结论和遗留事项。新版本同时更新[版本记录](CHANGELOG.md)。
 
 ## 当前基线
+
+- **2026-12-25（北京时间） · `1.0.0-alpha.30` 主线整合与发版准备（`@OTtysr` / Gemini）**：
+  - **来源**：整合 `origin/main` 最新提交 `0c44b79`（`@twelverusuo-liang` 冰人技能交互与凝聚特效、钢力士/万磁王/暴风女/太阳黑子/基因与设备更新）与 `codex/OTtysr/merge-quicksilver-remote`（`f04b73a`，快银完整重做）。
+  - **快银（Quicksilver）**：1 技能开关神速力与 6 档调速、2 档以上水上跑/贴墙跑、蹲下+空格起跑蓄力爆发、左键 6 段实体连击（无原版命中粒子 + 命中前后 ±0.5 秒预测无敌）、右键闪电侠式双手双长龙卷风（镜头对齐、击退击飞灭火）、2 技能绕圈生成随挡位放大体积云团龙卷风（持续伤害、不卷方块）、3 技能 28 格动态子弹时间（平滑淡入淡出、不耗能）、竖排神速力能量条 + 6 格闪电挡位灯（已移除多余蓄力/连击条）、Blockbench 全套 Actions & Stuff 风格动作、5 组定制 OGG 音效与 3 枚技能图标。
+  - **构建与校验**：JDK 17 离线构建（`compileJava compileTestJava verifyProductionRefmap jar`）与 `QuicksilverBehaviorCheck` 全通过；版本升至 `1.0.0-alpha.30`，归档至 `D:\Chatgpt_Gemini\releases\X-Generation-1.0.0-alpha.30.jar`（`6538612` 字节，SHA-256 `c6f90229d2af4308a490a85d7eab1a1fe0273146fb3059a0fcbaded72ed5b3d6`，已登记于 `releases/SHA256SUMS.txt` 与 `CHANGELOG.md`）。
+  - **未测项**：合并 `0c44b79` 后的最终 `alpha.30` 包尚未同包启动实机联调（含快银左键 ±0.5 秒无敌与精简 HUD 实机复测、冰人新凝聚特效与快银/天使/太阳黑子/万磁王同包兼容、Oculus 光影、多人同步与旧档迁移）。详见[个人记录](docs/developers/OTtysr.md)。
 
 - **2026-12-23（北京时间） · 天使（Angel）合入 `main`（`75def0d`，合并远端万磁王/成长界面 `7192888`，未发版）**：
   - **来源**：`codex/OTtysr/aero-flight-engine` 快照 `d41d88a` → WorkBuddy 保全并修复通道注册的 `codex/OTtysr/angel-handoff-takeover`（`ab6be5d`、`ebaf566`，[PR #10](https://github.com/OTtysr/X-Generation/pull/10)）→ Gemini `78eac40`（翼击/重击/蓄力冲撞/高速撞击/合翼防御/振翅掀风/抓人携飞、1 秒待飞）→ 与 `7192888` 合并为 `75def0d` 并推送 `origin/main`。原工作区 `D:\Chatgpt_Gemini`（`codex/OTtysr/aero-flight-engine`）保持未动。

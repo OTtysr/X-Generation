@@ -1,5 +1,19 @@
 # @OTtysr
 
+## 2026-12-25（北京时间） / @OTtysr / 工具 Gemini · 合并远端主线（0c44b79）与快银完整重做，推送 `main` 并打包 `1.0.0-alpha.30`
+
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-quicksilver-remote`，分支 `codex/OTtysr/merge-quicksilver-remote`，无冲突合入 `origin/main`（`0c44b79`，`@twelverusuo-liang` 冰人技能交互/凝聚特效与角色设备逻辑更新），基线涵盖快银完整迭代提交至 `f04b73a`。
+- **本次目标与涉及文件**：
+  - **快银模块完整重做**：`src/main/java/dev/xgeneration/quicksilver/{Quicksilver,QuicksilverNet,QuicksilverStrike,QuicksilverVortex,QuicksilverBulletTime}.java`、`quicksilver/client/{QuicksilverClient,QuicksilverAnim,QuicksilverAfterimageFx,QuicksilverStrikeClient,QuicksilverPowersClient,QuicksilverPhotonVfx}.java`、`src/test/java/dev/xgeneration/quicksilver/QuicksilverBehaviorCheck.java`、Blockbench 工程与动画 `art/characters/quicksilver/Quicksilver-Animations.bbmodel` / `player_animation/quicksilver.json`、5 组定制 OGG 音效 `sounds/quicksilver/*.ogg` 与 `sounds.json`、体积云/气流贴图 `textures/vfx/quicksilver_*.png`、3 枚 16×16 技能图标 `textures/gui/quicksilver/*.png`、`data/xgeneration/palladium/powers/quicksilver.json` 及中英文语言条目。
+  - **功能覆盖**：1 技能开关神速力 + 6 档调速、2 档+水上跑与贴墙跑、蹲下+空格起跑蓄力爆发、左键 6 段实体连击（无原版横扫/暴击/白烟粒子 + 命中前后 ±0.5 秒预测无敌）、右键闪电侠式双手双长龙卷风（14.5 格，镜头对齐）、2 技能绕圈随挡位放大龙卷风（持续风切伤害，不卷方块）、3 技能 28 格动态子弹时间（平滑淡入淡出，不耗能）、竖排能量条紧贴技能栏 + 6 格闪电挡位灯外置（移除多余蓄力/连击条）。
+  - **升版与发版记录**：`build.gradle` 升至 `1.0.0-alpha.30`，同步更新 `releases/SHA256SUMS.txt`、`CHANGELOG.md`、`HANDOFF.md` 与本记录；正式包归档至 `D:\Chatgpt_Gemini\releases\X-Generation-1.0.0-alpha.30.jar`。
+- **验证命令、实际结果、未测项目**：
+  - `.\gradlew.bat --no-daemon --offline "-Dnet.minecraftforge.gradle.check.certs=false" compileJava compileTestJava verifyProductionRefmap jar` -> `BUILD SUCCESSFUL in 59s`（含 `:reobfJar`）。
+  - `QuicksilverBehaviorCheck` -> `PASS`（6 档速、左键 6 段连击、±0.5 秒命中预测无敌/过期补结算、龙卷风挡位缩放与持续伤害、子弹时间动态减速、10 段解锁头部动作、5 组 OGG 与 3 枚技能图标全校验通过）。
+  - 产物 `X-Generation-1.0.0-alpha.30.jar`：`6538612` 字节，SHA-256 `c6f90229d2af4308a490a85d7eab1a1fe0273146fb3059a0fcbaded72ed5b3d6`。
+  - **未测项目**：合并 `0c44b79` 后的最终 `alpha.30` 包尚未同包进游戏联调；快银左键 ±0.5 秒无敌与精简 HUD 尚待实机复测；Oculus 光影、多人同步与旧档迁移待测。
+- **待处理事项、是否可合并、关联 PR**：经委托人明确指令推送 `origin/codex/OTtysr/merge-quicksilver-remote`、`origin/main` 与标签 `v1.0.0-alpha.30`，并发布 GitHub Release `v1.0.0-alpha.30`。
+
 ## 2026-12-25（北京时间） / @OTtysr / 工具 Gemini · 合并远端太阳黑子重做与角色更新（54a5aaf）及本地最新快银并推送主线
 
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-quicksilver-remote`，分支 `codex/OTtysr/merge-quicksilver-remote`，以远端 `@twelverusuo-liang` 最新分支 `origin/codex/twelverusuo-liang/local-project-update`（`54a5aaf`）为基底，合入 `origin/main`（`3f29837`），并迁入本机 `D:\Chatgpt_Gemini` 最新快银与精简改动（原 `D:\Chatgpt_Gemini` 及 `deadpool-frame` 工作区保持未动）。
