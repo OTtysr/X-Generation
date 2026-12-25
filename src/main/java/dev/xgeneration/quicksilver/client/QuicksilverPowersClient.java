@@ -121,15 +121,17 @@ public final class QuicksilverPowersClient {
         boolean orbitOn = p.isAlive() && !p.isSpectator() && !p.isPassenger() && !armVortexing
                 && Quicksilver.orbitTornadoActive(p) && mc.screen == null && !mc.isPaused();
         if (orbitOn) {
-            if (orbitCenter == null || orbitCenter.distanceToSqr(p.position()) > 144.0) {
+            int tier = QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.STRIDE).tier;
+            double orbitR = QuicksilverVortex.orbitRadiusForGear(tier);
+            if (orbitCenter == null || orbitCenter.distanceToSqr(p.position()) > Math.max(144.0, (orbitR * 2.5) * (orbitR * 2.5))) {
                 Vec3 flat = p.getLookAngle().multiply(1.0, 0.0, 1.0);
                 flat = flat.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : flat.normalize();
-                orbitCenter = p.position().add(flat.scale(QuicksilverVortex.ORBIT_RADIUS));
+                orbitCenter = p.position().add(flat.scale(orbitR));
                 orbitAngle = Math.atan2(p.getZ() - orbitCenter.z, p.getX() - orbitCenter.x);
             }
             orbitAngle += (Math.PI * 2.0) / QuicksilverVortex.ORBIT_LOOP_TICKS;
-            double nx = orbitCenter.x + Math.cos(orbitAngle) * QuicksilverVortex.ORBIT_RADIUS;
-            double nz = orbitCenter.z + Math.sin(orbitAngle) * QuicksilverVortex.ORBIT_RADIUS;
+            double nx = orbitCenter.x + Math.cos(orbitAngle) * orbitR;
+            double nz = orbitCenter.z + Math.sin(orbitAngle) * orbitR;
             double dx = nx - p.getX(), dz = nz - p.getZ();
             p.setSprinting(true);
             p.fallDistance = 0f;

@@ -44,10 +44,15 @@ public final class QuicksilverBehaviorCheck {
         // Wall-run speed scales from Gear 2..6
         check(Quicksilver.Gear.BLITZ.wallRunSpeed() > Quicksilver.Gear.DASH.wallRunSpeed(), "wall-run scales with gear");
 
-        // Orbit tornado timing & expanded range: 0.2s/loop (4t) -> +0.5s (10t) duration, wide 5.2-block circle & 12-block pull
+        // Orbit tornado timing, Flash twin hand funnels & gear-scaled tornado sizing
         check(QuicksilverVortex.ORBIT_LOOP_TICKS == 4, "ORBIT_LOOP_TICKS must be 4 (0.2s)");
         check(QuicksilverVortex.TORNADO_TICKS_PER_LOOP == 10, "TORNADO_TICKS_PER_LOOP must be 10 (0.5s)");
-        check(QuicksilverVortex.ORBIT_RADIUS >= 5.0 && QuicksilverVortex.TORNADO_PULL_RADIUS >= 12.0, "wide tornado range");
+        check(QuicksilverVortex.ARM_VORTEX_RANGE >= 14.0, "Flash twin right-click funnels must be long (>=14 blocks)");
+        for (int tier = 1; tier < 6; tier++) {
+            check(QuicksilverVortex.tornadoScaleForGear(tier + 1) > QuicksilverVortex.tornadoScaleForGear(tier),
+                    "higher gear must produce larger tornado");
+        }
+        check(QuicksilverVortex.tornadoScaleForGear(6) >= 2.0f, "Gear 6 tornado must be massive (>=2x)");
         check(QuicksilverVortex.BLOCK_HIT_DAMAGE > 0f, "orbiting blocks must damage entities");
 
         // Bullet Time: 28-block radius, gear-scaled slowdown, occluded/off-screen slows much less than visible

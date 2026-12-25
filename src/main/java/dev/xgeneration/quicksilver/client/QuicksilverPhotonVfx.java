@@ -60,7 +60,7 @@ public final class QuicksilverPhotonVfx {
     private static final int BT_RING_SEGS = 24;
     private static final int WALL_STRANDS = 2;
     private static final int TORNADO_STREAMS = 4, TORNADO_STREAM_SEGS = 30;
-    private static final int CONE_STREAMS = 3, CONE_STREAM_SEGS = 16;
+    private static final int CONE_STREAMS = 3, CONE_STREAM_SEGS = 22; // per hand -> 6 total for twin Flash funnels
 
     private static ClientLevel lastLevel;
     private static final List<BeamEmitter> BT_RING_BEAMS = new ArrayList<>();
@@ -78,11 +78,13 @@ public final class QuicksilverPhotonVfx {
     private static final class TornadoRig {
         Vec3 center;
         int ticksLeft;
+        float targetScale, scale;
         final List<Puff> puffs;
         final List<BeamEmitter> streams = new ArrayList<>();
-        TornadoRig(int seed, Vec3 center, int ticksLeft) {
+        TornadoRig(int seed, Vec3 center, int ticksLeft, float scale) {
             this.center = center;
             this.ticksLeft = ticksLeft;
+            this.targetScale = this.scale = scale;
             this.puffs = initTornadoPuffs(seed);
         }
     }
@@ -125,32 +127,38 @@ public final class QuicksilverPhotonVfx {
         return list;
     }
 
+    /** Flash-style twin long hand-funnels: 90 puffs per hand (layer 0 = left hand, layer 1 = right hand). */
     private static List<Puff> initConePuffs() {
         Random rng = new Random(90210L);
-        List<Puff> list = new ArrayList<>(120);
-        for (int i = 0; i < 120; i++) {
-            double h = (i + rng.nextDouble()) / 120.0;
-            float tone = 0.92f + rng.nextFloat() * 0.08f;
-            list.add(new Puff(0, h, rng.nextDouble() * Math.PI * 2.0,
-                    0.35 + rng.nextDouble() * 0.65, 0.85 + rng.nextDouble() * 0.45,
-                    0.62f + rng.nextFloat() * 0.58f, (rng.nextBoolean() ? 1f : -1f) * 0.22f,
-                    rng.nextFloat() * 6.28f, tone * 0.98f, tone, tone, 0.22f + rng.nextFloat() * 0.12f));
+        List<Puff> list = new ArrayList<>(180);
+        for (int hand = 0; hand < 2; hand++) {
+            for (int i = 0; i < 90; i++) {
+                double h = (i + rng.nextDouble()) / 90.0;
+                float tone = 0.91f + rng.nextFloat() * 0.09f;
+                list.add(new Puff(hand, h, rng.nextDouble() * Math.PI * 2.0,
+                        0.32 + rng.nextDouble() * 0.65, 0.85 + rng.nextDouble() * 0.45,
+                        0.45f + (float) h * 0.72f + rng.nextFloat() * 0.25f,
+                        (hand == 0 ? 1f : -1f) * 0.24f,
+                        rng.nextFloat() * 6.28f, tone * 0.97f, tone * 0.99f, tone, 0.22f + rng.nextFloat() * 0.13f));
+            }
         }
         return list;
     }
 
-    public static void syncTornado(int id, double x, double y, double z, int ticksLeft) {
+    public static void syncTornado(int id, double x, double y, double z, int ticksLeft, float scale) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         if (ticksLeft <= 0) { removeTornado(id); return; }
+        float sc = Mth.clamp(scale, 0.5f, 2.5f);
         TornadoRig rig = TORNADO_RIGS.get(id);
         if (rig == null) {
-            rig = new TornadoRig(id, new Vec3(x, y, z), ticksLeft);
+            rig = new TornadoRig(id, new Vec3(x, y, z), ticksLeft, sc);
             TORNADO_RIGS.put(id, rig);
             spawnTornadoStreams(mc.level, id, rig);
         } else {
             rig.center = new Vec3(x, y, z);
             rig.ticksLeft = ticksLeft;
+            rig.targetScale = sc;
         }
     }
 
@@ -169,6 +177,7 @@ public final class QuicksilverPhotonVfx {
         Iterator<Map.Entry<Integer, TornadoRig>> it = TORNADO_RIGS.entrySet().iterator();
         while (it.hasNext()) {
             TornadoRig rig = it.next().getValue();
+            rig.scale = Mth.lerp(0.18f, rig.scale, rig.targetScale);
             if (--rig.ticksLeft <= 0) { destroyBeams(rig.streams); it.remove(); }
         }
     }
@@ -199,24 +208,25 @@ public final class QuicksilverPhotonVfx {
         for (TornadoRig rig : TORNADO_RIGS.values()) {
             if (rig.ticksLeft <= 0) continue;
             float fade = Mth.clamp(rig.ticksLeft / 12.0f, 0f, 1f);
+            float sc = rig.scale;
             Vec3 c = rig.center;
             for (Puff pf : rig.puffs) {
                 double h = (pf.hFrac + time * 0.022 * pf.speedMul) % 1.0;
                 double y, r;
                 if (pf.layer == 0) {
-                    y = 0.2 + h * 2.5;
-                    r = (2.1 - h * 1.1) * pf.radialJitter;
+                    y = (0.2 + h * 2.5) * sc;
+                    r = (2.1 - h * 1.1) * pf.radialJitter * sc;
                 } else if (pf.layer == 1) {
-                    y = 0.3 + h * 13.8;
-                    r = (0.42 + Math.pow(h, 1.45) * 2.35) * pf.radialJitter;
+                    y = (0.3 + h * 13.8) * sc;
+                    r = (0.42 + Math.pow(h, 1.45) * 2.35) * pf.radialJitter * sc;
                 } else {
-                    y = 0.7 + h * 14.0;
-                    r = (0.85 + Math.pow(h, 1.40) * 3.10) * pf.radialJitter;
+                    y = (0.7 + h * 14.0) * sc;
+                    r = (0.85 + Math.pow(h, 1.40) * 3.10) * pf.radialJitter * sc;
                 }
-                double bendT = Mth.clamp(y / 14.0, 0.0, 1.0);
-                double sx = Math.sin(y * 0.26 + time * 0.065) * 0.55 * bendT;
-                double sz = Math.cos(y * 0.23 + time * 0.058) * 0.55 * bendT;
-                double ang = pf.baseAngle + time * 0.44 * pf.speedMul + y * 0.28;
+                double bendT = Mth.clamp(h, 0.0, 1.0);
+                double sx = Math.sin(h * 3.6 + time * 0.065) * 0.55 * sc * bendT;
+                double sz = Math.cos(h * 3.2 + time * 0.058) * 0.55 * sc * bendT;
+                double ang = pf.baseAngle + time * 0.44 * pf.speedMul + h * 3.9;
                 double px = c.x + sx + Math.cos(ang) * r;
                 double py = c.y + y;
                 double pz = c.z + sz + Math.sin(ang) * r;
@@ -228,32 +238,39 @@ public final class QuicksilverPhotonVfx {
                 float shade = 0.78f + 0.22f * (float) Math.cos(ang - 0.9);
                 float mul = skyBright * shade;
                 billboards.add(new Billboard(px, py, pz, camPos.distanceToSqr(px, py, pz),
-                        pf.size * (0.75f + 0.25f * fade), (float) (pf.baseRoll + time * pf.spinSpeed),
+                        pf.size * sc * (0.75f + 0.25f * fade), (float) (pf.baseRoll + time * pf.spinSpeed),
                         pf.r * mul, pf.g * mul, pf.b * mul, a));
             }
         }
 
+        // Flash-style Twin Long Hand Tornadoes (left hand & right hand each blast a 14-block swirling funnel!)
         if (renderCone) {
             AbstractClientPlayer p = mc.player;
-            Vec3 origin = p.getEyePosition(pt).add(0.0, -0.26, 0.0);
+            Vec3 eye = p.getEyePosition(pt).add(0.0, -0.28, 0.0);
             Vec3 look = p.getViewVector(pt).normalize();
             Vec3 right = look.cross(new Vec3(0, 1, 0));
             right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
             Vec3 up = right.cross(look).normalize();
 
             for (Puff pf : CONE_PUFFS) {
-                double t = (pf.hFrac + time * 0.085 * pf.speedMul) % 1.0;
-                double dist = 0.65 + t * 8.0;
-                double rad = (0.18 + t * 1.75) * pf.radialJitter;
-                double ang = pf.baseAngle + time * 0.62 * pf.speedMul + t * 8.0;
-                Vec3 pos = origin.add(look.scale(dist))
-                        .add(right.scale(Math.cos(ang) * rad))
-                        .add(up.scale(Math.sin(ang) * rad));
-                float a = pf.alpha * (float) Math.sin(t * Math.PI);
+                double handSign = (pf.layer == 0) ? -1.0 : 1.0; // -1 = left hand, +1 = right hand
+                double t = (pf.hFrac + time * 0.068 * pf.speedMul) % 1.0;
+                double dist = 0.55 + t * 13.8; // long 14-block Flash twin vortexes
+                // Slight outward splay from each shoulder/hand as the twin funnels lengthen
+                double lateral = handSign * (0.48 + t * 0.78);
+                double rad = (0.14 + Math.pow(t, 1.25) * 1.15) * pf.radialJitter;
+                double ang = pf.baseAngle + handSign * (time * 0.65 * pf.speedMul + t * 12.0);
+                // Gentle natural whip-sway along each long funnel
+                double swayU = Math.sin(t * 5.0 + time * 0.14 + handSign) * 0.22 * t;
+                Vec3 axisPt = eye.add(look.scale(dist)).add(right.scale(lateral)).add(up.scale(swayU));
+                Vec3 pos = axisPt.add(right.scale(Math.cos(ang) * rad)).add(up.scale(Math.sin(ang) * rad));
+                float a = pf.alpha * (float) (Mth.clamp(t / 0.08, 0.0, 1.0) * Mth.clamp((1.0 - t) / 0.18, 0.0, 1.0));
                 if (a < 0.015f) continue;
+                float shade = 0.80f + 0.20f * (float) Math.sin(ang);
+                float mul = skyBright * shade;
                 billboards.add(new Billboard(pos.x, pos.y, pos.z, camPos.distanceToSqr(pos),
-                        pf.size * (0.55f + (float) t * 1.25f), (float) (pf.baseRoll + time * pf.spinSpeed),
-                        pf.r * skyBright, pf.g * skyBright, pf.b * skyBright, a));
+                        pf.size * (0.55f + (float) t * 1.10f), (float) (pf.baseRoll + time * pf.spinSpeed),
+                        pf.r * mul, pf.g * mul, pf.b * mul, a));
             }
         }
 
@@ -309,10 +326,11 @@ public final class QuicksilverPhotonVfx {
                         if (cur == null || cur.ticksLeft <= 0) { hideBeam(obj, beam); return; }
                         double time = level.getGameTime() + pt;
                         double p0 = (double) segment / TORNADO_STREAM_SEGS, p1 = (double) (segment + 1) / TORNADO_STREAM_SEGS;
-                        setSegment(obj, beam, streamPoint(cur.center, time, strand, p0), streamPoint(cur.center, time, strand, p1));
+                        float sc = cur.scale;
+                        setSegment(obj, beam, streamPoint(cur.center, sc, time, strand, p0), streamPoint(cur.center, sc, time, strand, p1));
                         double pm = (p0 + p1) * 0.5;
                         float fade = Mth.clamp(cur.ticksLeft / 12.0f, 0f, 1f);
-                        w.setNumber((float) ((0.30 + 0.55 * pm) * fade));
+                        w.setNumber((float) ((0.30 + 0.55 * pm) * sc * fade));
                         int alpha = Mth.clamp((int) (85.0 * Math.sin(pm * Math.PI) * fade), 0, 255);
                         c.setNumber((alpha << 24) | 0x00F4F7FA);
                     }
@@ -322,52 +340,58 @@ public final class QuicksilverPhotonVfx {
         }
     }
 
-    private static Vec3 streamPoint(Vec3 center, double time, int strand, double p) {
-        double h = 0.35 + p * 14.2;
-        double r = 0.65 + Math.pow(p, 1.45) * 3.15 + (strand % 2 == 0 ? 0.0 : 0.35);
-        double sx = Math.sin(h * 0.26 + time * 0.065) * 0.55 * p;
-        double sz = Math.cos(h * 0.23 + time * 0.058) * 0.55 * p;
+    private static Vec3 streamPoint(Vec3 center, float sc, double time, int strand, double p) {
+        double h = (0.35 + p * 14.2) * sc;
+        double r = (0.65 + Math.pow(p, 1.45) * 3.15 + (strand % 2 == 0 ? 0.0 : 0.35)) * sc;
+        double sx = Math.sin(p * 3.6 + time * 0.065) * 0.55 * sc * p;
+        double sz = Math.cos(p * 3.2 + time * 0.058) * 0.55 * sc * p;
         double ang = time * 0.68 + p * 5.2 + strand * (Math.PI * 2.0 / TORNADO_STREAMS);
         return new Vec3(center.x + sx + Math.cos(ang) * r, center.y + h, center.z + sz + Math.sin(ang) * r);
     }
 
-    /** 4 crisp translucent white Photon wind streamlines for the Right-Click Arm-Spin Cyclone. */
+    /** Flash-style Twin Long Hand Tornadoes: 3 soft wind ribbons per hand (counter-rotating, 14 blocks long). */
     private static void spawnConeStreams(ClientLevel level, int playerId) {
-        for (int s = 0; s < CONE_STREAMS; s++) {
-            for (int seg = 0; seg < CONE_STREAM_SEGS; seg++) {
-                BeamEmitter beam = createMistRibbon(0.08f);
-                Constant w = (Constant) beam.getConfig().getWidth();
-                Color c = (Color) beam.getConfig().getColor();
-                final int strand = s, segment = seg;
-                beam.emmit(new IEffect() {
-                    @Override public Level getLevel() { return level; }
-                    @Override public void updateFXObjectFrame(IFXObject obj, float pt) {
-                        if (!(level.getEntity(playerId) instanceof AbstractClientPlayer p)
-                                || !QuicksilverPowersClient.isArmVortexing(p)) { hideBeam(obj, beam); return; }
-                        Vec3 eye = p.getEyePosition(pt).add(0.0, -0.26, 0.0);
-                        Vec3 look = p.getViewVector(pt).normalize();
-                        Vec3 right = look.cross(new Vec3(0, 1, 0));
-                        right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
-                        Vec3 up = right.cross(look).normalize();
-                        double t = (level.getGameTime() + pt) * 0.95;
-                        double p0 = (double) segment / CONE_STREAM_SEGS, p1 = (double) (segment + 1) / CONE_STREAM_SEGS;
-                        setSegment(obj, beam, coneStreamPoint(eye, look, right, up, t, strand, p0),
-                                coneStreamPoint(eye, look, right, up, t, strand, p1));
-                        double pm = (p0 + p1) * 0.5;
-                        w.setNumber((float) (0.20 + 0.32 * Math.sin(pm * Math.PI)));
-                        c.setNumber((Mth.clamp((int) (78.0 * Math.sin(pm * Math.PI)), 0, 255) << 24) | 0x00F4F8FC);
-                    }
-                }, new Vector3f(0, -1000, 0), null, null);
-                CONE_BEAMS.add(beam);
+        for (int hand = 0; hand < 2; hand++) {
+            final double handSign = (hand == 0) ? -1.0 : 1.0;
+            for (int s = 0; s < CONE_STREAMS; s++) {
+                for (int seg = 0; seg < CONE_STREAM_SEGS; seg++) {
+                    BeamEmitter beam = createMistRibbon(0.18f);
+                    Constant w = (Constant) beam.getConfig().getWidth();
+                    Color c = (Color) beam.getConfig().getColor();
+                    final int strand = s, segment = seg;
+                    beam.emmit(new IEffect() {
+                        @Override public Level getLevel() { return level; }
+                        @Override public void updateFXObjectFrame(IFXObject obj, float pt) {
+                            if (!(level.getEntity(playerId) instanceof AbstractClientPlayer p)
+                                    || !QuicksilverPowersClient.isArmVortexing(p)) { hideBeam(obj, beam); return; }
+                            Vec3 eye = p.getEyePosition(pt).add(0.0, -0.28, 0.0);
+                            Vec3 look = p.getViewVector(pt).normalize();
+                            Vec3 right = look.cross(new Vec3(0, 1, 0));
+                            right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
+                            Vec3 up = right.cross(look).normalize();
+                            double t = (level.getGameTime() + pt) * 0.82;
+                            double p0 = (double) segment / CONE_STREAM_SEGS, p1 = (double) (segment + 1) / CONE_STREAM_SEGS;
+                            setSegment(obj, beam,
+                                    coneStreamPoint(eye, look, right, up, handSign, t, strand, p0),
+                                    coneStreamPoint(eye, look, right, up, handSign, t, strand, p1));
+                            double pm = (p0 + p1) * 0.5;
+                            w.setNumber((float) (0.14 + 0.30 * Math.sin(pm * Math.PI)));
+                            c.setNumber((Mth.clamp((int) (82.0 * Math.sin(pm * Math.PI)), 0, 255) << 24) | 0x00F4F8FC);
+                        }
+                    }, new Vector3f(0, -1000, 0), null, null);
+                    CONE_BEAMS.add(beam);
+                }
             }
         }
     }
 
-    private static Vec3 coneStreamPoint(Vec3 eye, Vec3 look, Vec3 right, Vec3 up, double t, int strand, double p) {
-        double dist = 0.55 + p * 8.0;
-        double rad = 0.24 + p * 1.90;
-        double ang = t + p * 4.5 + strand * (Math.PI * 2.0 / CONE_STREAMS);
-        return eye.add(look.scale(dist)).add(right.scale(Math.cos(ang) * rad)).add(up.scale(Math.sin(ang) * rad));
+    private static Vec3 coneStreamPoint(Vec3 eye, Vec3 look, Vec3 right, Vec3 up, double handSign, double t, int strand, double p) {
+        double dist = 0.55 + p * 13.8;
+        double lateral = handSign * (0.48 + p * 0.78);
+        double rad = 0.16 + Math.pow(p, 1.25) * 1.20;
+        double swayU = Math.sin(p * 5.0 + t * 0.18 + handSign) * 0.22 * p;
+        double ang = handSign * (t + p * 7.2) + strand * (Math.PI * 2.0 / CONE_STREAMS);
+        return eye.add(look.scale(dist)).add(right.scale(lateral + Math.cos(ang) * rad)).add(up.scale(swayU + Math.sin(ang) * rad));
     }
 
     private static void togglePool(boolean active, List<BeamEmitter> pool, Runnable spawner) {

@@ -23,7 +23,7 @@ public final class QuicksilverNet {
     private record DashSync(byte kind, float vx, float vy, float vz, byte ticks) {}
     private record ArmVortex(boolean active) {}
     private record BulletTimeSync(float cinematic, float slowFactor, float radius, boolean caster) {}
-    private record TornadoSync(int id, float x, float y, float z, int ticksLeft) {}
+    private record TornadoSync(int id, float x, float y, float z, int ticksLeft, float scale) {}
 
     private QuicksilverNet() {}
 
@@ -88,12 +88,12 @@ public final class QuicksilverNet {
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
 
         CHANNEL.registerMessage(6, TornadoSync.class,
-                (m, b) -> { b.writeVarInt(m.id); b.writeFloat(m.x); b.writeFloat(m.y); b.writeFloat(m.z); b.writeVarInt(m.ticksLeft); },
-                b -> new TornadoSync(b.readVarInt(), b.readFloat(), b.readFloat(), b.readFloat(), b.readVarInt()),
+                (m, b) -> { b.writeVarInt(m.id); b.writeFloat(m.x); b.writeFloat(m.y); b.writeFloat(m.z); b.writeVarInt(m.ticksLeft); b.writeFloat(m.scale); },
+                b -> new TornadoSync(b.readVarInt(), b.readFloat(), b.readFloat(), b.readFloat(), b.readVarInt(), b.readFloat()),
                 (m, ctx) -> {
                     var c = ctx.get();
                     c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                            () -> () -> ClientHooks.tornado(m.id, m.x, m.y, m.z, m.ticksLeft)));
+                            () -> () -> ClientHooks.tornado(m.id, m.x, m.y, m.z, m.ticksLeft, m.scale)));
                     c.setPacketHandled(true);
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
@@ -116,10 +116,10 @@ public final class QuicksilverNet {
                 new BulletTimeSync(cinematic, slowFactor, radius, caster));
     }
 
-    static void broadcastTornado(net.minecraft.server.level.ServerLevel lvl, int id, Vec3 center, int ticksLeft) {
+    static void broadcastTornado(net.minecraft.server.level.ServerLevel lvl, int id, Vec3 center, int ticksLeft, float scale) {
         CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
-                center.x, center.y, center.z, 72.0, lvl.dimension())),
-                new TornadoSync(id, (float) center.x, (float) center.y, (float) center.z, ticksLeft));
+                center.x, center.y, center.z, 96.0, lvl.dimension())),
+                new TornadoSync(id, (float) center.x, (float) center.y, (float) center.z, ticksLeft, scale));
     }
 
     static void sync(ServerPlayer p, Quicksilver.Gear gear) {
@@ -137,8 +137,8 @@ public final class QuicksilverNet {
         private static void bulletTime(float cinematic, float slowFactor, float radius, boolean caster) {
             dev.xgeneration.quicksilver.client.QuicksilverPowersClient.receiveBulletTime(cinematic, slowFactor, radius, caster);
         }
-        private static void tornado(int id, float x, float y, float z, int ticksLeft) {
-            dev.xgeneration.quicksilver.client.QuicksilverPhotonVfx.syncTornado(id, x, y, z, ticksLeft);
+        private static void tornado(int id, float x, float y, float z, int ticksLeft, float scale) {
+            dev.xgeneration.quicksilver.client.QuicksilverPhotonVfx.syncTornado(id, x, y, z, ticksLeft, scale);
         }
     }
 }
