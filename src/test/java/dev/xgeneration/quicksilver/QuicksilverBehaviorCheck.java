@@ -79,8 +79,8 @@ public final class QuicksilverBehaviorCheck {
         }
         check(Path.of("src/main/resources/assets/xgeneration/textures/vfx/quicksilver_wind_mist.png").toFile().length() > 500,
                 "missing realistic wind mist texture");
-        check(Path.of("src/main/resources/assets/xgeneration/textures/vfx/quicksilver_tornado_cloud.png").toFile().length() > 5000,
-                "missing 3D volumetric storm-cloud texture");
+        check(Path.of("src/main/resources/assets/xgeneration/textures/vfx/quicksilver_cloud_puff.png").toFile().length() > 1000,
+                "missing Weather2-style volumetric cloud puff texture");
         for (String icon : new String[]{"speedforce", "orbit_tornado", "bullet_time"}) {
             check(Path.of("src/main/resources/assets/xgeneration/textures/gui/quicksilver/" + icon + ".png").toFile().length() > 100,
                     "missing skill icon: " + icon);
