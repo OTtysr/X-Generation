@@ -39,7 +39,23 @@ public final class Quicksilver {
     private static final UUID STEP_MOD_UUID = UUID.fromString("6f48c9a1-2e54-4f88-a2b7-9c12015a7702");
     private static final AttributeModifier STEP_MOD = new AttributeModifier(
             STEP_MOD_UUID, "quicksilver.step", 0.50D, AttributeModifier.Operation.ADDITION);
+    public static final int ENERGY_MAX = 1000;
+    public static final int ENERGY_RESUME_MIN = 50;
+    public static final int DRAIN_ARM_VORTEX = 3;
+    public static final int DRAIN_ORBIT_TORNADO = 5;
+    public static final int REGEN_PER_TICK = 9;
+    private static final int REGEN_DELAY_TICKS = 12;
+
     private static final Map<UUID, Gear> GEARS = new ConcurrentHashMap<>();
+    private static final Map<UUID, EnergyState> ENERGIES = new ConcurrentHashMap<>();
+
+    private static final class EnergyState {
+        int energy = ENERGY_MAX;
+        int lastSynced = -1;
+        boolean lastDraining;
+        boolean exhausted;
+        long regenAfter;
+    }
 
     private Quicksilver() {}
 
@@ -83,16 +99,57 @@ public final class Quicksilver {
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(Quicksilver::onPlayerTick);
         bus.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof ServerPlayer p) setGear(p, Gear.STRIDE, false);
+            if (e.getEntity() instanceof ServerPlayer p) {
+                ENERGIES.put(p.getUUID(), new EnergyState());
+                setGear(p, Gear.STRIDE, false);
+                QuicksilverNet.sendEnergy(p, ENERGY_MAX, false);
+            }
         });
         bus.addListener((PlayerEvent.Clone e) -> {
             GEARS.remove(e.getOriginal().getUUID());
-            if (e.getEntity() instanceof ServerPlayer p) setGear(p, Gear.STRIDE, false);
+            ENERGIES.remove(e.getOriginal().getUUID());
+            if (e.getEntity() instanceof ServerPlayer p) {
+                ENERGIES.put(p.getUUID(), new EnergyState());
+                setGear(p, Gear.STRIDE, false);
+                QuicksilverNet.sendEnergy(p, ENERGY_MAX, false);
+            }
         });
         bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e) -> {
-            if (e.getEntity() instanceof ServerPlayer p) setGear(p, gear(p), false);
+            if (e.getEntity() instanceof ServerPlayer p) {
+                setGear(p, gear(p), false);
+                EnergyState es = ENERGIES.computeIfAbsent(p.getUUID(), k -> new EnergyState());
+                QuicksilverNet.sendEnergy(p, es.energy, es.lastDraining);
+            }
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> GEARS.remove(e.getEntity().getUUID()));
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
+            GEARS.remove(e.getEntity().getUUID());
+            ENERGIES.remove(e.getEntity().getUUID());
+        });
+    }
+
+    public static int bulletTimeDrainPerTick(int gearTier) {
+        return 3 + Mth.clamp(gearTier, 1, 6) / 2;
+    }
+
+    public static boolean hasEnergy(ServerPlayer p) {
+        if (p == null) return false;
+        EnergyState es = ENERGIES.computeIfAbsent(p.getUUID(), k -> new EnergyState());
+        return !es.exhausted && es.energy > 0;
+    }
+
+    public static int energy(ServerPlayer p) {
+        return p == null ? 0 : ENERGIES.computeIfAbsent(p.getUUID(), k -> new EnergyState()).energy;
+    }
+
+    /** Consumes energy for continuous skills (Right-Click / Skill 2 / Skill 3). Returns true if enough energy remained. */
+    public static boolean consumeEnergy(ServerPlayer p, int amount) {
+        if (p == null || amount <= 0) return false;
+        EnergyState es = ENERGIES.computeIfAbsent(p.getUUID(), k -> new EnergyState());
+        if (es.exhausted || es.energy <= 0) return false;
+        es.energy = Math.max(0, es.energy - amount);
+        es.regenAfter = p.level().getGameTime() + REGEN_DELAY_TICKS;
+        if (es.energy == 0) es.exhausted = true;
+        return true;
     }
 
     public static boolean powered(Entity entity) {
@@ -194,8 +251,24 @@ public final class Quicksilver {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         if (!powered(p)) {
             if (GEARS.remove(p.getUUID()) != null) syncAttributes(p, null, true);
+            ENERGIES.remove(p.getUUID());
             return;
         }
+        // Energy regeneration & client sync
+        EnergyState es = ENERGIES.computeIfAbsent(p.getUUID(), k -> new EnergyState());
+        long now = p.level().getGameTime();
+        boolean draining = now < es.regenAfter;
+        if (!draining && es.energy < ENERGY_MAX) {
+            es.energy = Math.min(ENERGY_MAX, es.energy + REGEN_PER_TICK);
+            if (es.exhausted && es.energy >= ENERGY_RESUME_MIN) es.exhausted = false;
+        }
+        if (es.lastSynced < 0 || Math.abs(es.energy - es.lastSynced) >= 4
+                || es.energy == 0 || es.energy == ENERGY_MAX || draining != es.lastDraining) {
+            es.lastSynced = es.energy;
+            es.lastDraining = draining;
+            QuicksilverNet.sendEnergy(p, es.energy, draining);
+        }
+
         Gear gear = GEARS.computeIfAbsent(p.getUUID(), k -> Gear.STRIDE);
         if (!speedforceActive(p)) {
             syncAttributes(p, null, false);

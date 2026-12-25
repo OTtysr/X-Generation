@@ -133,14 +133,16 @@ public final class QuicksilverVortex {
         UUID id = p.getUUID();
 
         boolean armOn = ARM_VORTEX.contains(id);
-        if (armOn && (!canVortex(p) || !p.getMainHandItem().isEmpty())) {
+        if (armOn && (!canVortex(p) || !p.getMainHandItem().isEmpty()
+                || !Quicksilver.consumeEnergy(p, Quicksilver.DRAIN_ARM_VORTEX))) {
             ARM_VORTEX.remove(id);
             armOn = false;
         }
         syncVortexSlow(p, armOn);
         if (armOn) tickArmVortex(p);
 
-        boolean orbitOn = canVortex(p) && Quicksilver.orbitTornadoActive(p) && !armOn;
+        boolean orbitOn = canVortex(p) && Quicksilver.orbitTornadoActive(p) && !armOn
+                && Quicksilver.consumeEnergy(p, Quicksilver.DRAIN_ORBIT_TORNADO);
         if (orbitOn) {
             tickOrbitRun(p);
         } else {

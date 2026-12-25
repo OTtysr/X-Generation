@@ -89,9 +89,15 @@ public final class QuicksilverAnim {
             float tv = Mth.clamp(turnVel, -1.0f, 1.0f);
             float absTv = Math.abs(tv);
 
-            // Right-Click arm-vortex: looping quicksilver_arm_vortex clip drives arms; keep head tracking free
+            // Right-Click arm-vortex: pitch & yaw both arms dynamically along exact look angle so hands match twin tornadoes!
             if (current == State.ARM_VORTEX) {
-                return Optional.empty();
+                float pitchRad = Mth.clamp(owner.getXRot(), -75f, 75f) * Mth.DEG_TO_RAD;
+                float yawDiff = Mth.clamp(Mth.wrapDegrees(owner.yHeadRot - owner.yBodyRot), -45f, 45f) * Mth.DEG_TO_RAD;
+                return switch (part) {
+                    case "rightArm", "leftArm" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(pitchRad, yawDiff, 0f), Vec3f.ZERO));
+                    default -> Optional.empty();
+                };
             }
 
             // Vertical wall-running pose: tilt body strongly upward along the wall while sprinting
@@ -174,6 +180,7 @@ public final class QuicksilverAnim {
             }
 
             if (armVortexing) {
+                owner.yBodyRot = Mth.rotLerp(0.38f, owner.yBodyRot, owner.yHeadRot);
                 transition(State.ARM_VORTEX, 4, 1.65f);
                 return;
             }

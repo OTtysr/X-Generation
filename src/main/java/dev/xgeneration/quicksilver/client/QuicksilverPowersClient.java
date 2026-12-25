@@ -45,25 +45,30 @@ public final class QuicksilverPowersClient {
     private static Vec3 orbitCenter;
     private static double orbitAngle;
 
-    // Caster-only Bullet Time visuals (ring, tint, cinematic letterbox & FOV)
+    // Caster-only Bullet Time visuals with smooth fade-in AND fade-out transition
     private static float targetCinematic;
     private static float cinematicAlpha;
     private static float btRadius;
-    private static boolean btCaster;
+    private static boolean btVisualActive;
 
     private QuicksilverPowersClient() {}
 
     public static void receiveBulletTime(float cinematic, float slowFactor, float radius, boolean caster) {
-        btCaster = caster;
-        targetCinematic = caster ? Mth.clamp(cinematic, 0f, 1f) : 0f;
-        btRadius = caster ? Math.max(0f, radius) : 0f;
+        if (caster) {
+            btVisualActive = true;
+            targetCinematic = Mth.clamp(cinematic, 0f, 1f);
+            if (radius > 1.0f) btRadius = radius;
+        } else {
+            // Keep btVisualActive & btRadius alive while cinematicAlpha smoothly eases down to 0!
+            targetCinematic = 0f;
+        }
     }
 
     private static boolean isLocal(AbstractClientPlayer p) { return p != null && p == Minecraft.getInstance().player; }
     public static boolean isArmVortexing(AbstractClientPlayer p) { return isLocal(p) && armVortexing; }
     public static boolean isWallRunning(AbstractClientPlayer p) { return isLocal(p) && wallRunning; }
     public static Direction wallRunFace(AbstractClientPlayer p) { return isWallRunning(p) ? wallFace : null; }
-    public static boolean isBulletTimeActive() { return btCaster && cinematicAlpha > 0.08f && btRadius > 1.0f; }
+    public static boolean isBulletTimeActive() { return btVisualActive && cinematicAlpha > 0.01f && btRadius > 1.0f; }
     public static float bulletTimeAlpha() { return cinematicAlpha; }
     public static float bulletTimeRadius() { return btRadius; }
 
@@ -97,11 +102,17 @@ public final class QuicksilverPowersClient {
         var p = mc.player;
         if (p == null || mc.level == null) { reset(); return; }
 
-        cinematicAlpha = Mth.lerp(0.18f, cinematicAlpha, targetCinematic);
-        if (cinematicAlpha < 0.005f && targetCinematic == 0f) cinematicAlpha = 0f;
+        // Smooth cinematic fade-in & fade-out (approx 0.6s ease when toggling Bullet Time ON or OFF)
+        float rate = targetCinematic > cinematicAlpha ? 0.16f : 0.11f;
+        cinematicAlpha = Mth.lerp(rate, cinematicAlpha, targetCinematic);
+        if (targetCinematic == 0f && cinematicAlpha < 0.006f) {
+            cinematicAlpha = 0f;
+            btVisualActive = false;
+        }
 
         boolean holdingUse = mc.screen == null && !mc.isPaused() && mc.options.keyUse.isDown();
-        boolean wantVortex = holdingUse && Quicksilver.speedforceActive(p) && p.getMainHandItem().isEmpty()
+        boolean wantVortex = holdingUse && Quicksilver.speedforceActive(p) && QuicksilverClient.hasEnergy()
+                && p.getMainHandItem().isEmpty()
                 && !QuicksilverStrikeClient.isCharging(p) && !QuicksilverStrikeClient.isDashing(p)
                 && (armVortexing || !aimingAtInteractiveBlock(mc));
         if (wantVortex != armVortexing) {
@@ -117,9 +128,10 @@ public final class QuicksilverPowersClient {
         var p = mc.player;
         if (p == null || e.player != p || mc.level == null) return;
 
-        // Skill 2: True high-speed circular orbit running on LocalPlayer (1 full circle every 0.2s = 4 ticks)
+        // Skill 2: True high-speed circular orbit running on LocalPlayer (gated by energy)
         boolean orbitOn = p.isAlive() && !p.isSpectator() && !p.isPassenger() && !armVortexing
-                && Quicksilver.orbitTornadoActive(p) && mc.screen == null && !mc.isPaused();
+                && Quicksilver.orbitTornadoActive(p) && QuicksilverClient.hasEnergy()
+                && mc.screen == null && !mc.isPaused();
         if (orbitOn) {
             int tier = QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.STRIDE).tier;
             double orbitR = QuicksilverVortex.orbitRadiusForGear(tier);
@@ -178,14 +190,14 @@ public final class QuicksilverPowersClient {
 
     @SubscribeEvent
     public static void onFov(ViewportEvent.ComputeFov e) {
-        if (btCaster && cinematicAlpha > 0.01f) {
+        if (btVisualActive && cinematicAlpha > 0.006f) {
             e.setFOV(e.getFOV() * (1.0 - 0.09 * cinematicAlpha));
         }
     }
 
     @SubscribeEvent
     public static void onOverlay(RenderGuiOverlayEvent.Post e) {
-        if (e.getOverlay() != VanillaGuiOverlay.HOTBAR.type() || !btCaster || cinematicAlpha <= 0.01f) return;
+        if (e.getOverlay() != VanillaGuiOverlay.HOTBAR.type() || !btVisualActive || cinematicAlpha <= 0.006f) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.screen != null) return;
         GuiGraphics g = e.getGuiGraphics();
@@ -209,7 +221,7 @@ public final class QuicksilverPowersClient {
         orbitCenter = null;
         targetCinematic = cinematicAlpha = 0f;
         btRadius = 0f;
-        btCaster = false;
+        btVisualActive = false;
     }
 
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) { reset(); }

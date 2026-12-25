@@ -100,14 +100,15 @@ public final class QuicksilverBulletTime {
         Map<ServerLevel, List<ServerPlayer>> castersByLevel = new HashMap<>();
         Set<UUID> nowCasters = new HashSet<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            if (p.isAlive() && !p.isSpectator() && Quicksilver.bulletTimeActive(p)) {
+            int drain = Quicksilver.bulletTimeDrainPerTick(Quicksilver.gear(p).tier);
+            if (p.isAlive() && !p.isSpectator() && Quicksilver.bulletTimeActive(p) && Quicksilver.consumeEnergy(p, drain)) {
                 castersByLevel.computeIfAbsent(p.serverLevel(), k -> new ArrayList<>()).add(p);
                 nowCasters.add(p.getUUID());
                 if (!ACTIVE_CASTERS.contains(p.getUUID())) {
                     p.serverLevel().playSound(null, p.blockPosition(), Sfx.BT_ON, SoundSource.PLAYERS, 0.70f, 1.0f);
                 }
             } else if (ACTIVE_CASTERS.contains(p.getUUID())) {
-                // Turn off caster-only visuals immediately when Bullet Time ends
+                // Smooth fade-out: sends target=0 so client eases letterbox/tint/FOV/ring out gracefully
                 QuicksilverNet.sendBulletTime(p, 0f, 1.0f, 0f, false);
                 p.serverLevel().playSound(null, p.blockPosition(), Sfx.BT_OFF, SoundSource.PLAYERS, 0.55f, 1.0f);
             }

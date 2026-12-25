@@ -24,6 +24,7 @@ public final class QuicksilverNet {
     private record ArmVortex(boolean active) {}
     private record BulletTimeSync(float cinematic, float slowFactor, float radius, boolean caster) {}
     private record TornadoSync(int id, float x, float y, float z, int ticksLeft, float scale) {}
+    private record EnergySync(int energy, boolean draining) {}
 
     private QuicksilverNet() {}
 
@@ -96,6 +97,16 @@ public final class QuicksilverNet {
                             () -> () -> ClientHooks.tornado(m.id, m.x, m.y, m.z, m.ticksLeft, m.scale)));
                     c.setPacketHandled(true);
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
+        CHANNEL.registerMessage(7, EnergySync.class,
+                (m, b) -> { b.writeVarInt(m.energy); b.writeBoolean(m.draining); },
+                b -> new EnergySync(b.readVarInt(), b.readBoolean()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                            () -> () -> ClientHooks.energy(m.energy, m.draining)));
+                    c.setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendCycle(int delta) { CHANNEL.sendToServer(new Cycle(delta)); }
@@ -122,6 +133,11 @@ public final class QuicksilverNet {
                 new TornadoSync(id, (float) center.x, (float) center.y, (float) center.z, ticksLeft, scale));
     }
 
+    static void sendEnergy(ServerPlayer p, int energy, boolean draining) {
+        if (p.connection == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new EnergySync(energy, draining));
+    }
+
     static void sync(ServerPlayer p, Quicksilver.Gear gear) {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p),
                 new Sync(p.getId(), p.getUUID(), (byte) gear.ordinal()));
@@ -139,6 +155,9 @@ public final class QuicksilverNet {
         }
         private static void tornado(int id, float x, float y, float z, int ticksLeft, float scale) {
             dev.xgeneration.quicksilver.client.QuicksilverPhotonVfx.syncTornado(id, x, y, z, ticksLeft, scale);
+        }
+        private static void energy(int energy, boolean draining) {
+            dev.xgeneration.quicksilver.client.QuicksilverClient.receiveEnergy(energy, draining);
         }
     }
 }

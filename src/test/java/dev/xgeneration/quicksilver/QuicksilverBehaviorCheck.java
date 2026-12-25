@@ -48,6 +48,8 @@ public final class QuicksilverBehaviorCheck {
         check(QuicksilverVortex.ORBIT_LOOP_TICKS == 4, "ORBIT_LOOP_TICKS must be 4 (0.2s)");
         check(QuicksilverVortex.TORNADO_TICKS_PER_LOOP == 10, "TORNADO_TICKS_PER_LOOP must be 10 (0.5s)");
         check(QuicksilverVortex.ARM_VORTEX_RANGE >= 14.0, "Flash twin right-click funnels must be long (>=14 blocks)");
+        check(Quicksilver.ENERGY_MAX == 1000 && Quicksilver.DRAIN_ARM_VORTEX > 0
+                && Quicksilver.DRAIN_ORBIT_TORNADO > 0 && Quicksilver.REGEN_PER_TICK > 0, "Speedforce energy pool constants");
         for (int tier = 1; tier < 6; tier++) {
             check(QuicksilverVortex.tornadoScaleForGear(tier + 1) > QuicksilverVortex.tornadoScaleForGear(tier),
                     "higher gear must produce larger tornado");
