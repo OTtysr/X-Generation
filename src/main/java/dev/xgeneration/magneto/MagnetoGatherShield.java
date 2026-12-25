@@ -115,8 +115,9 @@ public final class MagnetoGatherShield {
     }
 
     private static Optional<Vec3> contact(ServerPlayer p,int mass,DamageSource s) {
+        boolean lightning=s instanceof dev.xgeneration.storm.Storm.ArcDamage;
         if (p.isCreative() || p.isSpectator() || !p.isAlive() || p.isInvulnerableTo(s)
-                || s.is(DamageTypeTags.BYPASSES_SHIELD) || s.is(DamageTypeTags.IS_EXPLOSION)) return Optional.empty();
+                || (!lightning && s.is(DamageTypeTags.BYPASSES_SHIELD)) || s.is(DamageTypeTags.IS_EXPLOSION)) return Optional.empty();
         Entity direct = s.getDirectEntity();
         var disc = MagnetoShieldGeometry.of(p,1f,mass,MagneticGather.activeCapacity(p));
         if (direct instanceof AbstractArrow a && supported(a) && (s.is(DamageTypes.ARROW) || s.is(DamageTypes.TRIDENT))) {
@@ -139,7 +140,7 @@ public final class MagnetoGatherShield {
             return cross.filter(at->clearTo(p,a.position(),at));
         }
         if (direct instanceof LivingEntity attacker && direct==s.getEntity() && hostile(p,attacker)
-                && (s.is(DamageTypes.MOB_ATTACK) || s.is(DamageTypes.MOB_ATTACK_NO_AGGRO) || s.is(DamageTypes.PLAYER_ATTACK))) {
+                && (lightning || s.is(DamageTypes.MOB_ATTACK) || s.is(DamageTypes.MOB_ATTACK_NO_AGGRO) || s.is(DamageTypes.PLAYER_ATTACK))) {
             // Vanilla melee provides no impact point: trace the swing toward the wearer's torso.
             return disc.firstFrontContact(attacker.getEyePosition(),p.position().add(0,p.getBbHeight()*.65,0));
         }

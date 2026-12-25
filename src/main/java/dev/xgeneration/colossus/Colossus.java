@@ -55,6 +55,7 @@ public final class Colossus extends Ability {
     // Integrated server and client mirror the same entity ID but hold separate dimensions.
     private static final Map<Player,Form> SERVER_FORM=new WeakHashMap<>(), CLIENT_FORM=new WeakHashMap<>();
     private static final class Form {
+        boolean sentSteel;
         int last,step;
         long updated=Long.MIN_VALUE;
     }
@@ -97,6 +98,7 @@ public final class Colossus extends Ability {
         ABILITIES.register("colossus_power",Colossus::new);ABILITIES.register(bus);EFFECTS.register(bus);
         var forge=MinecraftForge.EVENT_BUS;
         forge.addListener(Colossus::onSize);
+        forge.addListener(Colossus::startTracking);
         forge.addListener(Colossus::onTick);
         forge.addListener(Colossus::onHurt);
         forge.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST,Colossus::onAttack);
@@ -128,6 +130,12 @@ public final class Colossus extends Ability {
             }
         }
     }
+    private static void startTracking(net.minecraftforge.event.entity.player.PlayerEvent.StartTracking e){
+        if(e.getEntity() instanceof ServerPlayer viewer && e.getTarget() instanceof ServerPlayer target && steel(target))
+            viewer.connection.send(new net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket(
+                target.getId(),target.getEffect(STEEL.get())));
+    }
+
     static void refresh(Player p){
         boolean wanted=steel(p);
         var forms=forms(p);
@@ -146,6 +154,16 @@ public final class Colossus extends Ability {
                 server.removeEffect(STEEL.get());wanted=false;
                 server.displayClientMessage(Component.translatable("message.xgeneration.colossus.space"),true);
             }
+        }
+        // Player effects normally sync to their owner. Observers need both edges for the skin and scale.
+        if(p instanceof ServerPlayer server && f.sentSteel!=wanted){
+            f.sentSteel=wanted;
+            if(wanted)
+                server.serverLevel().getChunkSource().broadcast(server,
+                    new net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket(p.getId(),p.getEffect(STEEL.get())));
+            else
+                server.serverLevel().getChunkSource().broadcast(server,
+                    new net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket(p.getId(),STEEL.get()));
         }
         if(wanted&&f.step<TRANSFORM_TICKS)f.step++;
         else if(!wanted&&f.step>0)f.step--;
@@ -288,18 +306,19 @@ public final class Colossus extends Ability {
             world.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,.72f,.78f);
         }
         // Trace forward from the chest, limiting the reach to visible targets in the lunge path.
-        Vec3 a=p.position().add(0,p.getBbHeight()*.58,0), b=a.add(d.scale(1.95)).add(0,-.28,0);
+        Vec3 a=feet.add(0,p.getBbHeight()*.48,0), b=a.add(d.scale(2.65)).add(0,-.65,0);
         LivingEntity target=null;
         Vec3 contact=null;
         double best=Double.POSITIVE_INFINITY;
-        for(var candidate:world.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().expandTowards(d.scale(2)).inflate(.45,.30,.45),v->enemy(p,v))){
+        for(var candidate:world.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().expandTowards(d.scale(2.65)).inflate(.7,1.25,.7),v->enemy(p,v))){
             if(candidate.position().subtract(p.position()).dot(d)<.12||!p.hasLineOfSight(candidate))continue;
-            var point=candidate.getBoundingBox().inflate(.18).clip(a,b);
-            if(point.isEmpty()&&!candidate.getBoundingBox().inflate(.18).contains(a))continue;
-            Vec3 hit=point.orElse(a);
+            var hitbox=candidate.getBoundingBox().inflate(.6,.85,.6);
+            var point=hitbox.clip(a,b);
+            if(point.isEmpty()&&!hitbox.contains(a))continue;
+            Vec3 hit=candidate.getBoundingBox().getCenter();
             var wall=world.clip(new net.minecraft.world.level.ClipContext(a,hit,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER,net.minecraft.world.level.ClipContext.Fluid.NONE,p));
-            double distance=a.distanceToSqr(hit);
+            double distance=a.distanceToSqr(point.orElse(a));
             if(wall.getType()==net.minecraft.world.phys.HitResult.Type.MISS&&distance<best){
                 best=distance;target=candidate;contact=hit;
             }

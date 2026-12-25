@@ -54,8 +54,7 @@
       }
     },
     "ice_surge": {
-      "type": "xgeneration:iceman_power",
-      "slot": 3,
+      "type": "palladium:dummy",
       "title": {
         "translate": "ability.xgeneration.iceman.ice_surge"
       },
@@ -66,18 +65,11 @@
         "type": "palladium:texture",
         "texture": "xgeneration:textures/gui/iceman/surge.png"
       },
-      "list_index": 2,
+      "hidden_in_bar": true,
       "conditions": {
         "unlocking": [
           {
             "type": "xgeneration:iceman_mastered"
-          }
-        ],
-        "enabling": [
-          {
-            "type": "palladium:held",
-            "cooldown": 0,
-            "key_type": "key_bind"
           }
         ]
       }

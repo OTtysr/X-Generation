@@ -32,7 +32,8 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 
 public final class IceStatus {
-    private static final String VERSION = "17";
+    private static final String VERSION = "18";
+    public static final byte SURGE_PRESS=0, SURGE_KEEP=1, SURGE_RELEASE=2, SURGE_CANCEL=3;
     /** The presentation uses the same bounded 60-tick hold as the new row sequence. */
     public static final int SURGE_CHARGE_TICKS = 60;
     private static final int SURGE_REFRESH = 3, SURGE_LEASE = 9;
@@ -51,6 +52,7 @@ public final class IceStatus {
     private record IceGlide(int actor, boolean active) {}
     private record Update(int packed) {}
     private record CombatInput(byte phase, int focus) {}
+    private record SurgeInput(byte phase) {}
     private record GroundPunch(int actor, long started, boolean surge) {}
     private record SurgeCharge(int actor, java.util.UUID owner, net.minecraft.resources.ResourceLocation world, int ticks) {}
     private record ArcChannel(int actor, boolean active) {}
@@ -161,6 +163,13 @@ public final class IceStatus {
             c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->Client.arrowPinChanged(u)));
             c.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(14,SurgeInput.class,(u,b)->b.writeByte(u.phase()),b->new SurgeInput(b.readByte()),
+            (u,ctx)->{
+                var c=ctx.get();
+                var sender=c.getSender();
+                if (sender!=null) c.enqueueWork(()->Iceman.surgeInput(sender,u.phase()));
+                c.setPacketHandled(true);
+            },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
     private static void writeVec(FriendlyByteBuf b, Vec3 v) {
         b.writeDouble(v.x); b.writeDouble(v.y); b.writeDouble(v.z);
@@ -293,6 +302,10 @@ public final class IceStatus {
     public static boolean clientFlightActive() { return (Client.packed & 2048) != 0; }
     public static void sendFlightInput(boolean held) { CHANNEL.sendToServer(new FlightInput(held)); }
     public static void sendFlightStart() { CHANNEL.sendToServer(new FlightStart()); }
+
+    public static void sendSurgeInput(byte phase) {
+        CHANNEL.sendToServer(new SurgeInput(phase));
+    }
 
     public static void sendCombat(byte phase, int focus) {
         CHANNEL.sendToServer(new CombatInput(phase,Mth.clamp(focus,0,100)));

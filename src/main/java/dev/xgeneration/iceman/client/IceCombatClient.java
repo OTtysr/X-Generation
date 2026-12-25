@@ -29,6 +29,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -36,6 +37,11 @@ import net.minecraftforge.fml.common.Mod;
 public final class IceCombatClient {
     private static boolean held;
     private static int ticks;
+    // A physical Attack press has one meaning. Once claimed, even a rejected
+    // or interrupted surge cannot leak into melee/mining until Attack lifts.
+    private static boolean attackSeen, attackSuspended, surgeClaimed, surgePending, surgeHeld;
+    private static int surgeInputTicks;
+    private static final int SURGE_KEEP_TICKS=4;
     // The existing wire format is spread (0=narrow,100=wide), the inverse of solar focus.
     private static final float IDLE_RING=.72f;
     private static float focusTarget=40, focusFrom=40, shownFocus=40;
@@ -78,6 +84,85 @@ public final class IceCombatClient {
             ticks = 0;
             IceStatus.sendCombat((byte)0,focusByte());
         }
+    }
+
+    private static boolean surgeWindow(Minecraft mc) {
+        return mc.player!=null && mc.level!=null && mc.getConnection()!=null &&
+                mc.player.isAlive() && !mc.player.isSpectator() && mc.screen==null &&
+                mc.isWindowActive() && !mc.isPaused();
+    }
+
+    private static boolean canUseSurge(Minecraft mc) {
+        var p=mc.player;
+        // Preserve the former native surge's restrictions (held items are OK).
+        return surgeWindow(mc) && !mc.options.keyAttack.isUnbound() && mc.options.keyShift.isDown() &&
+                Iceman.powered(p) && Iceman.iceForm(p) && Iceman.level(p)>=2 &&
+                p.onGround() && !p.getAbilities().flying && !p.isFallFlying() &&
+                !p.isPassenger() && !p.isInWater() && !p.isInLava() && !p.isSleeping() &&
+                !IceStatus.clientGliding(p);
+    }
+
+    private static void syncAttackWindow(Minecraft mc) {
+        if (!surgeWindow(mc)) attackSuspended=true;
+        else if (attackSuspended) {
+            // A key held across a GUI/focus/life transition is not a new press.
+            attackSeen=mc.options.keyAttack.isDown();
+            attackSuspended=false;
+        }
+    }
+
+    private static void claimSurge() {
+        surgeClaimed=surgePending=true;
+        surgeInputTicks=0;
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
+    public static void surgeAttack(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isAttack()) return;
+        var mc=Minecraft.getInstance();
+        syncOwner(mc);
+        syncAttackWindow(mc);
+        boolean fresh=!attackSeen;
+        attackSeen=true;
+        // Respect other role handlers which already claimed this physical press.
+        if (!surgeClaimed && !event.isCanceled() && fresh && canUseSurge(mc)) claimSurge();
+        if (surgeClaimed) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+    }
+
+    private static void tickSurgeInput(Minecraft mc) {
+        syncAttackWindow(mc);
+        boolean attackDown=mc.options.keyAttack.isDown();
+        // Minecraft can skip InteractionKeyMappingTriggered during its miss
+        // timer. A fresh key edge must still be able to start our own charge,
+        // but a previously observed vanilla/other-role hold never converts.
+        if (!attackSeen && attackDown && !surgeClaimed && canUseSurge(mc)) claimSurge();
+        boolean valid=canUseSurge(mc);
+        if (surgePending) {
+            if (!attackDown || !valid || ++surgeInputTicks>3) surgePending=false;
+            else if (mc.player.isShiftKeyDown()) {
+                // ClientTick END follows the vanilla crouch input/movement
+                // update, so simultaneous Shift+Attack uses the real stance.
+                surgePending=false;
+                surgeHeld=true;
+                surgeInputTicks=0;
+                IceStatus.sendSurgeInput(IceStatus.SURGE_PRESS);
+            }
+        } else if (surgeHeld) {
+            if (!valid || !mc.player.isShiftKeyDown() || !attackDown) {
+                surgeHeld=false;
+                if (mc.getConnection()!=null) IceStatus.sendSurgeInput(
+                        valid && mc.player.isShiftKeyDown() && !attackDown
+                                ? IceStatus.SURGE_RELEASE : IceStatus.SURGE_CANCEL);
+            } else if (++surgeInputTicks>=SURGE_KEEP_TICKS) {
+                surgeInputTicks=0;
+                IceStatus.sendSurgeInput(IceStatus.SURGE_KEEP);
+            }
+        }
+        if (!attackDown) surgeClaimed=surgePending=surgeHeld=false;
+        attackSeen=attackDown;
     }
 
     @SubscribeEvent public static void scroll(InputEvent.MouseScrollingEvent event) {
@@ -124,6 +209,13 @@ public final class IceCombatClient {
 
     private static void syncOwner(Minecraft mc) {
         if (inputOwner==mc.player && inputLevel==mc.level) return;
+        // Never carry a live gesture to a newly spawned player or world. If
+        // the original button is still down, retain only its consume latch.
+        attackSeen=mc.options.keyAttack.isDown();
+        surgeClaimed&=attackSeen;
+        surgePending=surgeHeld=false;
+        surgeInputTicks=0;
+        attackSuspended=!surgeWindow(mc);
         inputOwner=mc.player;
         inputLevel=mc.level;
         held=false;
@@ -230,6 +322,7 @@ public final class IceCombatClient {
         var mc = Minecraft.getInstance();
         syncOwner(mc);
         updateFocus(System.nanoTime());
+        tickSurgeInput(mc);
         if (!held) return;
         boolean ok = mc.screen == null && able(mc);
         if (!ok || !mc.options.keyUse.isDown()) {

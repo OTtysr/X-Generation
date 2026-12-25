@@ -27,7 +27,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.SpectralArrow;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
@@ -205,10 +204,10 @@ public final class MagneticIntercept {
         if (field.orbit && heldCount(actor) == 0) setOrbit(field, false, now);
         if (freeSlot(field) == -1) return;
         AABB scan = actor.getBoundingBox().inflate(RANGE);
-        List<AbstractArrow> nearby = new ArrayList<>(field.world.getEntitiesOfClass(AbstractArrow.class, scan, MagneticIntercept::plainInFlight));
+        List<Projectile> nearby = field.world.getEntitiesOfClass(Projectile.class, scan, MagneticIntercept::plainInFlight);
         // Nearest first, then entity ID; fixed order also keeps simultaneous hold/fan membership deterministic.
-        nearby.sort(Comparator.comparingDouble((AbstractArrow a) -> a.distanceToSqr(actor)).thenComparingInt(Entity::getId));
-        for (AbstractArrow arrow : nearby) {
+        nearby.sort(Comparator.comparingDouble((Projectile a) -> a.distanceToSqr(actor)).thenComparingInt(Entity::getId));
+        for (Projectile arrow : nearby) {
             if (freeSlot(field) == -1) break;
             tryCatch(actor, field, aim, arrow, arrow.position(), false);
         }
@@ -237,8 +236,7 @@ public final class MagneticIntercept {
         f.nextRetrieve=now+5;
         Aim aim=Aim.of(actor);
         AABB scan=actor.getBoundingBox().inflate(RETRIEVE_RANGE);
-        var loose=f.world.getEntitiesOfClass(AbstractArrow.class,scan,a->(vanillaArrow(a) || a instanceof ThrownTrident)
-                && !a.isRemoved() && !a.isNoPhysics() && !a.getPersistentData().contains(SUSPENDED)
+        var loose=f.world.getEntitiesOfClass(AbstractArrow.class,scan,a->a.canUpdate() && !a.isRemoved() && !a.isNoPhysics() && !a.getPersistentData().contains(SUSPENDED)
                 && !a.getPersistentData().getBoolean(VIRTUAL)
                 && ((MagnetoLodgedArrowAccessor)a).xgeneration$isInGround()
                 && a.distanceToSqr(actor)<=RETRIEVE_RANGE*RETRIEVE_RANGE);
@@ -457,6 +455,8 @@ public final class MagneticIntercept {
             direction = convergence.subtract(point).normalize();
         if (caught.bullet() == null && arrow instanceof AbstractArrow vanilla) {
             AbstractArrow.Pickup originalPickup = restore(vanilla);
+            if (vanilla instanceof ThrownTrident trident)
+                ((MagnetoLodgedTridentAccessor)trident).xgeneration$setDealtDamage(false);
             vanilla.setOwner(actor);
             vanilla.pickup = originalPickup;
             place(vanilla,point);
@@ -468,7 +468,18 @@ public final class MagneticIntercept {
                 MagnetoTaCZ.extinguish(arrow);
                 return false;
             }
-        } else return false;
+        } else {
+            double speed=resumeProjectile(arrow);
+            arrow.setOwner(actor);
+            place(arrow,point);
+            arrow.shoot(direction.x,direction.y,direction.z,(float)Math.max(RELEASE_SPEED,speed),0);
+            if (arrow instanceof net.minecraft.world.entity.projectile.AbstractHurtingProjectile fireball) {
+                double power=new Vec3(fireball.xPower,fireball.yPower,fireball.zPower).length();
+                fireball.xPower=direction.x*power;
+                fireball.yPower=direction.y*power;
+                fireball.zPower=direction.z*power;
+            }
+        }
         arrow.getPersistentData().putUUID(REFLECTED, actor.getUUID());
         arrow.hasImpulse = true;
         arrow.hurtMarked = true;
@@ -487,7 +498,7 @@ public final class MagneticIntercept {
             actor.getPersistentData().putLong(READY, actor.server.overworld().getGameTime() + MagnetoProgression.cooldownTicks(actor,COOLDOWN_TICKS));
     }
 
-    private static boolean tryCatch(ServerPlayer actor, Field field, Aim aim, AbstractArrow arrow, Vec3 probe, boolean contact) {
+    private static boolean tryCatch(ServerPlayer actor, Field field, Aim aim, Projectile arrow, Vec3 probe, boolean contact) {
         int i = freeSlot(field);
         if (i < 0 || arrow.distanceToSqr(actor) > RANGE * RANGE * 4 || !plainInFlight(arrow) || disallowedOwner(actor, arrow)) return false;
         Vec3 velocity = arrow.getDeltaMovement();
@@ -501,14 +512,26 @@ public final class MagneticIntercept {
                 return false;
         }
         if (!clear(field.world,arrow.position(), aim.eye().add(0,-.25,0),arrow)) return false;
-        var vanilla = new CompoundTag();
-        arrow.addAdditionalSaveData(vanilla);
-        if (vanilla.getBoolean("inGround")) return false;
         float seed = (arrow.getId() & 31) * .41f;
         Vec3 point = berth(actor, field, aim, i, field.world.getGameTime(),seed);
         if (!slotClear(actor,arrow,aim,point)) return false;
 
-        holdVanilla(field,i,aim,seed,arrow,point,false);
+        if (arrow instanceof AbstractArrow shaft) {
+            holdVanilla(field,i,aim,seed,shaft,point,false);
+        } else {
+            // Pause native timers, homing and acceleration without replacing the mod's entity.
+            var saved = new CompoundTag();
+            saved.putBoolean("gravityOff",arrow.isNoGravity());
+            saved.putDouble("speed",velocity.length());
+            arrow.getPersistentData().put(SUSPENDED,saved);
+            arrow.canUpdate(false);
+            arrow.setNoGravity(true);
+            field.slots[i] = new Caught(arrow,seed,null);
+            field.everCaught = true;
+            park(arrow,aim,point);
+            arrow.hurtMarked=true;
+            bind(field,arrow,i);
+        }
         MagnetoFieldFx.catchProjectile(field.world,arrow);
         return true;
     }
@@ -627,11 +650,10 @@ public final class MagneticIntercept {
         for (int i = 0; i < f.slots.length; i++) if (f.slots[i] == null) return i;
         return -1;
     }
-    private static boolean vanillaArrow(AbstractArrow arrow) {
-        return arrow.getClass() == Arrow.class || arrow.getClass() == SpectralArrow.class;
-    }
-    private static boolean plainInFlight(AbstractArrow arrow) {
-        return vanillaArrow(arrow) && !arrow.isRemoved() && !arrow.isNoPhysics() && arrow.shakeTime <= 0
+    private static boolean plainInFlight(Projectile arrow) {
+        if (arrow instanceof AbstractArrow shaft && (shaft.isNoPhysics() || shaft.shakeTime>0
+                || ((MagnetoLodgedArrowAccessor)shaft).xgeneration$isInGround())) return false;
+        return !MagnetoTaCZ.matches(arrow) && arrow.canUpdate() && !arrow.isRemoved()
             && arrow.getDeltaMovement().lengthSqr() > MIN_SPEED_SQR
             && !arrow.getPersistentData().contains(SUSPENDED,Tag.TAG_COMPOUND)
             && !arrow.getPersistentData().getBoolean(FIZZLED);
@@ -691,10 +713,20 @@ public final class MagneticIntercept {
         arrow.pickup = AbstractArrow.Pickup.byOrdinal(saved.getByte("pickup"));
         return arrow.pickup;
     }
+    private static double resumeProjectile(Projectile shot) {
+        var saved=shot.getPersistentData().getCompound(SUSPENDED);
+        shot.getPersistentData().remove(SUSPENDED);
+        shot.setNoGravity(saved.getBoolean("gravityOff"));
+        shot.canUpdate(true);
+        shot.hurtMarked=true;
+        return saved.getDouble("speed");
+    }
+
     private static void land(Caught caught) {
         MagnetoHeldSync.clear(caught.arrow());
         if (caught.bullet()!=null) MagnetoTaCZ.extinguish(caught.arrow());
         else if (caught.arrow() instanceof AbstractArrow arrow) quietlyLand(arrow);
+        else resumeProjectile(caught.arrow());
     }
     private static void quietlyLand(AbstractArrow arrow) {
         if (arrow.getPersistentData().getBoolean(VIRTUAL)) {arrow.discard(); return;}
@@ -711,8 +743,8 @@ public final class MagneticIntercept {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void impact(ProjectileImpactEvent event) {
-        if (event.getImpactResult() != ProjectileImpactEvent.ImpactResult.DEFAULT
-            || !(event.getProjectile() instanceof AbstractArrow arrow) || !(vanillaArrow(arrow) || arrow instanceof ThrownTrident)
+        Projectile arrow=event.getProjectile();
+        if (event.getImpactResult() != ProjectileImpactEvent.ImpactResult.DEFAULT || MagnetoTaCZ.matches(arrow)
             || !(arrow.level() instanceof ServerLevel world) || !(event.getRayTraceResult() instanceof EntityHitResult hit))
             return;
         var tag = arrow.getPersistentData();
@@ -738,8 +770,11 @@ public final class MagneticIntercept {
 
     @SubscribeEvent
     public static void recoverOnLoad(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof AbstractArrow arrow
-            && arrow.getPersistentData().contains(SUSPENDED,Tag.TAG_COMPOUND)) quietlyLand(arrow);
+        if (event.getLevel() instanceof ServerLevel && event.getEntity() instanceof Projectile shot
+                && shot.getPersistentData().contains(SUSPENDED,Tag.TAG_COMPOUND)) {
+            if (shot instanceof AbstractArrow arrow) quietlyLand(arrow);
+            else resumeProjectile(shot);
+        }
     }
 
     @SubscribeEvent
