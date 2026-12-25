@@ -87,12 +87,15 @@ public final class QuicksilverBehaviorCheck {
         var anims = JsonParser.parseReader(new FileReader(animPath.toFile())).getAsJsonObject().getAsJsonObject("animations");
         for (String clip : new String[]{"quicksilver_run", "quicksilver_super_run", "quicksilver_backpedal",
                 "quicksilver_target_dash", "quicksilver_punch_right", "quicksilver_punch_left",
-                "quicksilver_leap", "quicksilver_skid", "quicksilver_charge", "quicksilver_arm_vortex"}) {
+                "quicksilver_leap", "quicksilver_skid", "quicksilver_charge", "quicksilver_wall_run", "quicksilver_arm_vortex"}) {
             check(anims.has(clip), "missing clip: " + clip);
             var obj = anims.getAsJsonObject(clip);
             check(obj.get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
             check(!obj.getAsJsonObject("bones").has("head"), "head bone must stay unlocked for mouse tracking: " + clip);
         }
+        var wrBones = anims.getAsJsonObject("quicksilver_wall_run").getAsJsonObject("bones");
+        check(wrBones.has("rightLeg") && wrBones.has("leftLeg") && wrBones.has("rightArm") && wrBones.has("leftArm"),
+                "wall-run clip must drive both legs and both arms");
         // Arm vortex must ONLY animate arms so standing & crouching never misalign torso/legs
         var avBones = anims.getAsJsonObject("quicksilver_arm_vortex").getAsJsonObject("bones");
         check(!avBones.has("body") && !avBones.has("torso") && !avBones.has("rightLeg") && !avBones.has("leftLeg"),
@@ -110,6 +113,6 @@ public final class QuicksilverBehaviorCheck {
             check(Path.of("src/main/resources/assets/xgeneration/textures/gui/quicksilver/" + icon + ".png").toFile().length() > 100,
                     "missing skill icon: " + icon);
         }
-        System.out.println("PASS QuicksilverBehaviorCheck (6 gears, custom OGGs, 3 icons, realistic mist tornadoes, smooth Bullet Time, 10 unlocked-head clips)");
+        System.out.println("PASS QuicksilverBehaviorCheck (6 gears, custom OGGs, 3 icons, realistic mist tornadoes, smooth Bullet Time, 11 unlocked-head clips incl. wall-run)");
     }
 }

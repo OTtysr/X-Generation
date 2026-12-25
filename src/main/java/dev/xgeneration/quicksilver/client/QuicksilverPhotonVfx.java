@@ -64,8 +64,9 @@ public final class QuicksilverPhotonVfx {
 
     private static ClientLevel lastLevel;
     private static final List<BeamEmitter> BT_RING_BEAMS = new ArrayList<>();
-    private static final List<BeamEmitter> WALL_BEAMS = new ArrayList<>();
-    private static final List<BeamEmitter> CONE_BEAMS = new ArrayList<>();
+    // Per-player Photon beam pools (entity id -> beams) so OTHER players' wall-run streams & right-click twin funnels are visible too
+    private static final Map<Integer, List<BeamEmitter>> WALL_BEAMS = new HashMap<>();
+    private static final Map<Integer, List<BeamEmitter>> CONE_BEAMS = new HashMap<>();
     private static final Map<Integer, TornadoRig> TORNADO_RIGS = new HashMap<>();
     private static final List<Puff> CONE_PUFFS = initConePuffs();
 
@@ -168,11 +169,21 @@ public final class QuicksilverPhotonVfx {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) { clearAll(); return; }
         if (mc.level != lastLevel) { clearAll(); lastLevel = mc.level; }
-        int pid = mc.player.getId();
 
-        togglePool(QuicksilverPowersClient.isArmVortexing(mc.player), CONE_BEAMS, () -> spawnConeStreams(mc.level, pid));
-        togglePool(QuicksilverPowersClient.isBulletTimeActive(), BT_RING_BEAMS, () -> spawnBulletTimeRing(mc.level, pid));
-        togglePool(QuicksilverPowersClient.isWallRunning(mc.player), WALL_BEAMS, () -> spawnWallBeams(mc.level, pid));
+        // Every player (local + remote) with an active state gets their own Photon wind ribbons
+        for (AbstractClientPlayer pl : mc.level.players()) {
+            int id = pl.getId();
+            if (QuicksilverPowersClient.isArmVortexing(pl) && !CONE_BEAMS.containsKey(id)) {
+                CONE_BEAMS.put(id, spawnConeStreams(mc.level, id));
+            }
+            if (QuicksilverPowersClient.isWallRunning(pl) && !WALL_BEAMS.containsKey(id)) {
+                WALL_BEAMS.put(id, spawnWallBeams(mc.level, id));
+            }
+        }
+        prunePools(mc.level, CONE_BEAMS, true);
+        prunePools(mc.level, WALL_BEAMS, false);
+
+        togglePool(QuicksilverPowersClient.isBulletTimeActive(), BT_RING_BEAMS, () -> spawnBulletTimeRing(mc.level, mc.player.getId()));
 
         Iterator<Map.Entry<Integer, TornadoRig>> it = TORNADO_RIGS.entrySet().iterator();
         while (it.hasNext()) {
@@ -182,14 +193,30 @@ public final class QuicksilverPhotonVfx {
         }
     }
 
+    private static void prunePools(ClientLevel level, Map<Integer, List<BeamEmitter>> pools, boolean armVortex) {
+        Iterator<Map.Entry<Integer, List<BeamEmitter>>> it = pools.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Integer, List<BeamEmitter>> en = it.next();
+            boolean keep = level.getEntity(en.getKey()) instanceof AbstractClientPlayer pl
+                    && (armVortex ? QuicksilverPowersClient.isArmVortexing(pl) : QuicksilverPowersClient.isWallRunning(pl));
+            if (!keep) {
+                destroyBeams(en.getValue());
+                it.remove();
+            }
+        }
+    }
+
     /** Renders bright, airy Gaussian mist wisps (matches MC sky brightness, zero dark smoke!). */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent e) {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null) return;
-        boolean renderCone = QuicksilverPowersClient.isArmVortexing(mc.player);
-        if (!renderCone && TORNADO_RIGS.isEmpty()) return;
+        List<AbstractClientPlayer> vortexers = new ArrayList<>();
+        for (AbstractClientPlayer pl : mc.level.players()) {
+            if (QuicksilverPowersClient.isArmVortexing(pl)) vortexers.add(pl);
+        }
+        if (vortexers.isEmpty() && TORNADO_RIGS.isEmpty()) return;
 
         float pt = e.getPartialTick();
         double time = mc.level.getGameTime() + pt;
@@ -243,11 +270,11 @@ public final class QuicksilverPhotonVfx {
             }
         }
 
-        // Flash-style Twin Long Hand Tornadoes (left hand & right hand each blast a 14-block swirling funnel!)
-        if (renderCone) {
-            AbstractClientPlayer p = mc.player;
+        // Flash-style Twin Long Hand Tornadoes: every arm-vortexing player (local + remote) blasts two 14-block funnels!
+        for (AbstractClientPlayer p : vortexers) {
             Vec3 eye = p.getEyePosition(pt).add(0.0, -0.28, 0.0);
-            Vec3 look = p.getViewVector(pt).normalize();
+            Vec3 look = p.getViewVector(pt);
+            look = look.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : look.normalize();
             Vec3 right = look.cross(new Vec3(0, 1, 0));
             right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
             Vec3 up = right.cross(look).normalize();
@@ -350,7 +377,8 @@ public final class QuicksilverPhotonVfx {
     }
 
     /** Flash-style Twin Long Hand Tornadoes: 3 soft wind ribbons per hand (counter-rotating, 14 blocks long). */
-    private static void spawnConeStreams(ClientLevel level, int playerId) {
+    private static List<BeamEmitter> spawnConeStreams(ClientLevel level, int playerId) {
+        List<BeamEmitter> out = new ArrayList<>();
         for (int hand = 0; hand < 2; hand++) {
             final double handSign = (hand == 0) ? -1.0 : 1.0;
             for (int s = 0; s < CONE_STREAMS; s++) {
@@ -365,7 +393,8 @@ public final class QuicksilverPhotonVfx {
                             if (!(level.getEntity(playerId) instanceof AbstractClientPlayer p)
                                     || !QuicksilverPowersClient.isArmVortexing(p)) { hideBeam(obj, beam); return; }
                             Vec3 eye = p.getEyePosition(pt).add(0.0, -0.28, 0.0);
-                            Vec3 look = p.getViewVector(pt).normalize();
+                            Vec3 look = p.getViewVector(pt);
+                            look = look.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : look.normalize();
                             Vec3 right = look.cross(new Vec3(0, 1, 0));
                             right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
                             Vec3 up = right.cross(look).normalize();
@@ -379,10 +408,11 @@ public final class QuicksilverPhotonVfx {
                             c.setNumber((Mth.clamp((int) (82.0 * Math.sin(pm * Math.PI)), 0, 255) << 24) | 0x00F4F8FC);
                         }
                     }, new Vector3f(0, -1000, 0), null, null);
-                    CONE_BEAMS.add(beam);
+                    out.add(beam);
                 }
             }
         }
+        return out;
     }
 
     private static Vec3 coneStreamPoint(Vec3 eye, Vec3 look, Vec3 right, Vec3 up, double handSign, double t, int strand, double p) {
@@ -428,7 +458,8 @@ public final class QuicksilverPhotonVfx {
         }
     }
 
-    private static void spawnWallBeams(ClientLevel level, int playerId) {
+    private static List<BeamEmitter> spawnWallBeams(ClientLevel level, int playerId) {
+        List<BeamEmitter> out = new ArrayList<>();
         for (int s = 0; s < WALL_STRANDS; s++) {
             BeamEmitter beam = createMistRibbon(0.12f);
             final int side = s == 0 ? -1 : 1;
@@ -445,8 +476,9 @@ public final class QuicksilverPhotonVfx {
                     setSegment(obj, beam, head, head.add(0, -2.4, 0));
                 }
             }, new Vector3f(0, -1000, 0), null, null);
-            WALL_BEAMS.add(beam);
+            out.add(beam);
         }
+        return out;
     }
 
     private static BeamEmitter createMistRibbon(float width) {
@@ -526,9 +558,11 @@ public final class QuicksilverPhotonVfx {
     }
 
     private static void clearAll() {
-        destroyBeams(CONE_BEAMS);
+        for (List<BeamEmitter> pool : CONE_BEAMS.values()) destroyBeams(pool);
+        CONE_BEAMS.clear();
         destroyBeams(BT_RING_BEAMS);
-        destroyBeams(WALL_BEAMS);
+        for (List<BeamEmitter> pool : WALL_BEAMS.values()) destroyBeams(pool);
+        WALL_BEAMS.clear();
         for (TornadoRig rig : TORNADO_RIGS.values()) destroyBeams(rig.streams);
         TORNADO_RIGS.clear();
     }

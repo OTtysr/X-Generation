@@ -31,6 +31,8 @@ public final class QuicksilverClient {
     private static final ResourceLocation GEAR_LOGOS = XGeneration.id("textures/gui/quicksilver_gears.png");
     private static final int LOGO = 16, SHEET_W = 32, BAR_W = 24, BAR_H = 112, BAR_BOTTOM = 139, BAR_GAP = 4;
     private static boolean jumpWasOnGround = true;
+    private static double waterPrevX, waterPrevZ;
+    private static boolean waterHasPrev;
     private static int clientEnergy = Quicksilver.ENERGY_MAX;
     private static boolean clientDraining;
     private static boolean clientExhausted;
@@ -127,16 +129,24 @@ public final class QuicksilverClient {
         Minecraft mc = Minecraft.getInstance();
         var p = mc.player;
         if (p == null || event.player != p || mc.level == null) return;
+        if (event.phase != TickEvent.Phase.END) return;
 
-        // Water-skimming on gear 2+ (DASH+) when Speedforce is active
-        if (p.isAlive() && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying
+        double moved = waterHasPrev ? Math.hypot(p.getX() - waterPrevX, p.getZ() - waterPrevZ) : 0.0;
+        waterPrevX = p.getX();
+        waterPrevZ = p.getZ();
+        waterHasPrev = true;
+
+        // Water-skimming on gear 2+ (DASH+) ONLY while actually running — standing still on water must sink into it.
+        boolean waterRunning = p.isSprinting() || moved > 0.10;
+        if (waterRunning && p.isAlive() && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying
                 && !p.isShiftKeyDown() && !mc.options.keyJump.isDown() && Quicksilver.speedforceActive(p)
                 && gear(p.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.DASH.ordinal()) {
             BlockPos water = Quicksilver.findWaterSurface(p.level(), p);
             if (water != null) {
-                double surfaceY = water.getY() + 0.96;
+                double surfaceY = Quicksilver.waterSkimY(p.level(), p, water);
                 Vec3 v = p.getDeltaMovement();
-                if (p.getY() <= surfaceY + 0.35 && p.getY() >= water.getY() - 0.20 && v.y <= 0.10) {
+                if (!Double.isNaN(surfaceY) && p.getY() <= surfaceY + 0.35
+                        && p.getY() >= water.getY() - 0.20 && v.y <= 0.10) {
                     p.setPos(p.getX(), surfaceY, p.getZ());
                     p.setDeltaMovement(v.x, 0.0, v.z);
                     p.setOnGround(true);
@@ -146,7 +156,6 @@ public final class QuicksilverClient {
         }
 
         // Speed-scaled horizontal jump boost at tick END
-        if (event.phase != TickEvent.Phase.END) return;
         boolean onGround = p.onGround();
         Vec3 v = p.getDeltaMovement();
         boolean jumped = jumpWasOnGround && !onGround && v.y > 0.15 && !p.isInWater() && !p.onClimbable()
@@ -164,6 +173,7 @@ public final class QuicksilverClient {
     private static void reset() {
         GEARS.clear();
         jumpWasOnGround = true;
+        waterHasPrev = false;
         clientEnergy = Quicksilver.ENERGY_MAX;
         clientDraining = clientExhausted = false;
     }

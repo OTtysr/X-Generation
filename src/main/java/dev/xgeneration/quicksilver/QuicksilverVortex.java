@@ -61,6 +61,7 @@ public final class QuicksilverVortex {
             VORTEX_SLOW_UUID, "quicksilver.arm_vortex_slow", -0.35D, AttributeModifier.Operation.MULTIPLY_TOTAL);
 
     private static final Set<UUID> ARM_VORTEX = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, net.minecraft.core.Direction> WALL_RUNS = new ConcurrentHashMap<>();
     private static final Map<UUID, OrbitRun> ORBITS = new HashMap<>();
     private static final List<Tornado> TORNADOES = new ArrayList<>();
     private static int nextTornadoId = 1;
@@ -111,11 +112,29 @@ public final class QuicksilverVortex {
 
     public static void setArmVortex(ServerPlayer p, boolean active) {
         if (p == null) return;
+        boolean was = ARM_VORTEX.contains(p.getUUID());
         if (active && canVortex(p) && p.getMainHandItem().isEmpty()) {
             ARM_VORTEX.add(p.getUUID());
         } else {
             ARM_VORTEX.remove(p.getUUID());
         }
+        boolean now = ARM_VORTEX.contains(p.getUUID());
+        if (was != now) QuicksilverNet.broadcastState(p, now, WALL_RUNS.get(p.getUUID()));
+    }
+
+    /** Client-reported wall-run state (so other players see the wall-run animation and Photon wall streams). */
+    public static void setWallRun(ServerPlayer p, boolean running, byte faceData) {
+        if (p == null) return;
+        UUID id = p.getUUID();
+        net.minecraft.core.Direction face = (running && faceData >= 0 && faceData < 6)
+                ? net.minecraft.core.Direction.from3DDataValue(faceData) : null;
+        if (face != null && face.getAxis() == net.minecraft.core.Direction.Axis.Y) face = null;
+        boolean allowed = face != null && Quicksilver.speedforceActive(p)
+                && Quicksilver.gear(p).ordinal() >= Quicksilver.Gear.DASH.ordinal();
+        boolean changed;
+        if (allowed) changed = WALL_RUNS.put(id, face) != face;
+        else changed = WALL_RUNS.remove(id) != null;
+        if (changed) QuicksilverNet.broadcastState(p, ARM_VORTEX.contains(id), allowed ? face : null);
     }
 
     public static boolean isArmVortexing(Player p) {
@@ -136,10 +155,15 @@ public final class QuicksilverVortex {
         if (armOn && (!canVortex(p) || !p.getMainHandItem().isEmpty()
                 || !Quicksilver.consumeEnergy(p, Quicksilver.DRAIN_ARM_VORTEX))) {
             ARM_VORTEX.remove(id);
+            QuicksilverNet.broadcastState(p, false, WALL_RUNS.get(id));
             armOn = false;
         }
         syncVortexSlow(p, armOn);
         if (armOn) tickArmVortex(p);
+        if (p.tickCount % 10 == 0 && (armOn || WALL_RUNS.containsKey(id))) {
+            // Periodic refresh so players who come into tracking range mid-skill still see the states.
+            QuicksilverNet.broadcastState(p, armOn, WALL_RUNS.get(id));
+        }
 
         boolean orbitOn = canVortex(p) && Quicksilver.orbitTornadoActive(p) && !armOn
                 && Quicksilver.consumeEnergy(p, Quicksilver.DRAIN_ORBIT_TORNADO);
@@ -147,6 +171,15 @@ public final class QuicksilverVortex {
             tickOrbitRun(p);
         } else {
             ORBITS.remove(id);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking e) {
+        if (e.getEntity() instanceof ServerPlayer watcher && e.getTarget() instanceof ServerPlayer target) {
+            boolean arm = ARM_VORTEX.contains(target.getUUID());
+            net.minecraft.core.Direction face = WALL_RUNS.get(target.getUUID());
+            if (arm || face != null) QuicksilverNet.sendStateTo(watcher, target, arm, face);
         }
     }
 
@@ -300,7 +333,7 @@ public final class QuicksilverVortex {
         }
     }
 
-    private static void clear(UUID id) { ARM_VORTEX.remove(id); ORBITS.remove(id); }
+    private static void clear(UUID id) { ARM_VORTEX.remove(id); WALL_RUNS.remove(id); ORBITS.remove(id); }
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) { clear(e.getEntity().getUUID()); }
     @SubscribeEvent public static void onClone(PlayerEvent.Clone e) { clear(e.getOriginal().getUUID()); }
 }

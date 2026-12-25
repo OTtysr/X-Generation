@@ -55,6 +55,8 @@ public final class Quicksilver {
         boolean lastDraining;
         boolean exhausted;
         long regenAfter;
+        double lastX, lastZ, moved;
+        boolean hasLast;
     }
 
     private Quicksilver() {}
@@ -228,6 +230,20 @@ public final class Quicksilver {
     }
 
     /**
+     * Feet height for running on the given water surface. Normally the water surface itself, but lifted to the top of
+     * any shoreline/solid block the player's footprint overlaps so the feet never clip 0.04 into the shore (which
+     * caused the "stuck feet" bug when stepping from water onto land). Returns NaN when even the lifted spot is blocked.
+     */
+    public static double waterSkimY(Level level, Entity entity, BlockPos water) {
+        if (level == null || entity == null || water == null) return Double.NaN;
+        double feet = water.getY() + 0.96;
+        if (level.noCollision(entity, entity.getBoundingBox().move(0.0, feet - entity.getY(), 0.0))) return feet;
+        double shoreTop = water.getY() + 1.0;
+        if (level.noCollision(entity, entity.getBoundingBox().move(0.0, shoreTop - entity.getY(), 0.0))) return shoreTop;
+        return Double.NaN;
+    }
+
+    /**
      * Detects a runnable vertical wall (>=2 blocks tall) directly ahead of the player for Gear 2+ wall-running.
      * Returns the horizontal Direction pointing FROM player INTO the wall, or null if no runnable wall is present.
      */
@@ -256,6 +272,10 @@ public final class Quicksilver {
         }
         // Energy regeneration & client sync
         EnergyState es = ENERGIES.computeIfAbsent(p.getUUID(), k -> new EnergyState());
+        es.moved = es.hasLast ? Math.hypot(p.getX() - es.lastX, p.getZ() - es.lastZ) : 0.0;
+        es.lastX = p.getX();
+        es.lastZ = p.getZ();
+        es.hasLast = true;
         long now = p.level().getGameTime();
         boolean draining = now < es.regenAfter;
         if (!draining && es.energy < ENERGY_MAX) {
@@ -276,9 +296,17 @@ public final class Quicksilver {
         }
         syncAttributes(p, gear, false);
         if (gear.ordinal() >= Gear.DASH.ordinal() && !p.isShiftKeyDown()) {
-            if (findWaterSurface(p.level(), p) != null && p.getDeltaMovement().y <= 0.05) {
-                p.setOnGround(true);
-                p.fallDistance = 0f;
+            // Only when actually running (moving/sprinting): standing still must NOT keep walking on water.
+            boolean running = p.isSprinting() || es.moved > 0.10;
+            if (running) {
+                BlockPos water = findWaterSurface(p.level(), p);
+                if (water != null && p.getDeltaMovement().y <= 0.05) {
+                    double skimY = waterSkimY(p.level(), p, water);
+                    if (!Double.isNaN(skimY) && Math.abs(p.getY() - skimY) <= 0.45) {
+                        p.setOnGround(true);
+                        p.fallDistance = 0f;
+                    }
+                }
             }
             if (findWallRunFace(p.level(), p) != null && p.getDeltaMovement().y > -0.15) {
                 p.fallDistance = 0f;

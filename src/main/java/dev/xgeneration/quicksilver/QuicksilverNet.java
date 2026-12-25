@@ -13,7 +13,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class QuicksilverNet {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             XGeneration.id("quicksilver"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -25,6 +25,8 @@ public final class QuicksilverNet {
     private record BulletTimeSync(float cinematic, float slowFactor, float radius, boolean caster) {}
     private record TornadoSync(int id, float x, float y, float z, int ticksLeft, float scale) {}
     private record EnergySync(int energy, boolean draining) {}
+    private record WallSync(boolean running, byte face) {}
+    private record StateSync(UUID uuid, byte flags, byte face) {}
 
     private QuicksilverNet() {}
 
@@ -107,6 +109,27 @@ public final class QuicksilverNet {
                             () -> () -> ClientHooks.energy(m.energy, m.draining)));
                     c.setPacketHandled(true);
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
+        CHANNEL.registerMessage(8, WallSync.class,
+                (m, b) -> { b.writeBoolean(m.running); b.writeByte(m.face); },
+                b -> new WallSync(b.readBoolean(), b.readByte()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> {
+                        if (c.getSender() != null) QuicksilverVortex.setWallRun(c.getSender(), m.running, m.face);
+                    });
+                    c.setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+
+        CHANNEL.registerMessage(9, StateSync.class,
+                (m, b) -> { b.writeUUID(m.uuid); b.writeByte(m.flags); b.writeByte(m.face); },
+                b -> new StateSync(b.readUUID(), b.readByte(), b.readByte()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                            () -> () -> ClientHooks.playerState(m.uuid, m.flags, m.face)));
+                    c.setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendCycle(int delta) { CHANNEL.sendToServer(new Cycle(delta)); }
@@ -114,6 +137,26 @@ public final class QuicksilverNet {
         CHANNEL.sendToServer(new Strike(kind, targetId, (float) dir.x, (float) dir.y, (float) dir.z));
     }
     public static void sendArmVortex(boolean active) { CHANNEL.sendToServer(new ArmVortex(active)); }
+    public static void sendWallState(boolean running, net.minecraft.core.Direction face) {
+        CHANNEL.sendToServer(new WallSync(running, (byte) (face == null ? -1 : face.get3DDataValue())));
+    }
+
+    /** Broadcasts a player's arm-vortex / wall-run state to everyone currently tracking them (multiplayer animation + VFX). */
+    static void broadcastState(ServerPlayer p, boolean armVortex, net.minecraft.core.Direction wallFace) {
+        if (p == null || p.connection == null) return;
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY.with(() -> p), statePacket(p, armVortex, wallFace));
+    }
+
+    static void sendStateTo(ServerPlayer watcher, ServerPlayer target, boolean armVortex, net.minecraft.core.Direction wallFace) {
+        if (watcher == null || watcher.connection == null || target == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> watcher), statePacket(target, armVortex, wallFace));
+    }
+
+    private static StateSync statePacket(ServerPlayer p, boolean armVortex, net.minecraft.core.Direction wallFace) {
+        byte flags = (byte) ((armVortex ? 1 : 0) | (wallFace != null ? 2 : 0));
+        byte face = (byte) (wallFace == null ? -1 : wallFace.get3DDataValue());
+        return new StateSync(p.getUUID(), flags, face);
+    }
 
     static void sendDashSync(ServerPlayer p, byte kind, Vec3 vel, int ticks) {
         if (p.connection == null) return;
@@ -158,6 +201,9 @@ public final class QuicksilverNet {
         }
         private static void energy(int energy, boolean draining) {
             dev.xgeneration.quicksilver.client.QuicksilverClient.receiveEnergy(energy, draining);
+        }
+        private static void playerState(UUID uuid, byte flags, byte face) {
+            dev.xgeneration.quicksilver.client.QuicksilverPowersClient.receiveState(uuid, flags, face);
         }
     }
 }

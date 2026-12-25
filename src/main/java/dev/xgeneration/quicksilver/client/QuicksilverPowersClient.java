@@ -4,6 +4,10 @@ import dev.xgeneration.XGeneration;
 import dev.xgeneration.quicksilver.Quicksilver;
 import dev.xgeneration.quicksilver.QuicksilverNet;
 import dev.xgeneration.quicksilver.QuicksilverVortex;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -41,6 +45,9 @@ public final class QuicksilverPowersClient {
     private static boolean armVortexing;
     private static boolean wallRunning;
     private static Direction wallFace;
+    // States synced from the server for OTHER players (multiplayer animation + Photon wind VFX visibility)
+    private static final Set<UUID> REMOTE_ARM_VORTEX = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Direction> REMOTE_WALL_RUN = new ConcurrentHashMap<>();
 
     private static Vec3 orbitCenter;
     private static double orbitAngle;
@@ -65,9 +72,37 @@ public final class QuicksilverPowersClient {
     }
 
     private static boolean isLocal(AbstractClientPlayer p) { return p != null && p == Minecraft.getInstance().player; }
-    public static boolean isArmVortexing(AbstractClientPlayer p) { return isLocal(p) && armVortexing; }
-    public static boolean isWallRunning(AbstractClientPlayer p) { return isLocal(p) && wallRunning; }
-    public static Direction wallRunFace(AbstractClientPlayer p) { return isWallRunning(p) ? wallFace : null; }
+
+    /** Server-relayed state for remote players: bit0 = arm vortex (right-click wind), bit1 = wall-running. */
+    public static void receiveState(UUID uuid, byte flags, byte faceData) {
+        Minecraft mc = Minecraft.getInstance();
+        if (uuid == null || mc.player == null || uuid.equals(mc.player.getUUID())) return; // local player is client-authoritative
+        if ((flags & 1) != 0) REMOTE_ARM_VORTEX.add(uuid);
+        else REMOTE_ARM_VORTEX.remove(uuid);
+        Direction face = ((flags & 2) != 0 && faceData >= 0 && faceData < 6) ? Direction.from3DDataValue(faceData) : null;
+        if (face != null && face.getAxis() != Direction.Axis.Y) REMOTE_WALL_RUN.put(uuid, face);
+        else REMOTE_WALL_RUN.remove(uuid);
+    }
+
+    public static boolean isArmVortexing(AbstractClientPlayer p) {
+        if (p == null) return false;
+        return isLocal(p) ? armVortexing : REMOTE_ARM_VORTEX.contains(p.getUUID());
+    }
+
+    public static boolean isWallRunning(AbstractClientPlayer p) { return wallRunFace(p) != null; }
+
+    public static Direction wallRunFace(AbstractClientPlayer p) {
+        if (p == null) return null;
+        if (isLocal(p)) return wallRunning ? wallFace : null;
+        return REMOTE_WALL_RUN.get(p.getUUID());
+    }
+
+    private static void setLocalWallRun(boolean running, Direction face) {
+        if (wallRunning == running && wallFace == face) return;
+        wallRunning = running;
+        wallFace = face;
+        QuicksilverNet.sendWallState(running, face);
+    }
     public static boolean isBulletTimeActive() { return btVisualActive && cinematicAlpha > 0.01f && btRadius > 1.0f; }
     public static float bulletTimeAlpha() { return cinematicAlpha; }
     public static float bulletTimeRadius() { return btRadius; }
@@ -101,6 +136,8 @@ public final class QuicksilverPowersClient {
         Minecraft mc = Minecraft.getInstance();
         var p = mc.player;
         if (p == null || mc.level == null) { reset(); return; }
+        REMOTE_ARM_VORTEX.removeIf(u -> mc.level.getPlayerByUUID(u) == null);
+        REMOTE_WALL_RUN.keySet().removeIf(u -> mc.level.getPlayerByUUID(u) == null);
 
         // Smooth cinematic fade-in & fade-out (approx 0.6s ease when toggling Bullet Time ON or OFF)
         float rate = targetCinematic > cinematicAlpha ? 0.16f : 0.11f;
@@ -153,8 +190,7 @@ public final class QuicksilverPowersClient {
             double tx = -Math.sin(orbitAngle) * 2.4;
             double tz = Math.cos(orbitAngle) * 2.4;
             p.setDeltaMovement(tx, Math.min(0.0, p.getDeltaMovement().y), tz);
-            wallRunning = false;
-            wallFace = null;
+            setLocalWallRun(false, null);
             return;
         } else {
             orbitCenter = null;
@@ -177,14 +213,12 @@ public final class QuicksilverPowersClient {
             p.setSprinting(true);
             p.setDeltaMovement(tangent.x * 0.28 + normal.x * 0.08, vy, tangent.z * 0.28 + normal.z * 0.08);
             p.fallDistance = 0f;
-            wallRunning = true;
-            wallFace = face;
+            setLocalWallRun(true, face);
         } else {
             if (wallRunning && wallFace != null && canWall) {
                 p.setDeltaMovement(wallFace.getStepX() * 0.34, 0.42, wallFace.getStepZ() * 0.34);
             }
-            wallRunning = false;
-            wallFace = null;
+            setLocalWallRun(false, null);
         }
     }
 
@@ -218,6 +252,8 @@ public final class QuicksilverPowersClient {
         armVortexing = false;
         wallRunning = false;
         wallFace = null;
+        REMOTE_ARM_VORTEX.clear();
+        REMOTE_WALL_RUN.clear();
         orbitCenter = null;
         targetCinematic = cinematicAlpha = 0f;
         btRadius = 0f;

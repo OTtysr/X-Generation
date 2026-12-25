@@ -42,6 +42,7 @@ public final class QuicksilverAnim {
         PUNCH_LEFT("quicksilver_punch_left"),
         SKID("quicksilver_skid"),
         CHARGE("quicksilver_charge"),
+        WALL_RUN("quicksilver_wall_run"),
         ARM_VORTEX("quicksilver_arm_vortex");
 
         final ResourceLocation clip;
@@ -100,11 +101,15 @@ public final class QuicksilverAnim {
                 };
             }
 
-            // Vertical wall-running pose: tilt body strongly upward along the wall while sprinting
-            if (wallRunning) {
+            // Wall-running: the dedicated quicksilver_wall_run clip carries the climbing-run pose (leaning back with legs
+            // pushing the wall, arms swept back so nothing clips into the wall). Head stays unlocked: only add a lookup
+            // tilt plus light live turn dynamics here.
+            if (current == State.WALL_RUN) {
                 return switch (part) {
-                    case "body" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(-0.92f, 0f, tv * 0.12f), Vec3f.ZERO));
-                    case "head" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(0.42f, 0f, 0f), Vec3f.ZERO));
+                    case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-0.30f, tv * 0.10f, tv * 0.08f), Vec3f.ZERO));
+                    case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(0f, tv * 0.12f, tv * 0.16f), Vec3f.ZERO));
                     default -> Optional.empty();
                 };
             }
@@ -149,7 +154,9 @@ public final class QuicksilverAnim {
                     && (Quicksilver.speedforceActive(owner)
                         || QuicksilverStrikeClient.isDashing(owner)
                         || QuicksilverStrikeClient.isCharging(owner)
-                        || QuicksilverStrikeClient.isBursting(owner));
+                        || QuicksilverStrikeClient.isBursting(owner)
+                        || QuicksilverPowersClient.isArmVortexing(owner)
+                        || QuicksilverPowersClient.isWallRunning(owner));
         }
 
         void update() {
@@ -199,7 +206,7 @@ public final class QuicksilverAnim {
                 return;
             }
             if (wallRunning) {
-                transition(State.SUPER_RUN, 4, 2.0f);
+                transition(State.WALL_RUN, 4, 1.75f);
                 return;
             }
             if (orbitRunning) {
