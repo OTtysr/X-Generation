@@ -80,25 +80,16 @@ public final class QuicksilverClient {
         int sw = event.getWindow().getGuiScaledWidth(), sh = event.getWindow().getGuiScaledHeight();
         var pos = PalladiumConfig.Client.ABILITY_BAR_POSITION.get();
         boolean vis = pos != null && pos != AbilityBarRenderer.Position.HIDDEN;
-        int barX = (vis && positionFlag(pos, "left")) ? 0 : sw - BAR_W;
+        boolean onLeft = vis && positionFlag(pos, "left");
+        int barX = onLeft ? 0 : sw - BAR_W;
         int barY = (vis && positionFlag(pos, "top")) ? 0 : sh - BAR_BOTTOM;
-        int x = barX - BAR_GAP - LOGO;
-        if (x < 0) x = barX + BAR_W + BAR_GAP;
-        int top = Mth.clamp(barY, 0, Math.max(0, sh - BAR_H));
-        int step = BAR_H / gears;
-        for (int row = 0; row < gears; row++) {
-            boolean on = (gears - 1 - row) < lit;
-            event.getGuiGraphics().blit(GEAR_LOGOS, x, top + row * step, LOGO, LOGO,
-                    on ? 0 : LOGO, 0, LOGO, LOGO, SHEET_W, LOGO);
-        }
+        int top = Mth.clamp(barY, 2, Math.max(2, sh - BAR_H - 2));
 
-        // Wolverine-style vertical 5x110 Speedforce Energy Bar placed cleanly outside the 6 gear logos
+        // 1. Wolverine-style vertical Speedforce Energy Bar tight beside the ability bar
         var g = event.getGuiGraphics();
-        int ew = 5, eh = 110;
-        int ey = Mth.clamp(top + 2, 2, Math.max(2, sh - eh - 2));
-        boolean onLeft = (vis && positionFlag(pos, "left"));
-        int ex = onLeft ? (x + LOGO + 5) : (x - 5 - ew);
-        if (ex < 2) ex = x + LOGO + 5;
+        int ew = 5, eh = 108;
+        int ey = top;
+        int ex = onLeft ? (barX + BAR_W + BAR_GAP) : (barX - BAR_GAP - ew);
         g.fill(ex - 1, ey - 1, ex + ew + 1, ey + eh + 1, clientExhausted ? 0xd58a5248 : 0xd5527696);
         g.fill(ex, ey, ex + ew, ey + eh, 0xd316202b);
         if (clientEnergy > 0) {
@@ -108,6 +99,16 @@ public final class QuicksilverClient {
             int botCol = clientExhausted ? 0xff9e3b24 : 0xff1e6da8;
             g.fillGradient(ex, surface, ex + ew, ey + eh, topCol, botCol);
             g.fill(ex, surface, ex + ew, surface + 1, clientExhausted ? 0xffffd8c4 : 0xffeefaff);
+        }
+
+        // 2. 6 lightning gear logos cleanly outside the energy bar
+        int gx = onLeft ? (ex + ew + 5) : (ex - 5 - LOGO);
+        if (gx < 2) gx = ex + ew + 5;
+        int step = BAR_H / gears;
+        for (int row = 0; row < gears; row++) {
+            boolean on = (gears - 1 - row) < lit;
+            g.blit(GEAR_LOGOS, gx, top + row * step, LOGO, LOGO,
+                    on ? 0 : LOGO, 0, LOGO, LOGO, SHEET_W, LOGO);
         }
     }
 
