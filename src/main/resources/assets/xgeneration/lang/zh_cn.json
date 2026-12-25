@@ -480,7 +480,7 @@
   "ability.xgeneration.quicksilver.speedforce": "神速力",
   "ability.xgeneration.quicksilver.speedforce.desc": "开关神速力：开启后启用 6 挡超速（Ctrl+滚轮）、2 挡起水上飘与墙上奔跑、左键实体连击、右键旋风吹飞灭火与蹲下+空格爆发起跑。",
   "ability.xgeneration.quicksilver.orbit_tornado": "极速绕圈 · 龙卷风",
-  "ability.xgeneration.quicksilver.orbit_tornado.desc": "按住绕圈狂奔制造龙卷风：每绕 1 圈（约 0.2 秒）增加 0.5 秒龙卷风持续时间；龙卷风卷起实体与地表方块，飞旋方块撞击实体造成伤害。",
+  "ability.xgeneration.quicksilver.orbit_tornado.desc": "按住绕圈狂奔制造龙卷风：每绕 1 圈（约 0.2 秒）增加 0.5 秒持续时间，挡位越高龙卷风越大；卷起范围内生物并持续造成风切伤害，不破坏方块。",
   "ability.xgeneration.quicksilver.bullet_time": "子弹时间",
   "ability.xgeneration.quicksilver.bullet_time.desc": "开关大范围时间减速领域与电影视角：减速幅度随当前神速力挡位动态缩放；视野内无遮挡目标全额慢放，隔墙或身后不可见目标仅轻度减速（支持多人）。",
   "hud.xgeneration.quicksilver.gear.dash": "二档 · 疾驰",

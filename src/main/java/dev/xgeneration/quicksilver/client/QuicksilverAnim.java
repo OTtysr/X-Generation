@@ -177,19 +177,26 @@ public final class QuicksilverAnim {
                 transition(State.ARM_VORTEX, 4, 1.65f);
                 return;
             }
+            if (QuicksilverStrikeClient.isCharging(owner)) {
+                pivotPhase += Math.abs(dyaw) * 0.045f;
+                peakSpeed = 0f;
+                skidTicks = 0;
+                transition(State.CHARGE, 5, 1.0f + charge01 * 0.55f);
+                return;
+            }
+            // Yield cleanly to vanilla sneak whenever crouching (prevents torso/leg offset mismatch!)
+            if (owner.isCrouching() && !QuicksilverStrikeClient.isDashing(owner)) {
+                peakSpeed = 0f;
+                skidTicks = 0;
+                transition(State.IDLE, 3, 1.0f);
+                return;
+            }
             if (wallRunning) {
                 transition(State.SUPER_RUN, 4, 2.0f);
                 return;
             }
             if (orbitRunning) {
                 transition(State.SUPER_RUN, 3, 2.4f);
-                return;
-            }
-            if (QuicksilverStrikeClient.isCharging(owner)) {
-                pivotPhase += Math.abs(dyaw) * 0.045f;
-                peakSpeed = 0f;
-                skidTicks = 0;
-                transition(State.CHARGE, 5, 1.0f + charge01 * 0.55f);
                 return;
             }
             pivotPhase = 0f;

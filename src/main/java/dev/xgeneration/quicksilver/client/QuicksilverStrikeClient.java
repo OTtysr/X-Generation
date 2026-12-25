@@ -147,8 +147,9 @@ public final class QuicksilverStrikeClient {
             in.jumping = false;
         }
         boolean wantCharge = canChargeStart(p) && in.shiftKeyDown && in.jumping && localTicksLeft == 0;
-        if (wantCharge || (charging && in.shiftKeyDown && in.jumping)) {
+        if (wantCharge || (charging && mc.options.keyShift.isDown() && mc.options.keyJump.isDown())) {
             in.jumping = false;
+            in.shiftKeyDown = false; // prevent vanilla crouch hip/leg offset from fighting quicksilver_charge
             in.forwardImpulse = 0f;
             in.leftImpulse = 0f;
             in.up = in.down = in.left = in.right = false;

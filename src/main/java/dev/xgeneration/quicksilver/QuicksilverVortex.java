@@ -10,7 +10,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -23,11 +22,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -38,11 +35,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Quicksilver wind abilities with custom smooth OGG audio and rich 3D spiral VFX:
- * 1. Right-Click Arm-Spin Cyclone: zero damage, knocks back / launches foes & projectiles, extinguishes fire,
- *    and fixes player movement to a slower speed independent of gear.
- * 2. Skill 2 Orbit Tornado: wide 5.2-block sprint circle (~0.2s = 4t per loop -> +0.5s = +10t duration);
- *    12-block tornado lifts entities and surface blocks, and orbiting blocks deal collision damage to entities.
+ * Quicksilver wind abilities:
+ * 1. Right-Click Flash Twin Arm-Spin Cyclones: zero damage, knocks back / launches foes & projectiles
+ *    along 14.5-block twin funnels, extinguishes fire, and fixes player movement to a slower speed.
+ * 2. Skill 2 Gear-Scaled Orbit Tornado: ~0.2s (4t) per circle adds +0.5s (10t) duration; size scales with gear;
+ *    lifts & swirls entities without lifting blocks, dealing continuous wind-shear damage to caught mobs.
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class QuicksilverVortex {
@@ -51,24 +48,9 @@ public final class QuicksilverVortex {
     public static final int MAX_TORNADO_TICKS = 160;     // 8.0s cap
     public static final double ORBIT_RADIUS = 5.2;
     public static final double TORNADO_PULL_RADIUS = 12.0;
-    public static final double ARM_VORTEX_RANGE = 14.5;  // Flash-style long twin hand funnels
-    public static final float BLOCK_HIT_DAMAGE = 4.5f;
-
-    /** Gear-scaled tornado size multiplier (Gear 1: 0.75x .. Gear 6: 2.05x towering ~30-block tornado). */
-    public static float tornadoScaleForGear(int gearTier) {
-        return switch (Mth.clamp(gearTier, 1, 6)) {
-            case 1 -> 0.75f;
-            case 2 -> 0.95f;
-            case 3 -> 1.15f;
-            case 4 -> 1.40f;
-            case 5 -> 1.70f;
-            default -> 2.05f;
-        };
-    }
-
-    public static double orbitRadiusForGear(int gearTier) {
-        return 3.8 + 0.65 * Mth.clamp(gearTier, 1, 6);
-    }
+    public static final double ARM_VORTEX_RANGE = 14.5;
+    public static final float TORNADO_TICK_DAMAGE = 1.5f;
+    public static final int TORNADO_DAMAGE_INTERVAL = 8; // every 0.4s
 
     private static final class Sfx {
         static final SoundEvent ARM_VORTEX = SoundEvent.createVariableRangeEvent(XGeneration.id("quicksilver.arm_vortex"));
@@ -98,7 +80,6 @@ public final class QuicksilverVortex {
         int remainingTicks;
         float scale;
         int age;
-        final List<OrbitBlock> blocks = new ArrayList<>();
 
         Tornado(ServerLevel level, UUID ownerId, Vec3 center, int initialTicks, float scale) {
             this.id = nextTornadoId++;
@@ -110,21 +91,23 @@ public final class QuicksilverVortex {
         }
     }
 
-    private static final class OrbitBlock {
-        final FallingBlockEntity entity;
-        final BlockState state;
-        double angle, height, radius;
+    private QuicksilverVortex() {}
 
-        OrbitBlock(FallingBlockEntity entity, BlockState state, double angle, double height, double radius) {
-            this.entity = entity;
-            this.state = state;
-            this.angle = angle;
-            this.height = height;
-            this.radius = radius;
-        }
+    /** Gear-scaled tornado size multiplier (Gear 1: 0.75x .. Gear 6: 2.05x towering ~30-block tornado). */
+    public static float tornadoScaleForGear(int gearTier) {
+        return switch (Mth.clamp(gearTier, 1, 6)) {
+            case 1 -> 0.75f;
+            case 2 -> 0.95f;
+            case 3 -> 1.15f;
+            case 4 -> 1.40f;
+            case 5 -> 1.70f;
+            default -> 2.05f;
+        };
     }
 
-    private QuicksilverVortex() {}
+    public static double orbitRadiusForGear(int gearTier) {
+        return 3.8 + 0.65 * Mth.clamp(gearTier, 1, 6);
+    }
 
     public static void setArmVortex(ServerPlayer p, boolean active) {
         if (p == null) return;
@@ -178,12 +161,11 @@ public final class QuicksilverVortex {
         Vec3 eye = p.getEyePosition().add(0.0, -0.25, 0.0);
         Vec3 look = p.getLookAngle().normalize();
 
-        // Visual cone is rendered cleanly via Photon BeamEmitter in QuicksilverPhotonVfx (no snowball cloud spam)
         if (p.tickCount % 10 == 0) {
             lvl.playSound(null, p.blockPosition(), Sfx.ARM_VORTEX, SoundSource.PLAYERS, 0.48f, 1.0f);
         }
 
-        // Knockback & launch entities/projectiles along Flash-style long 14.5-block twin funnels (ZERO damage)
+        // Knockback & launch entities/projectiles along 14.5-block Flash twin funnels (ZERO damage)
         AABB coneBox = new AABB(eye, eye.add(look.scale(ARM_VORTEX_RANGE))).inflate(3.6);
         for (Entity target : lvl.getEntities(p, coneBox, ent -> ent.isAlive() && !ent.isSpectator())) {
             Vec3 to = target.getBoundingBox().getCenter().subtract(eye);
@@ -243,11 +225,9 @@ public final class QuicksilverVortex {
             run = new OrbitRun(t, startAngle);
             ORBITS.put(id, run);
         } else {
-            // Allow scaling up live if the player shifts to a higher gear while orbiting
             run.tornado.scale = Math.max(run.tornado.scale, scale);
         }
 
-        // Advance 1 full circle every ORBIT_LOOP_TICKS (4 ticks = 0.2s); client drives smooth LocalPlayer orbit
         run.angle += (Math.PI * 2.0) / ORBIT_LOOP_TICKS;
         run.loopTick++;
         if (run.loopTick >= ORBIT_LOOP_TICKS) {
@@ -265,7 +245,6 @@ public final class QuicksilverVortex {
             Tornado t = it.next();
             if (--t.remainingTicks <= 0) {
                 QuicksilverNet.broadcastTornado(t.level, t.id, t.center, 0, t.scale);
-                releaseBlocks(t);
                 it.remove();
                 continue;
             }
@@ -287,17 +266,18 @@ public final class QuicksilverVortex {
                     Mth.clamp(0.48f + 0.16f * sc, 0.45f, 0.85f), Mth.clamp(1.12f - 0.14f * sc, 0.72f, 1.15f));
         }
 
-        // Pull and swirl nearby entities upward (radius & height scale dynamically with gear!)
         double pullR = TORNADO_PULL_RADIUS * sc;
         double pullH = 14.5 * sc;
+        boolean doDamageTick = (t.age % TORNADO_DAMAGE_INTERVAL == 0);
+        float dmg = TORNADO_TICK_DAMAGE * Mth.clamp(0.75f + 0.45f * sc, 1.0f, 1.8f);
+        ServerPlayer owner = doDamageTick ? lvl.getServer().getPlayerList().getPlayer(t.ownerId) : null;
+
         AABB box = new AABB(c.x - pullR, c.y - 2.0, c.z - pullR, c.x + pullR, c.y + pullH, c.z + pullR);
-        List<LivingEntity> victims = new ArrayList<>();
         for (Entity ent : lvl.getEntities((Entity) null, box, ent -> ent.isAlive() && !ent.isSpectator()
-                && !ent.getUUID().equals(t.ownerId) && !(ent instanceof FallingBlockEntity))) {
+                && !ent.getUUID().equals(t.ownerId))) {
             Vec3 rel = ent.position().subtract(c);
             double horiz = Math.hypot(rel.x, rel.z);
             if (horiz > pullR) continue;
-            if (ent instanceof LivingEntity le) victims.add(le);
             if (ent instanceof LivingEntity || ent instanceof ItemEntity) {
                 double rx = horiz > 1e-4 ? rel.x / horiz : 1.0;
                 double rz = horiz > 1e-4 ? rel.z / horiz : 0.0;
@@ -309,77 +289,13 @@ public final class QuicksilverVortex {
                 ent.setDeltaMovement(vx, vy, vz);
                 ent.hurtMarked = true;
             }
-        }
-
-        // Lift safe surface blocks across gear-scaled footprint
-        int maxBlocks = Mth.clamp(Math.round(8 * sc), 5, 16);
-        if (t.age % 4 == 0 && t.blocks.size() < maxBlocks
-                && lvl.getGameRules().getBoolean(GameRules.RULE_MOBGRIEFING)) {
-            tryLiftBlock(t);
-        }
-
-        ServerPlayer owner = lvl.getServer().getPlayerList().getPlayer(t.ownerId);
-        Iterator<OrbitBlock> bit = t.blocks.iterator();
-        while (bit.hasNext()) {
-            OrbitBlock ob = bit.next();
-            if (!ob.entity.isAlive()) { bit.remove(); continue; }
-            ob.angle += 0.54;
-            ob.height = Mth.clamp(ob.height + 0.10 * sc, 1.1, 11.5 * sc);
-            ob.radius = (1.3 + ob.height * 0.30) * Mth.clamp(sc * 0.85, 0.75, 1.65);
-            double nx = c.x + Math.cos(ob.angle) * ob.radius;
-            double ny = c.y + ob.height;
-            double nz = c.z + Math.sin(ob.angle) * ob.radius;
-            ob.entity.time = 1;
-            ob.entity.setDeltaMovement((nx - ob.entity.getX()) * 0.78, (ny - ob.entity.getY()) * 0.65, (nz - ob.entity.getZ()) * 0.78);
-            ob.entity.hurtMarked = true;
-
-            AABB hitBox = ob.entity.getBoundingBox().inflate(0.65);
-            for (LivingEntity victim : victims) {
-                if (!victim.isAlive() || !hitBox.intersects(victim.getBoundingBox())) continue;
-                var src = owner != null ? lvl.damageSources().playerAttack(owner) : lvl.damageSources().fallingBlock(ob.entity);
-                victim.hurt(src, BLOCK_HIT_DAMAGE);
-                lvl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ob.state),
-                        victim.getX(), victim.getY() + victim.getBbHeight() * 0.5, victim.getZ(), 10, 0.25, 0.25, 0.25, 0.12);
-                lvl.playSound(null, victim.blockPosition(), ob.state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.70f, 1.0f);
-                ob.entity.discard();
-                bit.remove();
-                break;
+            // Continuous wind-shear damage to living entities caught in the tornado (zero block griefing!)
+            if (doDamageTick && ent instanceof LivingEntity living) {
+                if (owner != null && owner.isAlliedTo(living)) continue;
+                var src = owner != null ? lvl.damageSources().playerAttack(owner) : lvl.damageSources().magic();
+                living.hurt(src, dmg);
             }
         }
-    }
-
-    private static void tryLiftBlock(Tornado t) {
-        ServerLevel lvl = t.level;
-        var rng = lvl.getRandom();
-        double maxR = 6.5 * t.scale;
-        for (int tries = 0; tries < 8; tries++) {
-            double a = rng.nextDouble() * Math.PI * 2.0;
-            double r = 1.4 + rng.nextDouble() * maxR;
-            BlockPos bp = BlockPos.containing(t.center.x + Math.cos(a) * r, t.center.y - 0.5, t.center.z + Math.sin(a) * r);
-            if (lvl.isEmptyBlock(bp)) bp = bp.below();
-            BlockState st = lvl.getBlockState(bp);
-            if (st.isAir() || !lvl.isEmptyBlock(bp.above()) || st.hasBlockEntity() || !st.getFluidState().isEmpty()) continue;
-            float hard = st.getDestroySpeed(lvl, bp);
-            if (hard < 0f || hard > 2.5f) continue;
-
-            FallingBlockEntity fbe = FallingBlockEntity.fall(lvl, bp, st);
-            fbe.dropItem = false;
-            fbe.time = 1;
-            t.blocks.add(new OrbitBlock(fbe, st, a, 1.2, r));
-            return;
-        }
-    }
-
-    private static void releaseBlocks(Tornado t) {
-        for (OrbitBlock ob : t.blocks) {
-            if (!ob.entity.isAlive()) continue;
-            ob.entity.dropItem = true;
-            Vec3 out = ob.entity.position().subtract(t.center).multiply(1, 0, 1);
-            if (out.lengthSqr() > 1e-4) out = out.normalize();
-            ob.entity.setDeltaMovement(out.x * 0.55, 0.30, out.z * 0.55);
-            ob.entity.hurtMarked = true;
-        }
-        t.blocks.clear();
     }
 
     private static void clear(UUID id) { ARM_VORTEX.remove(id); ORBITS.remove(id); }

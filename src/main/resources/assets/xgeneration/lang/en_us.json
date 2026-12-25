@@ -480,7 +480,7 @@
   "ability.xgeneration.quicksilver.speedforce": "Speed Force",
   "ability.xgeneration.quicksilver.speedforce.desc": "Toggle Speed Force: enables 6 speed gears (Ctrl+Scroll), water-skimming & wall-running (Gear 2+), Left-Click entity blitz, Right-Click cyclone, and Sneak+Space crouch-start burst.",
   "ability.xgeneration.quicksilver.orbit_tornado": "Orbit Tornado",
-  "ability.xgeneration.quicksilver.orbit_tornado.desc": "Hold to sprint in tight circles (~0.2s/loop, +0.5s tornado duration per loop). The tornado lifts entities and surface blocks; flying blocks deal impact damage to entities.",
+  "ability.xgeneration.quicksilver.orbit_tornado.desc": "Hold to sprint in circles (~0.2s/loop, +0.5s duration per loop; scales bigger with higher gears). Lifts nearby entities and deals continuous wind-shear damage without lifting blocks.",
   "ability.xgeneration.quicksilver.bullet_time": "Bullet Time",
   "ability.xgeneration.quicksilver.bullet_time.desc": "Toggle wide-radius time dilation & cinematic view: slowdown scales dynamically with your current gear; visible targets slow heavily while occluded or off-screen targets slow mildly (multiplayer-ready).",
   "hud.xgeneration.quicksilver.gear.dash": "Gear 2 · Dash",

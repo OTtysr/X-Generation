@@ -1968,25 +1968,25 @@
           "position": {
             "0.0": {
               "vector": [
-                0.0,
-                0.1,
-                0.4
+                0,
+                -1.2,
+                0.3
               ],
               "easing": "easeInOutSine"
             },
             "0.4": {
               "vector": [
-                0.0,
-                -0.2,
-                0.5
+                0,
+                -1.5,
+                0.4
               ],
               "easing": "easeInOutSine"
             },
             "0.8": {
               "vector": [
-                0.0,
-                0.1,
-                0.4
+                0,
+                -1.2,
+                0.3
               ],
               "easing": "easeInOutSine"
             }
@@ -2502,54 +2502,6 @@
       "animation_length": 0.24,
       "loop": true,
       "bones": {
-        "body": {
-          "rotation": {
-            "0.0": {
-              "vector": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "easing": "easeInOutSine"
-            },
-            "0.24": {
-              "vector": [
-                0.0,
-                0.0,
-                0.0
-              ],
-              "easing": "easeInOutSine"
-            }
-          }
-        },
-        "torso": {
-          "rotation": {
-            "0.0": {
-              "vector": [
-                0.0,
-                8.0,
-                3.0
-              ],
-              "easing": "easeInOutSine"
-            },
-            "0.12": {
-              "vector": [
-                0.0,
-                -8.0,
-                -3.0
-              ],
-              "easing": "easeInOutSine"
-            },
-            "0.24": {
-              "vector": [
-                0.0,
-                8.0,
-                3.0
-              ],
-              "easing": "easeInOutSine"
-            }
-          }
-        },
         "rightArm": {
           "rotation": {
             "0.0": {

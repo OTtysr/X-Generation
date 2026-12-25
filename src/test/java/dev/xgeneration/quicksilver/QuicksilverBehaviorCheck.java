@@ -53,7 +53,7 @@ public final class QuicksilverBehaviorCheck {
                     "higher gear must produce larger tornado");
         }
         check(QuicksilverVortex.tornadoScaleForGear(6) >= 2.0f, "Gear 6 tornado must be massive (>=2x)");
-        check(QuicksilverVortex.BLOCK_HIT_DAMAGE > 0f, "orbiting blocks must damage entities");
+        check(QuicksilverVortex.TORNADO_TICK_DAMAGE > 0f && QuicksilverVortex.TORNADO_DAMAGE_INTERVAL > 0, "tornado deals continuous damage");
 
         // Bullet Time: 28-block radius, gear-scaled slowdown, occluded/off-screen slows much less than visible
         check(Math.abs(QuicksilverBulletTime.RADIUS - 28.0) < 1e-9, "Bullet Time radius must be 28.0");
@@ -77,6 +77,10 @@ public final class QuicksilverBehaviorCheck {
             check(obj.get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
             check(!obj.getAsJsonObject("bones").has("head"), "head bone must stay unlocked for mouse tracking: " + clip);
         }
+        // Arm vortex must ONLY animate arms so standing & crouching never misalign torso/legs
+        var avBones = anims.getAsJsonObject("quicksilver_arm_vortex").getAsJsonObject("bones");
+        check(!avBones.has("body") && !avBones.has("torso") && !avBones.has("rightLeg") && !avBones.has("leftLeg"),
+                "quicksilver_arm_vortex must be arms-only to prevent crouch misalignment");
         // Verify all 5 custom Quicksilver OGG sound assets, wind mist texture, and 3 skill icons exist
         for (String sfx : new String[]{"burst_launch", "arm_vortex", "tornado_loop", "bullet_time_on", "bullet_time_off"}) {
             check(Path.of("src/main/resources/assets/xgeneration/sounds/quicksilver/" + sfx + ".ogg").toFile().length() > 1000,
