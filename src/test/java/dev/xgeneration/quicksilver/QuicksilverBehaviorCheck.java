@@ -5,7 +5,7 @@ import java.io.FileReader;
 import java.nio.file.Path;
 import net.minecraft.world.phys.Vec3;
 
-/** Behavioral checks for Quicksilver gears, entity-only Left-Click 4-dash combo, crouch-start burst, and clips. */
+/** Behavioral checks for Quicksilver gears, entity-only Left-Click 6-dash combo, crouch-start burst, and clips. */
 public final class QuicksilverBehaviorCheck {
     private static void check(boolean cond, String msg) {
         if (!cond) throw new AssertionError("FAIL: " + msg);
@@ -23,9 +23,9 @@ public final class QuicksilverBehaviorCheck {
         check(Quicksilver.Gear.STRIDE.step(-1) == Quicksilver.Gear.BLITZ, "wrap backward");
         check(Quicksilver.Gear.BLITZ.step(1) == Quicksilver.Gear.STRIDE, "wrap forward");
 
-        // Entity-only Left-Click 4-dash combo + recovery constants
+        // Entity-only Left-Click 6-dash combo + recovery constants
         check(Math.abs(QuicksilverStrike.LOCK_RANGE - 14.0) < 1e-9, "LOCK_RANGE must be 14.0");
-        check(QuicksilverStrike.MAX_COMBO_DASHES == 4, "MAX_COMBO_DASHES must be 4");
+        check(QuicksilverStrike.MAX_COMBO_DASHES == 6, "MAX_COMBO_DASHES must be 6");
         check(QuicksilverStrike.RECOVERY_TICKS == 16, "RECOVERY_TICKS must be 16");
         check(QuicksilverStrike.MAX_CHARGE_TICKS == 30, "MAX_CHARGE_TICKS must be 30");
 

@@ -25,11 +25,13 @@ import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.threetag.palladium.PalladiumConfig;
+import net.threetag.palladium.client.screen.AbilityBarRenderer;
 import org.joml.Matrix4f;
 
 /**
  * Client controller for Quicksilver:
- * - Left-Click (entity-only): hold to chain up to 4 target dashes/strikes + 16t recovery.
+ * - Left-Click (entity-only): hold to chain up to 6 target dashes/strikes + 16t recovery.
  * - Sneak+Space (on ground): capped crouch-start charge -> explosive burst sprint in release direction
  *   with decaying speed and decaying turn resistance.
  */
@@ -187,7 +189,7 @@ public final class QuicksilverStrikeClient {
             postLaunchJumpSuppress = 6; // prevent accidental skyward jump when releasing Shift before Space
         }
 
-        // Left-Click entity-only 4-dash combo
+        // Left-Click entity-only 6-dash combo
         if (charging || !canStrike(p) || p.isShiftKeyDown() || mc.screen != null || mc.isPaused()) return;
         if (!mc.options.keyAttack.isDown()) return;
         if (recoveryTicksLeft > 0 || localTicksLeft > 0 || reqCd > 0) return;
@@ -239,34 +241,59 @@ public final class QuicksilverStrikeClient {
         var p = mc.player;
         if (mc.level == null || mc.options.hideGui || mc.screen != null || !canPower(p)) return;
         GuiGraphics g = e.getGuiGraphics();
-        int cx = e.getWindow().getGuiScaledWidth() / 2, cy = e.getWindow().getGuiScaledHeight() / 2;
 
-        if (charging) {
+        if (!charging && canStrike(p)) {
+            LivingEntity target = findLockTarget(mc, e.getPartialTick());
+            if (target != null) {
+                float[] s = project(mc, target.getBoundingBox().getCenter());
+                if (s != null) drawBracketBox(g, Math.round(s[0]), Math.round(s[1]));
+            }
+        }
+
+        boolean showCharge = charging;
+        boolean showCombo = canStrike(p) && (recoveryTicksLeft > 0 || comboRemaining < QuicksilverStrike.MAX_COMBO_DASHES);
+        if (!showCharge && !showCombo) return;
+
+        int sw = e.getWindow().getGuiScaledWidth(), sh = e.getWindow().getGuiScaledHeight();
+        var pos = PalladiumConfig.Client.ABILITY_BAR_POSITION.get();
+        boolean vis = pos != null && pos != AbilityBarRenderer.Position.HIDDEN;
+        boolean onLeft = vis && (pos == AbilityBarRenderer.Position.BOTTOM_LEFT || pos == AbilityBarRenderer.Position.TOP_LEFT);
+        boolean onTop = vis && (pos == AbilityBarRenderer.Position.TOP_LEFT || pos == AbilityBarRenderer.Position.TOP_RIGHT);
+
+        // Anchor flush against the inner side of Palladium's 52x28 power indicator box
+        int max = QuicksilverStrike.MAX_COMBO_DASHES;
+        int barW = max * 9 - 2; // 52px for 6 pips (matches charge bar width cleanly)
+        int barH = 4;
+        int x0 = onLeft ? 53 : Math.max(sw / 2 + 94, sw - 52 - barW - 1);
+        int boxMidY = onTop ? 14 : sh - 14;
+        int chargeY = (showCharge && showCombo) ? (boxMidY - 6) : (boxMidY - barH / 2);
+        int comboY = (showCharge && showCombo) ? (boxMidY + 2) : (boxMidY - barH / 2);
+
+        if (showCharge) {
             float ratio = Mth.clamp((float) chargeTicks / QuicksilverStrike.MAX_CHARGE_TICKS, 0f, 1f);
-            int w = 44, x0 = cx - w / 2, y0 = cy + 14;
-            int fill = Math.round(w * ratio);
-            int col = ratio >= 0.99f ? 0xFFFFFFFF : 0xFF8CEEFF;
-            g.fill(x0 - 1, y0 - 1, x0 + w + 1, y0 + 4, 0xAA000000);
-            g.fill(x0, y0, x0 + w, y0 + 3, 0x44223344);
-            if (fill > 0) g.fill(x0, y0, x0 + fill, y0 + 3, col);
-            return;
+            int fill = Math.round(barW * ratio);
+            boolean full = ratio >= 0.99f;
+            g.fill(x0 - 1, chargeY - 1, x0 + barW + 1, chargeY + barH + 1, full ? 0xE5D8F6FF : 0xD5527696);
+            g.fill(x0, chargeY, x0 + barW, chargeY + barH, 0xD316202B);
+            if (fill > 0) {
+                g.fillGradient(x0, chargeY, x0 + fill, chargeY + barH,
+                        full ? 0xFFFFFFFF : 0xFF8CEEFF, full ? 0xFFB8F2FF : 0xFF1E6DA8);
+                g.fill(x0 + fill - 1, chargeY, x0 + fill, chargeY + barH, 0xFFEEFAFF);
+            }
         }
 
-        if (!canStrike(p)) return;
-        LivingEntity target = findLockTarget(mc, e.getPartialTick());
-        if (target != null) {
-            float[] s = project(mc, target.getBoundingBox().getCenter());
-            if (s != null) drawBracketBox(g, Math.round(s[0]), Math.round(s[1]));
-        }
-        if (recoveryTicksLeft > 0 || comboRemaining < QuicksilverStrike.MAX_COMBO_DASHES) {
-            int y = cy + 13;
+        if (showCombo) {
             int lit = recoveryTicksLeft > 0 ? 0 : comboRemaining;
-            int dimCol = recoveryTicksLeft > 0 ? 0x88AA5533 : 0x44223344;
-            int x0 = cx - 17;
-            for (int i = 0; i < 4; i++) {
+            int frameCol = recoveryTicksLeft > 0 ? 0xD58A5248 : 0xD5527696;
+            int dimCol = recoveryTicksLeft > 0 ? 0x997A3624 : 0xD316202B;
+            for (int i = 0; i < max; i++) {
                 int x = x0 + i * 9;
-                g.fill(x - 1, y - 1, x + 8, y + 4, 0x99000000);
-                g.fill(x, y, x + 7, y + 3, i < lit ? 0xFFE8FAFF : dimCol);
+                g.fill(x - 1, comboY - 1, x + 8, comboY + barH + 1, frameCol);
+                if (i < lit) {
+                    g.fillGradient(x, comboY, x + 7, comboY + barH, 0xFFE8FAFF, 0xFF66D8FF);
+                } else {
+                    g.fill(x, comboY, x + 7, comboY + barH, dimCol);
+                }
             }
         }
     }

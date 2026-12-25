@@ -4,7 +4,6 @@ import dev.xgeneration.XGeneration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
@@ -30,14 +29,14 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * Server-owned Quicksilver combat & crouch-start burst:
- * - Left-Click (kind=0): entity-only 4-dash target strike combo + 16t post-combo recovery.
+ * - Left-Click (kind=0): entity-only 6-dash target strike combo + 16t post-combo recovery.
  * - Sneak+Space (kind=1 hold, kind=2 release, kind=3 cancel): capped crouch-start charge -> explosive burst sprint
  *   in the release direction with decaying speed and decaying turn resistance.
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class QuicksilverStrike {
     public static final double LOCK_RANGE = 14.0;
-    public static final int MAX_COMBO_DASHES = 4;
+    public static final int MAX_COMBO_DASHES = 6;
     public static final int RECOVERY_TICKS = 16; // 0.8s post-combo recovery
     public static final int MAX_CHARGE_TICKS = 30; // 1.5s charge cap
     public static final int MIN_CHARGE_TICKS = 4;
@@ -135,7 +134,7 @@ public final class QuicksilverStrike {
     private static boolean canStrike(ServerPlayer p) { return canPowerAct(p); }
 
     /**
-     * kind=0: Left-Click entity-only target strike (up to 4 in a row, then RECOVERY_TICKS cooldown).
+     * kind=0: Left-Click entity-only target strike (up to 6 in a row, then RECOVERY_TICKS cooldown).
      * kind=1: Begin/hold crouch-start charge (Sneak+Space on ground).
      * kind=2: Release crouch-start -> launch burst sprint along lookDir.
      * kind=3: Cancel crouch-start charge.
@@ -277,7 +276,6 @@ public final class QuicksilverStrike {
         if (clearPath(p, bodyCenter(p), cand.add(0, p.getBbHeight() * 0.5, 0))
                 && p.serverLevel().noCollision(p, p.getBoundingBox().move(cand.subtract(p.position())))) {
             p.teleportTo(cand.x, cand.y, cand.z);
-            p.serverLevel().sendParticles(ParticleTypes.CLOUD, cand.x, cand.y + 0.5, cand.z, 4, 0.2, 0.2, 0.2, 0.02);
         }
         punch(p, target);
     }
@@ -384,9 +382,6 @@ public final class QuicksilverStrike {
             target.knockback(0.12, dir.x, dir.z);
             target.hurtMarked = true;
             ServerLevel lvl = p.serverLevel();
-            double x = target.getX(), y = target.getY() + target.getBbHeight() * 0.58, z = target.getZ();
-            lvl.sendParticles(ParticleTypes.CRIT, x, y, z, 12, 0.25, 0.28, 0.25, 0.16);
-            lvl.sendParticles(ParticleTypes.SWEEP_ATTACK, x, y, z, 1, 0, 0, 0, 0);
             lvl.playSound(null, target.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.75f, 1.35f);
         }
         Vec3 v = p.getDeltaMovement();
