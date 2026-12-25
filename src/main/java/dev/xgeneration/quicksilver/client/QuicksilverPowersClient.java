@@ -100,7 +100,7 @@ public final class QuicksilverPowersClient {
             }
         }
 
-        // Right-Click arm-spin cyclone toggle sync + immediate local swirl particles
+        // Right-Click arm-spin cyclone toggle sync (visuals handled by Photon in QuicksilverPhotonVfx)
         boolean holdingUse = mc.screen == null && !mc.isPaused() && mc.options.keyUse.isDown();
         boolean wantVortex = holdingUse && Quicksilver.speedforceActive(p) && p.getMainHandItem().isEmpty()
                 && !QuicksilverStrikeClient.isCharging(p) && !QuicksilverStrikeClient.isDashing(p)
@@ -108,21 +108,6 @@ public final class QuicksilverPowersClient {
         if (wantVortex != armVortexing) {
             armVortexing = wantVortex;
             QuicksilverNet.sendArmVortex(armVortexing);
-        }
-        if (armVortexing) {
-            Vec3 eye = p.getEyePosition().add(0.0, -0.22, 0.0);
-            Vec3 look = p.getLookAngle().normalize();
-            Vec3 right = look.cross(new Vec3(0, 1, 0));
-            right = right.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : right.normalize();
-            Vec3 up = right.cross(look).normalize();
-            double a = p.tickCount * 1.8;
-            for (int i = 0; i < 4; i++) {
-                double dist = 0.8 + i * 1.4;
-                double r = 0.35 + i * 0.30;
-                double ang = a + i * 1.3;
-                Vec3 pt = eye.add(look.scale(dist)).add(right.scale(Math.cos(ang) * r)).add(up.scale(Math.sin(ang) * r));
-                mc.level.addParticle(ParticleTypes.CLOUD, pt.x, pt.y, pt.z, look.x * 0.25, look.y * 0.25, look.z * 0.25);
-            }
         }
     }
 

@@ -2688,15 +2688,7 @@
           "rotation": {
             "0.0": {
               "vector": [
-                10,
                 0,
-                0
-              ],
-              "easing": "linear"
-            },
-            "0.12": {
-              "vector": [
-                12,
                 0,
                 0
               ],
@@ -2704,7 +2696,7 @@
             },
             "0.24": {
               "vector": [
-                10,
+                0,
                 0,
                 0
               ],
@@ -2716,24 +2708,24 @@
           "rotation": {
             "0.0": {
               "vector": [
+                0,
                 6,
-                8,
                 0
               ],
               "easing": "linear"
             },
             "0.12": {
               "vector": [
-                6,
-                -8,
+                0,
+                -6,
                 0
               ],
               "easing": "linear"
             },
             "0.24": {
               "vector": [
+                0,
                 6,
-                8,
                 0
               ],
               "easing": "linear"
@@ -2832,17 +2824,17 @@
           "rotation": {
             "0.0": {
               "vector": [
-                -12,
                 0,
-                6
+                0,
+                4
               ],
               "easing": "linear"
             },
             "0.24": {
               "vector": [
-                -12,
                 0,
-                6
+                0,
+                4
               ],
               "easing": "linear"
             }
@@ -2852,17 +2844,17 @@
           "rotation": {
             "0.0": {
               "vector": [
-                14,
                 0,
-                -6
+                0,
+                -4
               ],
               "easing": "linear"
             },
             "0.24": {
               "vector": [
-                14,
                 0,
-                -6
+                0,
+                -4
               ],
               "easing": "linear"
             }

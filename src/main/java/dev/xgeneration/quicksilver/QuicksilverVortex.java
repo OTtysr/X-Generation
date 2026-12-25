@@ -65,6 +65,7 @@ public final class QuicksilverVortex {
     private static final Set<UUID> ARM_VORTEX = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, OrbitRun> ORBITS = new HashMap<>();
     private static final List<Tornado> TORNADOES = new ArrayList<>();
+    private static int nextTornadoId = 1;
 
     private static final class OrbitRun {
         final Tornado tornado;
@@ -74,6 +75,7 @@ public final class QuicksilverVortex {
     }
 
     private static final class Tornado {
+        final int id;
         final ServerLevel level;
         final UUID ownerId;
         final Vec3 center;
@@ -82,6 +84,7 @@ public final class QuicksilverVortex {
         final List<OrbitBlock> blocks = new ArrayList<>();
 
         Tornado(ServerLevel level, UUID ownerId, Vec3 center, int initialTicks) {
+            this.id = nextTornadoId++;
             this.level = level;
             this.ownerId = ownerId;
             this.center = center;
@@ -156,31 +159,8 @@ public final class QuicksilverVortex {
         ServerLevel lvl = p.serverLevel();
         Vec3 eye = p.getEyePosition().add(0.0, -0.25, 0.0);
         Vec3 look = p.getLookAngle().normalize();
-        Vec3 right = look.cross(new Vec3(0, 1, 0));
-        if (right.lengthSqr() < 1e-4) right = new Vec3(1, 0, 0);
-        else right = right.normalize();
-        Vec3 up = right.cross(look).normalize();
 
-        // Rich dual-helix expanding wind vortex cone visible to all nearby players
-        double phase = p.tickCount * 1.45;
-        for (int ring = 0; ring < 6; ring++) {
-            double dist = 1.1 + ring * 1.25;
-            double r = 0.45 + ring * 0.34;
-            for (int strand = 0; strand < 2; strand++) {
-                double a = phase + ring * 1.05 + strand * Math.PI;
-                Vec3 pt = eye.add(look.scale(dist))
-                        .add(right.scale(Math.cos(a) * r))
-                        .add(up.scale(Math.sin(a) * r));
-                lvl.sendParticles(ParticleTypes.CLOUD, pt.x, pt.y, pt.z, 1, 0.06, 0.06, 0.06, 0.04);
-                if (ring % 2 == 0) {
-                    lvl.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 1, 0.04, 0.04, 0.04, 0.02);
-                }
-            }
-        }
-        if (p.tickCount % 4 == 0) {
-            Vec3 mid = eye.add(look.scale(3.2));
-            lvl.sendParticles(ParticleTypes.SWEEP_ATTACK, mid.x, mid.y, mid.z, 1, 0.3, 0.3, 0.3, 0.0);
-        }
+        // Visual cone is rendered cleanly via Photon BeamEmitter in QuicksilverPhotonVfx (no snowball cloud spam)
         if (p.tickCount % 10 == 0) {
             lvl.playSound(null, p.blockPosition(), Sfx.ARM_VORTEX, SoundSource.PLAYERS, 0.48f, 1.0f);
         }
@@ -271,6 +251,7 @@ public final class QuicksilverVortex {
         while (it.hasNext()) {
             Tornado t = it.next();
             if (--t.remainingTicks <= 0) {
+                QuicksilverNet.broadcastTornado(t.level, t.id, t.center, 0);
                 releaseBlocks(t);
                 it.remove();
                 continue;
@@ -284,21 +265,9 @@ public final class QuicksilverVortex {
         ServerLevel lvl = t.level;
         Vec3 c = t.center;
 
-        // Towering 3-strand helical cyclone funnel (14 blocks tall, widening up to 5.8-block rim)
-        for (int layer = 0; layer < 8; layer++) {
-            double h = 0.4 + layer * 1.85;
-            double r = 1.0 + layer * 0.68;
-            for (int strand = 0; strand < 3; strand++) {
-                double a = t.age * 0.72 + layer * 0.85 + strand * (Math.PI * 2.0 / 3.0);
-                double px = c.x + Math.cos(a) * r, pz = c.z + Math.sin(a) * r;
-                lvl.sendParticles(ParticleTypes.CLOUD, px, c.y + h, pz, 2, 0.25, 0.18, 0.25, 0.05);
-                if (strand == 0 && layer % 2 == 0) {
-                    lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, px, c.y + h, pz, 2, 0.15, 0.15, 0.15, 0.06);
-                }
-            }
-        }
-        if (t.age % 3 == 0) {
-            lvl.sendParticles(ParticleTypes.SWEEP_ATTACK, c.x, c.y + 1.5 + (t.age % 9), c.z, 2, 1.8, 0.6, 1.8, 0.0);
+        // Sync Photon 3D helical tornado funnel to nearby clients (no chunky vanilla cloud blobs)
+        if (t.age == 1 || t.age % 4 == 0) {
+            QuicksilverNet.broadcastTornado(lvl, t.id, c, t.remainingTicks);
         }
         if (t.age % 18 == 1) {
             lvl.playSound(null, BlockPos.containing(c), Sfx.TORNADO_LOOP, SoundSource.PLAYERS, 0.62f, 0.95f);
