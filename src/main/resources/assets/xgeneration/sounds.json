@@ -58,5 +58,20 @@
         "attenuation_distance": 44
       }
     ]
+  },
+  "quicksilver.burst_launch": {
+    "sounds": [{ "name": "xgeneration:quicksilver/burst_launch", "attenuation_distance": 32 }]
+  },
+  "quicksilver.arm_vortex": {
+    "sounds": [{ "name": "xgeneration:quicksilver/arm_vortex", "attenuation_distance": 20 }]
+  },
+  "quicksilver.tornado_loop": {
+    "sounds": [{ "name": "xgeneration:quicksilver/tornado_loop", "attenuation_distance": 36 }]
+  },
+  "quicksilver.bullet_time_on": {
+    "sounds": [{ "name": "xgeneration:quicksilver/bullet_time_on", "attenuation_distance": 32 }]
+  },
+  "quicksilver.bullet_time_off": {
+    "sounds": [{ "name": "xgeneration:quicksilver/bullet_time_off", "attenuation_distance": 32 }]
   }
 }

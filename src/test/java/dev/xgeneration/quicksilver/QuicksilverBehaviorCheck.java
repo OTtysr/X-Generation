@@ -43,9 +43,10 @@ public final class QuicksilverBehaviorCheck {
         // Wall-run speed scales from Gear 2..6
         check(Quicksilver.Gear.BLITZ.wallRunSpeed() > Quicksilver.Gear.DASH.wallRunSpeed(), "wall-run scales with gear");
 
-        // Orbit tornado timing: 0.2s/loop (4t) -> +0.5s (10t) duration, block impact deals damage
+        // Orbit tornado timing & expanded range: 0.2s/loop (4t) -> +0.5s (10t) duration, wide 5.2-block circle & 12-block pull
         check(QuicksilverVortex.ORBIT_LOOP_TICKS == 4, "ORBIT_LOOP_TICKS must be 4 (0.2s)");
         check(QuicksilverVortex.TORNADO_TICKS_PER_LOOP == 10, "TORNADO_TICKS_PER_LOOP must be 10 (0.5s)");
+        check(QuicksilverVortex.ORBIT_RADIUS >= 5.0 && QuicksilverVortex.TORNADO_PULL_RADIUS >= 12.0, "wide tornado range");
         check(QuicksilverVortex.BLOCK_HIT_DAMAGE > 0f, "orbiting blocks must damage entities");
 
         // Bullet Time: 28-block radius, gear-scaled slowdown, occluded/off-screen slows much less than visible
@@ -58,17 +59,22 @@ public final class QuicksilverBehaviorCheck {
         }
         check(QuicksilverBulletTime.occludedTimeScale(6) > QuicksilverBulletTime.visibleTimeScale(6), "occluded tier 6 slows less");
 
-        // Verify all 9 active clips exist and have no stiff head-lock bone
+        // Verify all 10 active clips exist and have no stiff head-lock bone
         Path animPath = Path.of("src/main/resources/assets/xgeneration/player_animation/quicksilver.json");
         var anims = JsonParser.parseReader(new FileReader(animPath.toFile())).getAsJsonObject().getAsJsonObject("animations");
         for (String clip : new String[]{"quicksilver_run", "quicksilver_super_run", "quicksilver_backpedal",
                 "quicksilver_target_dash", "quicksilver_punch_right", "quicksilver_punch_left",
-                "quicksilver_leap", "quicksilver_skid", "quicksilver_charge"}) {
+                "quicksilver_leap", "quicksilver_skid", "quicksilver_charge", "quicksilver_arm_vortex"}) {
             check(anims.has(clip), "missing clip: " + clip);
             var obj = anims.getAsJsonObject(clip);
             check(obj.get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
             check(!obj.getAsJsonObject("bones").has("head"), "head bone must stay unlocked for mouse tracking: " + clip);
         }
-        System.out.println("PASS QuicksilverBehaviorCheck (6 gears + Skill 1..3, wall-run, arm-vortex, orbit tornado, dynamic Bullet Time, 9 unlocked-head clips)");
+        // Verify all 5 custom Quicksilver OGG sound assets exist
+        for (String sfx : new String[]{"burst_launch", "arm_vortex", "tornado_loop", "bullet_time_on", "bullet_time_off"}) {
+            check(Path.of("src/main/resources/assets/xgeneration/sounds/quicksilver/" + sfx + ".ogg").toFile().length() > 1000,
+                    "missing custom ogg: " + sfx);
+        }
+        System.out.println("PASS QuicksilverBehaviorCheck (6 gears, custom OGGs, arm-vortex anim, wide tornado, true Bullet Time, 10 unlocked-head clips)");
     }
 }

@@ -41,7 +41,8 @@ public final class QuicksilverAnim {
         PUNCH_RIGHT("quicksilver_punch_right"),
         PUNCH_LEFT("quicksilver_punch_left"),
         SKID("quicksilver_skid"),
-        CHARGE("quicksilver_charge");
+        CHARGE("quicksilver_charge"),
+        ARM_VORTEX("quicksilver_arm_vortex");
 
         final ResourceLocation clip;
         State(String path) { this.clip = path == null ? null : XGeneration.id(path); }
@@ -84,24 +85,14 @@ public final class QuicksilverAnim {
         }
 
         private Optional<AdjustmentModifier.PartModifier> adjustPart(String part) {
-            // Right-Click dual-arm high-speed circular cyclone spin
-            if (armVortexing) {
-                float a = owner.tickCount * 1.95f;
-                float s = Mth.sin(a), c = Mth.cos(a);
-                return switch (part) {
-                    case "body" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(0.14f, 0f, 0f), Vec3f.ZERO));
-                    case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(0.08f, s * 0.14f, 0f), Vec3f.ZERO));
-                    case "rightArm" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-1.35f + s * 0.65f, 0.25f + c * 0.45f, 0.35f + c * 0.35f), Vec3f.ZERO));
-                    case "leftArm" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-1.35f - s * 0.65f, -0.25f - c * 0.45f, -0.35f - c * 0.35f), Vec3f.ZERO));
-                    default -> Optional.empty();
-                };
-            }
-
             if (current == State.IDLE) return Optional.empty();
             float tv = Mth.clamp(turnVel, -1.0f, 1.0f);
             float absTv = Math.abs(tv);
+
+            // Right-Click arm-vortex: looping quicksilver_arm_vortex clip drives arms; keep head tracking free
+            if (current == State.ARM_VORTEX) {
+                return Optional.empty();
+            }
 
             // Vertical wall-running pose: tilt body strongly upward along the wall while sprinting
             if (wallRunning) {
@@ -122,7 +113,7 @@ public final class QuicksilverAnim {
                             new Vec3f(-0.42f - 0.14f * c, tv * 0.34f, tv * 0.16f), Vec3f.ZERO));
                     case "body" -> Optional.of(new AdjustmentModifier.PartModifier(
                             new Vec3f(0.14f * c + tremor, tv * 0.12f, tv * 0.22f),
-                            new Vec3f(0f, -1.2f * c, 0.35f * c)));
+                            new Vec3f(0f, 0f, 0.35f * c)));
                     case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
                             new Vec3f(0.08f * c, tv * 0.44f, tv * 0.14f), Vec3f.ZERO));
                     case "rightArm" -> Optional.of(new AdjustmentModifier.PartModifier(
@@ -192,7 +183,7 @@ public final class QuicksilverAnim {
             }
 
             if (armVortexing) {
-                transition(smoothSpeed > 0.08f ? State.RUN : State.SKID, 2, 0.85f);
+                transition(State.ARM_VORTEX, 2, 1.65f);
                 return;
             }
             if (wallRunning) {

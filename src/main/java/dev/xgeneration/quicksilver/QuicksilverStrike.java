@@ -7,6 +7,7 @@ import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -41,6 +42,9 @@ public final class QuicksilverStrike {
     public static final int MAX_CHARGE_TICKS = 30; // 1.5s charge cap
     public static final int MIN_CHARGE_TICKS = 4;
     private static final double REQUEST_RANGE = LOCK_RANGE + 2.0;
+    private static final class Sfx {
+        static final SoundEvent BURST_LAUNCH = SoundEvent.createVariableRangeEvent(XGeneration.id("quicksilver.burst_launch"));
+    }
     private static final int COMBO_IDLE_RESET_TICKS = 24;
     private static final int PUNCH_COOLDOWN = 4;
 
@@ -178,7 +182,7 @@ public final class QuicksilverStrike {
         ServerLevel lvl = p.serverLevel();
         lvl.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) (charge01 * 10), 0.3, 0.15, 0.3, 0.08);
         lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.5, p.getZ(), 8 + (int) (charge01 * 12), 0.35, 0.35, 0.35, 0.12);
-        lvl.playSound(null, p.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.75f, 1.15f + charge01 * 0.45f);
+        lvl.playSound(null, p.blockPosition(), Sfx.BURST_LAUNCH, SoundSource.PLAYERS, 0.72f, 0.95f + charge01 * 0.25f);
     }
 
     private static void requestEntityStrike(ServerPlayer p, UUID id, long now, int targetId, Vec3 lookDir) {
