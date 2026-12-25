@@ -40,6 +40,24 @@ public final class QuicksilverBehaviorCheck {
         Vec3 steeredEnd = QuicksilverStrike.stepBurstDir(new Vec3(1, 0, 0), new Vec3(0, 0, 1), 0.0);
         check(steeredPeak.z > 0 && steeredPeak.z < steeredEnd.z, "steering authority must grow as burst decays");
 
+        // Wall-run speed scales from Gear 2..6
+        check(Quicksilver.Gear.BLITZ.wallRunSpeed() > Quicksilver.Gear.DASH.wallRunSpeed(), "wall-run scales with gear");
+
+        // Orbit tornado timing: 0.2s/loop (4t) -> +0.5s (10t) duration, block impact deals damage
+        check(QuicksilverVortex.ORBIT_LOOP_TICKS == 4, "ORBIT_LOOP_TICKS must be 4 (0.2s)");
+        check(QuicksilverVortex.TORNADO_TICKS_PER_LOOP == 10, "TORNADO_TICKS_PER_LOOP must be 10 (0.5s)");
+        check(QuicksilverVortex.BLOCK_HIT_DAMAGE > 0f, "orbiting blocks must damage entities");
+
+        // Bullet Time: 28-block radius, gear-scaled slowdown, occluded/off-screen slows much less than visible
+        check(Math.abs(QuicksilverBulletTime.RADIUS - 28.0) < 1e-9, "Bullet Time radius must be 28.0");
+        for (int tier = 1; tier < 6; tier++) {
+            double cur = QuicksilverBulletTime.visibleTimeScale(tier);
+            double next = QuicksilverBulletTime.visibleTimeScale(tier + 1);
+            check(next < cur, "higher gear must slow visible targets more");
+            check(QuicksilverBulletTime.occludedTimeScale(tier) > cur, "occluded/off-screen targets must slow less than visible");
+        }
+        check(QuicksilverBulletTime.occludedTimeScale(6) > QuicksilverBulletTime.visibleTimeScale(6), "occluded tier 6 slows less");
+
         // Verify all 9 active clips exist and have no stiff head-lock bone
         Path animPath = Path.of("src/main/resources/assets/xgeneration/player_animation/quicksilver.json");
         var anims = JsonParser.parseReader(new FileReader(animPath.toFile())).getAsJsonObject().getAsJsonObject("animations");
@@ -51,6 +69,6 @@ public final class QuicksilverBehaviorCheck {
             check(obj.get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
             check(!obj.getAsJsonObject("bones").has("head"), "head bone must stay unlocked for mouse tracking: " + clip);
         }
-        System.out.println("PASS QuicksilverBehaviorCheck (6 gears + Skill 1 Speedforce, entity-only 4-dash, crouch-start burst + decaying turn resistance, 9 unlocked-head clips)");
+        System.out.println("PASS QuicksilverBehaviorCheck (6 gears + Skill 1..3, wall-run, arm-vortex, orbit tornado, dynamic Bullet Time, 9 unlocked-head clips)");
     }
 }

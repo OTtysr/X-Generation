@@ -21,6 +21,8 @@ public final class QuicksilverNet {
     private record Sync(int entityId, UUID uuid, byte gear) {}
     private record Strike(byte kind, int targetId, float dx, float dy, float dz) {}
     private record DashSync(byte kind, float vx, float vy, float vz, byte ticks) {}
+    private record ArmVortex(boolean active) {}
+    private record BulletTimeSync(float cinematic, float slowFactor, float radius, boolean caster) {}
 
     private QuicksilverNet() {}
 
@@ -62,20 +64,45 @@ public final class QuicksilverNet {
                             () -> () -> ClientHooks.dashSync(m.kind, m.vx, m.vy, m.vz, m.ticks)));
                     c.setPacketHandled(true);
                 }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
+        CHANNEL.registerMessage(4, ArmVortex.class,
+                (m, b) -> b.writeBoolean(m.active),
+                b -> new ArmVortex(b.readBoolean()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> {
+                        if (c.getSender() != null) QuicksilverVortex.setArmVortex(c.getSender(), m.active);
+                    });
+                    c.setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+
+        CHANNEL.registerMessage(5, BulletTimeSync.class,
+                (m, b) -> { b.writeFloat(m.cinematic); b.writeFloat(m.slowFactor); b.writeFloat(m.radius); b.writeBoolean(m.caster); },
+                b -> new BulletTimeSync(b.readFloat(), b.readFloat(), b.readFloat(), b.readBoolean()),
+                (m, ctx) -> {
+                    var c = ctx.get();
+                    c.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                            () -> () -> ClientHooks.bulletTime(m.cinematic, m.slowFactor, m.radius, m.caster)));
+                    c.setPacketHandled(true);
+                }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
-    public static void sendCycle(int delta) {
-        CHANNEL.sendToServer(new Cycle(delta));
-    }
-
+    public static void sendCycle(int delta) { CHANNEL.sendToServer(new Cycle(delta)); }
     public static void sendStrike(byte kind, int targetId, Vec3 dir) {
         CHANNEL.sendToServer(new Strike(kind, targetId, (float) dir.x, (float) dir.y, (float) dir.z));
     }
+    public static void sendArmVortex(boolean active) { CHANNEL.sendToServer(new ArmVortex(active)); }
 
     static void sendDashSync(ServerPlayer p, byte kind, Vec3 vel, int ticks) {
         if (p.connection == null) return;
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
                 new DashSync(kind, (float) vel.x, (float) vel.y, (float) vel.z, (byte) Math.min(127, ticks)));
+    }
+
+    static void sendBulletTime(ServerPlayer p, float cinematic, float slowFactor, float radius, boolean caster) {
+        if (p.connection == null) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
+                new BulletTimeSync(cinematic, slowFactor, radius, caster));
     }
 
     static void sync(ServerPlayer p, Quicksilver.Gear gear) {
@@ -89,6 +116,9 @@ public final class QuicksilverNet {
         }
         private static void dashSync(byte kind, float vx, float vy, float vz, byte ticks) {
             dev.xgeneration.quicksilver.client.QuicksilverStrikeClient.receiveSync(kind, vx, vy, vz, ticks);
+        }
+        private static void bulletTime(float cinematic, float slowFactor, float radius, boolean caster) {
+            dev.xgeneration.quicksilver.client.QuicksilverPowersClient.receiveBulletTime(cinematic, slowFactor, radius, caster);
         }
     }
 }

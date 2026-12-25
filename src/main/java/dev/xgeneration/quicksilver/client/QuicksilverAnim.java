@@ -26,7 +26,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-/** Blockbench keyframe animation controller for Quicksilver with live head/turn/crouch-start dynamics. */
+/** Blockbench keyframe animation controller for Quicksilver with live head/turn/crouch-start/vortex/wall-run dynamics. */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class QuicksilverAnim {
     public static final ResourceLocation LAYER_ID = XGeneration.id("quicksilver_anim");
@@ -73,6 +73,7 @@ public final class QuicksilverAnim {
         private boolean hasPrev, hasYaw;
         private float prevHeadYaw, turnVel, pivotPhase;
         private float smoothSpeed, peakSpeed, charge01, burstDecay;
+        private boolean armVortexing, wallRunning, orbitRunning;
         private int skidTicks;
         private long lastPunchTick = Long.MIN_VALUE;
 
@@ -83,9 +84,33 @@ public final class QuicksilverAnim {
         }
 
         private Optional<AdjustmentModifier.PartModifier> adjustPart(String part) {
+            // Right-Click dual-arm high-speed circular cyclone spin
+            if (armVortexing) {
+                float a = owner.tickCount * 1.95f;
+                float s = Mth.sin(a), c = Mth.cos(a);
+                return switch (part) {
+                    case "body" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(0.14f, 0f, 0f), Vec3f.ZERO));
+                    case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(0.08f, s * 0.14f, 0f), Vec3f.ZERO));
+                    case "rightArm" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-1.35f + s * 0.65f, 0.25f + c * 0.45f, 0.35f + c * 0.35f), Vec3f.ZERO));
+                    case "leftArm" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-1.35f - s * 0.65f, -0.25f - c * 0.45f, -0.35f - c * 0.35f), Vec3f.ZERO));
+                    default -> Optional.empty();
+                };
+            }
+
             if (current == State.IDLE) return Optional.empty();
             float tv = Mth.clamp(turnVel, -1.0f, 1.0f);
             float absTv = Math.abs(tv);
+
+            // Vertical wall-running pose: tilt body strongly upward along the wall while sprinting
+            if (wallRunning) {
+                return switch (part) {
+                    case "body" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(-0.92f, 0f, tv * 0.12f), Vec3f.ZERO));
+                    case "head" -> Optional.of(new AdjustmentModifier.PartModifier(new Vec3f(0.42f, 0f, 0f), Vec3f.ZERO));
+                    default -> Optional.empty();
+                };
+            }
 
             // Real-time crouch-start pose: twists, banks, counter-balances arms & pivot-steps legs on mouse drag
             if (current == State.CHARGE) {
@@ -112,10 +137,10 @@ public final class QuicksilverAnim {
                 };
             }
 
-            // Running / Burst: keep head mouse-tracking free while adding natural turn tilt & body banking
+            // Running / Burst / Orbit: keep head mouse-tracking free while adding natural turn tilt & body banking
             if (current == State.RUN || current == State.SUPER_RUN || current == State.BACKPEDAL) {
                 float b = burstDecay;
-                float bank = tv * (0.14f + 0.16f * b);
+                float bank = orbitRunning ? 0.36f : tv * (0.14f + 0.16f * b);
                 return switch (part) {
                     case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
                             new Vec3f(-0.08f * b, tv * 0.12f, tv * 0.10f), Vec3f.ZERO));
@@ -147,19 +172,37 @@ public final class QuicksilverAnim {
             prevX = x; prevZ = z; hasPrev = true;
             smoothSpeed = Mth.lerp(0.42f, smoothSpeed, (float) horiz);
 
-            // Track mouse yaw velocity for reactive turn animations
             float yaw = owner.yHeadRot;
             float dyaw = hasYaw ? Mth.wrapDegrees(yaw - prevHeadYaw) : 0f;
             prevHeadYaw = yaw;
             hasYaw = true;
-            float targetTurn = Mth.clamp(dyaw / 16.0f, -1.0f, 1.0f);
-            turnVel = Mth.lerp(0.38f, turnVel, targetTurn);
+            turnVel = Mth.lerp(0.38f, turnVel, Mth.clamp(dyaw / 16.0f, -1.0f, 1.0f));
 
             charge01 = QuicksilverStrikeClient.chargeRatio(owner);
             burstDecay = QuicksilverStrikeClient.burstDecay(owner);
+            armVortexing = QuicksilverPowersClient.isArmVortexing(owner);
+            wallRunning = QuicksilverPowersClient.isWallRunning(owner);
+            orbitRunning = Quicksilver.orbitTornadoActive(owner);
 
-            if (!eligible()) { peakSpeed = 0f; skidTicks = 0; pivotPhase = 0f; transition(State.IDLE, 3, 1.0f); return; }
+            if (!eligible()) {
+                peakSpeed = 0f; skidTicks = 0; pivotPhase = 0f;
+                armVortexing = wallRunning = orbitRunning = false;
+                transition(State.IDLE, 3, 1.0f);
+                return;
+            }
 
+            if (armVortexing) {
+                transition(smoothSpeed > 0.08f ? State.RUN : State.SKID, 2, 0.85f);
+                return;
+            }
+            if (wallRunning) {
+                transition(State.SUPER_RUN, 2, 2.0f);
+                return;
+            }
+            if (orbitRunning) {
+                transition(State.SUPER_RUN, 1, 2.4f);
+                return;
+            }
             if (QuicksilverStrikeClient.isCharging(owner)) {
                 pivotPhase += Math.abs(dyaw) * 0.045f;
                 peakSpeed = 0f;

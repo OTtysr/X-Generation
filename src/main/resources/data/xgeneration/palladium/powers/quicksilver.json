@@ -25,6 +25,45 @@
           }
         ]
       }
+    },
+    "orbit_tornado": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.quicksilver.orbit_tornado"
+      },
+      "description": {
+        "translate": "ability.xgeneration.quicksilver.orbit_tornado.desc"
+      },
+      "icon": "minecraft:phantom_membrane",
+      "list_index": 1,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "bullet_time": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.quicksilver.bullet_time"
+      },
+      "description": {
+        "translate": "ability.xgeneration.quicksilver.bullet_time.desc"
+      },
+      "icon": "minecraft:clock",
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:toggle",
+            "cooldown": 0,
+            "key_type": "key_bind"
+          }
+        ]
+      }
     }
   }
 }

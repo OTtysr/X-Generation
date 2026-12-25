@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -27,10 +29,12 @@ import net.threetag.palladium.power.PowerUtil;
 import net.threetag.palladium.power.SuperpowerUtil;
 import net.threetag.palladium.power.ability.AbilityUtil;
 
-/** Server-authoritative Quicksilver Speedforce toggle (Skill 1) + 6 speed gears (step-up, water-skim). */
+/** Server-authoritative Quicksilver Speedforce toggle (Skill 1), 6 speed gears, water-skim & wall-running (Gear 2+). */
 public final class Quicksilver {
     public static final ResourceLocation POWER = XGeneration.id("quicksilver");
     public static final String SPEEDFORCE_ABILITY = "speedforce";
+    public static final String ORBIT_TORNADO_ABILITY = "orbit_tornado";
+    public static final String BULLET_TIME_ABILITY = "bullet_time";
     private static final UUID SPEED_MOD_UUID = UUID.fromString("6f48c9a1-2e54-4f88-a2b7-9c12015a7701");
     private static final UUID STEP_MOD_UUID = UUID.fromString("6f48c9a1-2e54-4f88-a2b7-9c12015a7702");
     private static final AttributeModifier STEP_MOD = new AttributeModifier(
@@ -67,6 +71,8 @@ public final class Quicksilver {
             return all[Mth.clamp(ordinal, 0, all.length - 1)];
         }
 
+        public double wallRunSpeed() { return 0.34 + 0.11 * Mth.clamp(tier, 2, 6); }
+
         public Component label() {
             return Component.translatable("hud.xgeneration.quicksilver.gear." + id);
         }
@@ -99,6 +105,16 @@ public final class Quicksilver {
         return entity instanceof LivingEntity l && powered(l) && AbilityUtil.isEnabled(l, POWER, SPEEDFORCE_ABILITY);
     }
 
+    public static boolean orbitTornadoActive(Entity entity) {
+        return speedforceActive(entity) && entity instanceof LivingEntity l
+                && AbilityUtil.isEnabled(l, POWER, ORBIT_TORNADO_ABILITY);
+    }
+
+    public static boolean bulletTimeActive(Entity entity) {
+        return speedforceActive(entity) && entity instanceof LivingEntity l
+                && AbilityUtil.isEnabled(l, POWER, BULLET_TIME_ABILITY);
+    }
+
     public static Gear gear(ServerPlayer player) {
         return GEARS.getOrDefault(player.getUUID(), Gear.STRIDE);
     }
@@ -123,7 +139,8 @@ public final class Quicksilver {
     private static void syncAttributes(ServerPlayer p, Gear activeGear, boolean force) {
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
-            boolean want = activeGear != null && activeGear.speedBonus > 0.0;
+            boolean slowVortex = QuicksilverVortex.isArmVortexing(p);
+            boolean want = activeGear != null && activeGear.speedBonus > 0.0 && !slowVortex;
             AttributeModifier cur = speed.getModifier(SPEED_MOD_UUID);
             if (force || want != (cur != null) || (want && Math.abs(cur.getAmount() - activeGear.speedBonus) > 1e-6)) {
                 speed.removeModifier(SPEED_MOD_UUID);
@@ -153,6 +170,26 @@ public final class Quicksilver {
         return null;
     }
 
+    /**
+     * Detects a runnable vertical wall (>=2 blocks tall) directly ahead of the player for Gear 2+ wall-running.
+     * Returns the horizontal Direction pointing FROM player INTO the wall, or null if no runnable wall is present.
+     */
+    public static Direction findWallRunFace(Level level, Player player) {
+        if (level == null || player == null || player.isInWater() || player.isShiftKeyDown()
+                || player.getAbilities().flying || player.isFallFlying() || player.isPassenger()) return null;
+        Vec3 look = player.getLookAngle().multiply(1.0, 0.0, 1.0);
+        if (look.lengthSqr() < 1e-4) return null;
+        Direction face = Direction.getNearest(look.x, 0.0, look.z);
+        if (face.getAxis() == Direction.Axis.Y) return null;
+        double probe = player.getBbWidth() * 0.5 + 0.32;
+        BlockPos lower = BlockPos.containing(player.getX() + face.getStepX() * probe,
+                player.getY() + 0.35, player.getZ() + face.getStepZ() * probe);
+        BlockPos upper = lower.above();
+        boolean lowerSolid = !level.getBlockState(lower).getCollisionShape(level, lower).isEmpty();
+        boolean upperSolid = !level.getBlockState(upper).getCollisionShape(level, upper).isEmpty();
+        return (lowerSolid && upperSolid) ? face : null;
+    }
+
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         if (!powered(p)) {
@@ -165,10 +202,14 @@ public final class Quicksilver {
             return;
         }
         syncAttributes(p, gear, false);
-        if (gear.ordinal() >= Gear.DASH.ordinal() && !p.isShiftKeyDown()
-                && findWaterSurface(p.level(), p) != null && p.getDeltaMovement().y <= 0.05) {
-            p.setOnGround(true);
-            p.fallDistance = 0f;
+        if (gear.ordinal() >= Gear.DASH.ordinal() && !p.isShiftKeyDown()) {
+            if (findWaterSurface(p.level(), p) != null && p.getDeltaMovement().y <= 0.05) {
+                p.setOnGround(true);
+                p.fallDistance = 0f;
+            }
+            if (findWallRunFace(p.level(), p) != null && p.getDeltaMovement().y > -0.15) {
+                p.fallDistance = 0f;
+            }
         }
     }
 }
