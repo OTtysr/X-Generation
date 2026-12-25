@@ -1,5 +1,31 @@
 # @OTtysr
 
+## 2026-12-26（北京时间） / @OTtysr / 工具 豆包 · 快银 PvP 调整：对玩家左键不再无敌且更难连击/可被躲开，右键风对玩家减弱允许缓慢靠近
+
+- **分支及基线提交**：`D:\Chatgpt_Gemini`，分支 `main`，基线 `911eee9` → `4f489dc`，已推送 `origin/main`，随后本地 `git reset --hard origin/main` 保持与远端一致。
+- **本次目标与涉及文件**：`src/main/java/dev/xgeneration/quicksilver/QuicksilverStrike.java`、`QuicksilverVortex.java`、`quicksilver/client/QuicksilverStrikeClient.java`。
+  - **对玩家左键不再有无敌**：`punch` 仅对非玩家目标调用 `guard.onImpact`（保留 PvE 的命中前后 ±0.5 秒预测延迟/无敌）；`canPredictStrikeImpact` 在 `dash.playerTarget` 时返回 false，且附近的候选扫描排除 `Player`。
+  - **对玩家左键难度提高、可被躲开**：服务端 `resolveAssistTarget` 对玩家请求不兜底吸附，`lastTargetId` 粘性与自动扫描均跳过 `Player`；客户端 `findLockTarget` 对玩家用 `RING_RADIUS × 0.78` 小圈，去掉 1.25 倍圈、0.92 偏置和出圈沿用回退；`startTargetStrike` 对玩家不再 `zipFlankAndPunch` 瞬移侧击，仅在本来就在拳程内时直接命中，否则按按下左键瞬间采样的目标坐标生成 `frozenVel` 直线冲刺（`Dash.playerTarget`），`onPlayerTick` 不再逐刻重瞄准、结束时不按 loose reach 补拳，只认 `inStrikeRange && canSee`；`PUNCH_COOLDOWN` 4 刻冷却同样约束玩家目标。
+  - **右键风对玩家减弱**：`QuicksilverVortex.ARM_VORTEX_PLAYER_PUSH = 0.09`，对 `Player` 只施加 `look × 0.09 × falloff` 的水平推力、`vy = 0` 不再上挑，使被吹玩家能逆风缓慢靠近；生物、投射物、掉落物与右键视觉不变。
+- **验证命令、实际结果、未测项目**：
+  - `.\gradlew.bat --no-daemon --offline "-Dnet.minecraftforge.gradle.check.certs=false" compileJava compileTestJava processResources` -> `BUILD SUCCESSFUL in 43s`。
+  - `QuicksilverBehaviorCheck` -> `PASS QuicksilverBehaviorCheck (6 gears, custom OGGs, 3 icons, realistic mist tornadoes, smooth Bullet Time, 11 unlocked-head clips incl. wall-run)`。
+  - **未测项目**：双人 PvP 实机（对玩家无敌取消、直线冲刺被侧移躲开、右键风中缓慢靠近的手感）待委托人联机验证。
+- **待处理事项、是否可合并、关联 PR**：已按委托人指令推送 `origin/main`（`cd36434..4f489dc`，含上一条 `911eee9`）；未关联 PR。
+
+## 2026-12-25（北京时间） / @OTtysr / 工具 豆包 · 快银修复：水面仅奔跑可踏水并消除上岸卡脚；重做走墙动作与多人同步走墙/右键吹风
+
+- **分支及基线提交**：`D:\Chatgpt_Gemini`，分支 `main`，基线 `cd36434` → `911eee9`（当时未推送，随下一条一并推送）。
+- **本次目标与涉及文件**：`quicksilver/Quicksilver.java`、`QuicksilverNet.java`、`QuicksilverVortex.java`、`quicksilver/client/{QuicksilverClient,QuicksilverAnim,QuicksilverPhotonVfx,QuicksilverPowersClient}.java`、`assets/xgeneration/player_animation/quicksilver.json`、`QuicksilverBehaviorCheck.java`。
+  - **水面**：`Quicksilver.waterSkimY` 返回水面 `y + 0.96`，AABB 碰岸时抬到 `y + 1.0`，仍碰撞则返回 NaN；客户端 `QuicksilverClient.onPlayerTick` 仅 END 阶段且 `isSprinting() || moved > 0.10` 才贴水并视为着地；服务端 `EnergyState` 新增 `lastX/lastZ/moved/hasLast` 同样门控，静止站水面不再生效，并消除上岸卡脚。
+  - **走墙动作**：新增动画片段 `quicksilver_wall_run`（0.36s 循环、不覆盖头部），`QuicksilverAnim.State.WALL_RUN`，走墙时 `transition(WALL_RUN, 4, 1.75f)`；`adjustPart` 仅对 head/torso 做小幅倾斜补偿。
+  - **多人同步**：`QuicksilverNet.VERSION = "2"`，新增 C2S msg8 `WallSync(running, face)` 与 S2C msg9 `StateSync(uuid, flags, face)`（bit0 右键臂旋风、bit1 走墙）；`QuicksilverVortex` 新增 `WALL_RUNS` 与 `setWallRun/onStartTracking` 每 10 刻广播；`QuicksilverPowersClient` 新增 `REMOTE_ARM_VORTEX` / `REMOTE_WALL_RUN` 支持远端状态；`QuicksilverPhotonVfx` 的 `CONE_BEAMS` / `WALL_BEAMS` 改为按实体 id 分池，走墙风带与右键双龙卷对他人可见。
+- **验证命令、实际结果、未测项目**：
+  - `.\gradlew.bat --no-daemon --offline "-Dnet.minecraftforge.gradle.check.certs=false" compileJava processResources`（及 `compileTestJava`）-> `BUILD SUCCESSFUL`。
+  - `QuicksilverBehaviorCheck` -> `PASS`（含 11 段解锁头部动作与走墙片段检查）。
+  - **未测项目**：水面踏水/上岸、走墙姿态与多人视角同步、他人视角右键吹风均为委托人进游戏自行验证，未记录实机结论。
+- **待处理事项、是否可合并、关联 PR**：无。
+
 ## 2026-12-25（北京时间） / @OTtysr / 工具 Gemini · 合并远端主线（0c44b79）与快银完整重做，推送 `main` 并打包 `1.0.0-alpha.30`
 
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-quicksilver-remote`，分支 `codex/OTtysr/merge-quicksilver-remote`，无冲突合入 `origin/main`（`0c44b79`，`@twelverusuo-liang` 冰人技能交互/凝聚特效与角色设备逻辑更新），基线涵盖快银完整迭代提交至 `f04b73a`。

@@ -11,6 +11,11 @@
 
 ## 当前基线
 
+- **2026-12-26（北京时间） · `main` `4f489dc` 快银修复与 PvP 调整（`@OTtysr` / 豆包，未发版）**：
+  - **快银水面与走墙**（`911eee9`）：水面仅疾跑/移动时贴水（`waterSkimY` 水面 `y+0.96`，碰岸抬到 `y+1.0` 或返回 NaN），静止不再站水面并消除上岸卡脚；新增 `quicksilver_wall_run` 循环片段与 `QuicksilverAnim.State.WALL_RUN` 重做走墙动作；`QuicksilverNet` 协议升至 `2`，新增 `WallSync`（C2S）与 `StateSync`（S2C，右键臂旋风/走墙），右键双龙卷与走墙风带按实体 id 分池对全部玩家渲染。
+  - **快银 PvP 调整**（`4f489dc`）：左键打玩家不再获得命中前后 ±0.5 秒预测/延迟无敌（`guard.onImpact` 与 `canPredictStrikeImpact` 仅对非玩家目标生效）；对玩家无辅助吸附、无 `lastTargetId` 粘性，客户端玩家锁定圈缩为 `RING_RADIUS × 0.78` 且不沿用出圈锁定，近身不再瞬移侧击必中，冲刺按按下左键瞬间的目标坐标直线飞行（不追踪、不按 loose reach 补拳），只有真正在拳程内才命中，可被侧移躲开；右键吹风机制与视觉不变，但对其他玩家只保留 `0.09 × falloff` 的水平轻推且不再上挑（`ARM_VORTEX_PLAYER_PUSH`），被吹玩家可逆风缓慢靠近。
+  - **验证与未测**：JDK 17 离线 `compileJava compileTestJava processResources` 成功，`QuicksilverBehaviorCheck` PASS（含 11 段解锁头部动作与走墙片段）；双人 PvP 实机（无敌取消、躲闪手感、风中靠近速度）与联机走墙/吹风同步待委托人实测。已推送 `origin/main`；未升版、未发新包。详见[个人记录](docs/developers/OTtysr.md)。
+
 - **2026-12-25（北京时间） · `1.0.0-alpha.30` 主线整合与发版准备（`@OTtysr` / Gemini）**：
   - **来源**：整合 `origin/main` 最新提交 `0c44b79`（`@twelverusuo-liang` 冰人技能交互与凝聚特效、钢力士/万磁王/暴风女/太阳黑子/基因与设备更新）与 `codex/OTtysr/merge-quicksilver-remote`（`f04b73a`，快银完整重做）。
   - **快银（Quicksilver）**：1 技能开关神速力与 6 档调速、2 档以上水上跑/贴墙跑、蹲下+空格起跑蓄力爆发、左键 6 段实体连击（无原版命中粒子 + 命中前后 ±0.5 秒预测无敌）、右键闪电侠式双手双长龙卷风（镜头对齐、击退击飞灭火）、2 技能绕圈生成随挡位放大体积云团龙卷风（持续伤害、不卷方块）、3 技能 28 格动态子弹时间（平滑淡入淡出、不耗能）、竖排神速力能量条 + 6 格闪电挡位灯（已移除多余蓄力/连击条）、Blockbench 全套 Actions & Stuff 风格动作、5 组定制 OGG 音效与 3 枚技能图标。
