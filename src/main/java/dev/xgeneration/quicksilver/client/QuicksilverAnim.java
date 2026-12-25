@@ -108,7 +108,7 @@ public final class QuicksilverAnim {
                 float turn = absTv > 0.08f ? tv : 0f;
                 return switch (part) {
                     case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-0.58f, turn * 0.25f, turn * 0.08f), Vec3f.ZERO));
+                            new Vec3f(-0.42f, turn * 0.25f, turn * 0.08f), Vec3f.ZERO));
                     case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
                             new Vec3f(0f, turn * 0.22f, turn * 0.08f), Vec3f.ZERO));
                     case "rightArm" -> Optional.of(new AdjustmentModifier.PartModifier(
