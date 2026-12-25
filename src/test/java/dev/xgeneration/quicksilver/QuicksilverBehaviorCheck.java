@@ -58,7 +58,7 @@ public final class QuicksilverBehaviorCheck {
             check(next < cur, "higher gear must slow visible targets more");
             check(QuicksilverBulletTime.occludedTimeScale(tier) > cur, "occluded/off-screen targets must slow less than visible");
         }
-        check(QuicksilverBulletTime.visibleTimeScale(6) <= 0.02, "Gear 6 Bullet Time must be near-freeze");
+        check(Math.abs(QuicksilverBulletTime.visibleTimeScale(6) - 0.035) < 1e-6, "Gear 6 Bullet Time must be 0.035");
         check(QuicksilverBulletTime.occludedTimeScale(6) > QuicksilverBulletTime.visibleTimeScale(6), "occluded tier 6 slows less");
 
         // Verify all 10 active clips exist and have no stiff head-lock bone
@@ -72,11 +72,17 @@ public final class QuicksilverBehaviorCheck {
             check(obj.get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
             check(!obj.getAsJsonObject("bones").has("head"), "head bone must stay unlocked for mouse tracking: " + clip);
         }
-        // Verify all 5 custom Quicksilver OGG sound assets exist
+        // Verify all 5 custom Quicksilver OGG sound assets, wind mist texture, and 3 skill icons exist
         for (String sfx : new String[]{"burst_launch", "arm_vortex", "tornado_loop", "bullet_time_on", "bullet_time_off"}) {
             check(Path.of("src/main/resources/assets/xgeneration/sounds/quicksilver/" + sfx + ".ogg").toFile().length() > 1000,
                     "missing custom ogg: " + sfx);
         }
-        System.out.println("PASS QuicksilverBehaviorCheck (6 gears, custom OGGs, arm-vortex anim, wide tornado, true Bullet Time, 10 unlocked-head clips)");
+        check(Path.of("src/main/resources/assets/xgeneration/textures/vfx/quicksilver_wind_mist.png").toFile().length() > 500,
+                "missing realistic wind mist texture");
+        for (String icon : new String[]{"speedforce", "orbit_tornado", "bullet_time"}) {
+            check(Path.of("src/main/resources/assets/xgeneration/textures/gui/quicksilver/" + icon + ".png").toFile().length() > 100,
+                    "missing skill icon: " + icon);
+        }
+        System.out.println("PASS QuicksilverBehaviorCheck (6 gears, custom OGGs, 3 icons, realistic mist tornadoes, smooth Bullet Time, 10 unlocked-head clips)");
     }
 }

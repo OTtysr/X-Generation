@@ -110,7 +110,7 @@ public final class QuicksilverAnim {
                 float step = Mth.sin(pivotPhase * 4.2f) * Math.min(1f, absTv * 2.2f);
                 return switch (part) {
                     case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-0.82f - 0.10f * c, tv * 0.34f, tv * 0.16f), Vec3f.ZERO));
+                            new Vec3f(-0.46f - 0.10f * c, tv * 0.34f, tv * 0.16f), Vec3f.ZERO));
                     case "body" -> Optional.of(new AdjustmentModifier.PartModifier(
                             new Vec3f(0.08f * c + tremor, tv * 0.12f, tv * 0.18f),
                             new Vec3f(0f, 0f, 0.25f * c)));

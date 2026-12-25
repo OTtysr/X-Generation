@@ -2,7 +2,10 @@
   "name": {
     "translate": "suit.xgeneration.quicksilver"
   },
-  "icon": "minecraft:feather",
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/quicksilver/speedforce.png"
+  },
   "primary_color": "#b8c7d9",
   "secondary_color": "#38bdf8",
   "abilities": {
@@ -14,7 +17,10 @@
       "description": {
         "translate": "ability.xgeneration.quicksilver.speedforce.desc"
       },
-      "icon": "minecraft:feather",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/quicksilver/speedforce.png"
+      },
       "list_index": 0,
       "conditions": {
         "enabling": [
@@ -34,7 +40,10 @@
       "description": {
         "translate": "ability.xgeneration.quicksilver.orbit_tornado.desc"
       },
-      "icon": "minecraft:phantom_membrane",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/quicksilver/orbit_tornado.png"
+      },
       "list_index": 1,
       "conditions": {
         "enabling": [
@@ -53,7 +62,10 @@
       "description": {
         "translate": "ability.xgeneration.quicksilver.bullet_time.desc"
       },
-      "icon": "minecraft:clock",
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/quicksilver/bullet_time.png"
+      },
       "list_index": 2,
       "conditions": {
         "enabling": [
