@@ -33,7 +33,6 @@ public final class QuicksilverAnim {
         RUN("quicksilver_run"),
         SUPER_RUN("quicksilver_super_run"),
         BACKPEDAL("quicksilver_backpedal"),
-        CHARGE("quicksilver_charge"),
         LEAP("quicksilver_leap"),
         DASH("quicksilver_dash"),
         TARGET_DASH("quicksilver_target_dash"),
@@ -83,7 +82,7 @@ public final class QuicksilverAnim {
                     && !owner.isSwimming() && !owner.isSleeping() && !owner.isFallFlying()
                     && !owner.isAutoSpinAttack() && !owner.isUsingItem() && Quicksilver.powered(owner)
                     && (QuicksilverClient.gear(owner.getUUID(), Quicksilver.Gear.NORMAL).ordinal() >= Quicksilver.Gear.STRIDE.ordinal()
-                        || QuicksilverStrikeClient.isDashing(owner) || QuicksilverStrikeClient.isCharging(owner));
+                        || QuicksilverStrikeClient.isDashing(owner));
         }
 
         void update() {
@@ -96,11 +95,11 @@ public final class QuicksilverAnim {
 
             if (!eligible()) { peakSpeed = 0f; skidTicks = 0; transition(State.IDLE, 3, 1.0f); return; }
 
-            boolean dashing = QuicksilverStrikeClient.isDashing(owner), charging = QuicksilverStrikeClient.isCharging(owner);
+            boolean dashing = QuicksilverStrikeClient.isDashing(owner);
             boolean onGround = owner.onGround();
             Vec3 look = owner.getLookAngle();
             double flatLen = Math.hypot(look.x, look.z);
-            boolean backward = onGround && !dashing && !charging && smoothSpeed > 0.14f
+            boolean backward = onGround && !dashing && smoothSpeed > 0.14f
                     && horiz > 0.06 && flatLen > 1e-4 && (dx * look.x + dz * look.z) / (horiz * flatLen) < -0.25;
 
             if (backward && owner.tickCount % 2 == 0) {
@@ -113,14 +112,14 @@ public final class QuicksilverAnim {
                         z + (rng.nextDouble() - 0.5) * 0.45, fx * 0.18, 0.04, fz * 0.18);
             }
 
-            if (onGround && !dashing && !charging && !backward && smoothSpeed > 0.36f) {
+            if (onGround && !dashing && !backward && smoothSpeed > 0.36f) {
                 peakSpeed = Math.max(peakSpeed * 0.92f, smoothSpeed);
-            } else if (onGround && !dashing && !charging && peakSpeed > 0.55f && smoothSpeed < 0.18f) {
+            } else if (onGround && !dashing && peakSpeed > 0.55f && smoothSpeed < 0.18f) {
                 skidTicks = 6; peakSpeed = 0f;
             } else {
                 peakSpeed *= 0.85f;
             }
-            if (skidTicks > 0) skidTicks = (!onGround || smoothSpeed > 0.32f || dashing || charging) ? 0 : skidTicks - 1;
+            if (skidTicks > 0) skidTicks = (!onGround || smoothSpeed > 0.32f || dashing) ? 0 : skidTicks - 1;
 
             float punchAge = QuicksilverStrikeClient.punchAge(owner, 0f);
             if (punchAge >= 0f && punchAge < 6.0f) {
@@ -134,7 +133,6 @@ public final class QuicksilverAnim {
                 return;
             }
             if (dashing) { transition(QuicksilverStrikeClient.isTargetDash(owner) ? State.TARGET_DASH : State.DASH, 2, 1.0f); return; }
-            if (charging) { transition(State.CHARGE, 2, 1.0f); return; }
             if (skidTicks > 0) { transition(State.SKID, 2, 1.0f); return; }
             if (!onGround && (smoothSpeed > 0.24f || Math.abs(owner.getDeltaMovement().y) > 0.14)) { transition(State.LEAP, 3, 1.0f); return; }
             if (backward) { transition(State.BACKPEDAL, 2, Mth.clamp(0.95f + smoothSpeed * 0.85f, 0.95f, 1.95f)); return; }

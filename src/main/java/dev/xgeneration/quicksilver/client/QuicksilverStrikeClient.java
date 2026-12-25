@@ -17,7 +17,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
@@ -26,7 +25,11 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 
-/** Client target lock (14-block strict LOS), crouch-start charge UI/freeze, and hold-to-chain dash input. */
+/**
+ * Client Left-Click 4-dash combo controller for Quicksilver (no charge windup):
+ * Hold Left-Click to chain up to 4 dashes/strikes, followed by a recovery cooldown.
+ * Right-Click and block mining remain 100% vanilla.
+ */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class QuicksilverStrikeClient {
     private static final float RING_RADIUS = 96f;
@@ -34,9 +37,10 @@ public final class QuicksilverStrikeClient {
 
     private static float proj00 = 1f, proj11 = 1f;
     private static LivingEntity lockedTarget;
-    private static int lockedId = -1, localTicksLeft, localChargeTicks, comboChargesLeft, comboWindowLeft, reqCd;
+    private static int lockedId = -1, localTicksLeft, recoveryTicksLeft, reqCd;
+    private static int comboRemaining = QuicksilverStrike.MAX_COMBO_DASHES;
     private static Vec3 localVel = Vec3.ZERO;
-    private static boolean localTargetDash, airDashUsed, rightWasDown, localCharging, lastPunchLeft;
+    private static boolean localTargetDash, airDashUsed, lastPunchLeft;
     private static long lastPunchTick = Long.MIN_VALUE;
 
     private QuicksilverStrikeClient() {}
@@ -47,8 +51,6 @@ public final class QuicksilverStrikeClient {
                 localVel = new Vec3(vx, vy, vz);
                 localTicksLeft = Math.max(1, ticks);
                 localTargetDash = (kind == 3);
-                localCharging = false;
-                localChargeTicks = 0;
             }
             case 1 -> airDashUsed = ticks != 0;
             case 2 -> {
@@ -58,10 +60,8 @@ public final class QuicksilverStrikeClient {
                 localTargetDash = false;
             }
             case 4 -> {
-                localCharging = vx > 0.5f;
-                localChargeTicks = Math.round(vy);
-                comboChargesLeft = Math.round(vz);
-                comboWindowLeft = Math.max(0, ticks);
+                recoveryTicksLeft = Math.max(0, ticks);
+                comboRemaining = Math.round(vz);
             }
             default -> {}
         }
@@ -69,11 +69,10 @@ public final class QuicksilverStrikeClient {
 
     private static boolean isLocal(AbstractClientPlayer p) { return p != null && p == Minecraft.getInstance().player; }
     public static boolean isDashing(AbstractClientPlayer p) { return isLocal(p) && localTicksLeft > 0; }
-    public static boolean isCharging(AbstractClientPlayer p) { return isLocal(p) && localCharging; }
+    public static boolean isRecovering(AbstractClientPlayer p) { return isLocal(p) && recoveryTicksLeft > 0; }
     public static boolean isTargetDash(AbstractClientPlayer p) { return isDashing(p) && localTargetDash; }
     public static Vec3 dashVelocity(AbstractClientPlayer p) { return isDashing(p) ? localVel : Vec3.ZERO; }
     public static boolean lastPunchLeft(AbstractClientPlayer p) { return lastPunchLeft; }
-    public static boolean nextPunchLeft(AbstractClientPlayer p) { return !lastPunchLeft; }
 
     public static float punchAge(AbstractClientPlayer p, float partial) {
         var lvl = Minecraft.getInstance().level;
@@ -83,8 +82,12 @@ public final class QuicksilverStrikeClient {
     }
 
     private static boolean canControl(Player p) {
-        return p != null && p.isAlive() && !p.isSpectator() && Quicksilver.powered(p)
+        return p != null && p.isAlive() && !p.isSpectator() && p.getMainHandItem().isEmpty() && Quicksilver.powered(p)
                 && QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.NORMAL).ordinal() >= Quicksilver.Gear.STRIDE.ordinal();
+    }
+
+    private static boolean miningBlock(Minecraft mc, LivingEntity target) {
+        return target == null && mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK;
     }
 
     @SubscribeEvent
@@ -97,12 +100,13 @@ public final class QuicksilverStrikeClient {
     }
 
     @SubscribeEvent
-    public static void onUseInput(InputEvent.InteractionKeyMappingTriggered e) {
+    public static void onAttackInput(InputEvent.InteractionKeyMappingTriggered e) {
         Minecraft mc = Minecraft.getInstance();
-        if (e.isUseItem() && mc.screen == null && canControl(mc.player) && !mc.player.isShiftKeyDown()) {
-            e.setCanceled(true);
-            e.setSwingHand(false);
-        }
+        if (!e.isAttack() || mc.screen != null || !canControl(mc.player) || mc.player.isShiftKeyDown()) return;
+        LivingEntity target = findLockTarget(mc, 0f);
+        if (miningBlock(mc, target)) return;
+        e.setCanceled(true);
+        e.setSwingHand(false);
     }
 
     @SubscribeEvent
@@ -112,53 +116,20 @@ public final class QuicksilverStrikeClient {
         var p = mc.player;
         if (p == null || mc.level == null) { reset(); return; }
         if (reqCd > 0) reqCd--;
-        if (comboWindowLeft > 0 && !localCharging && --comboWindowLeft == 0) comboChargesLeft = 0;
-        if (localCharging) localChargeTicks = Math.min(QuicksilverStrike.CHARGE_MAX_TICKS, localChargeTicks + 1);
-
-        if (!canControl(p)) {
-            if (localCharging) { QuicksilverNet.sendStrike((byte) 4, -1, Vec3.ZERO); localCharging = false; localChargeTicks = 0; }
-            rightWasDown = mc.options.keyUse.isDown();
-            return;
+        if (recoveryTicksLeft > 0 && --recoveryTicksLeft == 0) {
+            comboRemaining = QuicksilverStrike.MAX_COMBO_DASHES;
         }
-        boolean held = mc.options.keyUse.isDown();
-        boolean active = held && mc.screen == null && !p.isShiftKeyDown() && !mc.isPaused();
+        if (!canControl(p) || p.isShiftKeyDown() || mc.screen != null || mc.isPaused()) return;
+        if (!mc.options.keyAttack.isDown()) return;
+
         LivingEntity target = findLockTarget(mc, 0f);
-        Vec3 look = p.getLookAngle();
+        if (miningBlock(mc, target)) return;
+        if (recoveryTicksLeft > 0 || localTicksLeft > 0 || reqCd > 0) return;
+        if (!p.onGround() && airDashUsed && target == null) return;
 
-        if (!active) {
-            if (localCharging) {
-                QuicksilverNet.sendStrike((byte) 3, target != null ? target.getId() : -1, look);
-                localCharging = false;
-                localChargeTicks = 0;
-                reqCd = 3;
-            }
-            rightWasDown = held;
-            return;
-        }
-        if (comboChargesLeft > 0 && comboWindowLeft > 0 && !localCharging) {
-            if (!(!p.onGround() && airDashUsed && target == null) && localTicksLeft <= 0 && reqCd <= 0) {
-                QuicksilverNet.sendStrike((byte) 0, target != null ? target.getId() : -1, look);
-                if (!p.onGround() && target == null) airDashUsed = true;
-                reqCd = 4;
-            }
-        } else if (!rightWasDown) {
-            if (!p.onGround() && target == null) {
-                if (!airDashUsed) { QuicksilverNet.sendStrike((byte) 1, -1, look); airDashUsed = true; }
-            } else if (p.onGround() || !airDashUsed) {
-                QuicksilverNet.sendStrike((byte) 2, -1, look);
-                localCharging = true;
-                localChargeTicks = 0;
-            }
-        }
-        rightWasDown = true;
-    }
-
-    @SubscribeEvent
-    public static void onMovementInput(MovementInputUpdateEvent e) {
-        if (e.getEntity() != Minecraft.getInstance().player || !localCharging) return;
-        var in = e.getInput();
-        in.forwardImpulse = in.leftImpulse = 0f;
-        in.up = in.down = in.left = in.right = in.jumping = false;
+        QuicksilverNet.sendStrike((byte) 0, target != null ? target.getId() : -1, p.getLookAngle());
+        if (!p.onGround() && target == null) airDashUsed = true;
+        reqCd = 4;
     }
 
     @SubscribeEvent
@@ -170,8 +141,6 @@ public final class QuicksilverStrikeClient {
             mc.player.setDeltaMovement(localVel);
             mc.player.fallDistance = 0f;
             if (--localTicksLeft == 0) mc.player.setDeltaMovement(mc.player.getDeltaMovement().scale(0.30));
-        } else if (localCharging) {
-            mc.player.setDeltaMovement(0.0, Math.min(0.0, mc.player.getDeltaMovement().y), 0.0);
         }
     }
 
@@ -187,23 +156,17 @@ public final class QuicksilverStrikeClient {
             float[] s = project(mc, target.getBoundingBox().getCenter());
             if (s != null) drawBracketBox(g, Math.round(s[0]), Math.round(s[1]));
         }
-        int cx = e.getWindow().getGuiScaledWidth() / 2, cy = e.getWindow().getGuiScaledHeight() / 2 + 13;
-        if (localCharging) {
-            int lit = localChargeTicks < QuicksilverStrike.CHARGE_MIN_TICKS ? 0
-                    : localChargeTicks < 14 ? 1 : localChargeTicks < 22 ? 2
-                    : localChargeTicks < QuicksilverStrike.CHARGE_MAX_TICKS ? 3 : 4;
-            drawChargePips(g, cx, cy, lit, 0xFF7CE8FF, 0x55446677);
-        } else if (comboChargesLeft > 0 && comboWindowLeft > 0) {
-            drawChargePips(g, cx, cy, comboChargesLeft, 0xFFE8FAFF, 0x44223344);
-        }
-    }
-
-    private static void drawChargePips(GuiGraphics g, int cx, int cy, int lit, int litCol, int dimCol) {
-        int x0 = cx - 17;
-        for (int i = 0; i < 4; i++) {
-            int x = x0 + i * 9;
-            g.fill(x - 1, cy - 1, x + 8, cy + 4, 0x99000000);
-            g.fill(x, cy, x + 7, cy + 3, i < lit ? litCol : dimCol);
+        // Show 4-dash pips whenever dashes were spent or during post-4-dash recovery cooldown.
+        if (recoveryTicksLeft > 0 || comboRemaining < QuicksilverStrike.MAX_COMBO_DASHES) {
+            int cx = e.getWindow().getGuiScaledWidth() / 2, cy = e.getWindow().getGuiScaledHeight() / 2 + 13;
+            int lit = recoveryTicksLeft > 0 ? 0 : comboRemaining;
+            int dimCol = recoveryTicksLeft > 0 ? 0x88AA5533 : 0x44223344;
+            int x0 = cx - 17;
+            for (int i = 0; i < 4; i++) {
+                int x = x0 + i * 9;
+                g.fill(x - 1, cy - 1, x + 8, cy + 4, 0x99000000);
+                g.fill(x, cy, x + 7, cy + 3, i < lit ? 0xFFE8FAFF : dimCol);
+            }
         }
     }
 
@@ -282,8 +245,9 @@ public final class QuicksilverStrikeClient {
         lockedTarget = null;
         lockedId = -1;
         localVel = Vec3.ZERO;
-        localTicksLeft = localChargeTicks = comboChargesLeft = comboWindowLeft = reqCd = 0;
-        localTargetDash = airDashUsed = rightWasDown = localCharging = lastPunchLeft = false;
+        localTicksLeft = recoveryTicksLeft = reqCd = 0;
+        comboRemaining = QuicksilverStrike.MAX_COMBO_DASHES;
+        localTargetDash = airDashUsed = lastPunchLeft = false;
         lastPunchTick = Long.MIN_VALUE;
     }
 }
