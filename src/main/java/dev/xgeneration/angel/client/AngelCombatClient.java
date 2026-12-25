@@ -20,6 +20,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.level.LevelEvent;
@@ -49,6 +50,11 @@ public final class AngelCombatClient {
         return age>=s.cue.duration||!AngelCombat.authorized(player)?NONE:new Pose(s.cue,age);
     }
     public static long sequence(Player player){var s=STAMPS.get(player);return s==null?0:s.serial;}
+    public static boolean guarding(Player player){
+        if(player==null||world==null||player.level()!=world||!AngelCombat.authorized(player))return false;
+        var s=STAMPS.get(player);
+        return s!=null&&s.cue==AngelCombat.Cue.WING_GUARD&&world.getGameTime()-s.start<AngelCombat.Cue.WING_GUARD.duration;
+    }
     public static float charge(Player player,float partial){
         var s=STAMPS.get(player);if(s==null)return 0;
         float n=s.cue==AngelCombat.Cue.DASH_CHARGE ? pose(player,partial).age():s.held;
@@ -131,6 +137,10 @@ public final class AngelCombatClient {
         e.setSwingHand(false);e.setCanceled(true);
         if(e.getHand()==InteractionHand.MAIN_HAND)
             poll(mc,e.isAttack()||mc.options.keyAttack.isDown(),e.isUseItem()||mc.options.keyUse.isDown());
+    }
+    @SubscribeEvent public static void lockGuardInput(MovementInputUpdateEvent e){
+        var mc=Minecraft.getInstance();
+        if(mc.player!=null && e.getEntity()==mc.player && guarding(mc.player)) e.getInput().jumping=false;
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END)return;

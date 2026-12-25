@@ -143,7 +143,8 @@ public final class AngelCombat {
             return AngelCarry.toggle(p);
         }
         if(!freeToAttack(p)&&action!=Action.GUARD_BEGIN&&action!=Action.GUST_DEFLECT || p.containerMenu!=p.inventoryMenu)return reject(p,r,action,now,"not-controllable/menu");
-        if((action==Action.GUARD_BEGIN||action==Action.GUST_DEFLECT)&&(!authorized(p)||p.isInWaterOrBubble()||p.isInLava()||p.isSwimming()))return false;
+        if(action==Action.GUARD_BEGIN&&(!authorized(p)||!p.onGround()||p.isInWaterOrBubble()||p.isInLava()||p.isSwimming()))return false;
+        if(action==Action.GUST_DEFLECT&&(!authorized(p)||p.isInWaterOrBubble()||p.isInLava()||p.isSwimming()))return false;
         if(r==null){r=new Runtime(p,now);ACTORS.put(p,r);}
         if(r.level!=p.serverLevel())return false;
         if(action==Action.GUARD_BEGIN){
@@ -419,7 +420,7 @@ public final class AngelCombat {
         if(r.cue==Cue.NONE)return;
         long age=now-r.start;
         if(r.cue==Cue.WING_GUARD){
-            if(p.isInWaterOrBubble()||p.isInLava()||p.isSwimming()||p.containerMenu!=p.inventoryMenu){
+            if(wingborne(p,8)||p.isInWaterOrBubble()||p.isInLava()||p.isSwimming()||p.containerMenu!=p.inventoryMenu){
                 cue(p,r,Cue.NONE,now);
             }
             return;

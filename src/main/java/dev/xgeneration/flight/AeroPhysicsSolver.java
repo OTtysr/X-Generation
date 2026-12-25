@@ -133,7 +133,8 @@ public final class AeroPhysicsSolver {
         } else if (triggeredUpdraft || (state == FlightState.TAKEOFF && !drive && !in.brakeHeld() && vel.y > 0.2)) {
             vel = vel.add(0.0, -p.gravityAccel() * 0.85, 0.0);
         } else if (p.allowBrake() && in.brakeHeld()) {
-            boolean settle = state == FlightState.HOVER || (Math.hypot(vel.x, vel.z) < p.precisionSpeed()
+            boolean wasHover = state == FlightState.HOVER;
+            boolean settle = wasHover || (Math.hypot(vel.x, vel.z) < p.precisionSpeed()
                     && Math.abs(vel.y) < p.precisionSpeed() * 1.08);
             if (!settle || !p.allowHover()) {
                 triggeredBrake = prev.state() != FlightState.BRAKE && prev.state() != FlightState.HOVER;
@@ -144,10 +145,11 @@ public final class AeroPhysicsSolver {
                 if (!p.allowHover()) vel = vel.add(0,-p.gravityAccel() * 0.35,0);
             } else {
                 state = FlightState.HOVER;
-                vel = stepHover(vel, flatForward, right, in, p);
+                // Enter hover with a cushioned hand-over rather than an instant full-strength stop.
+                vel = stepHover(vel, flatForward, right, in, p, wasHover ? prev.hoverBlend() : 0f);
             }
         } else if (state == FlightState.HOVER && !drive) {
-            vel = stepHover(vel, flatForward, right, in, p);
+            vel = stepHover(vel, flatForward, right, in, p, prev.hoverBlend());
         } else {
             vel = flyWings(p, vel, body, in, drive, fast, diveEnergy, flapPulse);
             boolean wasDiving = prev.state() == FlightState.DIVE;
@@ -366,15 +368,18 @@ public final class AeroPhysicsSolver {
         return new Vec3(x, y, z);
     }
 
-    private static Vec3 stepHover(Vec3 vel, Vec3 flatForward, Vec3 right, FlightInput in, FlightProfile p) {
+    private static Vec3 stepHover(Vec3 vel, Vec3 flatForward, Vec3 right, FlightInput in, FlightProfile p, float entryBlend) {
         Vec3 intent = flatForward.scale(in.forward()).add(right.scale(in.strafe()));
         if (intent.lengthSqr()>1.0) intent=intent.normalize();
         Vec3 desiredHoriz=intent.scale(p.precisionSpeed());
         double descent=Mth.clamp((in.pitchDeg()-28.0)/45.0,0.0,1.0)*Math.max(0f,in.forward());
         double lift = in.jumpHeld() ? 0.75 : -descent*0.65;
-        // Neutral rapidly damps all axes for landing/positioning rather than coasting through.
-        return vel.lerp(new Vec3(desiredHoriz.x,lift*p.precisionSpeed(),desiredHoriz.z),
-                intent.lengthSqr()<0.001 && !in.jumpHeld() ? 0.45 : 0.32);
+        // Cushion hover entry: start with gentle damping and tighten as hoverBlend settles.
+        float cushion = Mth.clamp(entryBlend, 0f, 1f);
+        boolean neutral = intent.lengthSqr()<0.001 && !in.jumpHeld();
+        double response = neutral ? 0.10 + 0.35 * cushion : 0.08 + 0.24 * cushion;
+        // Residual momentum bleeds off smoothly during the cushion instead of snapping to zero.
+        return vel.lerp(new Vec3(desiredHoriz.x,lift*p.precisionSpeed(),desiredHoriz.z), response);
     }
 
     private static FlightSnapshot buildSnapshot(

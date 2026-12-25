@@ -159,10 +159,21 @@ public final class AngelWingCombatOverlay {
                 }
                 case DASH_CHARGE -> {
                     if(lib.clips.containsKey(ClipId.CHARGE_DRAW)){
-                        id=attackAge<24?ClipId.CHARGE_DRAW:ClipId.CHARGE_HOLD;
-                        if(id==ClipId.CHARGE_HOLD)t=((attackAge-24)*.05f)%lib.clips.get(id).length;
-                    }else id=ClipId.DIVE_READY;
-                    w=.90f*ease(attackAge/3f);
+                        // Keep the locomotion wingbeat visible beneath a tenser sweep/raise posture, plus a
+                        // quick charge flutter so right-click hold still flaps but reads unlike normal flight.
+                        float flutter=.5f+.5f*(float)Math.sin(attackAge*.70f);
+                        if(attackAge<24f){
+                            id=ClipId.CHARGE_DRAW;
+                            w=(.34f+.16f*flutter)*ease(attackAge/4f);
+                        }else{
+                            id=ClipId.CHARGE_HOLD;
+                            t=((attackAge-24f)*.05f)%lib.clips.get(id).length;
+                            w=.30f+.18f*flutter;
+                        }
+                    }else{
+                        id=ClipId.DIVE_READY;
+                        w=.90f*ease(attackAge/3f);
+                    }
                 }
                 case DIVE_READY -> {
                     if(lib.clips.containsKey(ClipId.CHARGE_RELEASE)){

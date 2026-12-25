@@ -182,6 +182,25 @@ public final class FlightClientState {
             featherFalling = false;
         }
 
+        if (dev.xgeneration.angel.client.AngelCombatClient.guarding(player)) {
+            // Wing Guard drops any active flight and suppresses launch edges.
+            CONTROLS.ignoreHeldJumpEdge(mc, player);
+            burstQueued = false;
+            poisedTicks = 0;
+            poisedSpeed = 0f;
+            featherFalling = false;
+            if (local.isFlying() || lastSent.isFlying()) {
+                FlightNetwork.sendToServer(FlightSnapshot.IDLE, false, false, false);
+                local = FlightSnapshot.IDLE;
+                lastSent = FlightSnapshot.IDLE;
+                previousVisual = FlightSnapshot.IDLE;
+                visualProfile = profile.id();
+                visualMode = mode;
+                ticksSinceSync = 0;
+            }
+            return false;
+        }
+
         FlightInput input = CONTROLS.read(mc, player, local.isFlying(), burstQueued);
         burstQueued = false;
 
@@ -298,6 +317,8 @@ public final class FlightClientState {
 
         // Cache only after collision clipping; a new identity must not reuse old wing history.
         previousVisual = profile.id().equals(visualProfile) && mode == visualMode ? previousTick : local;
+        // Landing tick: ownsMovement is already false, so clear the fall distance here as well.
+        if (wasFlying && result.suppressFallDamage()) player.fallDistance = 0f;
         visualProfile = profile.id();
         visualMode = mode;
 
