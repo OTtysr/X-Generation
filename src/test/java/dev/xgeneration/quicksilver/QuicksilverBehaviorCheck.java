@@ -2,19 +2,13 @@ package dev.xgeneration.quicksilver;
 
 import com.google.gson.JsonParser;
 import java.io.FileReader;
-import java.lang.reflect.Method;
 import java.nio.file.Path;
+import net.minecraft.world.phys.Vec3;
 
-/** Behavioral checks for Quicksilver gears, Left-Click 4-dash combo & recovery, and animation clips. */
+/** Behavioral checks for Quicksilver gears, entity-only Left-Click 4-dash combo, crouch-start burst, and clips. */
 public final class QuicksilverBehaviorCheck {
     private static void check(boolean cond, String msg) {
         if (!cond) throw new AssertionError("FAIL: " + msg);
-    }
-
-    private static Object invokeStatic(Class<?> cls, String name, Class<?>[] types, Object... args) throws Exception {
-        Method m = cls.getDeclaredMethod(name, types);
-        m.setAccessible(true);
-        return m.invoke(null, args);
     }
 
     public static void main(String[] args) throws Exception {
@@ -29,27 +23,34 @@ public final class QuicksilverBehaviorCheck {
         check(Quicksilver.Gear.NORMAL.step(-1) == Quicksilver.Gear.BLITZ, "wrap backward");
         check(Quicksilver.Gear.BLITZ.step(1) == Quicksilver.Gear.NORMAL, "wrap forward");
 
+        // Entity-only Left-Click 4-dash combo + recovery constants
         check(Math.abs(QuicksilverStrike.LOCK_RANGE - 14.0) < 1e-9, "LOCK_RANGE must be 14.0");
         check(QuicksilverStrike.MAX_COMBO_DASHES == 4, "MAX_COMBO_DASHES must be 4");
         check(QuicksilverStrike.RECOVERY_TICKS == 16, "RECOVERY_TICKS must be 16");
+        check(QuicksilverStrike.MAX_CHARGE_TICKS == 30, "MAX_CHARGE_TICKS must be 30");
 
-        for (int ord = 0; ord <= 6; ord++) {
-            double spd = (double) invokeStatic(QuicksilverStrike.class, "freeDashSpeed", new Class<?>[]{int.class}, ord);
-            int ticks = (int) invokeStatic(QuicksilverStrike.class, "freeDashTicks", new Class<?>[]{int.class}, ord);
-            double dist = (double) invokeStatic(QuicksilverStrike.class, "maxFreeDashDist", new Class<?>[]{int.class}, ord);
-            check(Math.abs(spd - (1.45 + 0.24 * ord)) < 1e-9, "freeDashSpeed(" + ord + ")");
-            check(ticks == 4 + ord / 3, "freeDashTicks(" + ord + ")");
-            check(Math.abs(dist - (6.5 + 1.1 * ord)) < 1e-9, "maxFreeDashDist(" + ord + ")");
-        }
+        // Crouch-start burst curves: scales with charge & gear, speed decays, turn resistance decays (turn rate increases)
+        check(QuicksilverStrike.burstPeakSpeed(3, 1.0f) > QuicksilverStrike.burstPeakSpeed(3, 0.3f), "charge scales burst speed");
+        check(QuicksilverStrike.burstPeakSpeed(6, 1.0f) > QuicksilverStrike.burstPeakSpeed(0, 1.0f), "gear scales burst speed");
+        check(QuicksilverStrike.burstDuration(1.0f) == 36 && QuicksilverStrike.burstDuration(0.0f) == 16, "burst duration bounds");
+        check(QuicksilverStrike.burstMaxTurnRad(1.0) < QuicksilverStrike.burstMaxTurnRad(0.0), "turn resistance must decay over burst");
+        check(QuicksilverStrike.burstSpeedAt(2.0, 1.0) > QuicksilverStrike.burstSpeedAt(2.0, 0.0), "burst speed must decay");
 
+        Vec3 steeredPeak = QuicksilverStrike.stepBurstDir(new Vec3(1, 0, 0), new Vec3(0, 0, 1), 1.0);
+        Vec3 steeredEnd = QuicksilverStrike.stepBurstDir(new Vec3(1, 0, 0), new Vec3(0, 0, 1), 0.0);
+        check(steeredPeak.z > 0 && steeredPeak.z < steeredEnd.z, "steering authority must grow as burst decays");
+
+        // Verify all 9 active clips exist and have no stiff head-lock bone
         Path animPath = Path.of("src/main/resources/assets/xgeneration/player_animation/quicksilver.json");
         var anims = JsonParser.parseReader(new FileReader(animPath.toFile())).getAsJsonObject().getAsJsonObject("animations");
         for (String clip : new String[]{"quicksilver_run", "quicksilver_super_run", "quicksilver_backpedal",
-                "quicksilver_dash", "quicksilver_target_dash", "quicksilver_punch_right", "quicksilver_punch_left",
-                "quicksilver_leap", "quicksilver_skid"}) {
+                "quicksilver_target_dash", "quicksilver_punch_right", "quicksilver_punch_left",
+                "quicksilver_leap", "quicksilver_skid", "quicksilver_charge"}) {
             check(anims.has(clip), "missing clip: " + clip);
-            check(anims.getAsJsonObject(clip).get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
+            var obj = anims.getAsJsonObject(clip);
+            check(obj.get("animation_length").getAsFloat() > 0f, "invalid length: " + clip);
+            check(!obj.getAsJsonObject("bones").has("head"), "head bone must stay unlocked for mouse tracking: " + clip);
         }
-        System.out.println("PASS QuicksilverBehaviorCheck (7 gears, 4-dash combo + 16t recovery, 7 dash curves, 9 active clips)");
+        System.out.println("PASS QuicksilverBehaviorCheck (7 gears, entity-only 4-dash, crouch-start burst + decaying turn resistance, 9 unlocked-head clips)");
     }
 }

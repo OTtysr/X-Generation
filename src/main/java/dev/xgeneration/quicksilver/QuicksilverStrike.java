@@ -28,16 +28,18 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Server-owned Left-Click speedster 4-dash combo (no charge windup):
- * Hold Left-Click to fire up to 4 consecutive dashes/strikes, followed by a recovery cooldown.
- * Strictly range-capped (14 blocks lock, 7.6..13.1 blocks free dash), air-free-dash limited until landing,
- * tunnel-proof swept hits, close-range flank-blitz, and strict wall line-of-sight.
+ * Server-owned Quicksilver combat & crouch-start burst:
+ * - Left-Click (kind=0): entity-only 4-dash target strike combo + 16t post-combo recovery.
+ * - Sneak+Space (kind=1 hold, kind=2 release, kind=3 cancel): capped crouch-start charge -> explosive burst sprint
+ *   in the release direction with decaying speed and decaying turn resistance.
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class QuicksilverStrike {
     public static final double LOCK_RANGE = 14.0;
     public static final int MAX_COMBO_DASHES = 4;
-    public static final int RECOVERY_TICKS = 16; // 0.8s post-combo recovery after all 4 dashes
+    public static final int RECOVERY_TICKS = 16; // 0.8s post-combo recovery
+    public static final int MAX_CHARGE_TICKS = 30; // 1.5s charge cap
+    public static final int MIN_CHARGE_TICKS = 4;
     private static final double REQUEST_RANGE = LOCK_RANGE + 2.0;
     private static final int COMBO_IDLE_RESET_TICKS = 24;
     private static final int PUNCH_COOLDOWN = 4;
@@ -45,27 +47,26 @@ public final class QuicksilverStrike {
     private static final Map<UUID, Dash> DASHES = new HashMap<>();
     private static final Map<UUID, ComboState> COMBOS = new HashMap<>();
     private static final Map<UUID, Long> NEXT_PUNCH = new HashMap<>();
-    private static final Map<UUID, Boolean> AIR_USED = new HashMap<>();
+    private static final Map<UUID, Long> CHARGE_START = new HashMap<>();
+    private static final Map<UUID, Burst> BURSTS = new HashMap<>();
 
     private static final class ComboState {
         int remaining = MAX_COMBO_DASHES;
-        long recoveryUntil;
-        long resetAt;
+        long recoveryUntil, resetAt;
         int lastTargetId = -1;
         boolean flankRight;
     }
 
     private static final class Dash {
         final int targetId, maxTicks;
-        final Vec3 startPos, fixedVel;
+        final Vec3 startPos;
         final double chaseSpeed, maxDist;
         final long startTick;
         Vec3 prevPos;
 
-        Dash(int targetId, Vec3 startPos, Vec3 fixedVel, double chaseSpeed, double maxDist, long startTick, int maxTicks) {
+        Dash(int targetId, Vec3 startPos, double chaseSpeed, double maxDist, long startTick, int maxTicks) {
             this.targetId = targetId;
             this.startPos = this.prevPos = startPos;
-            this.fixedVel = fixedVel;
             this.chaseSpeed = chaseSpeed;
             this.maxDist = maxDist;
             this.startTick = startTick;
@@ -73,36 +74,127 @@ public final class QuicksilverStrike {
         }
     }
 
-    private QuicksilverStrike() {}
+    private static final class Burst {
+        Vec3 dir;
+        final double peakSpeed;
+        final int totalTicks;
+        int ticksLeft;
 
-    private static double freeDashSpeed(int ord) { return 1.45 + 0.24 * Mth.clamp(ord, 0, 6); }
-    private static int freeDashTicks(int ord) { return 4 + Mth.clamp(ord, 0, 6) / 3; }
-    private static double maxFreeDashDist(int ord) { return 6.5 + 1.1 * Mth.clamp(ord, 0, 6); }
-
-    private static boolean canAct(ServerPlayer p) {
-        return p != null && p.isAlive() && !p.isSpectator() && !p.isPassenger() && Quicksilver.powered(p)
-                && Quicksilver.gear(p).ordinal() >= Quicksilver.Gear.STRIDE.ordinal()
-                && !dev.xgeneration.storm.StormParalysis.active(p);
+        Burst(Vec3 dir, double peakSpeed, int totalTicks) {
+            this.dir = dir;
+            this.peakSpeed = peakSpeed;
+            this.totalTicks = totalTicks;
+            this.ticksLeft = totalTicks;
+        }
     }
 
-    /** kind=0: hold-left-click dash/strike (up to 4 in a row, then RECOVERY_TICKS cooldown). */
+    private QuicksilverStrike() {}
+
+    public static double burstPeakSpeed(int gearOrd, float charge01) {
+        int ord = Mth.clamp(gearOrd, 0, 6);
+        float c = Mth.clamp(charge01, 0f, 1f);
+        return (1.05 + 0.22 * ord) * (0.65 + 0.70 * c);
+    }
+
+    public static int burstDuration(float charge01) {
+        return Math.round(Mth.lerp(Mth.clamp(charge01, 0f, 1f), 16f, 36f));
+    }
+
+    /** Turn authority in rad/tick: heavily resisted at burst start (decay=1), loosening as burst decays (decay->0). */
+    public static double burstMaxTurnRad(double decay) {
+        double d = Mth.clamp(decay, 0.0, 1.0);
+        return Mth.lerp(1.0 - d, 0.018, 0.16);
+    }
+
+    /** Shared horizontal burst steering step used by both server and client to stay in sync. */
+    public static Vec3 stepBurstDir(Vec3 curDir, Vec3 desiredDir, double decay) {
+        double curYaw = Math.atan2(curDir.z, curDir.x);
+        double wantYaw = Math.atan2(desiredDir.z, desiredDir.x);
+        double diff = wantYaw - curYaw;
+        while (diff > Math.PI) diff -= Math.PI * 2.0;
+        while (diff < -Math.PI) diff += Math.PI * 2.0;
+        double maxTurn = burstMaxTurnRad(decay);
+        double nextYaw = curYaw + Mth.clamp(diff, -maxTurn, maxTurn);
+        return new Vec3(Math.cos(nextYaw), 0.0, Math.sin(nextYaw));
+    }
+
+    public static double burstSpeedAt(double peakSpeed, double decay) {
+        double d = Mth.clamp(decay, 0.0, 1.0);
+        return peakSpeed * (0.28 + 0.72 * d * d);
+    }
+
+    private static boolean canPowerAct(ServerPlayer p) {
+        return p != null && p.isAlive() && !p.isSpectator() && !p.isPassenger()
+                && Quicksilver.powered(p) && !dev.xgeneration.storm.StormParalysis.active(p);
+    }
+
+    private static boolean canStrike(ServerPlayer p) {
+        return canPowerAct(p) && Quicksilver.gear(p).ordinal() >= Quicksilver.Gear.STRIDE.ordinal();
+    }
+
+    /**
+     * kind=0: Left-Click entity-only target strike (up to 4 in a row, then RECOVERY_TICKS cooldown).
+     * kind=1: Begin/hold crouch-start charge (Sneak+Space on ground).
+     * kind=2: Release crouch-start -> launch burst sprint along lookDir.
+     * kind=3: Cancel crouch-start charge.
+     */
     public static void request(ServerPlayer p, byte kind, int targetId, Vec3 lookDir) {
-        if (kind != 0 || !canAct(p)) return;
+        if (!canPowerAct(p)) return;
         UUID id = p.getUUID();
-        if (DASHES.containsKey(id)) return;
         long now = p.level().getGameTime();
-        ComboState cs = COMBOS.computeIfAbsent(id, k -> new ComboState());
-        if (now < cs.recoveryUntil) {
-            syncCombo(p, cs, now);
-            return;
+        switch (kind) {
+            case 1 -> {
+                if (p.onGround() && !p.isInWater() && !p.getAbilities().flying && !DASHES.containsKey(id)) {
+                    BURSTS.remove(id);
+                    CHARGE_START.putIfAbsent(id, now);
+                }
+            }
+            case 2 -> releaseChargeBurst(p, id, now, lookDir);
+            case 3 -> CHARGE_START.remove(id);
+            case 0 -> requestEntityStrike(p, id, now, targetId, lookDir);
+            default -> {}
         }
+    }
+
+    private static void releaseChargeBurst(ServerPlayer p, UUID id, long now, Vec3 lookDir) {
+        Long started = CHARGE_START.remove(id);
+        if (started == null || p.isInWater() || p.getAbilities().flying) return;
+        int held = (int) Mth.clamp(now - started, 0, MAX_CHARGE_TICKS);
+        if (held < MIN_CHARGE_TICKS) return;
+
+        Vec3 raw = (lookDir != null && Double.isFinite(lookDir.x) && Double.isFinite(lookDir.z))
+                ? new Vec3(lookDir.x, 0.0, lookDir.z)
+                : p.getLookAngle().multiply(1.0, 0.0, 1.0);
+        if (raw.lengthSqr() < 1e-6) raw = new Vec3(0.0, 0.0, 1.0);
+        Vec3 dir = raw.normalize();
+
+        float charge01 = Mth.clamp((float) held / MAX_CHARGE_TICKS, 0.15f, 1.0f);
+        double peak = burstPeakSpeed(Quicksilver.gear(p).ordinal(), charge01);
+        int ticks = burstDuration(charge01);
+
+        BURSTS.put(id, new Burst(dir, peak, ticks));
+        p.setSprinting(true);
+        applyImpulse(p, new Vec3(dir.x * peak, Math.max(0.0, p.getDeltaMovement().y), dir.z * peak));
+        QuicksilverNet.sendDashSync(p, (byte) 5, dir.scale(peak), ticks);
+
+        ServerLevel lvl = p.serverLevel();
+        lvl.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) (charge01 * 10), 0.3, 0.15, 0.3, 0.08);
+        lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.5, p.getZ(), 8 + (int) (charge01 * 12), 0.35, 0.35, 0.35, 0.12);
+        lvl.playSound(null, p.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 0.75f, 1.15f + charge01 * 0.45f);
+    }
+
+    private static void requestEntityStrike(ServerPlayer p, UUID id, long now, int targetId, Vec3 lookDir) {
+        if (!canStrike(p) || DASHES.containsKey(id) || CHARGE_START.containsKey(id)) return;
+        ComboState cs = COMBOS.computeIfAbsent(id, k -> new ComboState());
+        if (now < cs.recoveryUntil) { syncCombo(p, cs, now); return; }
         if (cs.remaining <= 0 || (cs.remaining < MAX_COMBO_DASHES && now >= cs.resetAt)) {
             cs.remaining = MAX_COMBO_DASHES;
             cs.lastTargetId = -1;
         }
         int resolved = resolveAssistTarget(p, cs, targetId, lookDir);
-        boolean launched = resolved >= 0 ? startTargetStrike(p, cs, resolved) : startFreeDash(p, lookDir);
-        if (launched) {
+        if (resolved < 0) return; // Entity-only: never free-dash into empty air/space
+        BURSTS.remove(id);
+        if (startTargetStrike(p, cs, resolved)) {
             cs.remaining--;
             if (cs.remaining <= 0) {
                 cs.recoveryUntil = now + RECOVERY_TICKS;
@@ -169,7 +261,7 @@ public final class QuicksilverStrike {
         int maxTicks = Mth.clamp(Mth.ceil(dist / Math.min(speed, 1.8)) + 3, 4, 12);
         Vec3 vel = to.subtract(from).normalize().scale(speed);
         NEXT_PUNCH.put(id, now + PUNCH_COOLDOWN);
-        DASHES.put(id, new Dash(targetId, p.position(), null, speed, LOCK_RANGE + 2.0, now, maxTicks));
+        DASHES.put(id, new Dash(targetId, p.position(), speed, LOCK_RANGE + 2.0, now, maxTicks));
         applyImpulse(p, vel);
         QuicksilverNet.sendDashSync(p, (byte) 3, vel, maxTicks);
         return true;
@@ -191,31 +283,6 @@ public final class QuicksilverStrike {
         punch(p, target);
     }
 
-    private static boolean startFreeDash(ServerPlayer p, Vec3 lookDir) {
-        UUID id = p.getUUID();
-        if (!p.onGround() && Boolean.TRUE.equals(AIR_USED.get(id))) {
-            QuicksilverNet.sendDashSync(p, (byte) 1, Vec3.ZERO, 1);
-            return false;
-        }
-        Vec3 dir = (lookDir != null && Double.isFinite(lookDir.x) && lookDir.lengthSqr() > 1e-4) ? lookDir : p.getLookAngle();
-        dir = dir.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : dir.normalize();
-        Vec3 c = bodyCenter(p);
-        if (!clearPath(p, c, c.add(dir.scale(0.85)))) return false;
-
-        int ord = Mth.clamp(Quicksilver.gear(p).ordinal(), 0, 6);
-        int ticks = freeDashTicks(ord);
-        Vec3 vel = dir.scale(freeDashSpeed(ord));
-        DASHES.put(id, new Dash(-1, p.position(), vel, 0, maxFreeDashDist(ord), p.level().getGameTime(), ticks));
-        if (!p.onGround() || dir.y > 0.12) {
-            AIR_USED.put(id, true);
-            QuicksilverNet.sendDashSync(p, (byte) 1, Vec3.ZERO, 1);
-        }
-        applyImpulse(p, vel);
-        QuicksilverNet.sendDashSync(p, (byte) 0, vel, ticks);
-        p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.3, p.getZ(), 7, 0.25, 0.2, 0.25, 0.03);
-        return true;
-    }
-
     private static void applyImpulse(ServerPlayer p, Vec3 vel) {
         p.stopUsingItem();
         p.setDeltaMovement(vel);
@@ -225,22 +292,51 @@ public final class QuicksilverStrike {
 
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (!(event.player instanceof ServerPlayer p)) return;
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         UUID id = p.getUUID();
-        if (event.phase == TickEvent.Phase.START) {
-            Dash active = DASHES.get(id);
-            if (active != null && active.targetId < 0 && p.isAlive()) {
-                p.setDeltaMovement(active.fixedVel);
-                p.fallDistance = 0f;
-            }
-            return;
-        }
-        if (event.phase != TickEvent.Phase.END) return;
         long now = p.level().getGameTime();
-        if (p.onGround() && Boolean.TRUE.equals(AIR_USED.get(id))) {
-            AIR_USED.put(id, false);
-            QuicksilverNet.sendDashSync(p, (byte) 1, Vec3.ZERO, 0);
+
+        // Crouch-start charging hold: keep grounded and emit rising spark particles
+        Long chargeStart = CHARGE_START.get(id);
+        if (chargeStart != null) {
+            if (!canPowerAct(p) || !p.onGround() || p.isInWater() || p.getAbilities().flying) {
+                CHARGE_START.remove(id);
+            } else {
+                Vec3 v = p.getDeltaMovement();
+                p.setDeltaMovement(0.0, Math.min(0.0, v.y), 0.0);
+                p.hurtMarked = true;
+                int held = (int) Mth.clamp(now - chargeStart, 0, MAX_CHARGE_TICKS);
+                if (p.tickCount % 3 == 0) {
+                    float c = (float) held / MAX_CHARGE_TICKS;
+                    p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                            p.getX(), p.getY() + 0.2, p.getZ(), 1 + (int) (c * 3), 0.3, 0.1, 0.3, 0.04);
+                }
+            }
         }
+
+        // Explosive burst sprint with decaying speed & decaying turn resistance
+        Burst burst = BURSTS.get(id);
+        if (burst != null) {
+            if (!canPowerAct(p) || p.horizontalCollision || p.isInWater() || p.isShiftKeyDown() || burst.ticksLeft <= 0) {
+                BURSTS.remove(id);
+                QuicksilverNet.sendDashSync(p, (byte) 5, Vec3.ZERO, 0);
+            } else {
+                double decay = (double) burst.ticksLeft / burst.totalTicks;
+                Vec3 want = p.getLookAngle().multiply(1.0, 0.0, 1.0);
+                if (want.lengthSqr() > 1e-6) burst.dir = stepBurstDir(burst.dir, want.normalize(), decay);
+                double spd = burstSpeedAt(burst.peakSpeed, decay);
+                Vec3 cur = p.getDeltaMovement();
+                p.setSprinting(true);
+                p.setDeltaMovement(burst.dir.x * spd, cur.y, burst.dir.z * spd);
+                p.fallDistance = 0f;
+                p.hurtMarked = true;
+                if (p.tickCount % 2 == 0) {
+                    p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.15, p.getZ(), 2, 0.2, 0.08, 0.2, 0.02);
+                }
+                if (--burst.ticksLeft <= 0) BURSTS.remove(id);
+            }
+        }
+
         ComboState cs = COMBOS.get(id);
         if (cs != null && cs.remaining < MAX_COMBO_DASHES && now >= cs.recoveryUntil && now >= cs.resetAt && !DASHES.containsKey(id)) {
             cs.remaining = MAX_COMBO_DASHES;
@@ -250,27 +346,10 @@ public final class QuicksilverStrike {
 
         Dash dash = DASHES.get(id);
         if (dash == null) return;
-        if (!canAct(p)) { endDash(p, id, false); return; }
+        if (!canStrike(p)) { endDash(p, id, false); return; }
 
         Vec3 segStart = dash.prevPos.add(0, p.getBbHeight() * 0.5, 0), segEnd = bodyCenter(p);
         dash.prevPos = p.position();
-
-        if (dash.targetId < 0) {
-            LivingEntity swept = findSweptEnemy(p, segStart, segEnd);
-            if (swept != null && now >= NEXT_PUNCH.getOrDefault(id, 0L)) {
-                if (cs != null) cs.lastTargetId = swept.getId();
-                punch(p, swept);
-                endDash(p, id, true);
-                return;
-            }
-            if (p.position().distanceTo(dash.startPos) >= dash.maxDist || p.horizontalCollision
-                    || now - dash.startTick >= dash.maxTicks || !clearPath(p, segEnd, segEnd.add(dash.fixedVel))) {
-                endDash(p, id, false);
-                return;
-            }
-            applyImpulse(p, dash.fixedVel);
-            return;
-        }
 
         if (!(p.serverLevel().getEntity(dash.targetId) instanceof LivingEntity target) || !validTarget(p, target)) {
             endDash(p, id, false);
@@ -296,10 +375,6 @@ public final class QuicksilverStrike {
     }
 
     private static void endDash(ServerPlayer p, UUID id, boolean struck) {
-        if (!p.onGround() && !Boolean.TRUE.equals(AIR_USED.get(id))) {
-            AIR_USED.put(id, true);
-            QuicksilverNet.sendDashSync(p, (byte) 1, Vec3.ZERO, 1);
-        }
         DASHES.remove(id);
         if (!struck) {
             p.setDeltaMovement(p.getDeltaMovement().scale(0.30));
@@ -335,18 +410,6 @@ public final class QuicksilverStrike {
         return box.contains(a) || box.contains(b) || box.clip(a, b).isPresent();
     }
 
-    private static LivingEntity findSweptEnemy(ServerPlayer p, Vec3 a, Vec3 b) {
-        LivingEntity best = null;
-        double bestDist = Double.MAX_VALUE;
-        for (LivingEntity e : p.serverLevel().getEntitiesOfClass(LivingEntity.class,
-                new AABB(a, b).inflate(1.25), c -> validTarget(p, c))) {
-            if (!sweptHit(a, b, e)) continue;
-            double d = a.distanceToSqr(e.getBoundingBox().getCenter());
-            if (d < bestDist) { bestDist = d; best = e; }
-        }
-        return best;
-    }
-
     private static boolean inStrikeRange(ServerPlayer p, LivingEntity t) {
         double reach = 1.65 + t.getBbWidth() * 0.5;
         double horiz = Math.hypot(t.getX() - p.getX(), t.getZ() - p.getZ());
@@ -379,15 +442,18 @@ public final class QuicksilverStrike {
         return canSee(p, e);
     }
 
-    /** Suppress vanilla bare-handed punch on Gear 2+ so Left-Click dash/strike never double-hits. */
+    /** Suppress vanilla bare-handed punch on Gear 2+ when attacking an entity so Left-Click combo never double-hits. */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onVanillaAttack(AttackEntityEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p && canAct(p) && p.getMainHandItem().isEmpty() && !p.isShiftKeyDown()) {
+        if (e.getEntity() instanceof ServerPlayer p && canStrike(p) && p.getMainHandItem().isEmpty() && !p.isShiftKeyDown()) {
             e.setCanceled(true);
         }
     }
 
-    private static void clear(UUID id) { DASHES.remove(id); COMBOS.remove(id); NEXT_PUNCH.remove(id); AIR_USED.remove(id); }
+    private static void clear(UUID id) {
+        DASHES.remove(id); COMBOS.remove(id); NEXT_PUNCH.remove(id);
+        CHARGE_START.remove(id); BURSTS.remove(id);
+    }
     @SubscribeEvent public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) { clear(e.getEntity().getUUID()); }
     @SubscribeEvent public static void onClone(PlayerEvent.Clone e) { clear(e.getOriginal().getUUID()); }
 }

@@ -5,13 +5,16 @@ import dev.kosmx.playerAnim.api.layered.IAnimation;
 import dev.kosmx.playerAnim.api.layered.KeyframeAnimationPlayer;
 import dev.kosmx.playerAnim.api.layered.ModifierLayer;
 import dev.kosmx.playerAnim.api.layered.modifier.AbstractFadeModifier;
+import dev.kosmx.playerAnim.api.layered.modifier.AdjustmentModifier;
 import dev.kosmx.playerAnim.api.layered.modifier.SpeedModifier;
 import dev.kosmx.playerAnim.core.util.Ease;
+import dev.kosmx.playerAnim.core.util.Vec3f;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationRegistry;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.quicksilver.Quicksilver;
+import java.util.Optional;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
@@ -23,7 +26,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
-/** Blockbench keyframe animation controller for Quicksilver (player-animation-lib). */
+/** Blockbench keyframe animation controller for Quicksilver with live head/turn/crouch-start dynamics. */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class QuicksilverAnim {
     public static final ResourceLocation LAYER_ID = XGeneration.id("quicksilver_anim");
@@ -34,11 +37,11 @@ public final class QuicksilverAnim {
         SUPER_RUN("quicksilver_super_run"),
         BACKPEDAL("quicksilver_backpedal"),
         LEAP("quicksilver_leap"),
-        DASH("quicksilver_dash"),
         TARGET_DASH("quicksilver_target_dash"),
         PUNCH_RIGHT("quicksilver_punch_right"),
         PUNCH_LEFT("quicksilver_punch_left"),
-        SKID("quicksilver_skid");
+        SKID("quicksilver_skid"),
+        CHARGE("quicksilver_charge");
 
         final ResourceLocation clip;
         State(String path) { this.clip = path == null ? null : XGeneration.id(path); }
@@ -67,14 +70,63 @@ public final class QuicksilverAnim {
         private final SpeedModifier speedMod = new SpeedModifier(1.0f);
         private State current = State.IDLE;
         private double prevX, prevZ;
-        private boolean hasPrev;
-        private float smoothSpeed, peakSpeed;
+        private boolean hasPrev, hasYaw;
+        private float prevHeadYaw, turnVel, pivotPhase;
+        private float smoothSpeed, peakSpeed, charge01, burstDecay;
         private int skidTicks;
         private long lastPunchTick = Long.MIN_VALUE;
 
         Track(AbstractClientPlayer owner) {
             this.owner = owner;
             addModifierLast(speedMod);
+            addModifierLast(new AdjustmentModifier(this::adjustPart));
+        }
+
+        private Optional<AdjustmentModifier.PartModifier> adjustPart(String part) {
+            if (current == State.IDLE) return Optional.empty();
+            float tv = Mth.clamp(turnVel, -1.0f, 1.0f);
+            float absTv = Math.abs(tv);
+
+            // Real-time crouch-start pose: twists, banks, counter-balances arms & pivot-steps legs on mouse drag
+            if (current == State.CHARGE) {
+                float c = charge01;
+                float tremor = c > 0.85f ? Mth.sin(owner.tickCount * 2.6f) * 0.025f * (c - 0.85f) / 0.15f : 0f;
+                float step = Mth.sin(pivotPhase * 4.2f) * Math.min(1f, absTv * 2.2f);
+                return switch (part) {
+                    case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-0.42f - 0.14f * c, tv * 0.34f, tv * 0.16f), Vec3f.ZERO));
+                    case "body" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(0.14f * c + tremor, tv * 0.12f, tv * 0.22f),
+                            new Vec3f(0f, -1.2f * c, 0.35f * c)));
+                    case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(0.08f * c, tv * 0.44f, tv * 0.14f), Vec3f.ZERO));
+                    case "rightArm" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-0.18f * c + tv * 0.32f, tv * 0.28f, 0.10f * c - tv * 0.26f), Vec3f.ZERO));
+                    case "leftArm" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-0.18f * c - tv * 0.32f, tv * 0.28f, -0.10f * c - tv * 0.26f), Vec3f.ZERO));
+                    case "rightLeg" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(step * 0.36f + 0.10f * c, -tv * 0.22f, tv * 0.10f), Vec3f.ZERO));
+                    case "leftLeg" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-step * 0.36f - 0.08f * c, -tv * 0.22f, tv * 0.10f), Vec3f.ZERO));
+                    default -> Optional.empty();
+                };
+            }
+
+            // Running / Burst: keep head mouse-tracking free while adding natural turn tilt & body banking
+            if (current == State.RUN || current == State.SUPER_RUN || current == State.BACKPEDAL) {
+                float b = burstDecay;
+                float bank = tv * (0.14f + 0.16f * b);
+                return switch (part) {
+                    case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(-0.08f * b, tv * 0.12f, tv * 0.10f), Vec3f.ZERO));
+                    case "body" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(0.16f * b, tv * 0.08f, bank), Vec3f.ZERO));
+                    case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
+                            new Vec3f(0.06f * b, tv * 0.16f, tv * 0.06f), Vec3f.ZERO));
+                    default -> Optional.empty();
+                };
+            }
+            return Optional.empty();
         }
 
         private boolean eligible() {
@@ -82,7 +134,9 @@ public final class QuicksilverAnim {
                     && !owner.isSwimming() && !owner.isSleeping() && !owner.isFallFlying()
                     && !owner.isAutoSpinAttack() && !owner.isUsingItem() && Quicksilver.powered(owner)
                     && (QuicksilverClient.gear(owner.getUUID(), Quicksilver.Gear.NORMAL).ordinal() >= Quicksilver.Gear.STRIDE.ordinal()
-                        || QuicksilverStrikeClient.isDashing(owner));
+                        || QuicksilverStrikeClient.isDashing(owner)
+                        || QuicksilverStrikeClient.isCharging(owner)
+                        || QuicksilverStrikeClient.isBursting(owner));
         }
 
         void update() {
@@ -93,13 +147,34 @@ public final class QuicksilverAnim {
             prevX = x; prevZ = z; hasPrev = true;
             smoothSpeed = Mth.lerp(0.42f, smoothSpeed, (float) horiz);
 
-            if (!eligible()) { peakSpeed = 0f; skidTicks = 0; transition(State.IDLE, 3, 1.0f); return; }
+            // Track mouse yaw velocity for reactive turn animations
+            float yaw = owner.yHeadRot;
+            float dyaw = hasYaw ? Mth.wrapDegrees(yaw - prevHeadYaw) : 0f;
+            prevHeadYaw = yaw;
+            hasYaw = true;
+            float targetTurn = Mth.clamp(dyaw / 16.0f, -1.0f, 1.0f);
+            turnVel = Mth.lerp(0.38f, turnVel, targetTurn);
+
+            charge01 = QuicksilverStrikeClient.chargeRatio(owner);
+            burstDecay = QuicksilverStrikeClient.burstDecay(owner);
+
+            if (!eligible()) { peakSpeed = 0f; skidTicks = 0; pivotPhase = 0f; transition(State.IDLE, 3, 1.0f); return; }
+
+            if (QuicksilverStrikeClient.isCharging(owner)) {
+                pivotPhase += Math.abs(dyaw) * 0.045f;
+                peakSpeed = 0f;
+                skidTicks = 0;
+                transition(State.CHARGE, 2, 1.0f + charge01 * 0.55f);
+                return;
+            }
+            pivotPhase = 0f;
 
             boolean dashing = QuicksilverStrikeClient.isDashing(owner);
+            boolean bursting = QuicksilverStrikeClient.isBursting(owner);
             boolean onGround = owner.onGround();
             Vec3 look = owner.getLookAngle();
             double flatLen = Math.hypot(look.x, look.z);
-            boolean backward = onGround && !dashing && smoothSpeed > 0.14f
+            boolean backward = onGround && !dashing && !bursting && smoothSpeed > 0.14f
                     && horiz > 0.06 && flatLen > 1e-4 && (dx * look.x + dz * look.z) / (horiz * flatLen) < -0.25;
 
             if (backward && owner.tickCount % 2 == 0) {
@@ -114,12 +189,12 @@ public final class QuicksilverAnim {
 
             if (onGround && !dashing && !backward && smoothSpeed > 0.36f) {
                 peakSpeed = Math.max(peakSpeed * 0.92f, smoothSpeed);
-            } else if (onGround && !dashing && peakSpeed > 0.55f && smoothSpeed < 0.18f) {
+            } else if (onGround && !dashing && !bursting && peakSpeed > 0.55f && smoothSpeed < 0.18f) {
                 skidTicks = 6; peakSpeed = 0f;
             } else {
                 peakSpeed *= 0.85f;
             }
-            if (skidTicks > 0) skidTicks = (!onGround || smoothSpeed > 0.32f || dashing) ? 0 : skidTicks - 1;
+            if (skidTicks > 0) skidTicks = (!onGround || smoothSpeed > 0.32f || dashing || bursting) ? 0 : skidTicks - 1;
 
             float punchAge = QuicksilverStrikeClient.punchAge(owner, 0f);
             if (punchAge >= 0f && punchAge < 6.0f) {
@@ -132,7 +207,8 @@ public final class QuicksilverAnim {
                 }
                 return;
             }
-            if (dashing) { transition(QuicksilverStrikeClient.isTargetDash(owner) ? State.TARGET_DASH : State.DASH, 2, 1.0f); return; }
+            if (dashing) { transition(State.TARGET_DASH, 2, 1.0f); return; }
+            if (bursting) { transition(State.SUPER_RUN, 2, 1.65f + 0.85f * burstDecay); return; }
             if (skidTicks > 0) { transition(State.SKID, 2, 1.0f); return; }
             if (!onGround && (smoothSpeed > 0.24f || Math.abs(owner.getDeltaMovement().y) > 0.14)) { transition(State.LEAP, 3, 1.0f); return; }
             if (backward) { transition(State.BACKPEDAL, 2, Mth.clamp(0.95f + smoothSpeed * 0.85f, 0.95f, 1.95f)); return; }
