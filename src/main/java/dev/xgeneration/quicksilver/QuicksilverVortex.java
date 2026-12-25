@@ -49,6 +49,8 @@ public final class QuicksilverVortex {
     public static final double ORBIT_RADIUS = 5.2;
     public static final double TORNADO_PULL_RADIUS = 12.0;
     public static final double ARM_VORTEX_RANGE = 14.5;
+    /** Per-tick wind push (before falloff) applied to other PLAYERS: gentle enough that they can slowly walk into it toward Quicksilver. */
+    public static final double ARM_VORTEX_PLAYER_PUSH = 0.09;
     public static final float TORNADO_TICK_DAMAGE = 1.5f;
     public static final int TORNADO_DAMAGE_INTERVAL = 8; // every 0.4s
 
@@ -214,6 +216,13 @@ public final class QuicksilverVortex {
             if (target instanceof Projectile proj) {
                 proj.setDeltaMovement(look.scale(1.35 * falloff).add(0.0, 0.28 * falloff, 0.0));
                 proj.hurtMarked = true;
+            } else if (target instanceof Player) {
+                // PvP: right-click wind still pushes other players away, but softly and without lifting them off the
+                // ground so they can slowly walk INTO the wind toward Quicksilver.
+                double push = ARM_VORTEX_PLAYER_PUSH * falloff;
+                target.setDeltaMovement(look.x * push, 0.0, look.z * push);
+                target.hurtMarked = true;
+                target.fallDistance = 0f;
             } else if (target instanceof LivingEntity || target instanceof ItemEntity) {
                 Vec3 push = look.scale(0.60 * falloff).add(0.0, 0.28 * falloff, 0.0);
                 Vec3 cur = target.getDeltaMovement();

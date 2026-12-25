@@ -265,13 +265,16 @@ public final class QuicksilverStrikeClient {
             float[] s = project(mc, center);
             if (s == null) continue;
             double d = Math.hypot(s[0] - cx, s[1] - cy);
-            double limit = e.getId() == lockedId ? RING_RADIUS * 1.25 : RING_RADIUS;
-            if (rangeSq <= 20.25) limit = Math.max(limit, 145.0);
+            // PvP: players get a tighter lock ring and NO lock stickiness, so chaining the same player is harder.
+            boolean playerTarget = e instanceof Player;
+            double ring = playerTarget ? RING_RADIUS * 0.78 : RING_RADIUS;
+            double limit = (e.getId() == lockedId && !playerTarget) ? ring * 1.25 : ring;
+            if (rangeSq <= 20.25) limit = Math.max(limit, playerTarget ? 118.0 : 145.0);
             if (d > limit) continue;
-            if (e.getId() == lockedId) d *= 0.92;
+            if (e.getId() == lockedId && !playerTarget) d *= 0.92;
             if (d < bestDist) { bestDist = d; best = e; }
         }
-        if (best == null && lockedTarget != null && lockedTarget.getId() == lockedId
+        if (best == null && lockedTarget != null && lockedTarget.getId() == lockedId && !(lockedTarget instanceof Player)
                 && validLockCandidate(p, lockedTarget) && p.distanceTo(lockedTarget) <= LOCK_RANGE) {
             float[] s = project(mc, lockedTarget.getBoundingBox().getCenter());
             if (s != null && Math.hypot(s[0] - cx, s[1] - cy) <= RING_RADIUS * 1.25) return lockedTarget;
