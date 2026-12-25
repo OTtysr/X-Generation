@@ -1,5 +1,17 @@
 # @OTtysr
 
+## 2026-12-25（北京时间） / @OTtysr / 工具 Gemini · 合并远端太阳黑子重做与角色更新（54a5aaf）及本地最新快银并推送主线
+
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\merge-quicksilver-remote`，分支 `codex/OTtysr/merge-quicksilver-remote`，以远端 `@twelverusuo-liang` 最新分支 `origin/codex/twelverusuo-liang/local-project-update`（`54a5aaf`）为基底，合入 `origin/main`（`3f29837`），并迁入本机 `D:\Chatgpt_Gemini` 最新快银与精简改动（原 `D:\Chatgpt_Gemini` 及 `deadpool-frame` 工作区保持未动）。
+- **本次目标与涉及文件**：
+  - **太阳黑子以对方远端版本为准**：完整保留 `54a5aaf`（含 `a13ef5d` 太阳黑子重做、万磁王战衣/披风/能力、金刚狼 5 套战衣、镭射眼光束、冰人战斗与战衣头部覆盖 `skin_covering_helmets`）。
+  - **合入本地最新快银（Quicksilver）**：`src/main/java/dev/xgeneration/quicksilver/{Quicksilver,QuicksilverNet,QuicksilverStrike}.java`、`quicksilver/client/{QuicksilverClient,QuicksilverAfterimageFx,QuicksilverStrikeClient}.java`，对应贴图（`quicksilver_ghost.png`、`quicksilver_gears.png`、`quicksilver_white_beam.png`、`textures/armor/quicksilver.png`）、模型（`rig/quicksilver.json`、`tools/quicksilver_rig.py`）、能力与掉落（`powers/quicksilver.json`、`loot_tables/entities/quicksilver.json`）、语言条目及基因/创造栏/生物渲染接入（同步将 `angel` 与 `quicksilver` 纳入 `Genetics.PROFILES` / `CREATIVE_SAMPLE_POWERS` / `x_gene.json`、`GeneSurvey.Lineage.ANGEL`）。
+  - **同步移除秘客与凤凰五使徒**：清理 `magik/`、`phoenixfive/` 与对应资源/工具/Mixin，新增 `AbilityKeyGuardMixin` 与 `CyclopsClassicSuitClient`（保留镭射眼经典战衣），在 `RetiredCharacters` 中保留万磁王与快银可用并忽略旧存档移除 ID；天使蓄力风带贴图独立保留为 `textures/vfx/angel_wind_ribbon.png`。
+- **验证命令、实际结果、未测项目**：
+  - `.\gradlew.bat --no-daemon "-Dnet.minecraftforge.gradle.check.certs=false" compileJava compileTestJava jar`（JDK 17） -> `BUILD SUCCESSFUL in 1m 48s`（含 `:verifyProductionRefmap` 与 `:reobfJar`）。
+  - **未测项目**：合并后同包实机联调（快银 + 对方新版太阳黑子 + 万磁王/天使/暴风女同包运行）、Oculus 光影、多人同步与旧存档迁移均待实测。
+- **待处理事项、是否可合并、关联 PR**：按委托人指令直接推送至 `origin/codex/OTtysr/merge-quicksilver-remote` 及 `origin/main`。
+
 ## 2026-12-23（北京时间） / @OTtysr / 工具 豆包 · 同步天使与万磁王恢复的主线文档（仅文档）
 
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\angel-docs`，分支 `codex/OTtysr/angel-docs`，基线 `75def0d`（`origin/main`）。

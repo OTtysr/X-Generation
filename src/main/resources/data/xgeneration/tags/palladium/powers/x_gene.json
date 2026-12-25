@@ -3,18 +3,17 @@
   "values": [
     "xgeneration:cyclops",
     "xgeneration:feral",
-    "xgeneration:phoenix_cyclops",
     "xgeneration:colossus",
     "xgeneration:nightcrawler",
     "xgeneration:beast",
     "xgeneration:beast_human",
     "xgeneration:beast_gray",
-    "xgeneration:magik",
     "xgeneration:storm",
     "xgeneration:magneto",
     "xgeneration:iceman",
     "xgeneration:shadowcat",
     "xgeneration:sunspot",
-    "xgeneration:angel"
+    "xgeneration:angel",
+    "xgeneration:quicksilver"
   ]
 }

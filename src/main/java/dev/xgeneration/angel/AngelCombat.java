@@ -88,7 +88,7 @@ public final class AngelCombat {
     public static boolean freeToAttack(Player p){
         return ownsWorldInput(p) && authorized(p) && !p.isUsingItem() && !p.isSleeping() && !p.isSwimming()
                 && !p.isInWaterOrBubble() && !p.isInLava() && !dev.xgeneration.storm.StormParalysis.active(p)
-                && !dev.xgeneration.magik.Magik.gripped(p) && !dev.xgeneration.xavier.XavierAbility.restricted(p)
+                && !dev.xgeneration.xavier.XavierAbility.restricted(p)
                 && !dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p);
     }
 

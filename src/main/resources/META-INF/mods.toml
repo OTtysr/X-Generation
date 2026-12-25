@@ -6,8 +6,8 @@ license="All rights reserved"
 modId="xgeneration"
 version="${file.jarVersion}"
 displayName="X世代"
-description='''探索克里实验室，分析变种人样本，解锁野兽进化、凤凰融合和秘客的地狱边境能力。
-Explore Kree labs, analyse mutant samples and unlock Beast evolution, Phoenix fusion and Magik's Limbo abilities.'''
+description='''探索克里实验室，分析变种人样本，解锁变种人与异人族能力，包括天使飞行、风暴操控、太阳黑子喷射和野兽进化。
+Explore Kree labs, analyse mutant samples and unlock mutant and Inhuman abilities including Angel flight, storm control, Sunspot jet flight and Beast evolution.'''
 
 # Embeddium otherwise replaces the vanilla cloud draw Storm recharge uses.
 [mods."sodium:options"]

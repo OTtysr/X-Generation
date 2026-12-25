@@ -9,6 +9,6 @@ import net.minecraft.world.entity.Mob;
 abstract class NightcrawlerPinnedMobMixin {
     @Inject(method="serverAiStep",at=@At("HEAD"),cancellable=true)
     private void xgeneration$pauseTailPinnedAi(CallbackInfo ci){
-        if((NightcrawlerSting.locked((Mob)(Object)this)||dev.xgeneration.magik.Magik.gripped((Mob)(Object)this)))ci.cancel();
+        if(NightcrawlerSting.locked((Mob)(Object)this))ci.cancel();
     }
 }

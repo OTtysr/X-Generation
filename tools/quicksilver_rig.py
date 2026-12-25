@@ -1,10 +1,7 @@
 """
-Exports the user-authored movie Quicksilver Blockbench models (.bbmodel) into:
-  - assets/xgeneration/rig/quicksilver.json          (full 6-part SuitRig, goggles up)
-  - assets/xgeneration/rig/quicksilver_goggles.json  (full 6-part SuitRig, goggles down)
-  - assets/xgeneration/rig/quicksilver_headgear.json (player head-attached goggles + headphones with up/down parts)
+Exports the user-authored movie Quicksilver Blockbench model (.bbmodel) into:
+  - assets/xgeneration/rig/quicksilver.json          (full 6-part SuitRig, no goggles)
   - assets/xgeneration/textures/armor/quicksilver.png (512x512 packed box-UV atlas)
-  - assets/xgeneration/textures/item/quicksilver_goggles.png (16x16 item icon)
 """
 from __future__ import annotations
 
@@ -142,8 +139,7 @@ def parse_bbmodel(bb_path: Path, packer: BoxUvPacker):
     groups_by_uuid = {g["uuid"]: g for g in bb.get("groups", [])}
 
     part_buckets: dict[str, list[dict]] = {name: [] for name, _ in GROUP_MAP.values()}
-    goggles_elems: list[dict] = []
-    earpiece_elems: list[dict] = []
+    removed_prefixes = GOGGLE_PREFIXES + (EARPIECE_PREFIX,)
 
     def walk(nodes: list, current_part: str | None) -> None:
         for node in nodes:
@@ -155,13 +151,9 @@ def parse_bbmodel(bb_path: Path, packer: BoxUvPacker):
             elif isinstance(node, str) and node in elems_by_uuid:
                 e = elems_by_uuid[node]
                 target = current_part or "body"
+                if target == "head" and e.get("name", "").startswith(removed_prefixes):
+                    continue
                 part_buckets[target].append(e)
-                if target == "head":
-                    ename = e.get("name", "")
-                    if ename.startswith(GOGGLE_PREFIXES):
-                        goggles_elems.append(e)
-                    elif ename.startswith(EARPIECE_PREFIX):
-                        earpiece_elems.append(e)
 
     walk(bb["outliner"], None)
 
@@ -200,57 +192,15 @@ def parse_bbmodel(bb_path: Path, packer: BoxUvPacker):
             "children": children,
         })
     parts_out.append({"name": "hat", "pivot": [0, 0, 0, 0, 0, 0], "cubes": [], "children": []})
-
-    goggles_cubes, goggles_children = emit_list(goggles_elems, [0.0, 0.0, 0.0])
-    ear_cubes, ear_children = emit_list(earpiece_elems, [0.0, 0.0, 0.0])
-    return parts_out, (goggles_cubes, goggles_children), (ear_cubes, ear_children)
-
-
-def make_goggles_icon(out_path: Path) -> None:
-    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    P = {
-        ".": (0, 0, 0, 0),
-        "K": (28, 34, 44, 255),
-        "S": (146, 164, 186, 255),
-        "L": (208, 224, 240, 255),
-        "C": (76, 178, 228, 255),
-        "B": (42, 112, 168, 255),
-        "H": (212, 244, 255, 255),
-        "D": (54, 64, 78, 255),
-    }
-    art = [
-        "................",
-        "................",
-        "................",
-        "................",
-        "..KKKKK..KKKKK..",
-        ".KLLLLLKKLLLLLK.",
-        "DKSCHHBSKSCHHBSD",
-        "DKSCHBBSKSCHBBSD",
-        "DKSBBBBSKSBBBBSD",
-        ".KSSSSSKKSSSSSK.",
-        "..KKKKK..KKKKK..",
-        "................",
-        "................",
-        "................",
-        "................",
-        "................",
-    ]
-    for y, row in enumerate(art):
-        for x, ch in enumerate(row):
-            img.putpixel((x, y), P[ch])
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out_path)
+    return parts_out
 
 
 def export() -> None:
-    bb_up_path = ART_DIR / "Quicksilver.bbmodel"
-    bb_down_path = ART_DIR / "QuicksilverGoggles.bbmodel"
+    bb_path = ART_DIR / "Quicksilver.bbmodel"
     src_img = Image.open(ART_DIR / "Quicksilver.png").convert("RGBA")
     packer = BoxUvPacker(src_img)
 
-    parts_up, (g_up_c, g_up_ch), (ear_c, ear_ch) = parse_bbmodel(bb_up_path, packer)
-    parts_down, (g_dn_c, g_dn_ch), _ = parse_bbmodel(bb_down_path, packer)
+    parts = parse_bbmodel(bb_path, packer)
 
     rig_dir = ASSETS / "rig"
     tex_dir = ASSETS / "textures" / "armor"
@@ -258,26 +208,10 @@ def export() -> None:
     tex_dir.mkdir(parents=True, exist_ok=True)
 
     (rig_dir / "quicksilver.json").write_text(
-        json.dumps({"texture_size": packer.size, "parts": parts_up}, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    (rig_dir / "quicksilver_goggles.json").write_text(
-        json.dumps({"texture_size": packer.size, "parts": parts_down}, indent=2) + "\n", encoding="utf-8", newline="\n"
-    )
-    (rig_dir / "quicksilver_headgear.json").write_text(
-        json.dumps({
-            "texture_size": packer.size,
-            "parts": [
-                {"name": "goggles_up", "pivot": [0, 0, 0, 0, 0, 0], "cubes": g_up_c, "children": g_up_ch},
-                {"name": "goggles_down", "pivot": [0, 0, 0, 0, 0, 0], "cubes": g_dn_c, "children": g_dn_ch},
-                {"name": "headphones", "pivot": [0, 0, 0, 0, 0, 0], "cubes": ear_c, "children": ear_ch},
-            ]
-        }, indent=2) + "\n",
-        encoding="utf-8",
-        newline="\n",
+        json.dumps({"texture_size": packer.size, "parts": parts}, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
     packer.atlas.save(tex_dir / "quicksilver.png")
-    make_goggles_icon(ASSETS / "textures" / "item" / "quicksilver_goggles.png")
-    print(f"Exported Quicksilver rigs ({len(packer.cache)} unique packed tiles) -> quicksilver.png ({packer.size}x{packer.size})")
+    print(f"Exported Quicksilver rig ({len(packer.cache)} unique packed tiles) -> quicksilver.png ({packer.size}x{packer.size})")
 
 
 if __name__ == "__main__":

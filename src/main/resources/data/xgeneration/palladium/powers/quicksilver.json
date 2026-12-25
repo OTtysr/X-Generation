@@ -1,0 +1,9 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.quicksilver"
+  },
+  "icon": "minecraft:feather",
+  "primary_color": "#b8c7d9",
+  "secondary_color": "#38bdf8",
+  "abilities": {}
+}

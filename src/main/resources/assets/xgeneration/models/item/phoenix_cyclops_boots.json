@@ -1,4 +1,0 @@
-﻿{
-  "parent": "minecraft:item/generated",
-  "textures": { "layer0": "xgeneration:item/phoenix_cyclops_boots" }
-}

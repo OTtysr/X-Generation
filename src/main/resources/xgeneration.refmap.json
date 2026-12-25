@@ -116,9 +116,6 @@
     "dev/xgeneration/mixin/ColossusProportionsMixin": {
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/MagikBladeTrailMixin": {
-      "renderItem": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_269530_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
-    },
     "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
       "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
     },
@@ -282,9 +279,6 @@
       },
       "dev/xgeneration/mixin/ColossusProportionsMixin": {
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
-      },
-      "dev/xgeneration/mixin/MagikBladeTrailMixin": {
-        "renderItem": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_269530_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;ZLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
       },
       "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
         "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"

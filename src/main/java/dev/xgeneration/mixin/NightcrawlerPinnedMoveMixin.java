@@ -15,7 +15,6 @@ abstract class NightcrawlerPinnedMoveMixin {
         if((Object)this instanceof LivingEntity living
                 && (dev.xgeneration.storm.StormChargeLock.freezeMovement(living)
                 || (!living.level().isClientSide && (dev.xgeneration.storm.StormAvatar.pinned(living)
-                       || NightcrawlerSting.locked(living)
-                       || dev.xgeneration.magik.Magik.gripped(living))))) ci.cancel();
+                       || NightcrawlerSting.locked(living))))) ci.cancel();
     }
 }

@@ -90,7 +90,7 @@ public final class CyclopsSuitClient {
         return new IClientItemExtensions(){
             @Override public HumanoidModel<?> getHumanoidArmorModel(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> original){
                 if(p.style==CyclopsSuits.Style.CLASSIC&&slot!=EquipmentSlot.HEAD)
-                    return dev.xgeneration.phoenixfive.PhoenixCyclopsSuitClient.classicArmor(slot,slim(wearer));
+                    return CyclopsClassicSuitClient.classicArmor(slot,slim(wearer));
                 var fitted=model(ARMOR,p.style,slot,slim(wearer));
                 fitted.vanillaContour(wearer instanceof AbstractClientPlayer player&&dev.xgeneration.colossus.Colossus.form(player,Minecraft.getInstance().getFrameTime())>.20f);
                 if(slot==EquipmentSlot.HEAD){
@@ -120,7 +120,7 @@ public final class CyclopsSuitClient {
         if(player.isInvisible()||!(stack.getItem() instanceof CyclopsSuits.Piece p))return;
         if(p.style==CyclopsSuits.Style.CLASSIC){
             var atlas=ResourceLocation.parse(p.getArmorTexture(stack,player,EquipmentSlot.CHEST,null));
-            dev.xgeneration.phoenixfive.PhoenixCyclopsSuitClient.classicSleeve(right,slim(player),anchor,pose,
+            CyclopsClassicSuitClient.classicSleeve(right,slim(player),anchor,pose,
                 buffers.getBuffer(RenderType.entityCutoutNoCull(atlas)),light);
             return;
         }

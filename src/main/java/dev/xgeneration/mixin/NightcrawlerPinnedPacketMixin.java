@@ -14,7 +14,7 @@ abstract class NightcrawlerPinnedPacketMixin {
         // Off-thread entry must still use vanilla's packet handoff before reading the server pin map.
         ServerPlayer player=((ServerGamePacketListenerImpl)(Object)this).player;
         if(!player.serverLevel().getServer().isSameThread())return;
-        if(NightcrawlerSting.locked(player)||dev.xgeneration.magik.Magik.gripped(player)) {
+        if(NightcrawlerSting.locked(player)) {
             ci.cancel();
             return;
         }

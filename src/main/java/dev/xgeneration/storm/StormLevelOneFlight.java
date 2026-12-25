@@ -208,7 +208,7 @@ final class StormLevelOneFlight {
         return p.isAlive() && !p.isCreative() && !p.isSpectator()
                 && !p.isPassenger() && !p.isVehicle() && !p.isSleeping()
                 && !p.isFallFlying() && !p.isInWaterOrBubble() && !p.isInLava() && !p.onClimbable()
-                && !StormParalysis.active(p) && !dev.xgeneration.magik.Magik.gripped(p)
+                && !StormParalysis.active(p)
                 && !dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p);
     }
 

@@ -113,11 +113,9 @@ final class GeneGuiCatalog {
         }
         if (XGeneration.ID.equals(ns) && "quicksilver".equals(path)) {
             ModelPart normal = bakeRigOrHumanoid(ns, "quicksilver");
-            ModelPart goggles = bakeRigOrHumanoid(ns, "quicksilver_goggles");
             ResourceLocation tex = XGeneration.id("textures/armor/quicksilver.png");
             return List.of(
-                new FormVariant("gui.xgeneration.form.normal", tex, normal, 49.0f, 0.50f),
-                new FormVariant("gui.xgeneration.form.goggles", tex, goggles, 49.0f, 0.50f)
+                new FormVariant("gui.xgeneration.form.normal", tex, normal, 49.0f, 0.50f)
             );
         }
         if (XGeneration.ID.equals(ns) && "black_bolt".equals(path)) {

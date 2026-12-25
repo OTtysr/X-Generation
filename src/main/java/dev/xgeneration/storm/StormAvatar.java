@@ -69,7 +69,7 @@ public final class StormAvatar {
     private static boolean canChannel(ServerPlayer p) {
         return p.isAlive() && !p.isRemoved() && !p.isSpectator() && Storm.powered(p)
                 && !pinned(p) && !Storm.charging(p) && !StormThunderDash.active(p)
-                && !StormParalysis.active(p) && !dev.xgeneration.magik.Magik.gripped(p)
+                && !StormParalysis.active(p)
                 && !dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p)
                 && !p.isPassenger() && !p.isVehicle() && !p.isSleeping() && !p.isFallFlying()
                 && p.containerMenu==p.inventoryMenu;

@@ -30,7 +30,7 @@ import org.joml.Matrix4f;
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
 public final class AngelCombatVfx {
     private static final MultiBufferSource.BufferSource WIND = MultiBufferSource.immediate(new BufferBuilder(4096));
-    private static final ResourceLocation TEX_RIBBON = XGeneration.id("textures/vfx/magik_slash.png");
+    private static final ResourceLocation TEX_RIBBON = XGeneration.id("textures/vfx/angel_wind_ribbon.png");
 
     private AngelCombatVfx() {}
 

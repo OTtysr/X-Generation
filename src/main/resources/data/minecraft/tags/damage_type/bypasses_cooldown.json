@@ -7,8 +7,6 @@
     "xgeneration:beast_combo",
     "xgeneration:storm_cold",
     "xgeneration:wind_blade",
-    "xgeneration:storm_bleed",
-    "xgeneration:magik_soul_damage",
-    "xgeneration:magik_cut"
+    "xgeneration:storm_bleed"
   ]
 }

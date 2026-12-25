@@ -22,11 +22,6 @@ abstract class WolverineHandMixin {
             AbstractClientPlayer player, ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
         var model=((PlayerRenderer)(Object)this).getModel();
         dev.xgeneration.sunspot.SolarFireClient.capturePalm(pose,player,hand,hand==model.rightArm);
-        if (dev.xgeneration.phoenixfive.PhoenixCyclopsSuitClient.phoenixSleeve(
-                pose,buffers,light,player,hand,hand==model.rightArm)) {
-            ci.cancel();
-            return;
-        }
         if (dev.xgeneration.cyclops.CyclopsSuits.isClassicChest(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST))) sleeve.visible = false;
         if(dev.xgeneration.beast.BeastArmorHand.render(pose,buffers,light,player,model,hand,hand==model.rightArm)) {
             ci.cancel();

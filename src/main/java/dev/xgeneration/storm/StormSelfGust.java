@@ -22,7 +22,7 @@ final class StormSelfGust {
 
     static boolean canLaunch(ServerPlayer p) {
         return p.isAlive() && !p.isSpectator() && !p.isPassenger() && !p.isVehicle() && !p.isFallFlying()
-                && !dev.xgeneration.magik.Magik.gripped(p) && !dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p);
+                && !dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p);
     }
 
     static Vec3 recoil(Vec3 look) { return look.normalize().scale(-SPEED); }

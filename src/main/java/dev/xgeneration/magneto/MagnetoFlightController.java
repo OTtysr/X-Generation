@@ -47,7 +47,7 @@ public final class MagnetoFlightController {
         return p.isAlive()&&!p.isRemoved()&&!p.isCreative()&&!p.isSpectator()&&!p.isPassenger()&&!p.isVehicle()
                 &&!p.isSleeping()&&!p.isFallFlying()&&!p.isInWaterOrBubble()&&!p.isInLava()&&!p.onClimbable()
                 &&!p.getAbilities().mayfly&&!p.getAbilities().flying&&!MagnetoPalladiumBoost.foreignActive(p)
-                &&!dev.xgeneration.storm.StormParalysis.active(p)&&!dev.xgeneration.magik.Magik.gripped(p)
+                &&!dev.xgeneration.storm.StormParalysis.active(p)
                 &&!dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p);
     }
     private static boolean registered(ServerPlayer p){return p.server!=null&&p.connection!=null

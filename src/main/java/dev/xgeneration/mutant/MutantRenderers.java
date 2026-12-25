@@ -27,7 +27,6 @@ public final class MutantRenderers {
     private static final ModelLayerLocation APOCALYPSE_GIANT_LAYER = new ModelLayerLocation(XGeneration.id("apocalypse_giant_npc"), "main");
     private static final ModelLayerLocation CYCLOPS_LAYER = new ModelLayerLocation(XGeneration.id("cyclops_npc"), "main");
     private static final ModelLayerLocation QUICKSILVER_LAYER = new ModelLayerLocation(XGeneration.id("quicksilver_npc"), "main");
-    private static final ModelLayerLocation QUICKSILVER_GOGGLES_LAYER = new ModelLayerLocation(XGeneration.id("quicksilver_goggles_npc"), "main");
     private static final ModelLayerLocation BLACK_BOLT_LAYER = new ModelLayerLocation(XGeneration.id("black_bolt_npc"), "main");
     private static final ModelLayerLocation BLACK_BOLT_FLIGHT_LAYER = new ModelLayerLocation(XGeneration.id("black_bolt_flight_npc"), "main");
     private static final ModelLayerLocation SCARLET_WITCH_LAYER = new ModelLayerLocation(XGeneration.id("scarlet_witch_npc"), "main");
@@ -53,7 +52,6 @@ public final class MutantRenderers {
         e.registerLayerDefinition(APOCALYPSE_GIANT_LAYER, () -> SuitRig.bake(XGeneration.ID, "apocalypse_giant"));
         e.registerLayerDefinition(CYCLOPS_LAYER, () -> SuitRig.bake(XGeneration.ID, "cyclops"));
         e.registerLayerDefinition(QUICKSILVER_LAYER, () -> SuitRig.bake(XGeneration.ID, "quicksilver"));
-        e.registerLayerDefinition(QUICKSILVER_GOGGLES_LAYER, () -> SuitRig.bake(XGeneration.ID, "quicksilver_goggles"));
         e.registerLayerDefinition(BLACK_BOLT_LAYER, () -> SuitRig.bake(XGeneration.ID, "black_bolt"));
         e.registerLayerDefinition(BLACK_BOLT_FLIGHT_LAYER, () -> SuitRig.bake(XGeneration.ID, "black_bolt_flight"));
         e.registerLayerDefinition(SCARLET_WITCH_LAYER, () -> SuitRig.bake(XGeneration.ID, "scarlet_witch"));
@@ -149,20 +147,8 @@ public final class MutantRenderers {
     }
 
     private static final class QuicksilverRenderer extends MobRenderer<MutantMob.QuicksilverMob, RigModel<MutantMob.QuicksilverMob>> {
-        private final RigModel<MutantMob.QuicksilverMob> gogglesUp;
-        private final RigModel<MutantMob.QuicksilverMob> gogglesDown;
-
         QuicksilverRenderer(EntityRendererProvider.Context ctx) {
             super(ctx, new RigModel<>(ctx.bakeLayer(QUICKSILVER_LAYER)), 0.35f);
-            this.gogglesUp = this.model;
-            this.gogglesDown = new RigModel<>(ctx.bakeLayer(QUICKSILVER_GOGGLES_LAYER));
-        }
-
-        @Override
-        public void render(MutantMob.QuicksilverMob mob, float yaw, float partialTick, PoseStack pose,
-                           MultiBufferSource buffers, int light) {
-            this.model = (mob.isAlternate() || mob.getTarget() != null) ? gogglesDown : gogglesUp;
-            super.render(mob, yaw, partialTick, pose, buffers, light);
         }
 
         @Override

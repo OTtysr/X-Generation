@@ -37,7 +37,6 @@ public final class XGeneration {
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
-                    dev.xgeneration.phoenixfive.PhoenixFive.fillTab(output);
                 })
                 .build());
     }
@@ -56,7 +55,6 @@ public final class XGeneration {
                     dev.xgeneration.storm.StormSuits.fillTab(output);
                     dev.xgeneration.magneto.MagnetoSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
-                    dev.xgeneration.phoenixfive.PhoenixCyclopsSuits.fillTab(output);
                     dev.xgeneration.clothing.BusinessSuit.fillTab(output);
                 }).build());
     }
@@ -82,14 +80,12 @@ public final class XGeneration {
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);
         dev.xgeneration.cyclops.Cyclops.init(bus);
-        dev.xgeneration.phoenixfive.PhoenixCyclopsSuits.register(bus);
         dev.xgeneration.colossus.Colossus.init(bus);
         dev.xgeneration.nightcrawler.Nightcrawler.init(bus);
         dev.xgeneration.beast.Beast.init(bus);
         dev.xgeneration.beast.BeastHuman.init(bus);
         dev.xgeneration.beast.BeastSuits.init(bus);
         dev.xgeneration.iceman.IcemanSuits.init(bus);
-        dev.xgeneration.magik.Magik.init(bus);
         dev.xgeneration.storm.Storm.init(bus);
         dev.xgeneration.storm.StormSuits.init(bus);
         dev.xgeneration.iceman.Iceman.init(bus);
@@ -103,10 +99,9 @@ public final class XGeneration {
         dev.xgeneration.feral.ImplantChamber.register(bus);
         dev.xgeneration.feral.AlloyFurnace.register(bus);
         dev.xgeneration.feral.WolverineSuits.register(bus);
-        dev.xgeneration.quicksilver.Quicksilver.init(bus);
+        dev.xgeneration.quicksilver.Quicksilver.init();
         dev.xgeneration.blackbolt.BlackBolt.init(bus);
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
-        dev.xgeneration.phoenixfive.PhoenixFive.init(bus);
         dev.xgeneration.hulk.Hulk.init(bus);
         dev.xgeneration.flight.AngelFlightGene.init();
         dev.xgeneration.flight.FlightTestAccess.init();
