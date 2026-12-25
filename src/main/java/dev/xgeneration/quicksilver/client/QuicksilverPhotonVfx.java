@@ -59,8 +59,8 @@ public final class QuicksilverPhotonVfx {
 
     private static final int BT_RING_SEGS = 24;
     private static final int WALL_STRANDS = 2;
-    private static final int TORNADO_STREAMS = 8, TORNADO_STREAM_SEGS = 12;
-    private static final int CONE_STREAMS = 4, CONE_STREAM_SEGS = 9;
+    private static final int TORNADO_STREAMS = 4, TORNADO_STREAM_SEGS = 30;
+    private static final int CONE_STREAMS = 3, CONE_STREAM_SEGS = 16;
 
     private static ClientLevel lastLevel;
     private static final List<BeamEmitter> BT_RING_BEAMS = new ArrayList<>();
@@ -89,50 +89,52 @@ public final class QuicksilverPhotonVfx {
 
     private QuicksilverPhotonVfx() {}
 
-    /** Builds a clean, slender, airy natural whirlwind mist distribution (no black soot, no mushroom cap!). */
+    /** Builds a dense, continuous, bright natural tornado cloud funnel (320 overlapping Gaussian mist puffs). */
     private static List<Puff> initTornadoPuffs(int seed) {
         Random rng = new Random(seed * 31337L + 7);
-        List<Puff> list = new ArrayList<>(175);
-        // Layer 0: Light swirling ground dust veil (35 puffs, y = 0..2.6)
-        for (int i = 0; i < 35; i++) {
-            float tone = 0.80f + rng.nextFloat() * 0.14f;
-            list.add(new Puff(0, rng.nextDouble(), rng.nextDouble() * Math.PI * 2.0,
-                    0.70 + rng.nextDouble() * 0.60, 0.90 + rng.nextDouble() * 0.45,
-                    0.85f + rng.nextFloat() * 0.70f, (rng.nextBoolean() ? 1f : -1f) * 0.18f,
-                    rng.nextFloat() * 6.28f, tone, tone * 0.98f, tone * 0.94f, 0.18f + rng.nextFloat() * 0.10f));
-        }
-        // Layer 1: Slender translucent white-gray core wind funnel (95 puffs, y = 0.3..14.0)
-        for (int i = 0; i < 95; i++) {
+        List<Puff> list = new ArrayList<>(320);
+        // Layer 0: Dense swirling ground dust & mist base (55 puffs, y = 0..2.8)
+        for (int i = 0; i < 55; i++) {
             double h = rng.nextDouble();
-            float tone = 0.86f + rng.nextFloat() * 0.12f;
+            float tone = 0.84f + rng.nextFloat() * 0.12f;
+            list.add(new Puff(0, h, rng.nextDouble() * Math.PI * 2.0,
+                    0.55 + rng.nextDouble() * 0.65, 0.90 + rng.nextDouble() * 0.45,
+                    1.15f + rng.nextFloat() * 0.85f, (rng.nextBoolean() ? 1f : -1f) * 0.18f,
+                    rng.nextFloat() * 6.28f, tone, tone * 0.98f, tone * 0.94f, 0.28f + rng.nextFloat() * 0.14f));
+        }
+        // Layer 1: Continuous dense cloud-white inner funnel column (185 puffs, y = 0.2..14.8)
+        for (int i = 0; i < 185; i++) {
+            double h = (i + rng.nextDouble()) / 185.0; // stratified height -> ZERO sparse gaps anywhere!
+            float tone = (float) (0.85 + 0.13 * (1.0 - h * 0.35) + rng.nextDouble() * 0.04);
             list.add(new Puff(1, h, rng.nextDouble() * Math.PI * 2.0,
-                    0.60 + rng.nextDouble() * 0.55, 0.85 + rng.nextDouble() * 0.45,
-                    (float) (0.75 + h * 1.10 + rng.nextDouble() * 0.40),
+                    0.30 + rng.nextDouble() * 0.68, 0.85 + rng.nextDouble() * 0.40,
+                    (float) (1.15 + h * 1.65 + rng.nextDouble() * 0.50),
                     (rng.nextBoolean() ? 1f : -1f) * 0.14f,
-                    rng.nextFloat() * 6.28f, tone * 0.97f, tone * 0.99f, tone, 0.16f + rng.nextFloat() * 0.12f));
+                    rng.nextFloat() * 6.28f, tone * 0.96f, tone * 0.98f, tone, 0.28f + rng.nextFloat() * 0.16f));
         }
-        // Layer 2: Wispy outer air mist (45 puffs, y = 0.8..14.5)
-        for (int i = 0; i < 45; i++) {
-            double h = rng.nextDouble();
-            float tone = 0.90f + rng.nextFloat() * 0.10f;
+        // Layer 2: Soft billowing outer cloud sheath (80 puffs, y = 0.6..15.2)
+        for (int i = 0; i < 80; i++) {
+            double h = (i + rng.nextDouble()) / 80.0;
+            float tone = 0.93f + rng.nextFloat() * 0.07f;
             list.add(new Puff(2, h, rng.nextDouble() * Math.PI * 2.0,
-                    0.90 + rng.nextDouble() * 0.45, 0.65 + rng.nextDouble() * 0.35,
-                    (float) (0.95 + h * 1.20 + rng.nextDouble() * 0.45),
+                    0.75 + rng.nextDouble() * 0.50, 0.65 + rng.nextDouble() * 0.35,
+                    (float) (1.35 + h * 1.85 + rng.nextDouble() * 0.55),
                     (rng.nextBoolean() ? 1f : -1f) * 0.10f,
-                    rng.nextFloat() * 6.28f, tone * 0.98f, tone, tone, 0.10f + rng.nextFloat() * 0.08f));
+                    rng.nextFloat() * 6.28f, tone * 0.97f, tone * 0.99f, tone, 0.15f + rng.nextFloat() * 0.10f));
         }
         return list;
     }
 
     private static List<Puff> initConePuffs() {
         Random rng = new Random(90210L);
-        List<Puff> list = new ArrayList<>(65);
-        for (int i = 0; i < 65; i++) {
-            float tone = 0.90f + rng.nextFloat() * 0.10f;
-            list.add(new Puff(0, rng.nextDouble(), rng.nextDouble() * Math.PI * 2.0,
-                    0.50 + rng.nextDouble() * 0.65, 0.85 + rng.nextDouble() * 0.45,
-                    0.42f + rng.nextFloat() * 0.48f, (rng.nextBoolean() ? 1f : -1f) * 0.22f,
-                    rng.nextFloat() * 6.28f, tone * 0.98f, tone, tone, 0.12f + rng.nextFloat() * 0.09f));
+        List<Puff> list = new ArrayList<>(120);
+        for (int i = 0; i < 120; i++) {
+            double h = (i + rng.nextDouble()) / 120.0;
+            float tone = 0.92f + rng.nextFloat() * 0.08f;
+            list.add(new Puff(0, h, rng.nextDouble() * Math.PI * 2.0,
+                    0.35 + rng.nextDouble() * 0.65, 0.85 + rng.nextDouble() * 0.45,
+                    0.62f + rng.nextFloat() * 0.58f, (rng.nextBoolean() ? 1f : -1f) * 0.22f,
+                    rng.nextFloat() * 6.28f, tone * 0.98f, tone, tone, 0.22f + rng.nextFloat() * 0.12f));
         }
         return list;
     }
@@ -223,9 +225,11 @@ public final class QuicksilverPhotonVfx {
                 float a = pf.alpha * env * fade;
                 if (a < 0.015f) continue;
 
+                float shade = 0.78f + 0.22f * (float) Math.cos(ang - 0.9);
+                float mul = skyBright * shade;
                 billboards.add(new Billboard(px, py, pz, camPos.distanceToSqr(px, py, pz),
                         pf.size * (0.75f + 0.25f * fade), (float) (pf.baseRoll + time * pf.spinSpeed),
-                        pf.r * skyBright, pf.g * skyBright, pf.b * skyBright, a));
+                        pf.r * mul, pf.g * mul, pf.b * mul, a));
             }
         }
 
@@ -258,13 +262,14 @@ public final class QuicksilverPhotonVfx {
 
         PoseStack pose = e.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(CLOUD_PUFF));
+        // Use beaconBeam translucent shader: ZERO entity directional shadow darkening -> pure luminous cloud-white!
+        RenderType rt = RenderType.beaconBeam(CLOUD_PUFF, true);
+        VertexConsumer vc = buffers.getBuffer(rt);
 
         pose.pushPose();
         pose.translate(-camPos.x, -camPos.y, -camPos.z);
         Matrix4f mat = pose.last().pose();
         Matrix3f norm = pose.last().normal();
-        float nx = -camLook.x(), ny = -camLook.y(), nz = -camLook.z();
 
         for (Billboard b : billboards) {
             float cos = Mth.cos(b.roll), sin = Mth.sin(b.roll);
@@ -276,17 +281,17 @@ public final class QuicksilverPhotonVfx {
             double uz = (-cRight.z * sin + cUp.z * cos) * b.halfSize;
 
             vc.vertex(mat, (float) (b.x - rx - ux), (float) (b.y - ry - uy), (float) (b.z - rz - uz))
-                    .color(b.r, b.g, b.b, b.a).uv(0f, 1f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, nx, ny, nz).endVertex();
+                    .color(b.r, b.g, b.b, b.a).uv(0f, 1f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
             vc.vertex(mat, (float) (b.x + rx - ux), (float) (b.y + ry - uy), (float) (b.z + rz - uz))
-                    .color(b.r, b.g, b.b, b.a).uv(1f, 1f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, nx, ny, nz).endVertex();
+                    .color(b.r, b.g, b.b, b.a).uv(1f, 1f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
             vc.vertex(mat, (float) (b.x + rx + ux), (float) (b.y + ry + uy), (float) (b.z + rz + uz))
-                    .color(b.r, b.g, b.b, b.a).uv(1f, 0f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, nx, ny, nz).endVertex();
+                    .color(b.r, b.g, b.b, b.a).uv(1f, 0f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
             vc.vertex(mat, (float) (b.x - rx + ux), (float) (b.y - ry + uy), (float) (b.z - rz + uz))
-                    .color(b.r, b.g, b.b, b.a).uv(0f, 0f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, nx, ny, nz).endVertex();
+                    .color(b.r, b.g, b.b, b.a).uv(0f, 0f).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(norm, 0f, 1f, 0f).endVertex();
         }
 
         pose.popPose();
-        buffers.endBatch(RenderType.entityTranslucent(CLOUD_PUFF));
+        buffers.endBatch(rt);
     }
 
     /** 8 sleek, thin translucent white Photon wind streamlines spiraling rapidly up the whirlwind. */
@@ -307,9 +312,9 @@ public final class QuicksilverPhotonVfx {
                         setSegment(obj, beam, streamPoint(cur.center, time, strand, p0), streamPoint(cur.center, time, strand, p1));
                         double pm = (p0 + p1) * 0.5;
                         float fade = Mth.clamp(cur.ticksLeft / 12.0f, 0f, 1f);
-                        w.setNumber((float) ((0.06 + 0.11 * pm) * fade));
-                        int alpha = Mth.clamp((int) (145.0 * Math.sin(pm * Math.PI) * fade), 0, 255);
-                        c.setNumber((alpha << 24) | 0x00F2F6FA);
+                        w.setNumber((float) ((0.30 + 0.55 * pm) * fade));
+                        int alpha = Mth.clamp((int) (85.0 * Math.sin(pm * Math.PI) * fade), 0, 255);
+                        c.setNumber((alpha << 24) | 0x00F4F7FA);
                     }
                 }, toVec3f(rig.center), null, null);
                 rig.streams.add(beam);
@@ -318,11 +323,11 @@ public final class QuicksilverPhotonVfx {
     }
 
     private static Vec3 streamPoint(Vec3 center, double time, int strand, double p) {
-        double h = 0.25 + p * 14.0;
-        double r = 0.52 + Math.pow(p, 1.45) * 2.75 + (strand % 2 == 0 ? 0.0 : 0.35);
+        double h = 0.35 + p * 14.2;
+        double r = 0.65 + Math.pow(p, 1.45) * 3.15 + (strand % 2 == 0 ? 0.0 : 0.35);
         double sx = Math.sin(h * 0.26 + time * 0.065) * 0.55 * p;
         double sz = Math.cos(h * 0.23 + time * 0.058) * 0.55 * p;
-        double ang = time * 0.85 + p * 11.0 + strand * (Math.PI * 2.0 / TORNADO_STREAMS);
+        double ang = time * 0.68 + p * 5.2 + strand * (Math.PI * 2.0 / TORNADO_STREAMS);
         return new Vec3(center.x + sx + Math.cos(ang) * r, center.y + h, center.z + sz + Math.sin(ang) * r);
     }
 
@@ -349,8 +354,8 @@ public final class QuicksilverPhotonVfx {
                         setSegment(obj, beam, coneStreamPoint(eye, look, right, up, t, strand, p0),
                                 coneStreamPoint(eye, look, right, up, t, strand, p1));
                         double pm = (p0 + p1) * 0.5;
-                        w.setNumber((float) (0.045 + 0.075 * Math.sin(pm * Math.PI)));
-                        c.setNumber((Mth.clamp((int) (135.0 * Math.sin(pm * Math.PI)), 0, 255) << 24) | 0x00F2F7FC);
+                        w.setNumber((float) (0.20 + 0.32 * Math.sin(pm * Math.PI)));
+                        c.setNumber((Mth.clamp((int) (78.0 * Math.sin(pm * Math.PI)), 0, 255) << 24) | 0x00F4F8FC);
                     }
                 }, new Vector3f(0, -1000, 0), null, null);
                 CONE_BEAMS.add(beam);
@@ -360,8 +365,8 @@ public final class QuicksilverPhotonVfx {
 
     private static Vec3 coneStreamPoint(Vec3 eye, Vec3 look, Vec3 right, Vec3 up, double t, int strand, double p) {
         double dist = 0.55 + p * 8.0;
-        double rad = 0.22 + p * 1.85;
-        double ang = t + p * 8.5 + strand * (Math.PI * 2.0 / CONE_STREAMS);
+        double rad = 0.24 + p * 1.90;
+        double ang = t + p * 4.5 + strand * (Math.PI * 2.0 / CONE_STREAMS);
         return eye.add(look.scale(dist)).add(right.scale(Math.cos(ang) * rad)).add(up.scale(Math.sin(ang) * rad));
     }
 
