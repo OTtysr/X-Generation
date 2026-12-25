@@ -48,7 +48,7 @@ public final class QuicksilverBulletTime {
     public static final double RADIUS = 28.0;
     private static final double CLOSE_AWARE_RADIUS = 4.0;
     private static final double FOV_COS_THRESHOLD = 0.35; // ~140-degree forward cone
-    private static final double OCCLUDED_SLOW_RATIO = 0.25;
+    private static final double OCCLUDED_SLOW_RATIO = 0.32;
 
     private static final class Sfx {
         static final SoundEvent BT_ON = SoundEvent.createVariableRangeEvent(XGeneration.id("quicksilver.bullet_time_on"));
@@ -65,15 +65,15 @@ public final class QuicksilverBulletTime {
 
     private QuicksilverBulletTime() {}
 
-    /** Full time-scale for visible targets inside Bullet Time, scaled by gear tier (1..6). */
+    /** True near-freeze Bullet Time scale for visible targets, dynamically scaled by gear tier (1..6). */
     public static double visibleTimeScale(int gearTier) {
         return switch (Mth.clamp(gearTier, 1, 6)) {
-            case 1 -> 0.55;
-            case 2 -> 0.40;
-            case 3 -> 0.26;
-            case 4 -> 0.16;
-            case 5 -> 0.09;
-            default -> 0.04;
+            case 1 -> 0.22;
+            case 2 -> 0.14;
+            case 3 -> 0.08;
+            case 4 -> 0.05;
+            case 5 -> 0.025;
+            default -> 0.012;
         };
     }
 
@@ -94,7 +94,6 @@ public final class QuicksilverBulletTime {
         double acc = TICK_ACCUM.getOrDefault(living.getUUID(), 0.0) + scale;
         if (acc < 1.0) {
             TICK_ACCUM.put(living.getUUID(), acc);
-            // Suspend entity motion & pose cleanly between dilated ticks
             living.xo = living.getX();
             living.yo = living.getY();
             living.zo = living.getZ();
@@ -105,6 +104,10 @@ public final class QuicksilverBulletTime {
             e.setCanceled(true);
         } else {
             TICK_ACCUM.put(living.getUUID(), acc - 1.0);
+            // Even on the 1-in-N allowed tick, damp motion so movement stays silky slow-mo
+            Vec3 v = living.getDeltaMovement();
+            double damp = Mth.clamp(scale * 2.5, 0.06, 0.65);
+            living.setDeltaMovement(v.x * damp, v.y > 0 ? v.y * damp : Math.max(v.y, -0.04 - 0.18 * scale), v.z * damp);
         }
     }
 
@@ -158,20 +161,10 @@ public final class QuicksilverBulletTime {
             Map<Entity, double[]> affected = new HashMap<>(); // [minScale, maxCinematic]
             for (ServerPlayer caster : casters) {
                 int tier = Quicksilver.gear(caster).tier;
-                float casterCine = (float) Mth.clamp(0.45 + (1.0 - visibleTimeScale(tier)) * 0.55, 0.45, 1.0);
-                QuicksilverNet.sendBulletTime(caster, casterCine, 1.0f, (float) RADIUS, true);
+                float casterCine = (float) Mth.clamp(0.55 + (1.0 - visibleTimeScale(tier)) * 0.45, 0.55, 1.0);
+                // Pass visibleTimeScale as slowFactor so client freezes local mob animations at exact same rate!
+                QuicksilverNet.sendBulletTime(caster, casterCine, (float) visibleTimeScale(tier), (float) RADIUS, true);
                 syncedThisTick.add(caster.getUUID());
-
-                // Visible silver domain perimeter ring on the ground
-                if (caster.tickCount % 2 == 0) {
-                    double baseA = caster.tickCount * 0.08;
-                    for (int i = 0; i < 12; i++) {
-                        double a = baseA + i * (Math.PI / 6.0);
-                        lvl.sendParticles(caster, ParticleTypes.END_ROD, false,
-                                caster.getX() + Math.cos(a) * RADIUS, caster.getY() + 0.5,
-                                caster.getZ() + Math.sin(a) * RADIUS, 1, 0.05, 0.25, 0.05, 0.0);
-                    }
-                }
 
                 AABB box = caster.getBoundingBox().inflate(RADIUS);
                 for (Entity ent : lvl.getEntities(caster, box, target -> target.isAlive() && !target.isSpectator())) {
@@ -198,8 +191,8 @@ public final class QuicksilverBulletTime {
 
                 if (ent instanceof Projectile proj) {
                     Vec3 v = proj.getDeltaMovement();
-                    double factor = Mth.lerp(0.65, 1.0, scale);
-                    double antiGrav = !proj.isNoGravity() ? (1.0 - scale) * 0.045 : 0.0;
+                    double factor = Mth.clamp(scale * 1.4, 0.04, 0.55);
+                    double antiGrav = !proj.isNoGravity() ? (1.0 - scale) * 0.048 : 0.0;
                     proj.setDeltaMovement(v.x * factor, v.y * factor + antiGrav, v.z * factor);
                     proj.hurtMarked = true;
                 } else if (ent instanceof ServerPlayer targetPlayer) {

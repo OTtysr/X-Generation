@@ -110,10 +110,10 @@ public final class QuicksilverAnim {
                 float step = Mth.sin(pivotPhase * 4.2f) * Math.min(1f, absTv * 2.2f);
                 return switch (part) {
                     case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-0.42f - 0.14f * c, tv * 0.34f, tv * 0.16f), Vec3f.ZERO));
+                            new Vec3f(-0.82f - 0.10f * c, tv * 0.34f, tv * 0.16f), Vec3f.ZERO));
                     case "body" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(0.14f * c + tremor, tv * 0.12f, tv * 0.22f),
-                            new Vec3f(0f, 0f, 0.35f * c)));
+                            new Vec3f(0.08f * c + tremor, tv * 0.12f, tv * 0.18f),
+                            new Vec3f(0f, 0f, 0.25f * c)));
                     case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
                             new Vec3f(0.08f * c, tv * 0.44f, tv * 0.14f), Vec3f.ZERO));
                     case "rightArm" -> Optional.of(new AdjustmentModifier.PartModifier(
@@ -183,22 +183,22 @@ public final class QuicksilverAnim {
             }
 
             if (armVortexing) {
-                transition(State.ARM_VORTEX, 2, 1.65f);
+                transition(State.ARM_VORTEX, 4, 1.65f);
                 return;
             }
             if (wallRunning) {
-                transition(State.SUPER_RUN, 2, 2.0f);
+                transition(State.SUPER_RUN, 4, 2.0f);
                 return;
             }
             if (orbitRunning) {
-                transition(State.SUPER_RUN, 1, 2.4f);
+                transition(State.SUPER_RUN, 3, 2.4f);
                 return;
             }
             if (QuicksilverStrikeClient.isCharging(owner)) {
                 pivotPhase += Math.abs(dyaw) * 0.045f;
                 peakSpeed = 0f;
                 skidTicks = 0;
-                transition(State.CHARGE, 2, 1.0f + charge01 * 0.55f);
+                transition(State.CHARGE, 5, 1.0f + charge01 * 0.55f);
                 return;
             }
             pivotPhase = 0f;
@@ -241,17 +241,17 @@ public final class QuicksilverAnim {
                 }
                 return;
             }
-            if (dashing) { transition(State.TARGET_DASH, 2, 1.0f); return; }
-            if (bursting) { transition(State.SUPER_RUN, 2, 1.65f + 0.85f * burstDecay); return; }
-            if (skidTicks > 0) { transition(State.SKID, 2, 1.0f); return; }
-            if (!onGround && (smoothSpeed > 0.24f || Math.abs(owner.getDeltaMovement().y) > 0.14)) { transition(State.LEAP, 3, 1.0f); return; }
-            if (backward) { transition(State.BACKPEDAL, 2, Mth.clamp(0.95f + smoothSpeed * 0.85f, 0.95f, 1.95f)); return; }
+            if (dashing) { transition(State.TARGET_DASH, 3, 1.0f); return; }
+            if (bursting) { transition(State.SUPER_RUN, 4, 1.85f + 0.95f * burstDecay); return; }
+            if (skidTicks > 0) { transition(State.SKID, 4, 1.0f); return; }
+            if (!onGround && (smoothSpeed > 0.24f || Math.abs(owner.getDeltaMovement().y) > 0.14)) { transition(State.LEAP, 5, 1.0f); return; }
+            if (backward) { transition(State.BACKPEDAL, 4, Mth.clamp(0.95f + smoothSpeed * 0.85f, 0.95f, 1.95f)); return; }
             if (onGround && smoothSpeed > 0.16f) {
                 boolean superFast = QuicksilverClient.gear(owner.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.SONIC.ordinal() && smoothSpeed > 0.45f;
-                transition(superFast ? State.SUPER_RUN : State.RUN, 3, Mth.clamp(0.95f + smoothSpeed * (superFast ? 0.55f : 0.90f), 0.95f, 2.15f));
+                transition(superFast ? State.SUPER_RUN : State.RUN, 5, Mth.clamp(0.95f + smoothSpeed * (superFast ? 0.55f : 0.90f), 0.95f, 2.15f));
                 return;
             }
-            transition(State.IDLE, 4, 1.0f);
+            transition(State.IDLE, 6, 1.0f);
         }
 
         private void transition(State next, int fade, float spd) {
@@ -263,7 +263,7 @@ public final class QuicksilverAnim {
             current = next;
             var clip = next.clip == null ? null : PlayerAnimationRegistry.getAnimation(next.clip);
             IAnimation anim = clip == null ? null : new KeyframeAnimationPlayer(clip).setFirstPersonMode(FirstPersonMode.VANILLA);
-            replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fade, Ease.OUTSINE), anim);
+            replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fade, Ease.INOUTSINE), anim);
         }
     }
 }

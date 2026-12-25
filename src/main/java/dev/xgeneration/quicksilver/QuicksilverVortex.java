@@ -223,25 +223,14 @@ public final class QuicksilverVortex {
             ORBITS.put(id, run);
         }
 
-        // Advance 1 full circle every ORBIT_LOOP_TICKS (4 ticks = 0.2s)
+        // Advance 1 full circle every ORBIT_LOOP_TICKS (4 ticks = 0.2s); client drives smooth LocalPlayer orbit
         run.angle += (Math.PI * 2.0) / ORBIT_LOOP_TICKS;
         run.loopTick++;
         if (run.loopTick >= ORBIT_LOOP_TICKS) {
             run.loopTick = 0;
             run.tornado.remainingTicks = Math.min(MAX_TORNADO_TICKS, run.tornado.remainingTicks + TORNADO_TICKS_PER_LOOP);
         }
-
-        double tx = run.tornado.center.x + Math.cos(run.angle) * ORBIT_RADIUS;
-        double tz = run.tornado.center.z + Math.sin(run.angle) * ORBIT_RADIUS;
-        Vec3 desired = new Vec3(tx - p.getX(), 0.0, tz - p.getZ());
-        Vec3 cur = p.getDeltaMovement();
-        p.setSprinting(true);
-        p.setDeltaMovement(desired.x * 0.90, Math.max(cur.y, 0.0), desired.z * 0.90);
         p.fallDistance = 0f;
-        p.hurtMarked = true;
-
-        lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.6, p.getZ(), 5, 0.25, 0.35, 0.25, 0.09);
-        lvl.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.25, p.getZ(), 3, 0.2, 0.12, 0.2, 0.04);
     }
 
     @SubscribeEvent

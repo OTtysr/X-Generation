@@ -31,8 +31,9 @@ public final class QuicksilverBehaviorCheck {
 
         // Crouch-start burst curves: scales with charge & gear, speed decays, turn resistance decays (turn rate increases)
         check(QuicksilverStrike.burstPeakSpeed(3, 1.0f) > QuicksilverStrike.burstPeakSpeed(3, 0.3f), "charge scales burst speed");
-        check(QuicksilverStrike.burstPeakSpeed(6, 1.0f) > QuicksilverStrike.burstPeakSpeed(0, 1.0f), "gear scales burst speed");
-        check(QuicksilverStrike.burstDuration(1.0f) == 36 && QuicksilverStrike.burstDuration(0.0f) == 16, "burst duration bounds");
+        check(QuicksilverStrike.burstPeakSpeed(6, 1.0f) > QuicksilverStrike.burstPeakSpeed(1, 1.0f), "gear scales burst speed");
+        check(QuicksilverStrike.burstPeakSpeed(6, 1.0f) > 7.0, "full-charge Gear 6 burst must be genuinely explosive");
+        check(QuicksilverStrike.burstDuration(1.0f) == 44 && QuicksilverStrike.burstDuration(0.0f) == 20, "burst duration bounds");
         check(QuicksilverStrike.burstMaxTurnRad(1.0) < QuicksilverStrike.burstMaxTurnRad(0.0), "turn resistance must decay over burst");
         check(QuicksilverStrike.burstSpeedAt(2.0, 1.0) > QuicksilverStrike.burstSpeedAt(2.0, 0.0), "burst speed must decay");
 
@@ -57,6 +58,7 @@ public final class QuicksilverBehaviorCheck {
             check(next < cur, "higher gear must slow visible targets more");
             check(QuicksilverBulletTime.occludedTimeScale(tier) > cur, "occluded/off-screen targets must slow less than visible");
         }
+        check(QuicksilverBulletTime.visibleTimeScale(6) <= 0.02, "Gear 6 Bullet Time must be near-freeze");
         check(QuicksilverBulletTime.occludedTimeScale(6) > QuicksilverBulletTime.visibleTimeScale(6), "occluded tier 6 slows less");
 
         // Verify all 10 active clips exist and have no stiff head-lock bone

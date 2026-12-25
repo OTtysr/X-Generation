@@ -48,7 +48,7 @@ public final class QuicksilverStrikeClient {
 
     // Crouch-start charge & burst sprint state
     private static boolean charging;
-    private static int chargeTicks;
+    private static int chargeTicks, postLaunchJumpSuppress;
     private static Vec3 burstDir = Vec3.ZERO;
     private static double burstPeakSpeed;
     private static int burstTotalTicks, burstTicksLeft;
@@ -143,6 +143,9 @@ public final class QuicksilverStrikeClient {
         var p = mc.player;
         if (p == null || e.getEntity() != p || mc.screen != null) return;
         var in = e.getInput();
+        if (postLaunchJumpSuppress > 0) {
+            in.jumping = false;
+        }
         boolean wantCharge = canChargeStart(p) && in.shiftKeyDown && in.jumping && localTicksLeft == 0;
         if (wantCharge || (charging && in.shiftKeyDown && in.jumping)) {
             in.jumping = false;
@@ -159,6 +162,7 @@ public final class QuicksilverStrikeClient {
         var p = mc.player;
         if (p == null || mc.level == null) { reset(); return; }
         if (reqCd > 0) reqCd--;
+        if (postLaunchJumpSuppress > 0) postLaunchJumpSuppress--;
         if (recoveryTicksLeft > 0 && --recoveryTicksLeft == 0) {
             comboRemaining = QuicksilverStrike.MAX_COMBO_DASHES;
         }
@@ -179,6 +183,7 @@ public final class QuicksilverStrikeClient {
             QuicksilverNet.sendStrike((byte) (launch ? 2 : 3), -1, p.getLookAngle());
             charging = false;
             chargeTicks = 0;
+            postLaunchJumpSuppress = 6; // prevent accidental skyward jump when releasing Shift before Space
         }
 
         // Left-Click entity-only 4-dash combo
@@ -220,7 +225,7 @@ public final class QuicksilverStrikeClient {
             if (want.lengthSqr() > 1e-6) burstDir = QuicksilverStrike.stepBurstDir(burstDir, want.normalize(), decay);
             double spd = QuicksilverStrike.burstSpeedAt(burstPeakSpeed, decay);
             p.setSprinting(true);
-            p.setDeltaMovement(burstDir.x * spd, p.getDeltaMovement().y, burstDir.z * spd);
+            p.setDeltaMovement(burstDir.x * spd, Math.min(0.0, p.getDeltaMovement().y), burstDir.z * spd);
             p.fallDistance = 0f;
             burstTicksLeft--;
         }
@@ -345,7 +350,7 @@ public final class QuicksilverStrikeClient {
         lastPunchLeft = false;
         lastPunchTick = Long.MIN_VALUE;
         charging = false;
-        chargeTicks = 0;
+        chargeTicks = postLaunchJumpSuppress = 0;
         burstDir = Vec3.ZERO;
         burstPeakSpeed = 0.0;
         burstTotalTicks = burstTicksLeft = 0;

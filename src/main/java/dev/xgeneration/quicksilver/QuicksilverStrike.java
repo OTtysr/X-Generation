@@ -95,13 +95,13 @@ public final class QuicksilverStrike {
     private QuicksilverStrike() {}
 
     public static double burstPeakSpeed(int gearOrd, float charge01) {
-        int ord = Mth.clamp(gearOrd, 0, 6);
+        int ord = Mth.clamp(gearOrd, 1, 6);
         float c = Mth.clamp(charge01, 0f, 1f);
-        return (1.05 + 0.22 * ord) * (0.65 + 0.70 * c);
+        return (2.2 + 0.55 * ord) * (0.65 + 0.75 * c);
     }
 
     public static int burstDuration(float charge01) {
-        return Math.round(Mth.lerp(Mth.clamp(charge01, 0f, 1f), 16f, 36f));
+        return Math.round(Mth.lerp(Mth.clamp(charge01, 0f, 1f), 20f, 44f));
     }
 
     /** Turn authority in rad/tick: heavily resisted at burst start (decay=1), loosening as burst decays (decay->0). */
@@ -124,7 +124,7 @@ public final class QuicksilverStrike {
 
     public static double burstSpeedAt(double peakSpeed, double decay) {
         double d = Mth.clamp(decay, 0.0, 1.0);
-        return peakSpeed * (0.28 + 0.72 * d * d);
+        return peakSpeed * (0.38 + 0.62 * d);
     }
 
     private static boolean canPowerAct(ServerPlayer p) {
@@ -176,13 +176,10 @@ public final class QuicksilverStrike {
 
         BURSTS.put(id, new Burst(dir, peak, ticks));
         p.setSprinting(true);
-        applyImpulse(p, new Vec3(dir.x * peak, Math.max(0.0, p.getDeltaMovement().y), dir.z * peak));
+        // Strictly horizontal launch (never skyward!)
+        applyImpulse(p, new Vec3(dir.x * peak, Math.min(0.0, p.getDeltaMovement().y), dir.z * peak));
         QuicksilverNet.sendDashSync(p, (byte) 5, dir.scale(peak), ticks);
-
-        ServerLevel lvl = p.serverLevel();
-        lvl.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) (charge01 * 10), 0.3, 0.15, 0.3, 0.08);
-        lvl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 0.5, p.getZ(), 8 + (int) (charge01 * 12), 0.35, 0.35, 0.35, 0.12);
-        lvl.playSound(null, p.blockPosition(), Sfx.BURST_LAUNCH, SoundSource.PLAYERS, 0.72f, 0.95f + charge01 * 0.25f);
+        p.serverLevel().playSound(null, p.blockPosition(), Sfx.BURST_LAUNCH, SoundSource.PLAYERS, 0.72f, 0.95f + charge01 * 0.25f);
     }
 
     private static void requestEntityStrike(ServerPlayer p, UUID id, long now, int targetId, Vec3 lookDir) {
@@ -298,7 +295,7 @@ public final class QuicksilverStrike {
         UUID id = p.getUUID();
         long now = p.level().getGameTime();
 
-        // Crouch-start charging hold: keep grounded and emit rising spark particles
+        // Crouch-start charging hold: keep grounded (Photon renders the coiling energy rings)
         Long chargeStart = CHARGE_START.get(id);
         if (chargeStart != null) {
             if (!canPowerAct(p) || !p.onGround() || p.isInWater() || p.getAbilities().flying) {
@@ -307,16 +304,10 @@ public final class QuicksilverStrike {
                 Vec3 v = p.getDeltaMovement();
                 p.setDeltaMovement(0.0, Math.min(0.0, v.y), 0.0);
                 p.hurtMarked = true;
-                int held = (int) Mth.clamp(now - chargeStart, 0, MAX_CHARGE_TICKS);
-                if (p.tickCount % 3 == 0) {
-                    float c = (float) held / MAX_CHARGE_TICKS;
-                    p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                            p.getX(), p.getY() + 0.2, p.getZ(), 1 + (int) (c * 3), 0.3, 0.1, 0.3, 0.04);
-                }
             }
         }
 
-        // Explosive burst sprint with decaying speed & decaying turn resistance
+        // Explosive burst sprint with decaying speed & decaying turn resistance (strictly horizontal!)
         Burst burst = BURSTS.get(id);
         if (burst != null) {
             if (!canPowerAct(p) || p.horizontalCollision || p.isInWater() || p.isShiftKeyDown() || burst.ticksLeft <= 0) {
@@ -329,12 +320,9 @@ public final class QuicksilverStrike {
                 double spd = burstSpeedAt(burst.peakSpeed, decay);
                 Vec3 cur = p.getDeltaMovement();
                 p.setSprinting(true);
-                p.setDeltaMovement(burst.dir.x * spd, cur.y, burst.dir.z * spd);
+                p.setDeltaMovement(burst.dir.x * spd, Math.min(0.0, cur.y), burst.dir.z * spd);
                 p.fallDistance = 0f;
                 p.hurtMarked = true;
-                if (p.tickCount % 2 == 0) {
-                    p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.15, p.getZ(), 2, 0.2, 0.08, 0.2, 0.02);
-                }
                 if (--burst.ticksLeft <= 0) BURSTS.remove(id);
             }
         }
