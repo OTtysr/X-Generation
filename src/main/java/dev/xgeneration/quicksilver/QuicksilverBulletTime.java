@@ -100,8 +100,7 @@ public final class QuicksilverBulletTime {
         Map<ServerLevel, List<ServerPlayer>> castersByLevel = new HashMap<>();
         Set<UUID> nowCasters = new HashSet<>();
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            int drain = Quicksilver.bulletTimeDrainPerTick(Quicksilver.gear(p).tier);
-            if (p.isAlive() && !p.isSpectator() && Quicksilver.bulletTimeActive(p) && Quicksilver.consumeEnergy(p, drain)) {
+            if (p.isAlive() && !p.isSpectator() && Quicksilver.bulletTimeActive(p)) {
                 castersByLevel.computeIfAbsent(p.serverLevel(), k -> new ArrayList<>()).add(p);
                 nowCasters.add(p.getUUID());
                 if (!ACTIVE_CASTERS.contains(p.getUUID())) {
