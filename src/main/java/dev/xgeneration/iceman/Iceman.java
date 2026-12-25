@@ -61,6 +61,7 @@ public final class Iceman extends Ability {
     public static final int SURGE_IMPACT=7, SURGE_DURATION=16, SURGE_COST=30;
     public static final int SURGE_CHARGE_TICKS=60;
     private static final int SURGE_MIN_CHARGE=6, SURGE_COOLDOWN=160;
+    private static final int SURGE_INPUT_LEASE=12, SURGE_SNEAK_GRACE=2;
     private static final String DATA = "xgeneration.iceman", COLD = "cold", STEPS = "trail_steps", BLOCKED = "wall_blocked";
     private static final String ELITE_SHOTS="mastery_iii_projectiles", ELITE_TARGETS="mastery_iii_shells";
     private static final String LEVEL_II_SHOT="level_ii_projectile";
@@ -78,6 +79,8 @@ public final class Iceman extends Ability {
         Vec3 landedPos;
         boolean punchPending;
         long surgeReady, surgeStarted=-1, surgeLastChargeSync=-10;
+        boolean surgeHeld;
+        long surgeInputUntil=-1, surgePendingUntil=-1;
         long surgePunchStart=-1, surgeWaveStart=-1;
         int nextSurgeStep, surgePulseLimit, surgeReleaseCharge;
         boolean surgeEmitted;
@@ -102,6 +105,8 @@ public final class Iceman extends Ability {
         IceSurgeMastery.register(bus);
         var forge = MinecraftForge.EVENT_BUS;
         forge.addListener(Iceman::onPlayerTick);
+        forge.addListener(Iceman::preventSurgeMelee);
+        forge.addListener(Iceman::preventSurgeDigging);
         forge.addListener(EventPriority.LOWEST, IceBodyGuard::defend);
         IceFallCushion.register();
         forge.addListener(IceShatter::tick);
@@ -213,29 +218,8 @@ public final class Iceman extends Ability {
     }
     @Override public void firstTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
         if (!enabled || !(entity instanceof ServerPlayer p)) return;
-        int slot = entry.getProperty(SLOT);
-        if (slot == 3) {
-            // Skill 3 responds only to native remappable held input, not a standalone action call.
-            if (entry.keyPressed) startSurge(p);
-        } else activate(p, slot);
-    }
-
-    @Override public void tick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
-        if (!(entity instanceof ServerPlayer p) || entry.getProperty(SLOT) != 3) return;
-        State s=ACTIVE.get(p);
-        if (s == null || s.surgeStarted < 0) return;
-        // Only lastTick is the release edge; this fallback safely cancels an invalid
-        // enabled state instead of manufacturing a second ground punch.
-        if (!enabled || !entry.keyPressed) stopSurge(p,s,true);
-        else tickSurgeCharge(p,s,p.level().getGameTime());
-    }
-
-    @Override public void lastTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
-        if (!(entity instanceof ServerPlayer p) || entry.getProperty(SLOT) != 3) return;
-        State s=ACTIVE.get(p);
-        // Palladium may pass the former enabled value here. Only one live
-        // charge can be consumed on the native release edge.
-        if (s != null) releaseSurge(p,s,p.level().getGameTime());
+        // The old slot 3 is intentionally inert. Surge has its own crouch/attack gesture.
+        activate(p,entry.getProperty(SLOT));
     }
 
     public static boolean activate(ServerPlayer p, int slot) {
@@ -294,6 +278,99 @@ public final class Iceman extends Ability {
 
     private static boolean surgeGroundEligible(ServerPlayer p,State s) {
         return surgeFormEligible(p,s) && !s.gliding && canPunchGround(p);
+    }
+
+    private static boolean surgeInputEligible(ServerPlayer p,State s) {
+        return surgeFormEligible(p,s) && s.dimension.equals(p.level().dimension().location())
+                && !p.isRemoved() && !p.hasDisconnected()
+                && !dev.xgeneration.storm.StormParalysis.active(p)
+                && !dev.xgeneration.storm.StormChargeLock.active(p);
+    }
+
+    /** The combo sends edges plus a short lease, never a claimed charge or target. */
+    static void surgeInput(ServerPlayer p,byte action) {
+        if (action<IceStatus.SURGE_PRESS || action>IceStatus.SURGE_CANCEL || !valid(p)) return;
+        State s=state(p);
+        long now=p.level().getGameTime();
+        if (action==IceStatus.SURGE_PRESS) {
+            if (s.surgeHeld || !surgeInputEligible(p,s)) return;
+            s.surgeHeld=true;
+            s.surgeInputUntil=now+SURGE_INPUT_LEASE;
+            if (p.isShiftKeyDown()) startSurge(p);
+            else {
+                // Input may precede vanilla's sneak command in the same frame.
+                // Never start charging unless the server observes actual crouch.
+                s.surgePendingUntil=now+SURGE_SNEAK_GRACE;
+            }
+            return;
+        }
+        if (!s.surgeHeld) return;
+        if (action==IceStatus.SURGE_CANCEL || now>s.surgeInputUntil || !surgeInputEligible(p,s)) {
+            cancelSurgeInput(p,s);
+            return;
+        }
+        if (action==IceStatus.SURGE_KEEP) {
+            if (s.surgePendingUntil<0 && !p.isShiftKeyDown()) {
+                cancelSurgeInput(p,s);
+                return;
+            }
+            s.surgeInputUntil=now+SURGE_INPUT_LEASE;
+            return;
+        }
+        // Only explicit release while still sneaking can consume a real charge.
+        // A pending, cancelled or expired press never releases even one wave.
+        if (!p.isShiftKeyDown() || s.surgePendingUntil>=0) {
+            cancelSurgeInput(p,s);
+            return;
+        }
+        clearSurgeInput(s);
+        releaseSurge(p,s,now);
+    }
+
+    private static void clearSurgeInput(State s) {
+        s.surgeHeld=false;
+        s.surgeInputUntil=s.surgePendingUntil=-1;
+    }
+
+    private static void cancelSurgeInput(ServerPlayer p,State s) {
+        clearSurgeInput(s);
+        // Input changes after release cannot cancel an already committed ground strike.
+        if (s.surgeStarted>=0) stopSurge(p,s,true);
+    }
+
+    private static void tickSurgeInput(ServerPlayer p,State s,long now) {
+        if (!s.surgeHeld) return;
+        if (now>s.surgeInputUntil || !surgeInputEligible(p,s) || !surgeGroundEligible(p,s)) {
+            cancelSurgeInput(p,s);
+            return;
+        }
+        if (s.surgePendingUntil>=0) {
+            if (now>s.surgePendingUntil) cancelSurgeInput(p,s);
+            else if (p.isShiftKeyDown()) {
+                s.surgePendingUntil=-1;
+                startSurge(p);
+            }
+            return;
+        }
+        if (!p.isShiftKeyDown()) {
+            cancelSurgeInput(p,s);
+            return;
+        }
+        tickSurgeCharge(p,s,now);
+    }
+
+    private static boolean surgeReservesAttack(Player player) {
+        if (!(player instanceof ServerPlayer p)) return false;
+        State s=ACTIVE.get(p);
+        return s!=null && s.surgeStarted>=0 && p.isShiftKeyDown();
+    }
+
+    private static void preventSurgeMelee(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
+        if (surgeReservesAttack(event.getEntity())) event.setCanceled(true);
+    }
+
+    private static void preventSurgeDigging(net.minecraftforge.event.entity.player.PlayerInteractEvent.LeftClickBlock event) {
+        if (surgeReservesAttack(event.getEntity())) event.setCanceled(true);
     }
 
     private static void startSurge(ServerPlayer p) {
@@ -433,6 +510,7 @@ public final class Iceman extends Ability {
         boolean charging=s.surgeStarted>=0;
         boolean punching=s.surgePunchStart>=0
                 && p.level().getGameTime()-s.surgePunchStart<SURGE_DURATION;
+        clearSurgeInput(s);
         s.surgeStarted=-1;
         if (s.surgePulseLimit>0) finishSurgeWave(p,s);
         s.surgePunchStart=-1;
@@ -468,7 +546,8 @@ public final class Iceman extends Ability {
             }
         } else if (iceForm(p)) stopForm(p,s);
         IceBodyGuard.tick(p,s.form && iceForm(p));
-        if (s.surgeStarted>=0 && !surgeGroundEligible(p,s)) stopSurge(p,s,true);
+        if (!sameDimension) cancelSurgeInput(p,s);
+        else tickSurgeInput(p,s,time);
         if (s.gliding) {
             if (!canContinueFlight(p,s) || time > s.flightInputUntil) {
                 stopFlight(p,s);
@@ -518,9 +597,9 @@ public final class Iceman extends Ability {
         if (cold(p) <= 0) {
             if (s.form) stopForm(p,s);
         }
-        // Recharge even after depletion.
-        if (!attacking && !groundPunching(p) && !s.form && (!moving || !supported) && cold(p) < maxCold(p) && time % 5 == 0) {
-            setCold(p,cold(p)+1);
+        // Recover 10 cold per second normally, or 5 before upkeep in ice form.
+        if (!attacking && !groundPunching(p) && !s.gliding && cold(p) < maxCold(p) && time % 4 == 0) {
+            setCold(p,cold(p)+(s.form ? 1 : 2));
         }
         boolean glide = s.form && supported && moving && !p.isShiftKeyDown();
         speed(p,glide);

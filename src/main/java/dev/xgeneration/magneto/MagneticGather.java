@@ -17,6 +17,8 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -1001,16 +1003,22 @@ public final class MagneticGather {
             ball.direction, ball.mass, ball.capacity, trace.contact(), applied, MagnetoImpactSurface.sample(ball.world,trace.wall()));
     }
 
+    private static boolean orbTarget(ServerPlayer actor, LivingEntity victim) {
+        if (victim == actor || !victim.isAlive() || victim.isSpectator() || victim.isInvulnerable()
+                || actor.isAlliedTo(victim) || victim.isAlliedTo(actor) || MagnetoThrall.alliedTo(actor,victim)) return false;
+        if (victim instanceof Player player)
+            return !player.isCreative() && actor.server.isPvpAllowed() && actor.canHarmPlayer(player) && player.canHarmPlayer(actor);
+        return victim instanceof Mob;
+    }
+
     private static boolean hitBody(ServerPlayer actor, BallFlight ball, Entity body) {
         Entity target = body instanceof PartEntity<?> part ? part.getParent() : body;
-        if (!(target instanceof Mob victim) || !validFlightActor(actor, ball)
-                || MagnetoThrall.alliedTo(actor, victim)
-                || (!hostileMob(actor, victim) && !MagnetoThrall.canConvert(actor, victim))
+        if (!(target instanceof LivingEntity victim) || !validFlightActor(actor, ball)
+                || !orbTarget(actor, victim)
                 || MinecraftForge.EVENT_BUS.post(new AttackEntityEvent(actor, victim))
                 || !validFlightActor(actor, ball) || !body.isAlive() || !victim.isAlive()
                 || body.level() != ball.world || victim.level() != ball.world
-                || MagnetoThrall.alliedTo(actor, victim)
-                || (!hostileMob(actor, victim) && !MagnetoThrall.canConvert(actor, victim))) return false;
+                || !orbTarget(actor, victim)) return false;
         // Damage the actual part, but measure the parent for multipart creatures.
         // Vanilla hurt() alone may report success after Forge cancels health loss.
         float health = victim.getHealth(), absorption = victim.getAbsorptionAmount();

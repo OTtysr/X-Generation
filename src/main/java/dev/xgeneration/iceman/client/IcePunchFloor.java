@@ -59,7 +59,7 @@ public final class IcePunchFloor {
                     && patch.center.distanceToSqr(center) < .0016) return;
         }
         double radius = leadFist ? .88+.62*Mth.clamp((scale-1f)/.65f,0f,1f) :
-                (advanced ? 3.0 : 2.05)*scale + IceWallEntity.radialFront(advanced) + .14;
+                (advanced ? 3.0 : 2.05)*scale + IceWallEntity.radialFront(advanced) + 1.35;
         Vec3 path=end.subtract(center);
         double reach=path.horizontalDistance();
         boolean surge=!leadFist && reach>1 && reach<12;

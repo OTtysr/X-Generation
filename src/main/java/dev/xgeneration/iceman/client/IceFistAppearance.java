@@ -19,6 +19,7 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -38,6 +39,9 @@ public final class IceFistAppearance extends RenderLayer<AbstractClientPlayer, P
     // Use the same environmental-light ice facets as the real terrain crystals.
     private static final RenderType CHARGE_ICE = RenderType.entityTranslucentCull(
         XGeneration.id("textures/fx/ice_crystal_facets.png"));
+    // A separate, depth-tested full-bright material for the growing charge only.
+    // The normal fist shell and all world ice keep their original lit textures.
+    private static final RenderType CHARGE_GLOW = RenderType.entityTranslucentEmissive(ShaderCompat.COLOR_TEXTURE);
     private static final ModelPart WIDE = fist(4), SLIM = fist(3);
 
     private IceFistAppearance(PlayerRenderer parent) { super(parent); }
@@ -131,36 +135,115 @@ public final class IceFistAppearance extends RenderLayer<AbstractClientPlayer, P
         try{
             arm.translateAndRotate(pose);
             pose.translate(-side*(slim?.5f:1f)/16f,.646f,-.012f);
-            VertexConsumer out=buffers.getBuffer(CHARGE_ICE);
-            // A compact, slowly twisting crystal core hugs the knuckles;
-            // its facets and converging motes become larger/dense with actual charge.
-            pose.pushPose();
-            pose.mulPose(Axis.YP.rotationDegrees(clock*7.5f*side));
-            pose.mulPose(Axis.XP.rotationDegrees(14));
-            crystal(pose.last(),out,radius,radius*1.08f,8,Math.round(222*visibility),light,overlay);
-            pose.popPose();
-
-            float density=5+12*q;
-            for(int i=0;i<17;i++){
-                float admission=Mth.clamp(density-i,0f,1f);
-                if(admission<=0f)continue;
-                float t=clock/(18f+i%4*2f)+i*.618034f;
-                float age=t-Mth.floor(t);
-                float fade=smooth(age/.16f)*(1f-smooth((age-.82f)/.18f));
-                float angle=(i*2.39996f+age*4.6f+clock*.10f)*side;
-                float orbit=radius+(.11f+.15f*q)*(1f-age)*(firstPerson?.8f:1f);
-                float height=(.12f+.07f*q)*(1f-age)*(i%2==0?1f:-1f);
-                float r=(.013f+.021f*q)*(.72f+.12f*(i%4))*grow;
-                int a=Math.round(215*visibility*fade*admission);
-                if(a<3)continue;
-                pose.pushPose();
-                pose.translate(Mth.cos(angle)*orbit,height,Mth.sin(angle)*orbit);
-                pose.mulPose(Axis.YP.rotation(angle));
-                pose.mulPose(Axis.ZP.rotationDegrees(32+15*(i%3)));
-                crystal(pose.last(),out,r,r*(1.7f+.25f*(i%3)),4,a,light,overlay);
-                pose.popPose();
-            }
+            // Complete the textured crystal batch first, then the light accents.
+            // Both passes share the real rendered palm and identical geometry.
+            chargePass(pose,buffers,q,clock,grow,visibility,radius,side,firstPerson,light,overlay,false);
+            chargePass(pose,buffers,q,clock,grow,visibility,radius,side,firstPerson,light,overlay,true);
         }finally{pose.popPose();}
+    }
+
+    private static void chargePass(PoseStack pose,MultiBufferSource buffers,float q,float clock,float grow,
+                                   float visibility,float radius,int side,boolean firstPerson,int light,
+                                   int overlay,boolean glowing){
+        float radiance=visibility*(.19f+.81f*smooth(q/.94f));
+        VertexConsumer out=buffers.getBuffer(glowing?CHARGE_GLOW:CHARGE_ICE);
+        // A compact, slowly twisting crystal core hugs the knuckles;
+        // its facets and converging motes become larger/dense with actual charge.
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(clock*7.5f*side));
+        pose.mulPose(Axis.XP.rotationDegrees(14));
+        if(glowing) glowCrystal(pose.last(),out,radius,radius*1.08f,8,radiance,clock,false);
+        else crystal(pose.last(),out,radius,radius*1.08f,8,Math.round(222*visibility),light,overlay);
+        pose.popPose();
+
+        float density=5+12*q;
+        for(int i=0;i<17;i++){
+            float admission=Mth.clamp(density-i,0f,1f);
+            if(admission<=0f)continue;
+            float t=clock/(18f+i%4*2f)+i*.618034f;
+            float age=t-Mth.floor(t);
+            float fade=smooth(age/.16f)*(1f-smooth((age-.82f)/.18f));
+            float angle=(i*2.39996f+age*4.6f+clock*.10f)*side;
+            float orbit=radius+(.11f+.15f*q)*(1f-age)*(firstPerson?.8f:1f);
+            float height=(.12f+.07f*q)*(1f-age)*(i%2==0?1f:-1f);
+            float r=(.013f+.021f*q)*(.72f+.12f*(i%4))*grow;
+            int a=Math.round(215*visibility*fade*admission);
+            if(a<3)continue;
+            // Only a few orbiting facets glitter at any moment. They ride
+            // the actual crystals instead of adding an unrelated halo.
+            float twinkle=smooth((Mth.sin(clock*.28f+i*2.39996f)+.10f)/1.10f);
+            if(glowing && (i%3!=0 || twinkle<.03f))continue;
+            pose.pushPose();
+            pose.translate(Mth.cos(angle)*orbit,height,Mth.sin(angle)*orbit);
+            pose.mulPose(Axis.YP.rotation(angle));
+            pose.mulPose(Axis.ZP.rotationDegrees(32+15*(i%3)));
+            float h=r*(1.7f+.25f*(i%3));
+            if(glowing) glowCrystal(pose.last(),out,r,h,4,radiance*fade*admission*twinkle,clock+i*7f,true);
+            else crystal(pose.last(),out,r,h,4,a,light,overlay);
+            pose.popPose();
+        }
+    }
+
+    /**
+     * A soft, cool inner highlight and a few thin edge glints follow the actual
+     * triangular faces. No enlarged sphere, screen-space billboard or extra
+     * light source: the silhouette and Minecraft-like facets stay readable.
+     */
+    private static void glowCrystal(PoseStack.Pose pose,VertexConsumer out,float radius,float height,
+                                    int sides,float strength,float clock,boolean mote){
+        if(radius<.001f || height<.001f || strength<.012f)return;
+        Vec3 top=new Vec3(0,-height,0),bottom=new Vec3(0,height,0);
+        // Offset the accents just beyond their own face to avoid z-fighting.
+        double bias=Math.max(.00016,radius*.009);
+        for(int i=0;i<sides;i++){
+            double t=2*Math.PI*i/sides,n=2*Math.PI*(i+1)/sides;
+            Vec3 a=new Vec3(Math.cos(t)*radius,0,Math.sin(t)*radius);
+            Vec3 b=new Vec3(Math.cos(n)*radius,0,Math.sin(n)*radius);
+            glowFacet(pose,out,top,a,b,bias,strength,clock,2*i,mote);
+            glowFacet(pose,out,bottom,b,a,bias,strength,clock,2*i+1,mote);
+        }
+    }
+
+    private static void glowFacet(PoseStack.Pose pose,VertexConsumer out,Vec3 tip,Vec3 a,Vec3 b,
+                                  double bias,float strength,float clock,int index,boolean mote){
+        Vec3 normal=a.subtract(tip).cross(b.subtract(tip)).normalize();
+        Vec3 lift=normal.scale(bias);
+        tip=tip.add(lift); a=a.add(lift); b=b.add(lift);
+        Vec3 center=tip.scale(.34).add(a.scale(.33)).add(b.scale(.33));
+        float pulse=.76f+.24f*Mth.sin(clock*.20f+index*1.83f);
+        if(!mote){
+            // Feathered triangular light, concentrated inside each facet.
+            // Its transparent corners leave the real ice texture visible.
+            Vec3 u=center.lerp(tip,.84),v=center.lerp(a,.70),w=center.lerp(b,.70);
+            int peak=Math.round(strength*pulse*(index%4==0?150f:98f));
+            lightTriangle(pose,out,center,normal,peak,u,0,v,0);
+            lightTriangle(pose,out,center,normal,peak,v,0,w,0);
+            lightTriangle(pose,out,center,normal,peak,w,0,u,0);
+        }
+        if(index%3!=0)return;
+        // Taper a small bright glint along a selected crystal ridge. Since the
+        // width scales with the face it stays delicate even at maximum charge.
+        Vec3 start=tip.lerp(a,.19),end=tip.lerp(a,.88);
+        Vec3 middle=tip.lerp(a,.59),inside=middle.lerp(b,mote?.18:.075);
+        int sharp=Math.round(strength*(.80f+.20f*pulse)*(mote?190f:202f));
+        lightTriangle(pose,out,middle,normal,sharp,inside,Math.round(sharp*.48f),start,0);
+        lightTriangle(pose,out,middle,normal,sharp,end,0,inside,Math.round(sharp*.48f));
+    }
+
+    private static void lightTriangle(PoseStack.Pose pose,VertexConsumer out,Vec3 core,Vec3 normal,int alpha,
+                                      Vec3 a,int aa,Vec3 b,int ba){
+        // The native emissive NEW_ENTITY quad format also accepts a repeated
+        // terminal vertex for the last (degenerate) half-quad.
+        lightPoint(pose,out,core,normal,221,248,255,alpha);
+        lightPoint(pose,out,a,normal,110,204,255,aa);
+        lightPoint(pose,out,b,normal,110,204,255,ba);
+        lightPoint(pose,out,b,normal,110,204,255,ba);
+    }
+
+    private static void lightPoint(PoseStack.Pose pose,VertexConsumer out,Vec3 p,Vec3 n,int r,int g,int b,int a){
+        out.vertex(pose.pose(),(float)p.x,(float)p.y,(float)p.z).color(r,g,b,a).uv(.5f,.5f)
+                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                .normal(pose.normal(),(float)n.x,(float)n.y,(float)n.z).endVertex();
     }
 
     /** Convex faceted grains use outward triangle normals and the existing ice texture. */

@@ -1402,6 +1402,12 @@ public final class Storm {
         return count==path.length ? path : Arrays.copyOf(path,count);
     }
 
+    public static final class ArcDamage extends net.minecraft.world.damagesource.DamageSource {
+        ArcDamage(ServerPlayer caster) {
+            super(caster.damageSources().indirectMagic(caster,caster).typeHolder(),caster,caster);
+        }
+    }
+
     private static int[] chain(ServerPlayer p,State state,LivingEntity first,int maxHops,Vec3 eye,
                                StormConductiveRain wetField,StormConductiveRain.Relay wetFrom,long now) {
         int[] path=new int[6];
@@ -1413,7 +1419,7 @@ public final class Storm {
         for (int hop=0;hop<=maxHops;hop++) {
             hit.add(current);
             path[count++]=current.getId();
-            if (!current.hurt(p.damageSources().indirectMagic(p,p),damage)) break;
+            if (!current.hurt(new ArcDamage(p),damage)) break;
             if (hop==0) StormProgression.recordLightning(p);
             if (!state.lightningHeld) break;
             if (hop==0 && wetField!=null && state.conductiveRain==wetField) {

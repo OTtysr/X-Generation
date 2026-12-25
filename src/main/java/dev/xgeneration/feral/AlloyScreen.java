@@ -29,8 +29,8 @@ public final class AlloyScreen extends MachineGlassScreen<AlloyFurnace.Menu>{
             g.renderTooltip(font,label("lava_amount",(int)shownLava,AlloyFurnace.LAVA_CAPACITY).copy().withStyle(net.minecraft.ChatFormatting.GOLD),x,y);
         for(int i=0;i<AlloyFurnace.SIZE;i++){
             var slot=menu.getSlot(i);
-            if(!slot.hasItem()&&isHovering(slot.x,slot.y,16,16,x,y))
-                g.renderTooltip(font,label(new String[]{"alien","iron","vibranium","lava","result"}[i]),x,y);
+            if(i!=AlloyFurnace.FUEL&&!slot.hasItem()&&isHovering(slot.x,slot.y,16,16,x,y))
+                g.renderTooltip(font,label(new String[]{"alien","iron","vibranium",null,"result"}[i]),x,y);
         }
     }
     @Override protected void renderLabels(GuiGraphics g,int mx,int my){

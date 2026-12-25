@@ -42,8 +42,8 @@ public final class SolarFire {
         CONDITIONS.register("sunspot_mastered",SolarMasteryCondition.Serializer::new);
     private static final String MANUAL_KEY="xgeneration:sunspot_manual";
     private static final String HITS_KEY="xgeneration:sunspot_hits", KILLS_KEY="xgeneration:sunspot_kills";
-    static final int HIT_GOAL=100, KILL_GOAL=10;
-    static final int SPARKING_HIT_GOAL=200, SPARKING_KILL_GOAL=20;
+    static final int HIT_GOAL=60, KILL_GOAL=6;
+    static final int SPARKING_HIT_GOAL=140, SPARKING_KILL_GOAL=14;
     private static final int RAYS=49;
     static final int ENERGY_CAP=200;
     private static final int REGEN_DELAY=20;

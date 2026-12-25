@@ -22,6 +22,7 @@ public final class ChamberWater {
     public static boolean acceptsContainer(ItemStack item, int needed) {
         if (needed <= 0 || item.isEmpty()) return false;
         if (item.is(Items.WATER_BUCKET)) return needed >= BUCKET;
+        if (item.is(REUSABLE)) return true;
         var handler = FluidUtil.getFluidHandler(item.copyWithCount(1)).orElse(null);
         if (handler == null) return false;
         var water = handler.drain(request(needed), FluidAction.SIMULATE);
@@ -32,6 +33,7 @@ public final class ChamberWater {
         if (item.isEmpty() || needed <= 0) return null;
         if (item.is(Items.WATER_BUCKET))
             return needed >= BUCKET ? new Transfer(BUCKET, new ItemStack(Items.BUCKET)) : null;
+        if (item.is(REUSABLE)) return new Transfer(Math.min(BUCKET, needed), item);
         return drainCapability(item, needed);
     }
 

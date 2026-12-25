@@ -137,7 +137,9 @@ final class IceStompPose {
     static float chargeVisual(Player p,float partial){
         if(!p.isAlive() || p.isRemoved() || p.isSpectator() || !Iceman.iceForm(p))return 0f;
         float t=time(p,partial);
-        if(t>=0f && !IceStatus.clientSurge(p))return 0f;
+        // Arm recovery may blend out after cancellation, but cold is visualized
+        // only during the live charge or the server-confirmed strike.
+        if(t<0f ? IceStatus.clientSurgeCharge(p,partial)<0f : !IceStatus.clientSurge(p))return 0f;
         SurgeFrame f=surgeFrame(p,partial,t);
         float discharge=t<0f?1f:1f-smooth((t-Iceman.SURGE_IMPACT+.40f)/.40f);
         return Mth.clamp(f.weight*(.20f+.80f*f.progress)*discharge,0f,1f);
@@ -159,15 +161,15 @@ final class IceStompPose {
         try{
             // Gather by the chest; pull back a little on release, then drive the
             // SAME fist downward in an arc. Never reset to the idle hand between phases.
-            float x=stage(f,.28f+.08f*g,.20f,.37f),y=stage(f,.25f+.065f*g,.39f,-.43f);
-            float z=stage(f,-.055f,.095f,-.33f);
+            float x=stage(f,.27f+.065f*g,.19f,.35f),y=stage(f,.20f+.055f*g,.30f,-.43f);
+            float z=stage(f,-.055f,.12f,-.35f);
             float tremor=.004f*(.2f+.8f*g)*(1f-f.contact)*Mth.sin(clock*.47f);
             pose.translate(-side*x*w,(y+tremor-.046f*f.compression)*w,(z-.018f*f.compression)*w);
             // Rotate around the pinned vanilla distal center, not through the shoulder.
             pose.translate(side*.71f,-.52f,-1.10f);
-            pose.mulPose(Axis.XP.rotationDegrees((stage(f,-17f,-29f,48f)+3.5f*f.compression)*w));
-            pose.mulPose(Axis.YP.rotationDegrees(side*stage(f,12f,7f,-8f)*w));
-            pose.mulPose(Axis.ZP.rotationDegrees(-side*stage(f,9f,17f,-8f)*w));
+            pose.mulPose(Axis.XP.rotationDegrees((stage(f,-15f,-26f,50f)+3.5f*f.compression)*w));
+            pose.mulPose(Axis.YP.rotationDegrees(side*stage(f,10f,6f,-7f)*w));
+            pose.mulPose(Axis.ZP.rotationDegrees(-side*stage(f,7f,12f,-6f)*w));
             pose.translate(-side*.71f,.52f,1.10f);
             renderer.xgeneration$renderPlayerArm(pose,event.getMultiBufferSource(),event.getPackedLight(),
                     event.getEquipProgress()*(1f-w),event.getSwingProgress()*(1f-w),arm);
@@ -187,43 +189,72 @@ final class IceStompPose {
         ModelPart leadLeg=right?m.rightLeg:m.leftLeg, supportLeg=right?m.leftLeg:m.rightLeg;
         ModelPart leadPants=right?m.rightPants:m.leftPants, supportPants=right?m.leftPants:m.rightPants;
 
-        // Minecraft has rigid limbs. Lower the hips by the projected loss of
-        // leg length, lean around the hips, and let both shoulder pivots follow
-        // that torso. At contact the lead fist reaches the floor ~.8 block forward.
-        float strikeLeg=1.04f+.042f*f.compression;
-        float hipDrop=12f*(1f-Mth.cos(strikeLeg*f.contact*w));
+        // A stable, asymmetric grounded stance replaces (not stacks on top of)
+        // vanilla's crouch pose. Keep the rigid legs attached at the hips and
+        // plant their lowest sole corners instead of simply moving hips down.
+        float oldHipY=(leadLeg.y+supportLeg.y)*.5f;
+        float oldHipZ=(leadLeg.z+supportLeg.z)*.5f;
         float oldPitch=m.body.xRot,oldY=m.body.y,oldZ=m.body.z;
-        float pitch=Mth.lerp(w,oldPitch,stage(f,.07f+.045f*g,-.09f,1.23f+.035f*f.compression));
-        float dy=12f*(Mth.cos(oldPitch)-Mth.cos(pitch))+hipDrop;
-        float dz=12f*(Mth.sin(oldPitch)-Mth.sin(pitch));
-        m.body.y+=dy;m.body.z+=dz;m.body.xRot=pitch;
-        m.jacket.copyFrom(m.body);
-        m.head.y+=dy;m.head.z+=dz;
-        m.head.xRot=Mth.lerp(f.contact*w,m.head.xRot,.78f);
-        m.hat.copyFrom(m.head);
-        float delta=pitch-oldPitch;
-        followShoulder(leadArm,m.body,oldY,oldZ,delta);
-        followShoulder(otherArm,m.body,oldY,oldZ,delta);
-
-        float look=Mth.clamp(p.getViewXRot(partial)*Mth.DEG_TO_RAD*.20f,-.12f,.17f)*(1f-f.contact);
-        float tremor=.009f*(.25f+.75f*g)*(1f-f.contact)*Mth.sin(clock*.42f);
-        pose(leadArm,leadSleeve,w,stage(f,-1.10f-.28f*g,-1.85f,-.095f-.015f*f.compression)+look+tremor,
-                -side*stage(f,.13f,.18f,-.04f),-side*stage(f,.21f,.30f,-.02f));
-        pose(otherArm,otherSleeve,w,stage(f,-.23f-.15f*g,.30f,.63f)-tremor,
-                side*.06f,-side*stage(f,.10f,.20f,.34f));
-        float brace=w*(1f-smooth((float)p.getDeltaMovement().horizontalDistance()/.16f));
-        if(p.onGround() && brace>.003f){
-            leadLeg.y+=hipDrop; supportLeg.y+=hipDrop;
-            pose(leadLeg,leadPants,brace,stage(f,-.13f,-.28f,-strikeLeg),0,side*.045f);
-            pose(supportLeg,supportPants,brace,stage(f,.13f,.28f,strikeLeg),0,-side*.045f);
+        float leadPitch=stage(f,-.38f-.10f*g,-.34f,-.78f-.025f*f.compression);
+        float supportPitch=stage(f,.35f+.10f*g,.41f,.72f+.025f*f.compression);
+        float leadRoll=side*stage(f,.075f,.055f,.045f),supportRoll=-leadRoll;
+        float brace=p.onGround()?w*(1f-smooth((float)p.getDeltaMovement().horizontalDistance()/.16f)):0f;
+        // PlayerRenderer lowers crouching players by 1/8 block. Compensate the
+        // custom stance at full weight so neither foot sinks into the terrain.
+        float sole=p.isCrouching()?22f:24f;
+        float hipZ=stage(f,1.9f,1.8f,.85f);
+        if(brace>.003f){
+            leadLeg.y=Mth.lerp(brace,leadLeg.y,hipForSole(sole,leadPitch,leadRoll));
+            supportLeg.y=Mth.lerp(brace,supportLeg.y,hipForSole(sole,supportPitch,supportRoll));
+            leadLeg.z=Mth.lerp(brace,leadLeg.z,hipZ);
+            supportLeg.z=Mth.lerp(brace,supportLeg.z,hipZ);
+            pose(leadLeg,leadPants,brace,leadPitch,0f,leadRoll);
+            pose(supportLeg,supportPants,brace,supportPitch,0f,supportRoll);
         }
+
+        // Turn the torso about the *actual blended hip position*. At low weight
+        // reproduce the vanilla offsets; at full weight build one coherent rig.
+        // This is independent of whether the player keeps sneak pressed after
+        // releasing the attack and doesn't layer a second crouch onto the arms.
+        float pitch=Mth.lerp(w,oldPitch,stage(f,.40f+.075f*g,.29f,1.29f+.018f*f.compression));
+        float hipY=(leadLeg.y+supportLeg.y)*.5f;
+        float actualHipZ=(leadLeg.z+supportLeg.z)*.5f;
+        float vanillaGapY=oldY+12f*Mth.cos(oldPitch)-oldHipY;
+        float vanillaGapZ=oldZ+12f*Mth.sin(oldPitch)-oldHipZ;
+        m.body.y=hipY+vanillaGapY*(1f-w)-12f*Mth.cos(pitch);
+        m.body.z=actualHipZ+vanillaGapZ*(1f-w)-12f*Mth.sin(pitch);
+        m.body.xRot=pitch;
+        m.jacket.copyFrom(m.body);
+        m.head.y=m.body.y+(m.head.y-oldY)*(1f-w);
+        m.head.z=m.body.z+(m.head.z-oldZ)*(1f-w);
+        // Preserve the player's live look direction; only add a subtle contact nod.
+        m.head.xRot=Mth.clamp(m.head.xRot+.24f*f.contact*w,-Mth.HALF_PI,Mth.HALF_PI);
+        m.hat.copyFrom(m.head);
+        followSurgeShoulder(leadArm,m.body,oldY,oldZ,pitch,w);
+        followSurgeShoulder(otherArm,m.body,oldY,oldZ,pitch,w);
+
+        // Lead palm gathers near the upper chest; the other hand cradles the
+        // charge and draws back for balance. A short recoil winds the fist up
+        // before both shoulders drive into the seven-tick contact.
+        float look=Mth.clamp(p.getViewXRot(partial)*Mth.DEG_TO_RAD*.16f,-.10f,.14f)*(1f-f.contact);
+        float tremor=.006f*(.25f+.75f*g)*(1f-f.contact)*Mth.sin(clock*.42f);
+        pose(leadArm,leadSleeve,w,stage(f,-.96f-.20f*g,-1.66f,-.22f-.015f*f.compression)+look+tremor,
+                -side*stage(f,.11f,.12f,0f),-side*stage(f,.19f+.045f*g,.19f,.025f));
+        pose(otherArm,otherSleeve,w,stage(f,-.54f-.11f*g,-.34f,.46f)-tremor,
+                side*stage(f,.08f,.05f,0f),side*stage(f,.24f,.12f,-.20f));
         return true;
     }
-    private static void followShoulder(ModelPart arm,ModelPart torso,float oldY,float oldZ,float pitchDelta){
-        float y=arm.y-oldY,z=arm.z-oldZ;
-        float c=Mth.cos(pitchDelta),s=Mth.sin(pitchDelta);
-        arm.y=torso.y+y*c-z*s;
-        arm.z=torso.z+y*s+z*c;
+
+    private static float hipForSole(float sole,float pitch,float roll){
+        // Real 4-pixel-wide rigid lower limb: orient its entire lowest edge,
+        // not only the center of the distal joint.
+        return sole-(12f*Mth.cos(pitch)*Mth.cos(roll)
+                +2f*Math.abs(Mth.sin(pitch)*Mth.cos(roll))+2f*Math.abs(Mth.sin(roll)));
+    }
+
+    private static void followSurgeShoulder(ModelPart arm,ModelPart torso,float oldY,float oldZ,float pitch,float weight){
+        arm.y=torso.y+Mth.lerp(weight,arm.y-oldY,2f*Mth.cos(pitch));
+        arm.z=torso.z+Mth.lerp(weight,arm.z-oldZ,2f*Mth.sin(pitch));
     }
 
     // Called by the existing ground-impact effect packet, not by the windup.

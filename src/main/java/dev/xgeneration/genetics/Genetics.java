@@ -299,7 +299,6 @@ public final class Genetics {
         private boolean wasViewed, brewLabOutfit;
         private int brewDuration=BREW_TICKS;
         private int queuedWater;
-        private boolean waterSlotSpent;
         public int energyStored(){return charge.getEnergyStored();}
         public int energyAvailable(){return charge.available();}
         public boolean online(){return powered&&boot==0;}
@@ -371,12 +370,11 @@ public final class Genetics {
                 setChanged();dirtyDisplay=true;
                 if(queuedWater==0)sync();
             }
-            if(online()&&queuedWater==0&&!waterSlotSpent){
+            if(online()&&queuedWater==0&&waterMb<WATER_CAPACITY&&!cells.get(WATER_BAY).isEmpty()){
                 var pour=ChamberWater.drainContainer(cells.get(WATER_BAY),WATER_CAPACITY-waterMb);
                 if(pour!=null){
                     queuedWater=pour.amount();
                     cells.set(WATER_BAY,pour.container());
-                    waterSlotSpent=!pour.container().isEmpty();
                     sync();
                     level.playSound(null,worldPosition,net.minecraft.sounds.SoundEvents.BUCKET_EMPTY,
                         net.minecraft.sounds.SoundSource.BLOCKS,.65f,1.07f);
@@ -431,13 +429,13 @@ public final class Genetics {
         @Override public boolean isEmpty(){return cells.stream().allMatch(ItemStack::isEmpty);}
         @Override public ItemStack removeItem(int i,int count){
             var removed=ContainerHelper.removeItem(cells,i,count);
-            if(!removed.isEmpty()){if(i==WATER_BAY)waterSlotSpent=false;sync();}
+            if(!removed.isEmpty())sync();
             return removed;
         }
-        @Override public ItemStack removeItemNoUpdate(int i){if(i==WATER_BAY)waterSlotSpent=false;return cells.set(i,ItemStack.EMPTY);}
-        @Override public void setItem(int i,ItemStack stack){if(i==WATER_BAY)waterSlotSpent=false;cells.set(i,stack);sync();}
+        @Override public ItemStack removeItemNoUpdate(int i){return cells.set(i,ItemStack.EMPTY);}
+        @Override public void setItem(int i,ItemStack stack){cells.set(i,stack);sync();}
         @Override public boolean stillValid(Player p){return Container.stillValidBlockEntity(this,p);}
-        @Override public void clearContent(){cells.clear();waterSlotSpent=false;sync();}
+        @Override public void clearContent(){cells.clear();sync();}
         private void sync(){
             dirtyDisplay=false;
             setChanged();
@@ -457,7 +455,6 @@ public final class Genetics {
             scanTicks=Math.max(0,Math.min(SCAN_TICKS-1,tag.getInt("ScanProgress")));
             waterMb=Math.max(0,Math.min(WATER_CAPACITY,tag.getInt("SpecimenWaterMb")));
             queuedWater=Math.max(0,Math.min(WATER_CAPACITY-waterMb,tag.getInt("SpecimenPourMb")));
-            waterSlotSpent=tag.getBoolean("SpecimenWaterSlotSpent")&&!cells.get(WATER_BAY).isEmpty();
             waterSnapshotAt=tag.getLong("SpecimenWaterAt");
             charge.restore(tag.getInt("ForgeEnergy"),tag.getInt("PendingActionFE"));powered=tag.getBoolean("ConsoleOn");
             boot=Math.max(0,Math.min(BOOT_TICKS,tag.getInt("BootTicks")));
@@ -480,7 +477,6 @@ public final class Genetics {
             }
             tag.putInt("SpecimenWaterMb",waterMb);
             tag.putInt("SpecimenPourMb",queuedWater);
-            if(waterSlotSpent)tag.putBoolean("SpecimenWaterSlotSpent",true);
             tag.putLong("SpecimenWaterAt",level==null?waterSnapshotAt:level.getGameTime());
             tag.putInt("PendingActionFE",charge.reserved());
             tag.putInt("ForgeEnergy",energyStored());tag.putBoolean("ConsoleOn",powered);tag.putInt("BootTicks",boot);
@@ -512,13 +508,16 @@ public final class Genetics {
             this.storageMode=storageMode;
             this.pos=pos;
             var serverBay=inv.player.level().isClientSide?null:bay(inv.player);
-            machineData=serverBay==null?new SimpleContainerData(10):new ContainerData(){
+            machineData=serverBay==null?new SimpleContainerData(12):new ContainerData(){
                 @Override public int get(int i){return switch(i){
                     case 0 -> serverBay.energyStored();case 1 -> serverBay.brewingProgress();
-                    case 2 -> serverBay.brewing()?1:0;case 3 -> serverBay.online()?1:0;case 4 -> serverBay.waterMb();case 5 -> serverBay.queuedWater;case 6 -> serverBay.energyAvailable();case 7 -> serverBay.scanProgress()+1;case 8 -> serverBay.brewDuration;case 9 -> serverBay.brewCanRun()?1:0;default -> 0;
+                    case 2 -> serverBay.brewing()?1:0;case 3 -> serverBay.online()?1:0;case 4 -> serverBay.waterMb();case 5 -> serverBay.queuedWater;case 6 -> serverBay.energyAvailable();case 7 -> serverBay.scanProgress()+1;case 8 -> serverBay.brewDuration;case 9 -> serverBay.brewCanRun()?1:0;
+                    case 10 -> storageMode && Genetics.active(inv.player)!=null?1:0;
+                    case 11 -> !storageMode && canBrew(serverBay,inv.player)?1:0;
+                    default -> 0;
                 };}
                 @Override public void set(int i,int value){}
-                @Override public int getCount(){return 10;}
+                @Override public int getCount(){return 12;}
             };
             addDataSlots(machineData);
             Container cells=inv.player.level().isClientSide ? new SimpleContainer(CELL_COUNT) : bay(inv.player);
@@ -561,6 +560,20 @@ public final class Genetics {
                 addSlot(new Slot(inv,9+row*9+col,INV_X+col*INV_DX,INV_Y+row*INV_DY));
             for(int col=0;col<9;col++)addSlot(new Slot(inv,col,INV_X+col*INV_DX,HOTBAR_Y));
         }
+        // Eligibility is per viewer, even when several players share the same machine.
+        private static boolean canBrew(StorageBay bay,Player p){
+            if(!bay.online()||bay.brewing()||bay.scanning()||bay.energyAvailable()<BREW_ENERGY
+                    ||bay.waterMb()<BREW_WATER||!bay.get(BOTTLE_BAY).is(Items.GLASS_BOTTLE))return false;
+            var sample=bay.get(LAB_BAY);
+            if(!GeneSurvey.canAnalyse(sample))return false;
+            var lab=GeneAnalysis.read(sample);
+            if(!lab.scanned()||!lab.ready())return false;
+            if(dev.xgeneration.beast.BeastHuman.sample(sample))
+                return dev.xgeneration.beast.BeastHuman.canAnalyseFur(sample,p);
+            return lab.perfect()||p.getAbilities().instabuild||find(p.getInventory(),Items.AMETHYST_SHARD)>=0;
+        }
+        public boolean hasGene(){return machineData.get(10)!=0;}
+        public boolean canBottle(){return machineData.get(11)!=0;}
         public int energyStored(){return machineData.get(0);}
         public int energyAvailable(){return machineData.get(6);}
         public int waterMb(){return machineData.get(4);}
@@ -603,7 +616,6 @@ public final class Genetics {
         }
         @Override public boolean clickMenuButton(Player p,int button){
             if(!(p instanceof ServerPlayer server)||!stillValid(p)||!p.isAlive()||p.isSpectator()||button<0)return false;
-            int i=button%2;
             int action=button/2;
             var bay=bay(p);
             if(bay==null||!bay.online())return false;
@@ -646,7 +658,7 @@ public final class Genetics {
             }else if(storageMode&&action==ACTION_EXTRACT){
                 var id=active(p);
                 var dest=bay.get(RIGHT_BAY);
-                if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null)dest=bay.get(i);
+                if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null)dest=bay.get(LEFT_BAY);
                 if(!dest.is(STORAGE.get())||Storage.sample(dest)!=null||id==null||!requirePower(server,bay,STORAGE_COST)||!SuperpowerUtil.removeSuperpower(p,id))return false;
                 dest.getOrCreateTag().putString(Storage.SAMPLE,id.toString());
                 FeralImplants.saveSample(dest,FeralImplants.POWER.equals(id)?FeralImplants.material(p):null);

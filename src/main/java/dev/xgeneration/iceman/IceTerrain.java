@@ -513,34 +513,44 @@ public final class IceTerrain {
         ServerLevel level = player.serverLevel();
         Vec3 origin = spikeFloor(player, center.x, center.y, center.z);
         if (origin == null) return false;
-        int outer=advanced ? 10 : 8;
-        int[] counts={4,advanced ? 6 : 4,outer};
+        int mastery=Iceman.level(player);
+        int outer=mastery==1 ? 7 : mastery==2 ? 14 : 22;
+        int[] counts={mastery==1 ? 3 : mastery==2 ? 4 : 6,outer,outer};
         double strength=Double.isFinite(scale) ? Math.max(1,Math.min(1.65,scale)) : 1;
         double boost=strength-1;
         double[] radii={
             (advanced ? .92 : .82)*(1+.32*boost),
-            (advanced ? 1.89 : 1.38)*(1+.76*boost),
-            (advanced ? 3.0 : 2.05)*strength
+            advanced ? 1.55 : 1.32,
+            (advanced ? 3.0 : 2.05)*strength*(.7+.1*mastery)
         };
-        double heightScale=1+.55*boost;
-        double[] lows=advanced ? new double[]{.57,1.03,1.93} : new double[]{.40,.70,1.50};
-        double[] ranges=advanced ? new double[]{.19,.31,.54} : new double[]{.17,.27,.38};
+        double heightScale=(mastery==1 ? .65 : mastery==2 ? .85 : 1)*(1+.55*boost);
+        double[] lows=advanced ? new double[]{.57,2.65,3.0} : new double[]{.40,2.55,2.65};
+        double[] ranges=advanced ? new double[]{.76,1.15,2.05} : new double[]{.62,.95,1.7};
         double heading=Math.toRadians(player.getYRot())+Math.PI/(outer*2.0);
-        double[] phase={.19,-.23,0};
+        double[] phase={.19,Math.PI/counts[1],0};
         var hits = new IceWallEntity.RadialHits();
         var wave = new java.util.HashSet<IceWallEntity>();
         for (int tier=0;tier<counts.length;tier++) {
             for (int i=0;i<counts[tier];i++) {
-                double angle=heading+phase[tier]+Math.PI*2*i/counts[tier];
+                double spacing=Math.PI*2/counts[tier];
+                double angle=heading+phase[tier]+spacing*(i+(level.random.nextDouble()-.5)*.23);
                 Vec3 outward=new Vec3(Math.cos(angle),0,Math.sin(angle));
-                Vec3 point=origin.add(outward.scale(radii[tier]));
+                double scatter=tier==0 ? .14 : tier==1 ? .19 : .44;
+                Vec3 point=origin.add(outward.scale(radii[tier]+(level.random.nextDouble()*2-1)*scatter));
                 Vec3 base=spikeFloor(player,point.x,origin.y,point.z);
                 if (base==null || !stompLaneSupported(player,origin,base)) continue;
-                float height=(float)((lows[tier]+ranges[tier]*(.5+.5*Math.sin(i*2.399+heading)))*heightScale);
-                spawnSpike(player,origin,base,outward,advanced,height,tier*4+(i&1),hits,wave);
+                float height=(float)((lows[tier]+ranges[tier]*Math.pow(level.random.nextDouble(),1.6))*heightScale);
+                spawnSpike(player,origin,base,outward,advanced,height,tier*2+(i&1),hits,wave);
             }
         }
-        return !wave.isEmpty();
+        if (wave.isEmpty()) return false;
+        double radius=advanced ? 3.25 : 2.6;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(radius,1,radius))) {
+            if (!target.isSpectator() && IceCombat.canDamage(player,target)
+                    && target.distanceToSqr(origin)<=radius*radius && player.hasLineOfSight(target))
+                hits.strike(player,target,advanced ? 6f : 4f);
+        }
+        return true;
     }
 
     // The original seven spreading waves, now emitted one round at a time
@@ -699,6 +709,11 @@ public final class IceTerrain {
     private static void spawnSpike(ServerPlayer player,Vec3 origin,Vec3 base,Vec3 outward,
                                    boolean advanced,float height,int delay,IceWallEntity.RadialHits hits,
                                    java.util.Set<IceWallEntity> wave) {
+        // Keep the defensive ring usable under a two- or three-block ceiling.
+        if (height>1.95f && player.level().getBlockCollisions(player,IceWallEntity.radialBounds(base,outward,advanced,height)).iterator().hasNext()) {
+            height=height>2.95f && !player.level().getBlockCollisions(player,IceWallEntity.radialBounds(base,outward,advanced,2.95)).iterator().hasNext()
+                    ? 2.95f : 1.95f;
+        }
         spawnSpike(player,origin,base,outward,outward,1,advanced,height,delay,hits,wave);
     }
 

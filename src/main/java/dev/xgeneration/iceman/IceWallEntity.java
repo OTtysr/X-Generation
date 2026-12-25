@@ -43,7 +43,7 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = XGeneration.ID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class IceWallEntity extends Entity {
     public static final int LIFE = 120, GROUND_WALL_LIFE = 180;
-    public static final int CRYSTAL_BUILD_TICKS = 8, STROKE_SEED_TICKS = 3, RADIAL_RISE_TICKS = 9;
+    public static final int CRYSTAL_BUILD_TICKS = 8, STROKE_SEED_TICKS = 3, RADIAL_RISE_TICKS = 5;
     public static final int SURGE_RISE_TICKS = 5;
     public static final double STROKE_HALF_THICKNESS = .08, STROKE_INITIAL_HEIGHT = .24;
     static final double STROKE_HEIGHT_STEP = .16;
@@ -129,8 +129,24 @@ public final class IceWallEntity extends Entity {
             boolean repeat=previous!=null && victim.getLastDamageSource()==previous && cooldown>10;
             if (repeat) victim.invulnerableTime=0;
             Vec3 beforeMotion=victim.getDeltaMovement();
+            float beforeStompHealth=surgeHits==null ? victim.getHealth()+victim.getAbsorptionAmount() : 0;
             try {
-                if (victim.hurt(source,damage) && surgeHits!=null){
+                if (!victim.hurt(source,damage)) return;
+                if (surgeHits==null) {
+                    Vec3 away=victim.position().subtract(owner.position()).multiply(1,0,1);
+                    if (away.lengthSqr()<.0001) away=Vec3.directionFromRotation(0,owner.getYRot());
+                    victim.knockback(.82,-away.x,-away.z);
+                    victim.hurtMarked=true;
+                    if (Iceman.level(owner)>=2 && victim.isAlive() && victim.canFreeze()
+                            && victim.getHealth()+victim.getAbsorptionAmount()<beforeStompHealth
+                            && !victim.isAlliedTo(owner)) {
+                        victim.setTicksFrozen(Math.max(victim.getTicksFrozen(),victim.getTicksRequiredToFreeze()+60));
+                        victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                                net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN,40,3));
+                        IceShatter.showBriefShell(victim,36);
+                        IceAttackVisuals.freeze(owner.serverLevel(),victim.position());
+                    }
+                } else {
                     surgeHits.put(id,source);
                     // Keep normal damage and any ordinary combat feedback unless
                     // the actual nearby terrain accepted a real physical ice cage.
@@ -449,7 +465,7 @@ public final class IceWallEntity extends Entity {
         double age = level().getGameTime() - (expiry - lifetimeTicks()) + partialTick - entityData.get(RADIAL_DELAY);
         // The same synced geometry profile selects the rise clock on the
         // renderer and authoritative hit/collision sides. The unit-bearing
-        // original stomp retains its own exact nine-tick timing.
+        // stomp uses its own rise time.
         int rise=radialWidthScale()!=1 ? SURGE_RISE_TICKS : RADIAL_RISE_TICKS;
         double t = net.minecraft.util.Mth.clamp(age / rise, 0, 1);
         return radialFullHeight() * t * t * (3 - 2 * t);
@@ -877,13 +893,17 @@ public final class IceWallEntity extends Entity {
             double ru = span * (tallest ? .56 : frontShard ? .32 : .44);
             double rd = (front + back) * (frontShard ? .25 : .43);
             double lean=.405+.052*punchNoise(seed,part*11);
-            // The surge may vary outward pitch and tangential tilt together with
-            // its width. The default stomp keeps its original exact geometry.
             double lateralLean=0;
             if(varied){
                 lean*=.66+.58*punchNoise(seed,part*17+59);
                 lateralLean=-.14+.28*punchNoise(seed,part*19+81);
-            } // 22–25 degrees outward, never tangentially tilted.
+            } else {
+                // Keep broad bases interlocked while letting individual tips fan out.
+                lean=.12+.54*punchNoise(seed,part*17+59);
+                lateralLean=.54*(punchNoise(seed,part*19+81)-.5);
+                ru*=1.05+.42*punchNoise(seed,part*31+51);
+                if (!tallest) h*=.73+.34*punchNoise(seed,part*29+77);
+            }
             // Restore the steep initial tip taper and thin crystal shoulders.
             double kneeY=h*(.49+.16*punchNoise(seed,part*13+4));
             double rootU=0, rootD=0;
@@ -892,15 +912,15 @@ public final class IceWallEntity extends Entity {
                 double wobble = .84 + .16 * punchNoise(seed,part*23+j);
                 double a = PUNCH_RING_U[j]*ru*wobble, b = PUNCH_RING_D[j]*rd*wobble;
                 double d0 = Mth.clamp(d+b,-back,front*.90), u0 = Mth.clamp(u+a,-span,span);
-                double d1=Mth.clamp(d+b*.69,-back,front)+kneeY*lean;
-                double u1=Mth.clamp(u+a*.72,-span,span);
-                if(varied)u1+=kneeY*lateralLean;
+                double d1=Mth.clamp(d+b*(varied ? .69 : .9),-back,front)+kneeY*(varied ? lean : .27+.24*lean);
+                double u1=Mth.clamp(u+a*(varied ? .72 : .94),-span,span);
+                u1+=kneeY*lateralLean*(varied ? 1 : .28);
                 root[j]=new Vec3(u0,0,d0);
                 knee[j]=new Vec3(u1,kneeY,d1);
                 rootU+=u0; rootD+=d0;
             }
             // Keep the planted cross section. Only the elevated sections travel outward.
-            shapes.add(new RadialShard(root,knee,new Vec3(rootU/root.length+(varied?h*lateralLean:0),
+            shapes.add(new RadialShard(root,knee,new Vec3(rootU/root.length+h*lateralLean,
                     h,rootD/root.length+h*lean)));
         }
         return shapes;
