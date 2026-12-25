@@ -74,7 +74,7 @@ public final class WolverineSuitClient {
                 head.addOrReplaceChild(right ? "right_fin" : "left_fin",
                     CubeListBuilder.create().texOffs(0, 32).mirror(right)
                         .addBox(-2, -3, -.25f, 4, 6, .5f),
-                    PartPose.offsetAndRotation(side * 5.2742f, -5.4f, -2.3962f,
+                    PartPose.offsetAndRotation(side * 5.2742f, -6.3f, -2.3962f,
                         -.8428317f, -side * .545953f, side * 1.2175626f));
             }
             var width = slim ? 3 : 4;
