@@ -1096,5 +1096,10 @@
   "ability.xgeneration.magneto.mastery_three.desc": "三级解锁：累计反弹 12 批、融合球有效命中 24 次。无其他加成时共 20 颗心（40 生命）、35% 抗击退、2 点天然护甲。两技能冷却缩短 60%（1.2 秒）。磁悬浮每秒消耗 1 点，普通升降与疾跑推进比二级快约 30%。技能 2 的储磁与聚球吸收半径扩大至 9 格。方块选择距离 48 格，托举距离 2–24 格，正常安全距离 30 格。方块投速提高 20%，射程提高 25%。按住技能 2 再点使用键可抓住 16 格内合格生物，每秒消耗 10 点磁力；滚轮在 2–12 格内推拉，使用键放下，攻击键蓄力后松开投掷。",
   "hud.xgeneration.quicksilver.gear.stride": "一档 · 快步",
   "hud.xgeneration.quicksilver.gear.hyper": "五档 · 极速",
-  "hud.xgeneration.quicksilver.gear.blitz": "六档 · 神速"
+  "hud.xgeneration.quicksilver.gear.blitz": "六档 · 神速",
+  "item.xgeneration.desert_eagle": "镀铬沙漠之鹰",
+  "item.xgeneration.desert_eagle.ammo": "弹药 %s / %s",
+  "item.xgeneration.desert_eagle.desc": "左键射击 · 右键瞄准 · R 换弹\n.50 AE 半自动手枪，爆头造成 1.5 倍伤害。",
+  "key.categories.xgeneration.weapon": "X世代 · 武器",
+  "key.xgeneration.desert_eagle_reload": "沙漠之鹰：换弹"
 }

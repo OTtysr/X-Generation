@@ -37,6 +37,7 @@ public final class XGeneration {
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
+                    dev.xgeneration.weapon.DesertEagle.fillTab(output);
                 })
                 .build());
     }
@@ -105,6 +106,7 @@ public final class XGeneration {
         dev.xgeneration.blackbolt.BlackBolt.init(bus);
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
         dev.xgeneration.hulk.Hulk.init(bus);
+        dev.xgeneration.weapon.DesertEagle.init(bus);
         dev.xgeneration.flight.AngelFlightGene.init();
         dev.xgeneration.flight.FlightTestAccess.init();
     }

@@ -1096,5 +1096,10 @@
   "ability.xgeneration.magneto.mastery_three.desc": "Level III unlocks at 12 returned projectile batches and 24 successful orb hits. Without other bonuses: 20 hearts (40 health), 35% knockback resistance and 2 natural armor. Both skill cooldowns are 60% shorter (1.2s). Flight drains 1 reserve/s; ordinary movement, ascent, descent and native sprint flight are around 30% faster than II. Ability 2 banking and orb charging reach 9 blocks. Block selection reaches 48 blocks; held groups can be adjusted from 2–24 blocks with a normal 30-block tether. Initial block throw speed increases 20% and range increases 25%. Hold Ability 2 and press Use to seize an eligible creature within 16 blocks for 10 reserve/s. Scroll to adjust its distance from 2–12 blocks; Use releases it, charge and release Attack to throw.",
   "hud.xgeneration.quicksilver.gear.stride": "Gear 1 · Stride",
   "hud.xgeneration.quicksilver.gear.hyper": "Gear 5 · Hyper",
-  "hud.xgeneration.quicksilver.gear.blitz": "Gear 6 · Blitz"
+  "hud.xgeneration.quicksilver.gear.blitz": "Gear 6 · Blitz",
+  "item.xgeneration.desert_eagle": "Chrome Desert Eagle",
+  "item.xgeneration.desert_eagle.ammo": "Ammo %s / %s",
+  "item.xgeneration.desert_eagle.desc": "Left-click to fire · Right-click to aim · R to reload\n.50 AE semi-automatic pistol; headshots deal 1.5× damage.",
+  "key.categories.xgeneration.weapon": "X-Generation · Weapons",
+  "key.xgeneration.desert_eagle_reload": "Desert Eagle: Reload"
 }
