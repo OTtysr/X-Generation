@@ -1,19 +1,6 @@
 # @OTtysr
 
-## 2026-12-27（北京时间） / @OTtysr / 工具 CodeBuddy Code · 接入镀铬沙漠之鹰武器（T-25）
-
-- **分支及基线提交**：独立工作树 .worktrees/desert-eagle，分支 codex/OTtysr/desert-eagle，基线 origin/main 431427e。
-- **本次目标与涉及文件**：新增 dev/xgeneration/weapon/（DesertEagle、DesertEagleNet、DesertEagleFeel、client/DesertEagleViewmodel、client/DesertEagleClient）、assets/xgeneration/geo/item/chrome_desert_eagle.geo.json、textures/item/chrome_desert_eagle.png、models/item/desert_eagle.json、lang/{zh_cn,en_us}.json、XGeneration.java、docs/weapons/desert-eagle.md、src/test/java/dev/xgeneration/weapon/DesertEagleFeelCheck.java。
-  - **玩法**：左键半自动射击（9 刻间隔、射线 96 格、伤害 13、爆头 ×1.5）、右键机瞄（FOV -22%、散布 2.0°→0.35°、后坐减小）、R 换弹 34 刻三段节拍、空仓自动换弹、7 发弹匣；创造主标签页与中英文名称/说明。
-  - **手感**：同帧枪模后坐与套筒滑移、视角上跳 + 固定折线水平后坐（仅回正 22%）、有向正弦镜头震动、三层枪声、枪口/命中/方块粒子、曳光线段、动态准星、命中/爆头/击杀 X 标记与提示音、换弹进度条与 7 格余弹刻度；手持时抑制原版左键挖矿与右键方块交互。
-  - **渲染与动画接入点**：Palladium BedrockModelUtil 加载 geo（root/grip/slide），RenderHandEvent 绘制第一人称视图模型，BlockEntityWithoutLevelRenderer 渲染物品栏/第三人称/掉落物；第一人称位姿集中在 DesertEagleViewmodel.sample（tx/ty/tz、rx/ry/rz、slidePx），后续由动画师替换关键帧即可。
-- **验证命令、实际结果、未测项目**：
-  - JDK 17 离线 gradlew.bat --no-daemon --offline "-Dnet.minecraftforge.gradle.check.certs=false" compileJava compileTestJava processResources -> BUILD SUCCESSFUL。
-  - DesertEagleFeelCheck -> PASS（资源/骨骼/中英文项、射速/伤害/散布、后坐与换弹曲线、第一人称位姿通道）。
-  - **未测项目**：第一人称枪模比例/位置与 ADS 对准、物品栏/第三人称朝向、枪声层次与粒子观感、多人同步均待在 main 目录 runClient 实机确认；未查 T-19/T-21 以外的光影兼容。
-- **待处理事项、是否可合并、关联 PR**：主目录存在并行任务未提交改动（T-19/T-21 与调研文档），按合并规则以追加方式并入主目录工作区并复验编译，未推送、未开 PR。
-
-## 2026-12-27（北京时间） / @OTtysr / 工具 CodeBuddy · 接入镀铬沙漠之鹰武器（第一人称起步手感 + 动画接入点）
+## 2026-12-27（北京时间） / @OTtysr / 工具 CodeBuddy · 接入镀铬沙漠之鹰武器（T-25，第一人称起步手感 + 动画接入点）
 
 - **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\desert-eagle`，分支 `codex/OTtysr/desert-eagle`，基线 `431427e`（`origin/main`，含剑齿虎与金刚狼/剑齿虎爪击更新）。
 - **本次目标与涉及文件**：
