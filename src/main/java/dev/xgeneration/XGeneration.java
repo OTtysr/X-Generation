@@ -47,6 +47,7 @@ public final class XGeneration {
                 .icon(() -> new net.minecraft.world.item.ItemStack(dev.xgeneration.cyclops.Cyclops.VISOR.get()))
                 .displayItems((params, output) -> {
                     dev.xgeneration.feral.WolverineSuits.fillTab(output);
+                    dev.xgeneration.feral.FangSuits.fillTab(output);
                     dev.xgeneration.colossus.ColossusSuits.fillTab(output);
                     dev.xgeneration.nightcrawler.NightcrawlerSuits.fillTab(output);
                     dev.xgeneration.beast.BeastSuits.fillTab(output);
@@ -99,6 +100,7 @@ public final class XGeneration {
         dev.xgeneration.feral.ImplantChamber.register(bus);
         dev.xgeneration.feral.AlloyFurnace.register(bus);
         dev.xgeneration.feral.WolverineSuits.register(bus);
+        dev.xgeneration.feral.FangSuits.register(bus);
         dev.xgeneration.quicksilver.Quicksilver.init();
         dev.xgeneration.blackbolt.BlackBolt.init(bus);
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);

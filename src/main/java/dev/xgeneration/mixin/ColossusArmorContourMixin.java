@@ -21,6 +21,11 @@ abstract class ColossusArmorContourMixin {
     @Inject(method="getArmorModelHook",at=@At("RETURN"),cancellable=true,remap=false)
     private void xgeneration$contourChestplate(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> fallback,CallbackInfoReturnable<Model> ci){
         if(!(wearer instanceof Player p)||!(ci.getReturnValue() instanceof HumanoidModel<?> model))return;
+        if(dev.xgeneration.feral.FangPhysique.appearance(p)){
+            Model fitted=dev.xgeneration.feral.FangArmorFit.fit(model,fallback,slot);
+            if(fitted!=model)ci.setReturnValue(fitted);
+            return;
+        }
         float gamma=dev.xgeneration.hulk.client.GammaBodyClient.armorFactor(p);
         if(gamma>0f){
             // His head is still the wearer's real 8x8 skin head. The native helmet already

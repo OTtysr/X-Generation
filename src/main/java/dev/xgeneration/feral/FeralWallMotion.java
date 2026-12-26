@@ -10,8 +10,24 @@ final class FeralWallMotion {
     static final double BRAKE_THRESHOLD=.38;
     private FeralWallMotion() {}
 
+    static boolean fangClimbing(Player p){
+        return FangCombat.canSlash(p);
+    }
+
+    static boolean beastClimbing(Player p){
+        return !fangClimbing(p) && dev.xgeneration.beast.Beast.appearance(p);
+    }
+
+    static double climbTarget(boolean fang,boolean climbing,boolean descending){
+        return (descending?-.132:climbing?.191:0)*(fang?1.4:1);
+    }
+
+    static double sidewaysTarget(boolean fang,boolean beast,int sideways){
+        return sideways*(fang?.115*1.4:beast?.149:.115);
+    }
+
     static boolean eligible(Player p) {
-        return (FeralAbility.clawsOut(p)||dev.xgeneration.beast.Beast.canUseWall(p)) && !p.getAbilities().flying && !p.isFallFlying() && !p.isPassenger()
+        return (fangClimbing(p)||FeralAbility.clawsOut(p)||dev.xgeneration.beast.Beast.canUseWall(p)) && !p.getAbilities().flying && !p.isFallFlying() && !p.isPassenger()
             && !p.onClimbable() && !p.isInWater() && !p.isInLava();
     }
 
@@ -26,7 +42,7 @@ final class FeralWallMotion {
         Vec3 view=p.getLookAngle();
         for(Direction d:new Direction[]{preferred,facing,facing.getClockWise(),facing.getCounterClockWise()}) {
             if(d==null)continue;
-            boolean heldByBeast=d==preferred&&dev.xgeneration.beast.Beast.appearance(p);
+            boolean heldByBeast=d==preferred&&beastClimbing(p);
             if(!heldByBeast&&d!=facing&&view.x*d.getStepX()+view.z*d.getStepZ()<.36)continue;
             if(stillAgainst(p,d))return d;
         }
@@ -101,8 +117,9 @@ final class FeralWallMotion {
     static boolean mantle(Player p,Ledge target) {
         var body=p.getBoundingBox();
         double dx=target.x-p.getX(),dz=target.z-p.getZ(),dy=target.y-p.getY();
+        double speed=fangClimbing(p)?1.4:1;
         if(dy>.012 && p.getY()<target.y-.012){
-            double y=Math.min(dy+.013,.075+dy*.36);
+            double y=Math.min(dy+.013,(.075+dy*.36)*speed);
             if(!clear(p,body,0,y,0))return false;
             p.setDeltaMovement(0,y,0);
             return true;
@@ -110,7 +127,7 @@ final class FeralWallMotion {
         double distance=Math.sqrt(dx*dx+dz*dz);
         if(distance<.075)return false;
         if(!supported(p,body.move(dx,0,dz),target.y-.035))return false;
-        double step=Math.min(distance,.075+distance*.23)/distance;
+        double step=Math.min(distance,(.075+distance*.23)*speed)/distance;
         if(!clear(p,body,dx*step,0,dz*step))return false;
         p.setDeltaMovement(dx*step,Math.max(.015,Math.min(.085,dy+.045)),dz*step);
         return true;

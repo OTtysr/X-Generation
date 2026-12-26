@@ -23,7 +23,7 @@ import net.minecraftforge.network.PacketDistributor;
 final class FeralSpin {
     static final int TURNS=2, DURATION=24, COST=2*FeralRecovery.UNITS_PER_POINT;
     private static final int TICKS_PER_TURN=DURATION/TURNS, HIT_OFFSET=5;
-    private static final double RADIUS=3;
+    private static final double RADIUS=4;
     private static final Map<ServerPlayer,Spin> ACTIVE=new WeakHashMap<>();
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         XGeneration.id("feral_spin"),()->"1","1"::equals,"1"::equals);

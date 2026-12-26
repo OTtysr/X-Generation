@@ -49,6 +49,11 @@ final class FeralClawVfxClient {
 
     private FeralClawVfxClient(){}
 
+    static void recovery(int owner,boolean waiting) {
+        var p=Minecraft.getInstance().player;
+        if(p!=null && p.getId()==owner)FangClawRecovery.receive(p,waiting);
+    }
+
     private static ClientLevel level(){
         var level=Minecraft.getInstance().level;
         if(level!=owner){owner=level;SLASHES.clear();RINGS.clear();}
@@ -60,16 +65,22 @@ final class FeralClawVfxClient {
         var mc=Minecraft.getInstance();
         var p=mc.player;
         if(!event.isAttack() || event.getHand()!=InteractionHand.MAIN_HAND || p==null ||
-            !(FeralAbility.clawsOut(p)||dev.xgeneration.beast.Beast.usesBareSlash(p)) || !p.getOffhandItem().isEmpty() || p.isUsingItem() ||
+            !(FeralAbility.clawsOut(p)||FangCombat.canSlash(p)||dev.xgeneration.beast.Beast.usesBareSlash(p)) || !p.getOffhandItem().isEmpty() || p.isUsingItem() ||
             (mc.hitResult!=null && mc.hitResult.getType()==HitResult.Type.BLOCK))return;
-        FeralClawVfx.request();
+        // Native entity clicks already enter Player.attack on the server. Only a real MISS needs
+        // an intent to resolve contacts elsewhere in the claw arc. Beast's old visual path is unchanged.
+        boolean nativeBeast=!FangCombat.canSlash(p)&&dev.xgeneration.beast.Beast.appearance(p)&&dev.xgeneration.beast.Beast.usesBareSlash(p);
+        if(nativeBeast||mc.hitResult==null||mc.hitResult.getType()==HitResult.Type.MISS)FeralClawVfx.request();
     }
 
-    static void slash(int id,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,float reach){
+    static void slash(int id,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,boolean fang,float reach,float sweepReach){
         var level=level();
         if(level==null || !(level.getEntity(id) instanceof Player p))return;
-        if(!beast)FeralCombatClient.basicSwing(p,right,running);
+        if(fang)FeralCombatClient.fangSwing(p,right,running);
+        else if(!beast)FeralCombatClient.basicSwing(p,right,running);
         else if(basic)dev.xgeneration.beast.BeastActionPose.startBasic(p,right,running);
+        else if(net.threetag.palladium.power.PowerUtil.hasPower(p,FangCombat.POWER))
+            FeralCombatClient.fangCrossSwing(p,right,running);
         addSlash(level,p,yaw,pitch,right,running,beast,reach);
     }
 

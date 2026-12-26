@@ -67,7 +67,8 @@ public final class FeralClient {
     public static void recoveryBar(net.minecraftforge.client.event.RenderGuiOverlayEvent.Post event) {
         if (event.getOverlay()!=net.minecraftforge.client.gui.overlay.VanillaGuiOverlay.HOTBAR.type() || recovery<0) return;
         var mc=net.minecraft.client.Minecraft.getInstance();
-        if(mc.player==null || mc.player.isSpectator() || mc.options.hideGui || mc.screen!=null) return;
+        if(mc.player==null || mc.player.isSpectator() || mc.options.hideGui || mc.screen!=null
+                || net.threetag.palladium.power.PowerUtil.hasPower(mc.player,FangCombat.POWER)) return;
         var g=event.getGuiGraphics();
         var pos=net.threetag.palladium.PalladiumConfig.Client.ABILITY_BAR_POSITION.get();
         if(pos==net.threetag.palladium.client.screen.AbilityBarRenderer.Position.HIDDEN)return;

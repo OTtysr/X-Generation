@@ -33,7 +33,8 @@ public final class FeralClimb {
     static boolean vertical(int mode){return ascending(mode)||descending(mode)||mode==CLAW_SLIDE;}
     static boolean ascending(int mode){return mode==2||mode==UP_LEFT||mode==UP_RIGHT;}
     static int lateral(int mode){return mode==3||mode==DOWN_LEFT||mode==UP_LEFT?-1:mode==4||mode==DOWN_RIGHT||mode==UP_RIGHT?1:0;}
-    private record Grip(int until,byte mode,int pullUntil,net.minecraft.core.Direction wall) {}
+    private record Grip(int until,byte mode,int pullUntil,net.minecraft.core.Direction wall,
+                        boolean fang,net.minecraft.world.level.Level level) {}
     private static final Map<ServerPlayer, Grip> GRIPS = new WeakHashMap<>();
     private record RecentWall(net.minecraft.world.level.Level level,net.minecraft.core.Direction face,int until) {}
     private static final Map<ServerPlayer, RecentWall> RECENT_WALLS = new WeakHashMap<>();
@@ -55,9 +56,16 @@ public final class FeralClimb {
 
     static boolean canGrip(Player p) { return FeralWallMotion.wall(p)!=null; }
 
+    // The client drives existing wall movement, but the server owns every accepted grip's lifetime.
+    private static boolean validFangGrip(ServerPlayer p,Grip grip){
+        return !grip.fang || grip.level==p.level() && FeralWallMotion.fangClimbing(p)
+                && FeralWallMotion.eligible(p) && !dev.xgeneration.storm.StormParalysis.active(p);
+    }
+
     public static net.minecraft.core.Direction contact(Player p){
         var prior=p instanceof ServerPlayer sp?GRIPS.get(sp):null;
-        boolean beast=dev.xgeneration.beast.Beast.appearance(p);
+        if(prior!=null && p instanceof ServerPlayer sp && !validFangGrip(sp,prior))prior=null;
+        boolean beast=FeralWallMotion.beastClimbing(p);
         if(prior!=null&&FeralWallMotion.stillAgainst(p,prior.wall()))return prior.wall();
         if(p instanceof ServerPlayer sp&&!p.onGround()){
             var recent=RECENT_WALLS.get(sp);
@@ -94,10 +102,15 @@ public final class FeralClimb {
         if(p.onGround())RECENT_WALLS.remove(p);
         var hold=BEAST_HOLDS.get(p);
         if(hold!=null){
-            if(!dev.xgeneration.beast.Beast.appearance(p) || (until==null && p.onGround())) BEAST_HOLDS.remove(p);
+            if(!FeralWallMotion.beastClimbing(p) || (until==null && p.onGround())) BEAST_HOLDS.remove(p);
             else if(hold.remaining(p.tickCount)==0){stop(p);return;}
         }
         if (until==null) return;
+        if(!validFangGrip(p,until)){
+            RECENT_WALLS.remove(p);
+            stop(p);
+            return;
+        }
         if (p.tickCount>=until.until || until.mode==CLAW_SLIDE&&p.onGround() || contact(p)==null && !(until.mode==5 && p.tickCount<until.pullUntil && !FeralDowned.isDown(p) && FeralWallMotion.eligible(p))) stop(p);
         else p.resetFallDistance();
     }
@@ -105,7 +118,10 @@ public final class FeralClimb {
     private static void watch(PlayerEvent.StartTracking e) {
         if (e.getEntity() instanceof ServerPlayer watcher && e.getTarget() instanceof ServerPlayer p) {
             var g=GRIPS.get(p);
-            if(g!=null)CHANNEL.send(PacketDistributor.PLAYER.with(() -> watcher),new RenderState(p.getUUID(),g.mode,g.wall));
+            // A player can let go outside the watcher's tracking range. Reset any stale cached pose.
+            var state=g!=null && validFangGrip(p,g)?new RenderState(p.getUUID(),g.mode,g.wall)
+                    :new RenderState(p.getUUID(),(byte)0,null);
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> watcher),state);
         }
     }
 
@@ -118,9 +134,14 @@ public final class FeralClimb {
             if (p!=null) ctx.enqueueWork(() -> {
                 if(dev.xgeneration.storm.StormParalysis.active(p) && message.mode!=0)return;
                 var prior=GRIPS.get(p);
+                if(prior!=null && !validFangGrip(p,prior)){
+                    RECENT_WALLS.remove(p);
+                    stop(p);
+                    prior=null;
+                }
                 boolean finishing=message.mode==5 && prior!=null && (prior.mode!=5 || p.tickCount<prior.pullUntil) && FeralWallMotion.eligible(p) && !FeralDowned.isDown(p);
                 var wall=contact(p);
-                boolean beast=dev.xgeneration.beast.Beast.appearance(p);
+                boolean beast=FeralWallMotion.beastClimbing(p);
                 boolean slide=message.mode==CLAW_SLIDE;
                 boolean validSlide=!p.onGround() && wall!=null;
                 if(message.mode<1 || (slide?!validSlide:message.mode>(beast?UP_RIGHT:DOWN_RIGHT))
@@ -129,7 +150,7 @@ public final class FeralClimb {
                 if(beast && !BEAST_HOLDS.computeIfAbsent(p, ignored -> new BeastWallHold()).begin(p.tickCount)){stop(p);return;}
                 int pullUntil=message.mode!=5?0:prior!=null && prior.mode==5?prior.pullUntil:p.tickCount+18;
                 var face=wall!=null?wall:prior.wall();
-                GRIPS.put(p,new Grip(p.tickCount+10,message.mode,pullUntil,face));
+                GRIPS.put(p,new Grip(p.tickCount+10,message.mode,pullUntil,face,FeralWallMotion.fangClimbing(p),p.level()));
                 p.resetFallDistance();
                 RECENT_WALLS.put(p,new RecentWall(p.level(),face,p.tickCount+20));
                 if(!beast)FeralPounce.catchWall(p);

@@ -3,6 +3,12 @@
   "values": [
     "xgeneration:magnetic_scrap",
     "minecraft:brick",
-    "minecraft:nether_brick"
+    "minecraft:nether_brick",
+    "xgeneration:fang_suit_first_chestplate",
+    "xgeneration:fang_suit_first_leggings",
+    "xgeneration:fang_suit_first_boots",
+    "xgeneration:fang_suit_classic90_chestplate",
+    "xgeneration:fang_suit_classic90_leggings",
+    "xgeneration:fang_suit_classic90_boots"
   ]
 }

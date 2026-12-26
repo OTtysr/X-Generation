@@ -61,7 +61,7 @@ public final class Genetics {
     public static final int BREW_DRAW=BREW_ENERGY/BREW_TICKS, SCAN_COST=240, RESCAN_COST=80, EDIT_COST=48, STORAGE_COST=480;
     public static final List<ResourceLocation> PROFILES=List.of(
         XGeneration.id("cyclops"),XGeneration.id("black_bolt"),XGeneration.id("sunspot"),
-        XGeneration.id("angel"),XGeneration.id("quicksilver"));
+        XGeneration.id("angel"),XGeneration.id("quicksilver"),XGeneration.id("fang"));
     /** Dedicated Inhuman pool awakened by Terrigenesis (Kree Terrigen Chamber & legacy Sublimator). */
     public static final List<ResourceLocation> INHUMAN_PROFILES=List.of(
         XGeneration.id("black_bolt"));
@@ -79,7 +79,7 @@ public final class Genetics {
         XGeneration.id("cyclops"),FeralImplants.POWER,XGeneration.id("colossus"),XGeneration.id("nightcrawler"),
         XGeneration.id("beast"),XGeneration.id("storm"),XGeneration.id("sunspot"),
         XGeneration.id("magneto"),XGeneration.id("iceman"),XGeneration.id("shadowcat"),
-        XGeneration.id("angel"),XGeneration.id("quicksilver"));
+        XGeneration.id("angel"),XGeneration.id("quicksilver"),XGeneration.id("fang"));
     public static List<ItemStack> creativeGeneSamples(){return CREATIVE_SAMPLE_POWERS.stream().map(Genetics::freshGeneSample).toList();}
     /** Read-only display identity, independent of whether a client has loaded all server power tags. */
     public static ResourceLocation storageDisplayProfile(ItemStack stack){

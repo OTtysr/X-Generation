@@ -18,6 +18,9 @@ abstract class ColossusScaleMixin {
         else if(dev.xgeneration.beast.Beast.appearance(p)){
             float width=dev.xgeneration.beast.Beast.WIDTH,height=dev.xgeneration.beast.Beast.HEIGHT;
             stack.scale(width,height,width);
+        }else if(dev.xgeneration.feral.FangPhysique.appearance(p)&&dev.xgeneration.feral.FangPhysique.sized(p)){
+            stack.scale(dev.xgeneration.feral.FangPhysique.WIDTH,dev.xgeneration.feral.FangPhysique.HEIGHT,
+                    dev.xgeneration.feral.FangPhysique.WIDTH);
         }
     }
 }

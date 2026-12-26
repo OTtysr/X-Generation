@@ -33,6 +33,9 @@ abstract class WolverineHandMixin {
     private void xgeneration$renderGlove(PoseStack pose, MultiBufferSource buffers, int light, AbstractClientPlayer player,
             ModelPart hand, ModelPart sleeve, CallbackInfo ci) {
         boolean right = hand == ((PlayerRenderer)(Object)this).getModel().rightArm;
+        dev.xgeneration.feral.FangSuitClient.hand(pose,buffers,light,player,hand,right);
+        dev.xgeneration.feral.FangArmorHand.render(pose,buffers,light,player,hand,right);
+        dev.xgeneration.feral.FangClaws.hand(pose,buffers,light,player,hand,right);
         StormLightningHandPose.captureNativeHand(pose, player, hand, right);
         dev.xgeneration.magneto.client.MagnetoGatherPose.captureNativeHand(pose, player, hand, right);
         dev.xgeneration.colossus.ColossusMuscles.hand(pose,buffers,light,player,hand,right);

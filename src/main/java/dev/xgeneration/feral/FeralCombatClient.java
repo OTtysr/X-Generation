@@ -23,19 +23,159 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid=XGeneration.ID,value=Dist.CLIENT)
 public final class FeralCombatClient {
-    private record PouncePose(int start,float pitch) {}
+    private record PouncePose(int start,float pitch,boolean fang) {}
     private static final Map<Player,PouncePose> POUNCES=new WeakHashMap<>();
     private static final Map<Player,Integer> SPINS=new WeakHashMap<>();
     private static final java.util.Set<java.util.UUID> SPIN_POSES=new java.util.HashSet<>();
     private record BasicSwing(HumanoidArm arm,int began,boolean running) {}
     private static final Map<Player,BasicSwing> BASIC_SWINGS=new WeakHashMap<>();
+    private record FangStrike(HumanoidArm arm,int began,int duration,boolean running) {
+        float frame(Player p,float partial){return Mth.clamp((p.tickCount-began+partial)/duration,0,1);}
+    }
+    private record FangTail(HumanoidArm arm,float frame,boolean running,int began) {
+        float weight(Player p,float partial){return 1-smooth((p.tickCount-began+partial)/2f);}
+    }
+    private static final class FangSwing {
+        int left=-20,right=-20;
+        boolean cross;
+        FangStrike strike;
+        FangTail leftTail,rightTail;
+        // Legacy two-arm cross pose from Beast's separate ability is still isolated.
+        float frame(Player p,boolean rightArm,float partial){
+            if(cross)return Mth.clamp((p.tickCount-(rightArm?right:left)+partial)/11f,0,1);
+            return strike!=null&&(strike.arm==HumanoidArm.RIGHT)==rightArm?strike.frame(p,partial):1;
+        }
+        FangTail tail(HumanoidArm arm){return arm==HumanoidArm.RIGHT?rightTail:leftTail;}
+        void saveTail(FangStrike old,Player p){
+            if(old==null||old.frame(p,0)>=1)return;
+            var tail=new FangTail(old.arm,old.frame(p,0),old.running,p.tickCount);
+            if(old.arm==HumanoidArm.RIGHT)rightTail=tail;else leftTail=tail;
+        }
+    }
+    private static final Map<Player,FangSwing> FANG_SWINGS=new WeakHashMap<>();
     private static boolean useLatched;
 
-    static void reset(){POUNCES.clear();SPINS.clear();SPIN_POSES.clear();BASIC_SWINGS.clear();useLatched=false;}
+    static void fangSwing(Player p,boolean right,boolean running){
+        var swing=FANG_SWINGS.computeIfAbsent(p,key->new FangSwing());
+        var arm=right?HumanoidArm.RIGHT:HumanoidArm.LEFT;
+        if(!swing.cross)swing.saveTail(swing.strike,p);
+        else swing.leftTail=swing.rightTail=null;
+        swing.cross=false;
+        // Latch the gait and duration for this exact swing. Switching to sprint mid-combo
+        // changes the NEXT strike, not an arm already recovering from its previous clip.
+        int duration=running?WolverineRunningAnimation.ticks(arm):WolverineRunningAnimation.basicTicks(arm);
+        swing.strike=new FangStrike(arm,p.tickCount,duration,running);
+        BASIC_SWINGS.remove(p);
+    }
 
-    static void pounce(int id,float pitch){
+    static void fangCrossSwing(Player p,boolean right,boolean cross){
+        if(!cross){fangSwing(p,right,false);return;}
+        var swing=FANG_SWINGS.computeIfAbsent(p,key->new FangSwing());
+        swing.cross=true;swing.strike=null;swing.leftTail=swing.rightTail=null;
+        swing.left=swing.right=p.tickCount;
+    }
+
+    private static FangSwing currentFang(Player p,float partial){
+        var swing=FANG_SWINGS.get(p);
+        if(swing!=null && (!p.isAlive() || FeralTraversalClient.wallVisual(p)
+                || !swing.cross&&!FangCombat.canSlash(p)
+                || swing.frame(p,true,partial)>=1 && swing.frame(p,false,partial)>=1)){
+            FANG_SWINGS.remove(p);
+            return null;
+        }
+        return swing;
+    }
+
+    private static float smooth(float t){
+        float x=Mth.clamp(t,0,1);
+        return x*x*(3-2*x);
+    }
+
+    private static float sweep(float t){return smooth((t-.12f)/.54f);}
+
+    // Only the old separate cross pose is authored here. Real Fang normal and running
+    // swipes share the original Wolverine clips in setupAttackAnimation, before vanilla arm bob.
+    public static void poseFang(HumanoidModel<?> model,LivingEntity entity,float partial){
+        if(!(entity instanceof Player p) || FeralTraversalClient.wallVisual(p))return;
+        var attack=currentFang(p,partial);
+        if(attack==null||!attack.cross)return;
+        for(int side=-1;side<=1;side+=2){
+            float t=attack.frame(p,side<0,partial);
+            if(t>=1)continue;
+            float blend=Mth.sin(Mth.PI*t);
+            blend*=blend;
+            float cut=sweep(t);
+            var arm=side<0?model.rightArm:model.leftArm;
+            arm.xRot=Mth.lerp(blend,arm.xRot,-2.65f+1.65f*cut);
+            arm.yRot=Mth.lerp(blend,arm.yRot,side*(.98f-1.75f*cut));
+            arm.zRot=Mth.lerp(blend,arm.zRot,side*(.88f-.65f*cut));
+        }
+    }
+
+    private static void poseSharedClaw(net.minecraft.client.model.geom.ModelPart part,HumanoidArm arm,float frame,boolean running){
+        if(running)poseRunningDiagonalArm(part,arm,frame);
+        else poseBasicClaw(part,arm,frame);
+    }
+
+    private static void poseFangStrike(HumanoidModel<?> model,Player p,FangSwing swing,float partial){
+        for(var arm:HumanoidArm.values()){
+            var part=arm==HumanoidArm.RIGHT?model.rightArm:model.leftArm;
+            var strike=swing.strike;
+            var tail=swing.tail(arm);
+            float fade=tail==null?0:tail.weight(p,partial);
+            float ox=part.xRot,oy=part.yRot,oz=part.zRot;
+            if(strike!=null&&strike.arm==arm)poseSharedClaw(part,arm,strike.frame(p,partial),strike.running);
+            if(fade<=0)continue;
+            // A very rapid alternating combo can interrupt its previous 8-tick clip.
+            // Blend the old exact sample back over two ticks rather than snapping to neutral
+            // or allowing both independent arms to play a full attack across the chest.
+            float nx=part.xRot,ny=part.yRot,nz=part.zRot;
+            part.xRot=ox;part.yRot=oy;part.zRot=oz;
+            poseSharedClaw(part,arm,tail.frame,tail.running);
+            part.xRot=Mth.lerp(fade,nx,part.xRot);
+            part.yRot=Mth.lerp(fade,ny,part.yRot);
+            part.zRot=Mth.lerp(fade,nz,part.zRot);
+        }
+    }
+
+    private static void fangHands(Minecraft mc,RenderHandEvent event,FangSwing attack){
+        if(!attack.cross){
+            // Exactly the established Wolverine camera-space thrust on the selected native hand;
+            // use the server-confirmed Fang clip frame so fast combo taps also restart cleanly.
+            var strike=attack.strike;
+            if(strike!=null)renderFirstPersonThrust(mc,event,strike.arm,strike.frame(mc.player,event.getPartialTick()));
+            return;
+        }
+        var renderer=(dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
+        var pose=event.getPoseStack();
+        for(var arm:HumanoidArm.values()){
+            boolean main=arm==mc.player.getMainArm();
+            int side=arm==HumanoidArm.RIGHT?1:-1;
+            float t=attack.frame(mc.player,side>0,event.getPartialTick());
+            if(!main && t>=1)continue;
+            float weight=Mth.sin(Mth.PI*t);
+            weight*=weight;
+            float arc=sweep(t);
+            pose.pushPose();
+            try{
+                pose.translate(side*weight*(.15-.78*arc),weight*(.36-.5*arc)-(main?0:.75*(1-weight)),-.38*weight);
+                pose.translate(side*.64,-.6,-.78);
+                pose.mulPose(Axis.ZP.rotationDegrees(side*(27-55*arc)*weight));
+                pose.mulPose(Axis.XP.rotationDegrees(-24*weight));
+                pose.translate(-side*.64,.6,.78);
+                renderer.xgeneration$renderPlayerArm(pose,event.getMultiBufferSource(),event.getPackedLight(),0,0,arm);
+            }finally{pose.popPose();}
+        }
+    }
+
+    static void reset(){POUNCES.clear();SPINS.clear();SPIN_POSES.clear();BASIC_SWINGS.clear();FANG_SWINGS.clear();useLatched=false;}
+
+    static void pounce(int id,float pitch,boolean fang){
         var level=Minecraft.getInstance().level;
-        if(level!=null && level.getEntity(id) instanceof Player p)POUNCES.put(p,new PouncePose(p.tickCount,pitch));
+        if(level!=null && level.getEntity(id) instanceof Player p){
+            if(fang)FANG_SWINGS.remove(p);
+            POUNCES.put(p,new PouncePose(p.tickCount,pitch,fang));
+        }
     }
 
     static void spin(int id){
@@ -54,16 +194,20 @@ public final class FeralCombatClient {
 
     static float pounceFrame(Player p,float partial){
         var start=POUNCES.get(p);
-        return start==null?-1:Mth.clamp((p.tickCount-start.start+partial)/14f,0,1);
+        if(start==null || start.fang && !FangCombat.canSlash(p))return -1;
+        return Mth.clamp((p.tickCount-start.start+partial)/(start.fang?20f:14f),0,1);
     }
 
     static int pounceWallToken(Player p){
         var pose=POUNCES.get(p);
-        return pose!=null && p.tickCount-pose.start<=FeralPounce.WINDOW+2?pose.start:Integer.MIN_VALUE;
+        if(pose==null || pose.fang && !FeralWallMotion.fangClimbing(p))return Integer.MIN_VALUE;
+        int window=FeralPounce.flightWindow(pose.fang);
+        return p.tickCount-pose.start<=window+2?pose.start:Integer.MIN_VALUE;
     }
 
     static void tick(Minecraft mc){
         if(!mc.options.keyUse.isDown())useLatched=false;
+        if(mc.level!=null && !mc.isPaused())for(var player:mc.level.players())FangClaws.tick(player);
     }
 
     static void interact(InputEvent.InteractionKeyMappingTriggered e,Player p,boolean grip){
@@ -74,7 +218,9 @@ public final class FeralCombatClient {
             e.setSwingHand(false);
             return;
         }
-        if(grip || !p.isShiftKeyDown() || !FeralPounce.eligible(p))return;
+        boolean fang=FangCombat.canSlash(p);
+        boolean sneaking=p.isShiftKeyDown() || fang && Minecraft.getInstance().options.keyShift.isDown();
+        if(grip || !sneaking || !FeralPounce.eligible(p))return;
         useLatched=true;
         e.setCanceled(true);
         e.setSwingHand(false);
@@ -117,6 +263,15 @@ public final class FeralCombatClient {
     }
 
     public static boolean poseAlternateClaw(HumanoidModel<?> model,LivingEntity entity,float partial){
+        if(entity instanceof Player player){
+            var fang=currentFang(player,partial);
+            if(fang!=null){
+                if(!fang.cross)poseFangStrike(model,player,fang,partial);
+                return true;
+            }
+            // Suppress a local vanilla punch in the brief interval before server confirmation.
+            if(FangCombat.canSlash(player)&&localAirOrEntityAttack(player))return true;
+        }
         if(!(entity instanceof Player p) || !FeralAbility.clawsOut(p) || !p.getOffhandItem().isEmpty()
             || p.isUsingItem() || FeralClimb.mode(p)!=0)return false;
         if(reach(spinFrame(p,partial))>0 || reach(pounceFrame(p,partial))>0)return false;
@@ -129,6 +284,12 @@ public final class FeralCombatClient {
             poseRunningDiagonalArm(part,arm,frame);
             return true;
         }
+        poseBasicClaw(part,arm,frame);
+        // Do not run the vanilla main-hand swing on top of the selected arm.
+        return true;
+    }
+
+    private static void poseBasicClaw(net.minecraft.client.model.geom.ModelPart part,HumanoidArm arm,float frame){
         float side=arm==HumanoidArm.RIGHT?1:-1;
         float push=reach(frame);
         var keyed=WolverineRunningAnimation.basicSample(arm,frame);
@@ -136,13 +297,11 @@ public final class FeralCombatClient {
             part.xRot+=keyed.x();
             part.yRot+=keyed.y();
             part.zRot+=keyed.z();
-            return true;
+            return;
         }
         part.xRot-=(1.82f+.39f*frame)*push;
         part.yRot-=side*push*(.35f+.68f*frame);
         part.zRot+=side*.52f*push;
-        // Do not run the vanilla main-hand swing on top of the selected arm.
-        return true;
     }
 
     private static float crossCut(float frame){
@@ -179,10 +338,19 @@ public final class FeralCombatClient {
     }
 
     public static UpperBodyOffsets poseRunningClawLean(HumanoidModel<?> model,LivingEntity entity,float partial){
-        if(!(entity instanceof Player p) || !runningSwing(p,partial) || !FeralAbility.clawsOut(p)
-            || !p.getOffhandItem().isEmpty() || p.isUsingItem() || p.isCrouching() || FeralClimb.mode(p)!=0
-            || reach(spinFrame(p,partial))>0 || reach(pounceFrame(p,partial))>0)return null;
-        float push=reach(basicProgress(p,partial));
+        if(!(entity instanceof Player p) || !p.getOffhandItem().isEmpty() || p.isUsingItem()
+            || p.isCrouching() || FeralClimb.mode(p)!=0 || reach(spinFrame(p,partial))>0
+            || reach(pounceFrame(p,partial))>0)return null;
+        var fang=currentFang(p,partial);
+        float push=0;
+        if(fang!=null&&!fang.cross&&fang.strike!=null){
+            if(fang.strike.running)push=reach(fang.strike.frame(p,partial));
+            // Keep the established upper-body lean continuous when a running clip is interrupted.
+            for(var arm:HumanoidArm.values()){
+                var tail=fang.tail(arm);
+                if(tail!=null&&tail.running)push=Math.max(push,reach(tail.frame)*tail.weight(p,partial));
+            }
+        }else if(runningSwing(p,partial)&&FeralAbility.clawsOut(p))push=reach(basicProgress(p,partial));
         if(push<=0)return null;
 
         // This is an upper-body pose around the waist. Pitching the torso in place around
@@ -276,8 +444,16 @@ public final class FeralCombatClient {
 
     static void thirdPerson(RenderPlayerEvent.Pre event){
         var p=event.getEntity();
-        if(!FeralAbility.clawsOut(p) || !p.getOffhandItem().isEmpty() || p.isUsingItem())return;
+        boolean wolverine=FeralAbility.clawsOut(p);
+        if(!p.getOffhandItem().isEmpty() || p.isUsingItem() || !wolverine && !FangCombat.canSlash(p))return;
         var model=event.getRenderer().getModel();
+        var accepted=POUNCES.get(p);
+        float fangLeap=pounceFrame(p,event.getPartialTick());
+        if(accepted!=null && accepted.fang && fangLeap>=0 && fangLeap<1){
+            model.leftArmPose=model.rightArmPose=CLAW_POUNCE;
+            return;
+        }
+        if(!wolverine)return;
         float spin=spinFrame(p,event.getPartialTick());
         if(spin>=0 && spin<1){
             var stack=event.getPoseStack();
@@ -296,6 +472,33 @@ public final class FeralCombatClient {
     public static void firstPerson(RenderHandEvent event){
         var mc=Minecraft.getInstance();
         var p=mc.player;
+        if(p!=null && !p.isInvisible() && !p.isUsingItem() && p.getMainHandItem().isEmpty() && p.getOffhandItem().isEmpty()){
+            var pose=POUNCES.get(p);
+            float leap=pounceFrame(p,event.getPartialTick());
+            float drive=reach(leap);
+            if(pose!=null && pose.fang && drive>.01f && !FeralTraversalClient.wallVisual(p)
+                    && mc.getEntityRenderDispatcher().getRenderer(p) instanceof PlayerRenderer renderer){
+                // Vanilla normally omits an empty offhand; a Fang pounce leads with both claws.
+                if(event.getHand()==InteractionHand.MAIN_HAND){
+                    renderArm(renderer,p,event,p.getMainArm(),0,drive);
+                    renderArm(renderer,p,event,p.getMainArm().getOpposite(),0,drive);
+                }
+                event.setCanceled(true);
+                return;
+            }
+            var attack=currentFang(p,event.getPartialTick());
+            if(attack!=null){
+                if(event.getHand()==InteractionHand.MAIN_HAND)fangHands(mc,event,attack);
+                event.setCanceled(true);
+                return;
+            }
+            if(FangCombat.canSlash(p)&&localAirOrEntityAttack(p)){
+                // Same native idle hand, until the authoritative alternating swing arrives.
+                if(event.getHand()==InteractionHand.MAIN_HAND)renderFirstPersonThrust(mc,event,p.getMainArm(),0);
+                event.setCanceled(true);
+                return;
+            }
+        }
         if(p==null || p.isInvisible() || p.isUsingItem() || !event.getItemStack().isEmpty()
                 || !FeralAbility.clawsOut(p) || !p.getOffhandItem().isEmpty())return;
         boolean main=event.getHand()==InteractionHand.MAIN_HAND;

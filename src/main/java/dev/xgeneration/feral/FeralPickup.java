@@ -19,13 +19,17 @@ public final class FeralPickup {
         else TOUCH_DEPTH.set(next);
     }
 
-    public static boolean shouldIntercept(Inventory inventory) {
-        return TOUCH_DEPTH.get() > 0 && !REENTRANT.get() && FeralAbility.clawsOut(inventory.player);
+    private static boolean clawsExtended(Inventory inventory) {
+        return FeralAbility.clawsOut(inventory.player) || FangCombat.extended(inventory.player);
     }
 
-    // Called only at vanilla ground-pickup insertion, skipping Wolverine's active claw hotbar slot.
+    public static boolean shouldIntercept(Inventory inventory) {
+        return TOUCH_DEPTH.get() > 0 && !REENTRANT.get() && clawsExtended(inventory);
+    }
+
+    // Called only at vanilla ground-pickup insertion, skipping the active Wolverine or Fang claw hotbar slot.
     public static boolean add(Inventory inventory, ItemStack stack) {
-        if (!FeralAbility.clawsOut(inventory.player)) return inventory.add(stack);
+        if (!clawsExtended(inventory)) return inventory.add(stack);
         REENTRANT.set(Boolean.TRUE);
         try {
             int reserved = inventory.selected;

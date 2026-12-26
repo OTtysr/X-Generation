@@ -12,6 +12,8 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -34,6 +36,8 @@ public final class FeralAbility extends Ability {
         DeferredRegister.create(ConditionSerializer.REGISTRY.getRegistryKey(), XGeneration.ID);
     static final net.minecraftforge.registries.RegistryObject<ConditionSerializer> CLAW_TOGGLE =
         CONDITIONS.register("feral_claw_toggle", FeralClawToggle.Serializer::new);
+    static final net.minecraftforge.registries.RegistryObject<ConditionSerializer> FANG_FRENZY_ACTION =
+        CONDITIONS.register("fang_frenzy_action", FangFrenzyCondition.Serializer::new);
     private static final IntegerProperty SLOT = (IntegerProperty) new IntegerProperty("slot").configurable("Feral skill slot");
 
     public FeralAbility() {
@@ -42,6 +46,7 @@ public final class FeralAbility extends Ability {
 
     public static void init(IEventBus bus) {
         ABILITIES.register("feral_power", FeralAbility::new);
+        ABILITIES.register("fang_combat", FangCombat::new);
         ABILITIES.register(bus);
         CONDITIONS.register(bus);
         MinecraftForge.EVENT_BUS.addListener(FeralAbility::onMelee);
@@ -52,15 +57,25 @@ public final class FeralAbility extends Ability {
         FeralPounce.register();
         FeralSpin.register();
         FeralClawVfx.register();
+        FangPhysique.register();
     }
 
     private static final String CLAW_DEBT = "xgeneration.clawDebt";
     private static final String CLAW_LAST_HP = "xgeneration.clawLastHp";
     private static final float CLAW_CAP = 4f;
 
+    private static final AttributeModifier CLAW_REACH = new AttributeModifier(
+            java.util.UUID.fromString("29cc9231-47de-42a5-b91f-98db0d45f17e"), "Claw reach", 1.25, AttributeModifier.Operation.ADDITION);
+
     private static void onHealthTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player)
+        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player) {
             observeHealth(player);
+            var reach = player.getAttribute(ForgeMod.ENTITY_REACH.get());
+            if (reach == null) return;
+            boolean extended = clawsOut(player);
+            if (extended && !reach.hasModifier(CLAW_REACH)) reach.addTransientModifier(CLAW_REACH);
+            if (!extended && reach.hasModifier(CLAW_REACH)) reach.removeModifier(CLAW_REACH);
+        }
     }
 
     private static void beforeHeal(LivingHealEvent event) {
@@ -107,7 +122,7 @@ public final class FeralAbility extends Ability {
     private static void onMelee(LivingHurtEvent event) {
         var source = event.getSource();
         if (!source.is(DamageTypes.PLAYER_ATTACK) || !(source.getDirectEntity() instanceof ServerPlayer player)
-                || !clawsOut(player) || event.getAmount() <= 0) return;
+                || !clawsOut(player) || FeralPounce.resolvingFangHit(player) || FeralClawSweep.secondary(player,event.getEntity(),source) || event.getAmount() <= 0) return;
         var target = event.getEntity();
         event.setAmount(event.getAmount() + 5 + FeralImplants.meleeBonus(player) + FeralImplants.rageHit(player,target));
     }
