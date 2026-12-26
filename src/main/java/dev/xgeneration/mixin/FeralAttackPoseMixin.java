@@ -37,6 +37,7 @@ abstract class FeralAttackPoseMixin {
                                              float yaw,float pitch,CallbackInfo ci){
         var model=(HumanoidModel<?>)(Object)this;
         if(WolverineHandRenderScope.active())return;
+        FeralCombatClient.poseFang(model,entity,Minecraft.getInstance().getFrameTime());
         xgeneration$upperOffsets=FeralTraversalClient.poseClimbBody(model,entity);
         if(xgeneration$upperOffsets==null)xgeneration$upperOffsets=FeralCombatClient.poseRunningClawLean(model,entity,
             Minecraft.getInstance().getFrameTime());

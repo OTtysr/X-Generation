@@ -272,7 +272,7 @@ public final class FeralImplants {
         if (!(event.getAmount() > 0)) return;
         var source = event.getSource();
         if (source.is(DamageTypes.PLAYER_ATTACK) && source.getDirectEntity() instanceof ServerPlayer attacker
-                && hasPower(attacker) && FeralAbility.clawsOut(attacker) && vibranium(material(attacker))) {
+                && hasPower(attacker) && FeralAbility.clawsOut(attacker) && !FeralPounce.resolvingFangHit(attacker) && !FeralClawSweep.secondary(attacker,event.getEntity(),source) && vibranium(material(attacker))) {
             var charge = CHARGES.get(attacker);
             if (charge != null && attacker.tickCount < charge.expires()) {
                 CHARGES.remove(attacker);

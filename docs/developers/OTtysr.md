@@ -1,5 +1,22 @@
 # @OTtysr
 
+## 2026-12-27（北京时间） / @OTtysr / 工具 CodeBuddy · 接入镀铬沙漠之鹰武器（T-25，第一人称起步手感 + 动画接入点）
+
+- **分支及基线提交**：独立工作区 `D:\Chatgpt_Gemini\.worktrees\desert-eagle`，分支 `codex/OTtysr/desert-eagle`，基线 `431427e`（`origin/main`，含剑齿虎与金刚狼/剑齿虎爪击更新）。
+- **本次目标与涉及文件**：
+  - **物品与注册**：`src/main/java/dev/xgeneration/weapon/DesertEagle.java`、`DesertEagleFeel.java`、`DesertEagleNet.java`、`client/DesertEagleClient.java`、`client/DesertEagleViewmodel.java`；`src/main/java/dev/xgeneration/XGeneration.java` 注册物品、创造标签与网络。7 发弹匣、左键半自动射击（服务端射线判定、腰射/开镜/移动散布、爆头 1.5 倍）、右键瞄准（FOV 收束）、R 换弹（0–9 卸弹匣、9–21 装弹匣、21–30 两次拉套筒、30–34 回位，共 34 刻），弹药/换弹/命中/击杀/爆头状态双向同步。
+  - **模型与渲染**：复制建模助手原模型 `geo/item/chrome_desert_eagle.geo.json` 与 `textures/item/chrome_desert_eagle.png`（与桌面 `镀铬沙漠之鹰（446）` 逐字节一致）；`models/item/desert_eagle.json`（`builtin/entity`）；第一人称 `root`/`grip`/`slide` 骨骼渲染（套筒后坐 `slide.x`），物品栏/地面/第三人称走 `BlockEntityWithoutLevelRenderer`。
+  - **第一人称起步动作与动画接入点**：`DesertEagleViewmodel.sample(...)` 输出 `Pose(tx,ty,tz,rx,ry,rz,slidePx)`，当前为程序化占位（待机呼吸、行走摆动、转向滞后、开火后坐/套筒复进、换弹三段式）；动画师交付关键帧后仅替换该采样实现即可，渲染/网络/特效不动。
+  - **表现层**：动态准星（随散布/后坐张开）、命中/爆头/击杀标记、弹匣刻度与换弹填充条、镜头震动/FOV、弹道曳光线、分层枪声与枪口/命中粒子。
+  - **调研文档**：`docs/weapons/desert-eagle-fps-feel.md`（第一人称 FPS 手感调研：Destiny GDC 2013、Duffin 第一人称动画、暗区突围四层后坐、arXiv:2208.06155 打击感研究、Game Feel、TaCZ 状态机、VALORANT 一致性等；含分动作时间轴、缓动、cue 清单与验收清单，第 11 节为程序接入点对照）。
+  - **语言与测试**：`assets/xgeneration/lang/{zh_cn,en_us}.json` 新增物品名、弹药提示、操作说明与按键分类；`src/test/java/dev/xgeneration/weapon/DesertEagleFeelCheck.java` 离线校验资源/语言/曲线/换弹节拍/视图模型通道。
+  - 未改动 T-19/T-21 或任何已合入角色内容；只提交工作区自身文件。
+- **验证命令、实际结果、未测项目**：
+  - JDK 17（PrismLauncher `java-runtime-gamma`），`.\gradlew.bat --offline build --console=plain` -> `BUILD SUCCESSFUL in 59s`（含 `verifyProductionRefmap`、`jar`、`reobfJar`）；产物 `build/libs/x-generation-forge-1.20.1-1.0.0-alpha.30.jar`（`6774823` 字节），已确认包含武器类与 geo/贴图/物品模型资源。
+  - `java -cp "build/classes/java/main;build/classes/java/test" dev.xgeneration.weapon.DesertEagleFeelCheck` -> `DesertEagleFeelCheck PASS`。
+  - **未测项目**：尚未 `runClient` 实机验收——第一人称持枪位置/朝向与套筒后坐方向、开镜准星与弹着一致性、换弹动画与音效对拍、物品栏/第三人称模型姿态、联机双人同步、爆头判定与平衡数值均待实机确认；未做性能与光影兼容测试。动画师关键帧动画尚未制作，当前为程序化占位动作。
+- **待处理事项、是否可合并、关联 PR**：待实机验收与动画师动作替换后再合入 `main`；本轮仅本地提交于 `codex/OTtysr/desert-eagle`，未推送、未开 PR。
+
 ## 2026-12-26（北京时间） / @OTtysr / 工具 豆包 · 快银 PvP 调整：对玩家左键不再无敌且更难连击/可被躲开，右键风对玩家减弱允许缓慢靠近
 
 - **分支及基线提交**：`D:\Chatgpt_Gemini`，分支 `main`，基线 `911eee9` → `4f489dc`，已推送 `origin/main`，随后本地 `git reset --hard origin/main` 保持与远端一致。

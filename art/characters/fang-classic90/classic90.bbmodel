@@ -1,0 +1,4054 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "geckolib_model",
+    "box_uv": false
+  },
+  "name": "Fang Classic 90",
+  "model_identifier": "fang_classic90",
+  "geckolib_model_type": "armor",
+  "resolution": {
+    "width": 64,
+    "height": 64
+  },
+  "elements": [
+    {
+      "name": "Brown central bodice / angular amber sides",
+      "uuid": "55b29d79-9e0d-57bb-9346-6f4c0c7281af",
+      "type": "cube",
+      "from": [
+        -4.045,
+        12.02,
+        -2.045
+      ],
+      "to": [
+        4.045,
+        24.015,
+        2.045
+      ],
+      "origin": [
+        0.0,
+        18.0175,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            8,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0,
+            24,
+            4,
+            36
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            12,
+            8,
+            24
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            4,
+            24,
+            8,
+            36
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            60,
+            8,
+            64
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            40,
+            8,
+            48,
+            12
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Raised chest cloth -1",
+      "uuid": "0f749143-1e3d-55f7-854d-56d2459bafc6",
+      "type": "cube",
+      "from": [
+        -3.12,
+        19.85,
+        -2.13
+      ],
+      "to": [
+        -0.28,
+        22.8,
+        -2.035
+      ],
+      "origin": [
+        -1.7,
+        21.325,
+        -2.0825
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            16,
+            17,
+            19
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            33,
+            13,
+            36
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            14,
+            16,
+            17,
+            19
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            33,
+            13,
+            36
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8,
+            63,
+            11,
+            64
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            22,
+            17,
+            23
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Raised chest cloth 1",
+      "uuid": "e139cbe7-f431-5f29-99aa-2c959308b59d",
+      "type": "cube",
+      "from": [
+        0.28,
+        19.85,
+        -2.13
+      ],
+      "to": [
+        3.12,
+        22.8,
+        -2.035
+      ],
+      "origin": [
+        1.7,
+        21.325,
+        -2.0825
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            19,
+            17,
+            22
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            33,
+            13,
+            36
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            14,
+            19,
+            17,
+            22
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            33,
+            13,
+            36
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8,
+            63,
+            11,
+            64
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            22,
+            17,
+            23
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Tiger stripe sleeve and leather glove right",
+      "uuid": "72cae58a-db0a-5e2d-bf00-561f00be68de",
+      "type": "cube",
+      "from": [
+        -8.04,
+        12.02,
+        -2.045
+      ],
+      "to": [
+        -3.96,
+        23.99,
+        2.045
+      ],
+      "origin": [
+        -6.0,
+        18.005,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            36,
+            4,
+            48
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            4,
+            36,
+            8,
+            48
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            48,
+            4,
+            60
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            4,
+            48,
+            8,
+            60
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8,
+            59,
+            12,
+            63
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            18,
+            12,
+            22,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Leather glove cuff right",
+      "uuid": "b1bcf3a0-a3e0-5b67-a0fc-ed25e2b9b614",
+      "type": "cube",
+      "from": [
+        -8.055,
+        14.9,
+        -2.065
+      ],
+      "to": [
+        -3.945,
+        16.75,
+        2.065
+      ],
+      "origin": [
+        -6.0,
+        15.825,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            44,
+            12,
+            48,
+            14
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            44,
+            14,
+            48,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            48,
+            12,
+            52,
+            14
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            44,
+            14,
+            48,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            22,
+            12,
+            26,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            18,
+            12,
+            22,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Brown trunks and striped thigh right",
+      "uuid": "15b38f0d-c354-5861-b3ee-1c3073cd0553",
+      "type": "cube",
+      "from": [
+        -4.035,
+        0.035,
+        -2.025
+      ],
+      "to": [
+        -0.013,
+        11.985,
+        2.025
+      ],
+      "origin": [
+        -2.024,
+        6.01,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            0,
+            12,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            0,
+            16,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            16,
+            0,
+            20,
+            12
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            20,
+            0,
+            24,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            18,
+            12,
+            22,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            26,
+            12,
+            30,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Gold calf boot with brown toe right",
+      "uuid": "d12d0b66-9058-579f-8372-9c791f32f723",
+      "type": "cube",
+      "from": [
+        -4.065,
+        0.018,
+        -2.095
+      ],
+      "to": [
+        0.014,
+        5.88,
+        2.095
+      ],
+      "origin": [
+        -2.0255,
+        2.949,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            12,
+            12,
+            18
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            8,
+            18,
+            12,
+            24
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            8,
+            24,
+            12,
+            30
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            8,
+            30,
+            12,
+            36
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            30,
+            12,
+            34,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            34,
+            12,
+            38,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Toe panel right",
+      "uuid": "97e6bde5-069e-5928-a269-e584b1b9faf3",
+      "type": "cube",
+      "from": [
+        -3.615,
+        0.04,
+        -2.15
+      ],
+      "to": [
+        -0.436,
+        0.94,
+        -2.075
+      ],
+      "origin": [
+        -2.0255,
+        0.49,
+        -2.1125
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            23,
+            17,
+            24
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            4,
+            64,
+            5
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            14,
+            24,
+            17,
+            25
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            4,
+            64,
+            5
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8,
+            63,
+            11,
+            64
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            22,
+            17,
+            23
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Tiger stripe sleeve and leather glove left",
+      "uuid": "6bb6e7af-ad2a-538d-aa51-2c79c3257573",
+      "type": "cube",
+      "from": [
+        3.96,
+        12.02,
+        -2.045
+      ],
+      "to": [
+        8.04,
+        23.99,
+        2.045
+      ],
+      "origin": [
+        6.0,
+        18.005,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            24,
+            0,
+            28,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            4,
+            48,
+            8,
+            60
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            28,
+            0,
+            32,
+            12
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            4,
+            36,
+            8,
+            48
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8,
+            59,
+            12,
+            63
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            18,
+            12,
+            22,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Leather glove cuff left",
+      "uuid": "d4f91a98-8bf4-5c10-b168-02a3d5de1546",
+      "type": "cube",
+      "from": [
+        3.945,
+        14.9,
+        -2.065
+      ],
+      "to": [
+        8.055,
+        16.75,
+        2.065
+      ],
+      "origin": [
+        6.0,
+        15.825,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            48,
+            12,
+            52,
+            14
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            44,
+            14,
+            48,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            48,
+            12,
+            52,
+            14
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            44,
+            14,
+            48,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            22,
+            12,
+            26,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            18,
+            12,
+            22,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Brown trunks and striped thigh left",
+      "uuid": "7c545f52-6a29-5402-bf3b-10d169e56774",
+      "type": "cube",
+      "from": [
+        0.013,
+        0.035,
+        -2.025
+      ],
+      "to": [
+        4.035,
+        11.985,
+        2.025
+      ],
+      "origin": [
+        2.024,
+        6.01,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            32,
+            0,
+            36,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            20,
+            0,
+            24,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            36,
+            0,
+            40,
+            12
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            0,
+            16,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            18,
+            12,
+            22,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            26,
+            12,
+            30,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Gold calf boot with brown toe left",
+      "uuid": "06f60274-0fbf-50d8-b146-cf8e7e56a252",
+      "type": "cube",
+      "from": [
+        -0.014,
+        0.018,
+        -2.095
+      ],
+      "to": [
+        4.065,
+        5.88,
+        2.095
+      ],
+      "origin": [
+        2.0255,
+        2.949,
+        0.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            36,
+            12,
+            42
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            8,
+            18,
+            12,
+            24
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            8,
+            24,
+            12,
+            30
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            8,
+            30,
+            12,
+            36
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            30,
+            12,
+            34,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            34,
+            12,
+            38,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Toe panel left",
+      "uuid": "03048c99-15ce-5ce7-9e2d-3f5dbcafba17",
+      "type": "cube",
+      "from": [
+        0.436,
+        0.04,
+        -2.15
+      ],
+      "to": [
+        3.615,
+        0.94,
+        -2.075
+      ],
+      "origin": [
+        2.0255,
+        0.49,
+        -2.1125
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            23,
+            17,
+            24
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            4,
+            64,
+            5
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            14,
+            24,
+            17,
+            25
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            4,
+            64,
+            5
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8,
+            63,
+            11,
+            64
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            22,
+            17,
+            23
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Rear mantle base",
+      "uuid": "7f307acc-6cd1-5cf5-a19d-c0eaafc3ec96",
+      "type": "cube",
+      "from": [
+        -4.5,
+        21.8,
+        1.94
+      ],
+      "to": [
+        4.5,
+        24.05,
+        4.8
+      ],
+      "origin": [
+        0.0,
+        22.925,
+        3.37
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            40,
+            6,
+            49,
+            8
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            60,
+            14,
+            63,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            40,
+            6,
+            49,
+            8
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            60,
+            14,
+            63,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            40,
+            0,
+            49,
+            3
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            40,
+            3,
+            49,
+            6
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Tall folded nape collar",
+      "uuid": "424ca929-df0d-53b7-8998-1ab7674ba750",
+      "type": "cube",
+      "from": [
+        -4.12,
+        23.8,
+        4.05
+      ],
+      "to": [
+        4.12,
+        28.1,
+        5.45
+      ],
+      "origin": [
+        0.0,
+        25.95,
+        4.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            49,
+            0,
+            57,
+            4
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            48,
+            8,
+            49,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            49,
+            0,
+            57,
+            4
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            48,
+            8,
+            49,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            49,
+            4,
+            57,
+            5
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            49,
+            5,
+            57,
+            6
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Back fur underlap",
+      "uuid": "9e2d79f9-e6e1-505f-85b1-5fe22679a325",
+      "type": "cube",
+      "from": [
+        -3.25,
+        20.95,
+        2.06
+      ],
+      "to": [
+        3.25,
+        23.45,
+        3.0
+      ],
+      "origin": [
+        0.0,
+        22.2,
+        2.53
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            57,
+            10,
+            63,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            57,
+            10,
+            63,
+            12
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            49,
+            11,
+            55,
+            12
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            57,
+            4,
+            63,
+            5
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Nape shag lock 0",
+      "uuid": "af8be9f9-8f28-5c8b-a13c-4297065e7f66",
+      "type": "cube",
+      "from": [
+        -3.7,
+        26.65,
+        5.03
+      ],
+      "to": [
+        -1.95,
+        29.02,
+        6.15
+      ],
+      "origin": [
+        -2.825,
+        27.835,
+        5.59
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            45,
+            14,
+            47
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            45,
+            14,
+            47
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            12,
+            61,
+            14,
+            62
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            62,
+            14,
+            63
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Nape shag lock 1",
+      "uuid": "c5cfdfd7-81b4-5823-8b8c-96fc5c6f7652",
+      "type": "cube",
+      "from": [
+        -1.85,
+        26.3,
+        5.03
+      ],
+      "to": [
+        -0.1,
+        28.55,
+        6.29
+      ],
+      "origin": [
+        -0.975,
+        27.425,
+        5.66
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            47,
+            14,
+            49
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            47,
+            14,
+            49
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            12,
+            61,
+            14,
+            62
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            63,
+            14,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Nape shag lock 2",
+      "uuid": "435f6fc8-33c6-5105-a2ec-0a784a2d2ff6",
+      "type": "cube",
+      "from": [
+        0.0,
+        26.45,
+        5.03
+      ],
+      "to": [
+        1.75,
+        29.18,
+        6.23
+      ],
+      "origin": [
+        0.875,
+        27.815,
+        5.63
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            24,
+            14,
+            27
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            13,
+            33,
+            14,
+            36
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            24,
+            14,
+            27
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            13,
+            33,
+            14,
+            36
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            14,
+            29,
+            16,
+            30
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            62,
+            14,
+            63
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Nape shag lock 3",
+      "uuid": "45f71446-ac64-5836-be81-08bb49c4a017",
+      "type": "cube",
+      "from": [
+        1.83,
+        26.4,
+        5.03
+      ],
+      "to": [
+        3.58,
+        28.72,
+        6.35
+      ],
+      "origin": [
+        2.705,
+        27.56,
+        5.69
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            49,
+            14,
+            51
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            49,
+            14,
+            51
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            14,
+            30,
+            16,
+            31
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            63,
+            14,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Back central hanging lock",
+      "uuid": "e41da442-5349-51dd-9dc5-aa52e998734e",
+      "type": "cube",
+      "from": [
+        -1.25,
+        20.35,
+        2.85
+      ],
+      "to": [
+        1.25,
+        22.45,
+        3.55
+      ],
+      "origin": [
+        0.0,
+        21.4,
+        3.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            51,
+            14,
+            53
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            51,
+            14,
+            53
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            14,
+            29,
+            16,
+            30
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            62,
+            14,
+            63
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Inner mane fold right",
+      "uuid": "653f738d-11fa-5697-a95e-412f0c410ecf",
+      "type": "cube",
+      "from": [
+        -5.95,
+        22.65,
+        -1.65
+      ],
+      "to": [
+        -4.02,
+        27.48,
+        4.45
+      ],
+      "origin": [
+        -4.985,
+        25.065,
+        1.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            54,
+            10,
+            59
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            49,
+            6,
+            55,
+            11
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            8,
+            54,
+            10,
+            59
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            49,
+            6,
+            55,
+            11
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            55,
+            6,
+            57,
+            12
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            8,
+            42,
+            10,
+            48
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Shoulder mane lobe right",
+      "uuid": "c9ce7e23-8c11-51b8-b1a4-780c9d749d50",
+      "type": "cube",
+      "from": [
+        -7.35,
+        22.35,
+        -2.35
+      ],
+      "to": [
+        -5.68,
+        26.32,
+        3.55
+      ],
+      "origin": [
+        -6.515,
+        24.335,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            52,
+            12,
+            54,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            57,
+            0,
+            63,
+            4
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            52,
+            12,
+            54,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            57,
+            0,
+            63,
+            4
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            10,
+            42,
+            12,
+            48
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            8,
+            48,
+            10,
+            54
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Tall side collar crest right",
+      "uuid": "077e2bea-49ea-5179-be22-7fd9f1899781",
+      "type": "cube",
+      "from": [
+        -6.08,
+        27.15,
+        0.38
+      ],
+      "to": [
+        -4.48,
+        28.68,
+        4.72
+      ],
+      "origin": [
+        -5.28,
+        27.915,
+        2.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            53,
+            14,
+            55
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            48,
+            14,
+            52,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            53,
+            14,
+            55
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            48,
+            14,
+            52,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            54,
+            12,
+            56,
+            16
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            56,
+            12,
+            58,
+            16
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Rear side fur point right",
+      "uuid": "a63c7516-23a0-5e5d-8cb8-79ce05f69d6d",
+      "type": "cube",
+      "from": [
+        -6.73,
+        25.9,
+        3.6
+      ],
+      "to": [
+        -5.25,
+        28.05,
+        5.25
+      ],
+      "origin": [
+        -5.99,
+        26.975,
+        4.425
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            31,
+            15,
+            33
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            55,
+            14,
+            57
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            14,
+            31,
+            15,
+            33
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            55,
+            14,
+            57
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            15,
+            31,
+            16,
+            33
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outer shoulder lock A right",
+      "uuid": "59d4810b-382a-5b97-9d1d-0822d88dc2c6",
+      "type": "cube",
+      "from": [
+        -7.85,
+        23.35,
+        -1.08
+      ],
+      "to": [
+        -6.65,
+        25.75,
+        1.22
+      ],
+      "origin": [
+        -7.25,
+        24.55,
+        0.07
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            31,
+            17,
+            33
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            57,
+            14,
+            59
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            16,
+            31,
+            17,
+            33
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            57,
+            14,
+            59
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outer shoulder lock B right",
+      "uuid": "e8646eba-e5d0-5ba5-9066-e3578128202d",
+      "type": "cube",
+      "from": [
+        -7.62,
+        22.18,
+        1.85
+      ],
+      "to": [
+        -6.68,
+        24.18,
+        3.18
+      ],
+      "origin": [
+        -7.15,
+        23.18,
+        2.515
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            11,
+            63,
+            12,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Front hanging collar slab right",
+      "uuid": "cb15ba48-9bc0-501b-b15e-c6c0063a1063",
+      "type": "cube",
+      "from": [
+        -6.9,
+        22.0,
+        -3.07
+      ],
+      "to": [
+        -4.13,
+        25.87,
+        -1.66
+      ],
+      "origin": [
+        -5.515,
+        23.935,
+        -2.365
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            38,
+            12,
+            41,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            0,
+            64,
+            4
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            38,
+            12,
+            41,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            0,
+            64,
+            4
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            14,
+            25,
+            17,
+            26
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            26,
+            17,
+            27
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Face-side hanging lock A right",
+      "uuid": "0e133fb5-da82-564d-828f-191cc4f605eb",
+      "type": "cube",
+      "from": [
+        -5.75,
+        23.55,
+        -3.53
+      ],
+      "to": [
+        -4.5,
+        26.25,
+        -2.55
+      ],
+      "origin": [
+        -5.125,
+        24.9,
+        -3.04
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            36,
+            13,
+            39
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            36,
+            13,
+            39
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            36,
+            13,
+            39
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            36,
+            13,
+            39
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outside chest lock B right",
+      "uuid": "c3fbf47a-ac7d-5a95-b008-9a9ae3664051",
+      "type": "cube",
+      "from": [
+        -7.06,
+        22.28,
+        -3.42
+      ],
+      "to": [
+        -6.05,
+        24.7,
+        -2.55
+      ],
+      "origin": [
+        -6.555,
+        23.49,
+        -2.985
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            14,
+            31,
+            15,
+            33
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            14,
+            31,
+            15,
+            33
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            14,
+            31,
+            15,
+            33
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            14,
+            31,
+            15,
+            33
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            11,
+            63,
+            12,
+            64
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Shoulder fringe root right",
+      "uuid": "7023b1c6-326b-520c-9f7e-47729d187371",
+      "type": "cube",
+      "from": [
+        -6.58,
+        20.8,
+        -3.06
+      ],
+      "to": [
+        -4.3,
+        23.35,
+        -1.92
+      ],
+      "origin": [
+        -5.44,
+        22.075,
+        -2.49
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            27,
+            14,
+            30
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            13,
+            36,
+            14,
+            39
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            27,
+            14,
+            30
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            13,
+            36,
+            14,
+            39
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            12,
+            61,
+            14,
+            62
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            62,
+            14,
+            63
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Shoulder fringe point right",
+      "uuid": "ec2be5c0-1c2d-5028-9275-e9b0e5bd2ac2",
+      "type": "cube",
+      "from": [
+        -5.65,
+        19.7,
+        -3.18
+      ],
+      "to": [
+        -4.64,
+        21.65,
+        -2.44
+      ],
+      "origin": [
+        -5.145,
+        20.675,
+        -2.81
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            31,
+            17,
+            33
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            16,
+            31,
+            17,
+            33
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outer shorter fringe lock right",
+      "uuid": "9523e485-3f11-5b5b-b863-14f2424ef89a",
+      "type": "cube",
+      "from": [
+        -6.65,
+        20.95,
+        -3.15
+      ],
+      "to": [
+        -5.62,
+        22.42,
+        -2.52
+      ],
+      "origin": [
+        -6.135,
+        21.685,
+        -2.835
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            16,
+            30,
+            17,
+            31
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            11,
+            63,
+            12,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Inner mane fold left",
+      "uuid": "e18fee05-c96c-5fab-bf2f-f396b2d36ad9",
+      "type": "cube",
+      "from": [
+        4.02,
+        22.65,
+        -1.65
+      ],
+      "to": [
+        5.95,
+        27.48,
+        4.45
+      ],
+      "origin": [
+        4.985,
+        25.065,
+        1.4
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            10,
+            54,
+            12,
+            59
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            57,
+            5,
+            63,
+            10
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            10,
+            54,
+            12,
+            59
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            57,
+            5,
+            63,
+            10
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            10,
+            42,
+            12,
+            48
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            8,
+            48,
+            10,
+            54
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Shoulder mane lobe left",
+      "uuid": "68fcff55-c762-5c49-91e4-44b10f5a6bf9",
+      "type": "cube",
+      "from": [
+        5.68,
+        22.35,
+        -2.35
+      ],
+      "to": [
+        7.35,
+        26.32,
+        3.55
+      ],
+      "origin": [
+        6.515,
+        24.335,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            58,
+            12,
+            60,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            12,
+            18,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            58,
+            12,
+            60,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            12,
+            18,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            10,
+            48,
+            12,
+            54
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            8,
+            42,
+            10,
+            48
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Tall side collar crest left",
+      "uuid": "a177005b-9e3e-5f67-bef2-f28dbea9d455",
+      "type": "cube",
+      "from": [
+        4.48,
+        27.15,
+        0.38
+      ],
+      "to": [
+        6.08,
+        28.95,
+        4.72
+      ],
+      "origin": [
+        5.28,
+        28.05,
+        2.55
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            55,
+            14,
+            57
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            60,
+            12,
+            64,
+            14
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            55,
+            14,
+            57
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            60,
+            12,
+            64,
+            14
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            12,
+            16,
+            14,
+            20
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            20,
+            14,
+            24
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Rear side fur point left",
+      "uuid": "8f0857d1-19af-5a1e-9711-7ffc2729edf4",
+      "type": "cube",
+      "from": [
+        5.25,
+        25.9,
+        3.6
+      ],
+      "to": [
+        6.73,
+        28.25,
+        5.25
+      ],
+      "origin": [
+        5.99,
+        27.075,
+        4.425
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            59,
+            14,
+            61
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            59,
+            14,
+            61
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            33,
+            15,
+            35
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outer shoulder lock A left",
+      "uuid": "03d56af4-0b61-58ef-864a-5ee20377be78",
+      "type": "cube",
+      "from": [
+        6.65,
+        23.35,
+        -1.08
+      ],
+      "to": [
+        7.85,
+        25.75,
+        1.22
+      ],
+      "origin": [
+        7.25,
+        24.55,
+        0.07
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            51,
+            14,
+            53
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            51,
+            14,
+            53
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            15,
+            33,
+            16,
+            35
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            33,
+            15,
+            35
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outer shoulder lock B left",
+      "uuid": "af9f94d6-73f5-5e2f-81dc-6cd92e6dc5a1",
+      "type": "cube",
+      "from": [
+        6.68,
+        22.18,
+        1.85
+      ],
+      "to": [
+        7.62,
+        24.18,
+        3.18
+      ],
+      "origin": [
+        7.15,
+        23.18,
+        2.515
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            10,
+            64,
+            12
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            16,
+            30,
+            17,
+            31
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Front hanging collar slab left",
+      "uuid": "12685287-10a1-531c-b490-2a7e6e87ed4f",
+      "type": "cube",
+      "from": [
+        4.13,
+        22.0,
+        -3.07
+      ],
+      "to": [
+        6.9,
+        25.87,
+        -1.66
+      ],
+      "origin": [
+        5.515,
+        23.935,
+        -2.365
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            41,
+            12,
+            44,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            5,
+            64,
+            9
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            41,
+            12,
+            44,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            5,
+            64,
+            9
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            14,
+            27,
+            17,
+            28
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            14,
+            28,
+            17,
+            29
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Face-side hanging lock A left",
+      "uuid": "724e82e1-f1c2-5422-9b9c-ba1f42968754",
+      "type": "cube",
+      "from": [
+        4.5,
+        23.55,
+        -3.53
+      ],
+      "to": [
+        5.75,
+        26.25,
+        -2.55
+      ],
+      "origin": [
+        5.125,
+        24.9,
+        -3.04
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            39,
+            13,
+            42
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            13,
+            39,
+            14,
+            42
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            39,
+            13,
+            42
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            13,
+            39,
+            14,
+            42
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            11,
+            63,
+            12,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outside chest lock B left",
+      "uuid": "7d299839-52b8-57b9-919a-19bedcce91ed",
+      "type": "cube",
+      "from": [
+        6.05,
+        22.28,
+        -3.42
+      ],
+      "to": [
+        7.06,
+        24.7,
+        -2.55
+      ],
+      "origin": [
+        6.555,
+        23.49,
+        -2.985
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            14,
+            64,
+            16
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            11,
+            63,
+            12,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Shoulder fringe root left",
+      "uuid": "3a9e5a4b-cee9-59a5-add0-d3609904967c",
+      "type": "cube",
+      "from": [
+        4.3,
+        20.8,
+        -3.06
+      ],
+      "to": [
+        6.58,
+        23.35,
+        -1.92
+      ],
+      "origin": [
+        5.44,
+        22.075,
+        -2.49
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            30,
+            14,
+            33
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12,
+            42,
+            13,
+            45
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12,
+            30,
+            14,
+            33
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12,
+            42,
+            13,
+            45
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            14,
+            35,
+            16,
+            36
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            12,
+            63,
+            14,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Shoulder fringe point left",
+      "uuid": "12acc8c5-01b3-5c56-8bcb-21d2b56b9a80",
+      "type": "cube",
+      "from": [
+        4.64,
+        19.9,
+        -3.18
+      ],
+      "to": [
+        5.65,
+        21.65,
+        -2.44
+      ],
+      "origin": [
+        5.145,
+        20.775,
+        -2.81
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            13,
+            42,
+            14,
+            44
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            16,
+            30,
+            17,
+            31
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            11,
+            63,
+            12,
+            64
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Outer shorter fringe lock left",
+      "uuid": "e533b318-9f26-5231-ab75-c7ea6432da1b",
+      "type": "cube",
+      "from": [
+        5.62,
+        20.95,
+        -3.15
+      ],
+      "to": [
+        6.65,
+        22.42,
+        -2.52
+      ],
+      "origin": [
+        6.135,
+        21.685,
+        -2.835
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "box_uv": false,
+      "inflate": 0,
+      "export": true,
+      "faces": {
+        "north": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            63,
+            9,
+            64,
+            10
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            11,
+            63,
+            12,
+            64
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            16,
+            29,
+            17,
+            30
+          ],
+          "texture": 0
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "head",
+      "uuid": "77e665db-453f-5872-a6fb-1d87eebfaff8",
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    },
+    {
+      "name": "body",
+      "uuid": "b71ed2a9-3280-5229-875b-abb727e52fd7",
+      "origin": [
+        0,
+        24,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    },
+    {
+      "name": "right_arm",
+      "uuid": "1149d3e8-2a85-5499-b13f-e7df88fb20d3",
+      "origin": [
+        -5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    },
+    {
+      "name": "left_arm",
+      "uuid": "e0ba7a0f-accd-5d6c-86ea-c5458334c7c5",
+      "origin": [
+        5,
+        22,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    },
+    {
+      "name": "right_leg",
+      "uuid": "e1c62b1a-0879-5c93-90c1-a0c1a4a22b75",
+      "origin": [
+        -1.9,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    },
+    {
+      "name": "left_leg",
+      "uuid": "d1820acd-ea6b-5701-9a98-428197d0b558",
+      "origin": [
+        1.9,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    },
+    {
+      "name": "right_boot",
+      "uuid": "aceaeddf-ab61-58b7-a6de-9d72f3b3d476",
+      "origin": [
+        -1.9,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    },
+    {
+      "name": "left_boot",
+      "uuid": "2e285808-e622-52ad-8382-56d580f7a0a8",
+      "origin": [
+        1.9,
+        12,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "isOpen": false,
+      "export": true,
+      "visibility": true,
+      "children": []
+    }
+  ],
+  "outliner": [
+    {
+      "uuid": "77e665db-453f-5872-a6fb-1d87eebfaff8",
+      "isOpen": false,
+      "children": []
+    },
+    {
+      "uuid": "b71ed2a9-3280-5229-875b-abb727e52fd7",
+      "isOpen": false,
+      "children": [
+        "55b29d79-9e0d-57bb-9346-6f4c0c7281af",
+        "0f749143-1e3d-55f7-854d-56d2459bafc6",
+        "e139cbe7-f431-5f29-99aa-2c959308b59d",
+        "7f307acc-6cd1-5cf5-a19d-c0eaafc3ec96",
+        "424ca929-df0d-53b7-8998-1ab7674ba750",
+        "9e2d79f9-e6e1-505f-85b1-5fe22679a325",
+        "af8be9f9-8f28-5c8b-a13c-4297065e7f66",
+        "c5cfdfd7-81b4-5823-8b8c-96fc5c6f7652",
+        "435f6fc8-33c6-5105-a2ec-0a784a2d2ff6",
+        "45f71446-ac64-5836-be81-08bb49c4a017",
+        "e41da442-5349-51dd-9dc5-aa52e998734e",
+        "653f738d-11fa-5697-a95e-412f0c410ecf",
+        "c9ce7e23-8c11-51b8-b1a4-780c9d749d50",
+        "077e2bea-49ea-5179-be22-7fd9f1899781",
+        "a63c7516-23a0-5e5d-8cb8-79ce05f69d6d",
+        "59d4810b-382a-5b97-9d1d-0822d88dc2c6",
+        "e8646eba-e5d0-5ba5-9066-e3578128202d",
+        "cb15ba48-9bc0-501b-b15e-c6c0063a1063",
+        "0e133fb5-da82-564d-828f-191cc4f605eb",
+        "c3fbf47a-ac7d-5a95-b008-9a9ae3664051",
+        "e18fee05-c96c-5fab-bf2f-f396b2d36ad9",
+        "68fcff55-c762-5c49-91e4-44b10f5a6bf9",
+        "a177005b-9e3e-5f67-bef2-f28dbea9d455",
+        "8f0857d1-19af-5a1e-9711-7ffc2729edf4",
+        "03d56af4-0b61-58ef-864a-5ee20377be78",
+        "af9f94d6-73f5-5e2f-81dc-6cd92e6dc5a1",
+        "12685287-10a1-531c-b490-2a7e6e87ed4f",
+        "724e82e1-f1c2-5422-9b9c-ba1f42968754",
+        "7d299839-52b8-57b9-919a-19bedcce91ed"
+      ]
+    },
+    {
+      "uuid": "1149d3e8-2a85-5499-b13f-e7df88fb20d3",
+      "isOpen": false,
+      "children": [
+        "72cae58a-db0a-5e2d-bf00-561f00be68de",
+        "b1bcf3a0-a3e0-5b67-a0fc-ed25e2b9b614",
+        "7023b1c6-326b-520c-9f7e-47729d187371",
+        "ec2be5c0-1c2d-5028-9275-e9b0e5bd2ac2",
+        "9523e485-3f11-5b5b-b863-14f2424ef89a"
+      ]
+    },
+    {
+      "uuid": "e0ba7a0f-accd-5d6c-86ea-c5458334c7c5",
+      "isOpen": false,
+      "children": [
+        "6bb6e7af-ad2a-538d-aa51-2c79c3257573",
+        "d4f91a98-8bf4-5c10-b168-02a3d5de1546",
+        "3a9e5a4b-cee9-59a5-add0-d3609904967c",
+        "12acc8c5-01b3-5c56-8bcb-21d2b56b9a80",
+        "e533b318-9f26-5231-ab75-c7ea6432da1b"
+      ]
+    },
+    {
+      "uuid": "e1c62b1a-0879-5c93-90c1-a0c1a4a22b75",
+      "isOpen": false,
+      "children": [
+        "15b38f0d-c354-5861-b3ee-1c3073cd0553",
+        {
+          "uuid": "aceaeddf-ab61-58b7-a6de-9d72f3b3d476",
+          "isOpen": false,
+          "children": [
+            "d12d0b66-9058-579f-8372-9c791f32f723",
+            "97e6bde5-069e-5928-a269-e584b1b9faf3"
+          ]
+        }
+      ]
+    },
+    {
+      "uuid": "d1820acd-ea6b-5701-9a98-428197d0b558",
+      "isOpen": false,
+      "children": [
+        "7c545f52-6a29-5402-bf3b-10d169e56774",
+        {
+          "uuid": "2e285808-e622-52ad-8382-56d580f7a0a8",
+          "isOpen": false,
+          "children": [
+            "06f60274-0fbf-50d8-b146-cf8e7e56a252",
+            "03048c99-15ce-5ce7-9e2d-3f5dbcafba17"
+          ]
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "name": "classic90.png",
+      "relative_path": "classic90.png",
+      "mode": "bitmap",
+      "id": "0",
+      "uuid": "5347fddb-4c5c-5ada-9f9a-4ba8e53f95b0",
+      "width": 64,
+      "height": 64,
+      "uv_width": 64,
+      "uv_height": 64,
+      "visible": true,
+      "saved": true,
+      "internal": true,
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAII0lEQVR4nN1bb2hVZRh/djyS5LBlorK569CrwSRJ2eyD6BCsL5pbfRDKYgSZGPvihxGEQ+r6zUACS8wg/NKHPkSSfpHVWiFEikqwUdu4zNlEZaXNzYwci9/73t85z3nvOfeO/oDn/ODunvfPOfc87/O8z7/3Wc0bz6yera9bKMD1O9PmW7cLnTNy/PQiWZNbIv0/Xi0bB9rWr5ThsQnZ3z5p2rWNOZm6NiZjI/fl7MBScy/G3fl8hnu//r0jHxyQifFRWdLQJATaqzZukcmb10z7Sn+vrMjnzZxFyxrl288+ibSLl74L7tdzAQ/E4Mc2tT5pCMMH1+jDNYghAQDna2AMfZiLz6PL1wRjO9bdMt98np7PMfd+/Xtx0MT/G1zp7xUPP/b4sifk9s1fgwFco4+Eui8T93LsO3B4XPZ1fWMIAXL5BdKx60FEAgD0YSzumfra5T44qonHeCXuo53EfcDfvqEovZel7AXBQ4wdObbIiGbv5VVmHB9KAefj2s6VYMtgIQqdIYGHDrfKrQtfmW3RvK0h6HfvB/Tv6Rf/ZWQk8VvDbetF5BjbPjg1fDpKPK87duWkuwtcBdHJUoDr7RtEurvqRKTO3DN1bdIQSy6D+J5T80RkoRTyY6bPSsm4ub//x3ly9CDut/fy+ZWI1t8k6Om27REdgTYWkNAL1neuKD5XnIqHBFmFVCdHjt0pcTVCf2TBABBXX3cnkJD97eEYFKIdtzqg59S0HD3YYPpFsChWcvBb9tmYG33huUhAUpsLhI/eBq+++ZxdAIohV90uhNXI4Co4AoV18vxC2bt5Wk6et8qQffgGp2sb7VwQiAXdse5+wOlCJ6yCVXp67wNWGS4oSRClxz4bLwpu6r3ttl3C2N66+zUjBZCIJNTc/LBpFqKKH9MAoZYoq8xo1jQBus15muvuuOV41ExWu7/lwIlYxZbUTlJ2Sf0+fjgnY9J2d2VEAnL5YvBSMGt8eZd7cdDzsbCF/IwM9g0Zn8ByfMg8hxLFe+7dGC571qfvvm/f61wxOnCuaLbbnt1PyT/FxPioeGzQFsfZYPfFXG6RAACEY76eg+1AhwgYutts+pJ+Q/sRtE5xn6u//WnmzJX7bntJQ5P4FDUoHgIPNxpctLa20P0uAeQ6F0KjmnMTd89coJVenKmjReBcbhvCx5/mbWulfsBqYAAKDraaLzSXF+OcpAVy/Yyk+91rzek4gFiYOgDEUvHNFTXVYgHsUSwQgH289uWDsaJ25sTnEf++49mNEc8Snp9epJaXdgRij37XDB/6uBAoN4Cce+f1nsCFDnVK2IZp4ztR+3OR4hSmj0CEP0rCAeoDKEMqKCpAl3i0NYfJMbrXGKNjBIze+Eua1ZaJ24KaeA2809mBcJ5eCDdGIfF4Dol34Wvlx2hPLwo8PBCPRTASsEn+F1izOxMsyD01ps2dC0SLcRGhjgCxCNQD3C6c71svMBqtkXiGpwDFNU6bxu1VcF9vCRAFzhPaD0B/0/L5QdtFJUdGExM3lxKgF08vVs30l1tnQxc0qgOsFzgWcVwWt71ibsSeZxS55+TXNZJSePhDTjMfoPtANBYI0ZkGia9m2h52+OTsmtyqiCcIXxzmDIqvext89Acy2Bfa2h8u/Gy+K5m2NMAzrnB+QcTjwjX9c53hoRWAkmEWiQozrfB1QyvBOKfEaOc/rAIx1qO0FTKxBUSijojr0XEh6HoGop92HVBbigZlIJrlcUNh16zU1xWruqlpgEczB1AHADR9NJG00VoCsGVWLn5E0gyfqSwXIBzu6d7NNluDeACeICWgbX2Yt0szfJ3n11leAu6pzubQg9q5L4y3P2rpklRbgeEKeX8Sb7bJiJUAgtKQZvja3w9zdDYoARDFaegokAmH1DtCtTEpLt2vtwCjLQQUIN49hEhlLDClLIFLMKRCm0EQzQOHLMBzCU5aELrMiKvJfVwjBZV6P2Cwb6iMYPRhjP4/4gE9B6KPpEPa4YOo5sbypKTOA2KcWd+LQ+VZmdRLwFRM1lf3R1zhn6xVCDIqje2pTYbM2QpovQAfge6wzq+nOhqMgxsGQxdY93g6kotPO2p4LuDW8aAv7lwAOUFgdft7qRZ9wtOxAA4YdF4Q0FaA1+65W5rhMQXGmh204R7rpKh7cpt291fDR2XG0tbWgEC06Rjx6FoTnyXuAx7yAajf0XAVo25nQfOX6YCeU/MiRLpmEWcCsADYDv9Ffd7DBD+s7wnjAR3/Q+uvGBmRnfteDG5yj8fSDE8TDw4zJ8DFiEt6pD0JouHhXB72HUDNDj5cCFzrCgxof3A/Kz4A4Afn7ebMPXrejrYrAbj+/eKx2cdaujKxCD7rA3QxdLUanCxZAt893HSPyLUEkPC4QoVUm0GA7jDaOPB0y03A/SwkQFx4MINxJWxsu9XY8APSngYrM4Mdux4EHYgB2IYrzC3g1u1nBT4vUA4z2HdLahvXmuCnuwspsEmZagirst16nCzA1x6gKZg+P25q+BEUAboeH0owrgw1E6fDPaV6fog94wNAp7+w/91S08xsgULnjKkLQvYnl7eLAg+x5fktQQq8Ur1eWuGzEoSFErosDnArNpMqONMKj/8oAW4jLmBs4P4TRdZEP7IFjptCZdQBTkRqcRELuErP/SektMOrNgH7nznALO39MiU47NTz83r69nz5/swlEblUOhQZLZ0JfCFZgI+6fpa1a/+f7rFb9JwlHwDwK9X7guC4Gvwswa82wf1HiCxUhZQlRK4nFDyDYG4RzHvr7RcyURil8TfoFDsS68+lTQAAAABJRU5ErkJggg=="
+    }
+  ],
+  "animations": []
+}

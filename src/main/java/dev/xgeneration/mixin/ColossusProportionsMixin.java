@@ -18,6 +18,7 @@ abstract class ColossusProportionsMixin {
     @Unique private dev.xgeneration.nightcrawler.NightcrawlerWallPose.Offsets xgeneration$nightPose;
     @Unique private dev.xgeneration.beast.BeastActionPose.Offsets xgeneration$beastPose;
     @Unique private dev.xgeneration.beast.BeastSilhouette.Fit xgeneration$beastSilhouette;
+    @Unique private dev.xgeneration.feral.FangBodyFit.Fit xgeneration$fangFit;
     @Unique private ModelPart[] xgeneration$steelParts(){
         PlayerModel<?> m=(PlayerModel<?>)(Object)this;
         return new ModelPart[]{m.head,m.hat,m.body,m.jacket,m.rightArm,m.rightSleeve,m.leftArm,m.leftSleeve,m.rightLeg,m.rightPants,m.leftLeg,m.leftPants};
@@ -31,6 +32,7 @@ abstract class ColossusProportionsMixin {
     }
     @Inject(method="setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V",at=@At("HEAD"))
     private void xgeneration$restoreForm(LivingEntity e,float a,float b,float c,float d,float f,CallbackInfo ci){
+        if(xgeneration$fangFit!=null){xgeneration$fangFit.restore();xgeneration$fangFit=null;}
         dev.xgeneration.sunspot.SolarCombatClient.resetPivots((PlayerModel<?>)(Object)this);
         if(xgeneration$beastSilhouette!=null){xgeneration$beastSilhouette.restore();xgeneration$beastSilhouette=null;}
         if(xgeneration$beastPose!=null){xgeneration$beastPose.restore();xgeneration$beastPose=null;}
@@ -53,6 +55,12 @@ abstract class ColossusProportionsMixin {
         if(!(e instanceof Player player))return;
         float amount=Colossus.form(player,net.minecraft.client.Minecraft.getInstance().getFrameTime());
         if(amount<=0){
+            if(dev.xgeneration.feral.FangPhysique.appearance(player)){
+                var model=(PlayerModel<?>)(Object)this;
+                xgeneration$nightPose=dev.xgeneration.nightcrawler.NightcrawlerWallPose.apply(model,player);
+                xgeneration$fangFit=dev.xgeneration.feral.FangBodyFit.apply(model,player);
+                return;
+            }
             xgeneration$beastPose=dev.xgeneration.beast.BeastActionPose.apply((PlayerModel<?>)(Object)this,player);
             if(dev.xgeneration.beast.Beast.appearance(player)&&!player.isInvisible()){
                 var model=(PlayerModel<?>)(Object)this;

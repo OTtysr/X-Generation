@@ -42,7 +42,7 @@ final class FeralWallCamera {
     public static void camera(ViewportEvent.ComputeCameraAngles event){
         var mc=Minecraft.getInstance();
         if(player==null||player!=mc.player||mc.screen!=null||event.getCamera().getEntity()!=player
-            ||dev.xgeneration.beast.Beast.appearance(player)||FeralDowned.isDown(player))return;
+            ||FeralWallMotion.beastClimbing(player)||FeralDowned.isDown(player))return;
         float scale=(float)(double)mc.options.screenEffectScale().get();
         if(scale<=0)return;
         if(!mc.options.getCameraType().isFirstPerson())scale*=.50f;

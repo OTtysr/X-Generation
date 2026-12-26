@@ -20,7 +20,7 @@ public final class FeralClawVfx {
     private record SprintSample(net.minecraft.server.level.ServerLevel level,double x,double z,long tick,long movedAt) {}
     private static final Map<ServerPlayer,SprintSample> SPRINT = new WeakHashMap<>();
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        XGeneration.id("feral_claw_vfx"), ()->"5", "5"::equals, "5"::equals);
+        XGeneration.id("feral_claw_vfx"), ()->"8", "8"::equals, "8"::equals);
 
     private FeralClawVfx() {}
 
@@ -30,6 +30,22 @@ public final class FeralClawVfx {
             Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(1, Slash.class, Slash::encode, Slash::decode, Slash::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2, Recovery.class, Recovery::encode, Recovery::decode, Recovery::handle,
+            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    public static void syncRecovery(ServerPlayer owner, boolean waiting) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(()->owner), new Recovery(owner.getId(),waiting));
+    }
+
+    private record Recovery(int player, boolean waiting) {
+        void encode(FriendlyByteBuf b){b.writeVarInt(player);b.writeBoolean(waiting);}
+        static Recovery decode(FriendlyByteBuf b){return new Recovery(b.readVarInt(),b.readBoolean());}
+        static void handle(Recovery m, Supplier<NetworkEvent.Context> supplier){
+            var ctx=supplier.get();
+            ctx.enqueueWork(()->FeralClawVfxClient.recovery(m.player,m.waiting));
+            ctx.setPacketHandled(true);
+        }
     }
 
     static void request() {
@@ -42,7 +58,7 @@ public final class FeralClawVfx {
 
     public static void beastSlash(ServerPlayer p,boolean right,boolean cross,float reach){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-            new Slash(p.getId(),p.getYRot(),p.getXRot(),right,cross,true,false,reach));
+            new Slash(p.getId(),p.getYRot(),p.getXRot(),right,cross,true,false,false,reach,0));
     }
 
     private static boolean groundedSprint(ServerPlayer p){
@@ -72,47 +88,59 @@ public final class FeralClawVfx {
         return distance>.0025&&distance<=4.0 || sample.movedAt!=Long.MIN_VALUE&&now>=sample.movedAt&&now-sample.movedAt<=1;
     }
 
+    record Style(boolean right,boolean running) {}
+
+    /** Both normal Entity attack and validated air attack share the exact same server swing sequence. */
+    static Style clawSwing(ServerPlayer p,boolean fang,float sweepReach){
+        long now=p.serverLevel().getGameTime();
+        var last=LAST.get(p);
+        boolean right=last==null||!last.right;
+        boolean running=fang?beastSprintSwing(p):p.isSprinting();
+        LAST.put(p,new Swing(now,right));
+        p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),SoundEvents.PLAYER_ATTACK_SWEEP,
+                SoundSource.PLAYERS,fang?.7f:.64f,right?(fang?1.14f:1.28f):(fang?1.02f:1.16f));
+        if(!fang)p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),SoundEvents.TRIDENT_THROW,
+                SoundSource.PLAYERS,.25f,right?1.63f:1.47f);
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
+                new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,fang,false,fang,0,sweepReach));
+        return new Style(right,running);
+    }
+
     private record Request() {
         private static void handle(Request m, Supplier<NetworkEvent.Context> supplier) {
             var ctx=supplier.get();
             var p=ctx.getSender();
             if(p!=null)ctx.enqueueWork(()->{
                 if(dev.xgeneration.storm.StormParalysis.active(p))return;
+                boolean fang=FangCombat.canSlash(p);
                 boolean beast=dev.xgeneration.beast.Beast.appearance(p);
-                if((beast?!dev.xgeneration.beast.Beast.usesBareSlash(p):!FeralAbility.clawsOut(p))
-                    || !p.getOffhandItem().isEmpty() || p.isUsingItem() ||
-                    FeralSpin.active(p) || FeralPounce.active(p) || FeralClimb.gripping(p) ||
-                    p.containerMenu!=p.inventoryMenu) return;
-                long now=p.serverLevel().getGameTime();
-                var last=LAST.get(p);
-                if(last!=null && now>=last.tick && now-last.tick<4)return;
-                boolean running=beast?beastSprintSwing(p):p.isSprinting();
-                boolean lastRight=last!=null && last.right;
-                boolean right=!lastRight;
-                // Ordinary and sprint slashes share one authoritative left/right sequence.
-                LAST.put(p,new Swing(now,right));
-                if(beast){
-                    CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-                        new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,true,true,0));
+                // Wolverine and Fang entity hits enter through Player.attack, not this old VFX request.
+                // A request for either role is an air intent, validated against the server's actual aim.
+                if(fang||!beast&&FeralAbility.clawsOut(p)){
+                    if(FeralClawSweep.eligible(p)&&p instanceof FeralClawSweep.AirAccess access)
+                        access.xgeneration$airClawSweep();
                     return;
                 }
-                p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),
-                    SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,.64f,right?1.28f:1.16f);
-                p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),
-                    SoundEvents.TRIDENT_THROW,SoundSource.PLAYERS,.25f,right?1.63f:1.47f);
+                if(!beast||!dev.xgeneration.beast.Beast.usesBareSlash(p)||!p.getOffhandItem().isEmpty()||p.isUsingItem()
+                        ||FeralSpin.active(p)||FeralPounce.active(p)||FeralClimb.gripping(p)||p.containerMenu!=p.inventoryMenu)return;
+                long now=p.serverLevel().getGameTime();
+                var last=LAST.get(p);
+                if(last!=null&&now>=last.tick&&now-last.tick<4)return;
+                boolean right=last==null||!last.right,running=beastSprintSwing(p);
+                LAST.put(p,new Swing(now,right));
                 CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-                    new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,false,false,0));
+                        new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,true,true,false,0,0));
             });
             ctx.setPacketHandled(true);
         }
     }
 
-    private record Slash(int entity,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,float reach) {
-        void encode(FriendlyByteBuf b){b.writeVarInt(entity).writeFloat(yaw).writeFloat(pitch).writeBoolean(right).writeBoolean(running).writeBoolean(beast).writeBoolean(basic).writeFloat(reach);}
-        static Slash decode(FriendlyByteBuf b){return new Slash(b.readVarInt(),b.readFloat(),b.readFloat(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readFloat());}
+    private record Slash(int entity,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,boolean fang,float reach,float sweepReach) {
+        void encode(FriendlyByteBuf b){b.writeVarInt(entity).writeFloat(yaw).writeFloat(pitch).writeBoolean(right).writeBoolean(running).writeBoolean(beast).writeBoolean(basic).writeBoolean(fang).writeFloat(reach).writeFloat(sweepReach);}
+        static Slash decode(FriendlyByteBuf b){return new Slash(b.readVarInt(),b.readFloat(),b.readFloat(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readFloat(),b.readFloat());}
         static void handle(Slash m, Supplier<NetworkEvent.Context> supplier) {
             var ctx=supplier.get();
-            ctx.enqueueWork(()->FeralClawVfxClient.slash(m.entity,m.yaw,m.pitch,m.right,m.running,m.beast,m.basic,m.reach));
+            ctx.enqueueWork(()->FeralClawVfxClient.slash(m.entity,m.yaw,m.pitch,m.right,m.running,m.beast,m.basic,m.fang,m.reach,m.sweepReach));
             ctx.setPacketHandled(true);
         }
     }

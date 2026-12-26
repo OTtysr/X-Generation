@@ -28,7 +28,14 @@
     "dev/xgeneration/mixin/IceTrailFrictionMixin": {
       "travel": "Lnet/minecraft/world/entity/LivingEntity;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
     },
+    "dev/xgeneration/mixin/FangCrosshairMixin": {
+      "renderCrosshair": "Lnet/minecraft/client/gui/Gui;m_280130_(Lnet/minecraft/client/gui/GuiGraphics;)V",
+      "renderHotbar": "Lnet/minecraft/client/gui/Gui;m_280518_(FLnet/minecraft/client/gui/GuiGraphics;)V",
+      "Lnet/minecraft/client/Options;attackIndicator()Lnet/minecraft/client/OptionInstance;": "Lnet/minecraft/client/Options;m_232120_()Lnet/minecraft/client/OptionInstance;",
+      "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;": "Lnet/minecraft/client/OptionInstance;m_231551_()Ljava/lang/Object;"
+    },
     "dev/xgeneration/mixin/IceShatterMeleeMixin": {
+      "Lnet/minecraft/world/entity/player/Player;getAttackStrengthScale(F)F": "Lnet/minecraft/world/entity/player/Player;m_36403_(F)F",
       "attack(Lnet/minecraft/world/entity/Entity;)V": "Lnet/minecraft/world/entity/player/Player;m_5706_(Lnet/minecraft/world/entity/Entity;)V",
       "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z": "Lnet/minecraft/world/entity/Entity;m_6469_(Lnet/minecraft/world/damagesource/DamageSource;F)Z"
     },
@@ -192,7 +199,14 @@
       "dev/xgeneration/mixin/IceTrailFrictionMixin": {
         "travel": "Lnet/minecraft/world/entity/LivingEntity;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
       },
+      "dev/xgeneration/mixin/FangCrosshairMixin": {
+        "renderCrosshair": "Lnet/minecraft/client/gui/Gui;m_280130_(Lnet/minecraft/client/gui/GuiGraphics;)V",
+        "renderHotbar": "Lnet/minecraft/client/gui/Gui;m_280518_(FLnet/minecraft/client/gui/GuiGraphics;)V",
+        "Lnet/minecraft/client/Options;attackIndicator()Lnet/minecraft/client/OptionInstance;": "Lnet/minecraft/client/Options;m_232120_()Lnet/minecraft/client/OptionInstance;",
+        "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;": "Lnet/minecraft/client/OptionInstance;m_231551_()Ljava/lang/Object;"
+      },
       "dev/xgeneration/mixin/IceShatterMeleeMixin": {
+        "Lnet/minecraft/world/entity/player/Player;getAttackStrengthScale(F)F": "Lnet/minecraft/world/entity/player/Player;m_36403_(F)F",
         "attack(Lnet/minecraft/world/entity/Entity;)V": "Lnet/minecraft/world/entity/player/Player;m_5706_(Lnet/minecraft/world/entity/Entity;)V",
         "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z": "Lnet/minecraft/world/entity/Entity;m_6469_(Lnet/minecraft/world/damagesource/DamageSource;F)Z"
       },

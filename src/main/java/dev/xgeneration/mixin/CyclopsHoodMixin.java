@@ -14,6 +14,7 @@ abstract class CyclopsHoodMixin {
     private void xgeneration$fitCyclopsHood(AbstractClientPlayer player,CallbackInfo ci){
         var model=((PlayerRenderer)(Object)this).getModel();
         dev.xgeneration.magneto.client.MagnetoSuitClient.coverSkinLayers(player,model);
+        dev.xgeneration.feral.FangSuitClient.coverSkinLayers(player,model);
         // After vanilla has reset every model-part selection for this exact wearer,
         // suppress only the cosmetic outer head. Never force it on when unequipped:
         // the vanilla setting (or spectator rendering) must be preserved. The same

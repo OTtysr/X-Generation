@@ -266,7 +266,8 @@ public final class FeralTraversalClient {
         }
         if(p==null)return;
         FeralCombatClient.tick(mc);
-        boolean beast=dev.xgeneration.beast.Beast.appearance(p);
+        boolean fang=FeralWallMotion.fangClimbing(p);
+        boolean beast=FeralWallMotion.beastClimbing(p);
         boolean sneak=mc.options.keyShift.isDown();
         boolean ready=mc.screen==null&&FeralWallMotion.eligible(p)&&!FeralDowned.isDown(p);
         boolean airborne=!p.onGround();
@@ -372,8 +373,8 @@ public final class FeralTraversalClient {
                 brakeSpeed=FeralWallMotion.brakeStep(brakeSpeed);
                 FeralWallMotion.grip(p,wall,-brakeSpeed,0);
             }else if(!pulling){
-                climbSpeed=Mth.lerp(descending?.39:climbing?.34:.62,climbSpeed,descending?-.132:climbing?.191:0);
-                sideSpeed=Mth.lerp(.42,sideSpeed,sideways*(beast?.149:.115));
+                climbSpeed=Mth.lerp(descending?.39:climbing?.34:.62,climbSpeed,FeralWallMotion.climbTarget(fang,climbing,descending));
+                sideSpeed=Mth.lerp(.42,sideSpeed,FeralWallMotion.sidewaysTarget(fang,beast,sideways));
                 if(Math.abs(climbSpeed)<.003)climbSpeed=0;
                 if(Math.abs(sideSpeed)<.003)sideSpeed=0;
                 FeralWallMotion.grip(p,wall,faceDelay>0?0:climbSpeed,sideSpeed);
@@ -439,7 +440,7 @@ public final class FeralTraversalClient {
         if(mode!=0 && pose==null){pose=new ClimbPose();CLIMB_POSES.put(p,pose);}
         if(pose!=null){
             // Both share the continuous side-hang transition. Beast keeps its own cadence.
-            boolean beast=dev.xgeneration.beast.Beast.appearance(p);
+            boolean beast=FeralWallMotion.beastClimbing(p);
             int visualMode=FeralClimb.climbVisualMode(mode);
             float travel=(float)(FeralClimb.vertical(visualMode)?Math.abs(p.getY()-p.yOld):
                 Math.hypot(p.getX()-p.xOld,p.getZ()-p.zOld));
