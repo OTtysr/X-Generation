@@ -142,7 +142,6 @@ public final class FeralTraversalClient {
     private static final Set<UUID> ALIGNED = new HashSet<>();
     private static final Set<UUID> COLLAPSED = new HashSet<>();
     private static final java.util.Map<net.minecraft.world.entity.player.Player, FallPose> FALLS = new java.util.WeakHashMap<>();
-    private static final java.util.Map<UUID, boolean[]> SKIN = new java.util.HashMap<>();
     private static final class FallPose { float progress; float lastAge; boolean started; }
 
     static float fallFrame(FallPose f, boolean down, float age) {
@@ -406,16 +405,6 @@ public final class FeralTraversalClient {
     public static void pre(RenderPlayerEvent.Pre e) {
         var p=e.getEntity();
         var model=e.getRenderer().getModel();
-        int heat=FeralBurn.visualHeat(p.getUUID());
-        if (heat>=62) {
-            var parts=FeralBurnLayer.bodyParts(model);
-            boolean[] prior=new boolean[parts.length];
-            for(int i=0;i<parts.length;i++) {
-                prior[i]=parts[i].skipDraw;
-                if(FeralBurnLayer.bonePart(i%6,heat))parts[i].skipDraw=true;
-            }
-            SKIN.put(p.getUUID(),prior);
-        }
         boolean down=FeralDowned.isDown(p);
         var animation=FALLS.get(p);
         if(down && animation==null){animation=new FallPose();FALLS.put(p,animation);}
@@ -486,16 +475,11 @@ public final class FeralTraversalClient {
         var id=e.getEntity().getUUID();
         if(ALIGNED.remove(id))e.getPoseStack().popPose();
         if (COLLAPSED.remove(id)) e.getPoseStack().popPose();
-        boolean[] prior=SKIN.remove(id);
-        if(prior!=null){
-            var parts=FeralBurnLayer.bodyParts(e.getRenderer().getModel());
-            for(int i=0;i<parts.length;i++)parts[i].skipDraw=prior[i];
-        }
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
-        COLLAPSED.clear(); ALIGNED.clear(); SKIN.clear(); FALLS.clear();
+        COLLAPSED.clear(); ALIGNED.clear(); FALLS.clear();
         FeralClimb.clearClient();
         FeralWallCamera.clear();
         CLIMB_POSES.clear();

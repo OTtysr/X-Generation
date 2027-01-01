@@ -1,4 +1,12 @@
 {
+  "feral.metal_extend": { "sounds": ["xgeneration:feral/metal_extend"] },
+  "feral.metal_retract": { "sounds": ["xgeneration:feral/metal_retract"] },
+  "feral.metal_spin": { "sounds": ["xgeneration:feral/metal_spin"] },
+  "feral.metal_pounce": { "sounds": ["xgeneration:feral/metal_pounce"] },
+  "feral.metal_impact": { "sounds": ["xgeneration:feral/metal_impact"] },
+  "feral.metal_swipe": {
+    "sounds": ["xgeneration:feral/metal_swipe_1", "xgeneration:feral/metal_swipe_2", "xgeneration:feral/metal_swipe_3"]
+  },
   "sunspot.ignite": { "sounds": ["xgeneration:sunspot/ignite"] },
   "sunspot.jet": {
     "sounds": ["xgeneration:sunspot/jet"]

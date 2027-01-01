@@ -84,12 +84,15 @@ public final class WolverineSuitClient {
             var arm = root.addOrReplaceChild(right ? "right_arm" : "left_arm",
                 armBox.addBox(armX, -2, -2, width, 12, 4, fit), PartPose.offset(side*5,slim?2.5f:2,0));
             for (int i = 0; i < FeralClient.CLAWS_PER_HAND; i++) {
-                // A narrow three-port insert on the same outer wrist wall as the blade roots.
-                float wall = FeralClient.wristSide(slim);
-                float portX = right ? -wall - .33f : wall + .16f;
-                arm.addOrReplaceChild("claw_port_" + i,
-                    CubeListBuilder.create().texOffs(59, 59).addBox(portX, FeralClient.wristEnd(slim) - 1.36f,
-                            FeralClient.clawDepth(i) - .36f, .17f, .82f, .72f), PartPose.ZERO);
+                // Open the steel rim toward the fingertips. The widest bone root fits between the rails.
+                float rimX = right ? -.35f : .17f;
+                var port = CubeListBuilder.create()
+                    .texOffs(50, 16).addBox(right ? -.21f : .17f, -.84f, -.40f, .04f, .92f, .80f)
+                    .texOffs(59, 59).addBox(rimX, -1.02f, -.48f, .18f, .18f, .96f)
+                    .texOffs(59, 59).addBox(rimX, -.84f, -.48f, .18f, .94f, .09f)
+                    .texOffs(59, 59).addBox(rimX, -.84f, .39f, .18f, .94f, .09f);
+                arm.addOrReplaceChild("claw_port_" + i, port, PartPose.offset(
+                    side * FeralClient.wristSide(slim), FeralClient.wristEnd(slim), FeralClient.clawDepth(i)));
             }
             {
                 int atlas = slim ? 16 : 0;

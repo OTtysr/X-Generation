@@ -1328,7 +1328,7 @@ public final class SolarFireClient {
         boolean top=pos==AbilityBarRenderer.Position.TOP_LEFT || pos==AbilityBarRenderer.Position.TOP_RIGHT;
         // Same dimensions, gold edge and bottom-up fill as Wolverine's recovery meter.
         // Offset one rail inward when Wolverine is equipped as well.
-        boolean shares=dev.xgeneration.feral.FeralClient.hasRecoveryMeter();
+        boolean shares=dev.xgeneration.deadpool.Deadpool.usesLimbRecovery(mc.player);
         int x=left?27:width-33,y=top?29:height-137,w=5,h=110;
         if(shares)x+=left?9:-9;
         ModeGlyph glyph=modeGlyphVisible(mc)?modeGlyphLayout(width,height,x,y,w,h,left,top,shares):null;

@@ -60,8 +60,7 @@
       "conditions": {
         "enabling": [
           {
-            "type": "palladium:action",
-            "cooldown": 6,
+            "type": "palladium:held",
             "key_type": "key_bind"
           }
         ]

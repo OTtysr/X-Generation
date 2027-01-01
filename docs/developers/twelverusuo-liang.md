@@ -85,3 +85,9 @@
 - 看 JAR 内 `META-INF/mods.toml`，不要只看文件名：本机 PCL 文件名为 4.5.10，实际是 **Palladium 4.5.11**；开发缓存是 4.5.10。两版的眼位类，以及本项目直接注入的 `AbilityKeyPressedMessage`、`FlightAnimation`、`DualWieldingPlayerHandler` 字节一致。4.5.11 仍提供现有飞行与技能查询接口，但飞行 tick 和能力实例查询的实现有变化。静态核对不等于游戏内验证。
 - 发布前用最终重混淆 JAR 检查 `xgeneration.refmap.json`：逐一核对原版 Minecraft 注入点的类、SRG 方法名、描述符，特别是 `MagnetoHeldArrowTickMixin` 的 `AbstractArrow.tick()V`；不能用开发环境启动成功代替生产环境验证。PCL 日志报告的是该箭矢注入未找到目标，不是钯版本校验失败。
 - 用干净测试实例和新存档验收：启动并进世界、施放和松开能力、扣住和释放箭矢、起飞/疾飞/退出飞行、眼位效果。分别记录实际测试的 Forge、钯版本、JAR 校验值及结果。这里仅做了静态对比，未据此认定 4.5.11 实机通过。
+
+## 金刚狼和裂牙的部位损伤（基线 71c4e56）
+
+- twelverusuo-liang 使用 Codex 修改 feral、deadpool、能量条布局、音效、能力资源与使用说明。
+- 金刚狼按住自愈键恢复全身，骨架按材料着色，更新爪子、手套和音效。裂牙共用六部位损伤与恢复，保留独立能量、吸血和两次复起。两者均无断肢或纸娃娃。
+- 生产包构建、DeadpoolLimbServerChecks、DeadpoolFastHealChecks、FangClawRecoveryChecks、FeralClawSweepChecks 通过。仍需实机检查受伤伸爪、切基因、裂牙复起及多人视角。

@@ -25,7 +25,7 @@ import net.threetag.palladium.power.ability.AbilityInstance;
 
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class FangCombat extends Ability {
-    static final net.minecraft.resources.ResourceLocation POWER = XGeneration.id("fang");
+    public static final net.minecraft.resources.ResourceLocation POWER = XGeneration.id("fang");
     private static final Map<ServerPlayer, Integer> LAST_HURT = new WeakHashMap<>();
 
     @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
@@ -39,7 +39,11 @@ public final class FangCombat extends Ability {
             if(!secondary&&!FeralPounce.active(attacker))attacker.heal(bonus?2f:1f);
         }
         if (event.getEntity() instanceof ServerPlayer p && PowerUtil.hasPower(p, POWER))
-            LAST_HURT.put(p, p.tickCount);
+            recordInjury(p);
+    }
+
+    public static void recordInjury(ServerPlayer p) {
+        LAST_HURT.put(p, p.tickCount);
     }
 
     @Override

@@ -83,16 +83,24 @@ public final class DeadpoolDamageRenderer {
         state.idleTicks = 0;
         var level = Minecraft.getInstance().level;
         Player targetPlayer = level != null && level.getEntity(entityId) instanceof Player p ? p : null;
+        boolean canSever = Deadpool.canLoseLimbs(targetPlayer);
         Deadpool.Limb[] limbs = Deadpool.Limb.values();
         for (int i = 0; i < limbs.length && i < hp.length; i++) {
             float prevTarget = state.target[i];
             float nextTarget = 1.0F - Mth.clamp(hp[i], 0.0F, limbs[i].max()) / limbs[i].max();
+            if (!canSever && DeadpoolLimbDamage.isExtremity(limbs[i])) {
+                // Keep the complete skeleton even at zero limb HP, including after a gene switch.
+                float limit = DeadpoolLimbDamage.SEVERED - .001F;
+                nextTarget = Math.min(nextTarget, limit);
+                state.visual[i] = Math.min(state.visual[i], limit);
+                state.prevVisual[i] = Math.min(state.prevVisual[i], limit);
+            }
             state.target[i] = nextTarget;
             if (nextTarget > prevTarget + 0.005F) {
                 state.ticksSinceHurt[i] = 0;
             }
-            if (targetPlayer != null && nextTarget > prevTarget + 0.045F && Deadpool.powered(targetPlayer)) {
-                boolean justSevered = DeadpoolLimbDamage.isExtremity(limbs[i])
+            if (targetPlayer != null && nextTarget > prevTarget + 0.045F && Deadpool.usesLimbDamage(targetPlayer)) {
+                boolean justSevered = canSever && DeadpoolLimbDamage.isExtremity(limbs[i])
                     && prevTarget < DeadpoolLimbDamage.SEVERED && nextTarget >= DeadpoolLimbDamage.SEVERED;
                 spawnImpactSplatter(targetPlayer, limbs[i], nextTarget - prevTarget, justSevered);
             }
@@ -101,7 +109,7 @@ public final class DeadpoolDamageRenderer {
         state.fastHealLimb = activeFastHealLimb >= 0 && activeFastHealLimb < limbs.length ? activeFastHealLimb : -1;
         state.downedState = (downedState == Deadpool.DOWNED_HEALING || downedState == Deadpool.DOWNED_RECHARGING)
             ? downedState : Deadpool.DOWNED_NONE;
-        if (targetPlayer != null && prevDowned == Deadpool.DOWNED_NONE && state.downedState != Deadpool.DOWNED_NONE) {
+        if (canSever && targetPlayer != null && prevDowned == Deadpool.DOWNED_NONE && state.downedState != Deadpool.DOWNED_NONE) {
             // 倒地瞬间喷出大量血肉块与血粒。
             DeadpoolGoreEffects.spawnFleshGibs(targetPlayer.getX(), targetPlayer.getY() + 0.45D, targetPlayer.getZ(), 12, 1.25F);
         }
@@ -123,7 +131,7 @@ public final class DeadpoolDamageRenderer {
             LimbState state = entry.getValue();
             int id = entry.getKey();
             Player player = level != null && level.getEntity(id) instanceof Player p ? p : null;
-            boolean powered = player != null && player.isAlive() && !player.isInvisible() && Deadpool.powered(player);
+            boolean powered = player != null && player.isAlive() && !player.isInvisible() && Deadpool.usesLimbDamage(player);
 
             for (int i = 0; i < LIMBS; i++) {
                 state.prevVisual[i] = state.visual[i];
@@ -203,8 +211,13 @@ public final class DeadpoolDamageRenderer {
         return DeadpoolVoxelBody.isVoxelDamaged(visualDamage(entity, limb));
     }
 
+    public static boolean isDowned(LivingEntity entity) {
+        LimbState state = STATES.get(entity.getId());
+        return state != null && state.downedState != Deadpool.DOWNED_NONE;
+    }
+
     public static boolean isArmSevered(LivingEntity entity, boolean right) {
-        if (entity == null) return false;
+        if (!(entity instanceof Player player) || !Deadpool.canLoseLimbs(player)) return false;
         LimbState state = STATES.get(entity.getId());
         if (state == null) return false;
         Deadpool.Limb limb = DeadpoolLimbDamage.armLimb(right);
@@ -222,7 +235,7 @@ public final class DeadpoolDamageRenderer {
     /** 第三人称渲染前跳过已受损肢体的原版实心方块，改由真体素挖空模型绘制。 */
     public static void beginPlayer(AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model) {
         playerHiddenAny = false;
-        if (!Deadpool.powered(player)) return;
+        if (!Deadpool.usesLimbDamage(player)) return;
         LimbState state = STATES.get(player.getId());
         if (state == null) return;
         for (Deadpool.Limb limb : Deadpool.Limb.values()) {
@@ -259,7 +272,7 @@ public final class DeadpoolDamageRenderer {
     /** 第三人称绘制全部受损肢体的真体素缺损模型（自动兼容原皮与死侍 MCU 战衣）。 */
     public static void renderPlayerOverlay(AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model,
                                            PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
-        if (!Deadpool.powered(player) || player.isInvisible()) return;
+        if (!Deadpool.usesLimbDamage(player) || player.isInvisible()) return;
         LimbState state = STATES.get(player.getId());
         if (state == null) return;
         boolean slim = "slim".equals(player.getModelName());
@@ -281,7 +294,7 @@ public final class DeadpoolDamageRenderer {
             boolean healing = isLimbHealing(state, i);
             boolean fastHealing = state.fastHealLimb == i;
             boolean limbBoots = wearingBoots && (limb == Deadpool.Limb.LEFT_LEG || limb == Deadpool.Limb.RIGHT_LEG);
-            DeadpoolVoxelBody.renderWorldLimb(pose, buffers, partFor(model, limb), limb, slim, tex, useSuit,
+            DeadpoolVoxelBody.renderWorldLimb(pose, buffers, player, partFor(model, limb), limb, slim, tex, useSuit,
                 limbBoots, damage, healing, fastHealing, timeSec, light, overlay);
         }
     }
@@ -289,7 +302,7 @@ public final class DeadpoolDamageRenderer {
     /** 第一人称开始渲染前隐藏已受损手臂的原版实心方块。 */
     public static void beginHand(AbstractClientPlayer player, ModelPart hand, ModelPart sleeve, boolean right) {
         handHidden = false;
-        if (!Deadpool.powered(player)) return;
+        if (!Deadpool.usesLimbDamage(player)) return;
         Deadpool.Limb limb = DeadpoolLimbDamage.armLimb(right);
         if (!isLimbVoxelDamaged(player, limb)) return;
         savedHandSkip = hand.skipDraw;
@@ -309,7 +322,7 @@ public final class DeadpoolDamageRenderer {
             if (sleeve != null) sleeve.skipDraw = savedSleeveSkip;
             handHidden = false;
         }
-        if (!Deadpool.powered(player) || player.isInvisible()) return;
+        if (!Deadpool.usesLimbDamage(player) || player.isInvisible()) return;
         LimbState state = STATES.get(player.getId());
         if (state == null) return;
         Deadpool.Limb limb = DeadpoolLimbDamage.armLimb(right);
@@ -327,7 +340,7 @@ public final class DeadpoolDamageRenderer {
         boolean healing = state.fastHealLimb == i || state.target[i] < state.visual[i] - 0.002F;
         boolean fastHealing = state.fastHealLimb == i;
         float timeSec = (player.tickCount + partialTick) * 0.05F;
-        DeadpoolVoxelBody.renderWorldLimb(pose, buffers, hand, limb, slim, tex, useSuit, false,
+        DeadpoolVoxelBody.renderWorldLimb(pose, buffers, player, hand, limb, slim, tex, useSuit, false,
             damage, healing, fastHealing, timeSec, light, OverlayTexture.NO_OVERLAY);
     }
 
@@ -361,7 +374,7 @@ public final class DeadpoolDamageRenderer {
 
     /** 供非死侍战衣的普通/原版盔甲在断肢时避免在缺失的四肢末端悬空显示靴子或残段。 */
     public static float[] armorScalesFor(LivingEntity entity, HumanoidModel<?> model) {
-        if (!(entity instanceof AbstractClientPlayer player) || !Deadpool.powered(player)) return null;
+        if (!(entity instanceof AbstractClientPlayer player) || !Deadpool.usesLimbDamage(player)) return null;
         // 死侍 MCU 战衣已由 DeadpoolSuitClient + DeadpoolVoxelBody 做真体素挖空，不做缩放压扁。
         if (model.getClass().getName().contains("DeadpoolSuitClient")) return null;
         LimbState state = STATES.get(player.getId());
@@ -405,6 +418,7 @@ public final class DeadpoolDamageRenderer {
                 Math.cos(ang) * spd, vy, Math.sin(ang) * spd);
         }
         // 喷出实体弹跳碎肉块；若本次导致断肢，飞出一截带白骨的 3D 断肢。
+        if (!Deadpool.canLoseLimbs(player)) return;
         if (justSevered) {
             DeadpoolGoreEffects.spawnSeveredLimbChunk(at[0], at[1], at[2]);
         } else {

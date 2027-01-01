@@ -400,7 +400,7 @@ public final class DeadpoolVoxelBody {
     /**
      * 在第三人称或第一人称世界空间绘制单个损毁体素肢体（外层原皮/战衣体素 + 体素化原版骨白骷髅 + 血肉/流血/再生肉芽）。
      */
-    public static void renderWorldLimb(PoseStack pose, MultiBufferSource buffers, ModelPart part,
+    public static void renderWorldLimb(PoseStack pose, MultiBufferSource buffers, net.minecraft.client.player.AbstractClientPlayer player, ModelPart part,
                                        Deadpool.Limb limb, boolean slim, ResourceLocation skinOrSuit,
                                        boolean useSuitUv, boolean wearingBoots,
                                        float damage, boolean healing, boolean fastHealing,
@@ -435,7 +435,7 @@ public final class DeadpoolVoxelBody {
 
         // Pass 3：半透明（80%）体素化原版骨白骷髅模型（在不透明皮肤与脏器之后混合绘制，确保深度遮挡准确且可微透内部脏器）。
         VertexConsumer boneOut = buffers.getBuffer(RenderType.entityTranslucent(WHITE_TEXTURE));
-        emitVoxelizedSkeleton(pose, boneOut, g, damage, healing, light, hurtOverlay, 1.0F, 1.0F, 1.0F, BONE_ALPHA, false);
+        emitVoxelizedSkeleton(pose, boneOut, g, damage, healing, light, hurtOverlay, 1.0F, 1.0F, 1.0F, BONE_ALPHA, false, player);
 
         pose.popPose();
 
@@ -483,7 +483,7 @@ public final class DeadpoolVoxelBody {
     }
 
     /** 在纸娃娃 HUD 中绘制体素化原版骨白骷髅、内脏、血肉创壁与再生肉芽。 */
-    public static void renderDollAnatomy(PoseStack pose, VertexConsumer solidOut, ModelPart part,
+    public static void renderDollAnatomy(PoseStack pose, VertexConsumer solidOut, net.minecraft.client.player.AbstractClientPlayer player, ModelPart part,
                                          Deadpool.Limb limb, boolean slim, float damage, boolean healing,
                                          boolean fastHealing, float timeSec) {
         LimbGrid g = gridFor(limb, slim);
@@ -494,7 +494,7 @@ public final class DeadpoolVoxelBody {
         emitFleshAndBlood(pose, solidOut, g, damage, fastHealing, timeSec,
             0xF000F0, OverlayTexture.NO_OVERLAY, false);
         emitVoxelizedSkeleton(pose, solidOut, g, damage, healing, 0xF000F0, OverlayTexture.NO_OVERLAY,
-            1.0F, 1.0F, 1.0F, BONE_ALPHA, false);
+            1.0F, 1.0F, 1.0F, BONE_ALPHA, false, player);
         pose.popPose();
     }
 
@@ -504,10 +504,18 @@ public final class DeadpoolVoxelBody {
      */
     private static void emitVoxelizedSkeleton(PoseStack pose, VertexConsumer out, LimbGrid g,
                                               float damage, boolean healing, int light, int overlay,
-                                              float rMul, float gMul, float bMul, float alpha, boolean flatColor) {
+                                              float rMul, float gMul, float bMul, float alpha, boolean flatColor, net.minecraft.client.player.AbstractClientPlayer player) {
+        boolean feral = player != null && dev.xgeneration.feral.FeralImplants.hasPower(player);
+        if (feral) {
+            int color = dev.xgeneration.feral.FeralClient.pigment(player);
+            rMul = (color >> 16 & 255) / 255f;
+            gMul = (color >> 8 & 255) / 255f;
+            bMul = (color & 255) / 255f;
+            alpha = 1f;
+        }
         SkeletonVoxelMesh mesh = getSkeletonMeshes()[g.limb.ordinal()];
         boolean extremity = DeadpoolLimbDamage.isExtremity(g.limb);
-        boolean severed = extremity && damage >= DeadpoolLimbDamage.SEVERED;
+        boolean severed = !feral && extremity && damage >= DeadpoolLimbDamage.SEVERED;
         int maxRows = mesh.h;
         if (severed) {
             float sev = Mth.clamp((damage - DeadpoolLimbDamage.SEVERED) / (1.0F - DeadpoolLimbDamage.SEVERED), 0.0F, 1.0F);
@@ -530,6 +538,10 @@ public final class DeadpoolVoxelBody {
             }
             case RIGHT_ARM, LEFT_ARM -> {
                 float cx = g.ox + g.w * 0.5F;
+                if (feral) {
+                    dev.xgeneration.feral.FeralClient.drawForearmClaws(pose, out, player,
+                        g.limb == Deadpool.Limb.RIGHT_ARM, g.slim, cx, light);
+                }
                 float sxz = g.slim ? 0.72F : 0.86F;
                 pose.translate(cx / 16.0F, 4.0F * (1.0F - 0.94F) / 16.0F, 0.0F);
                 pose.scale(sxz, 0.94F, sxz);
@@ -907,7 +919,7 @@ public final class DeadpoolVoxelBody {
 
     private static void emitSilhouette(PoseStack pose, VertexConsumer out, LimbGrid g,
                                        float damage, boolean healing, float r, float gCol, float b) {
-        emitVoxelizedSkeleton(pose, out, g, damage, healing, 0xF000F0, OverlayTexture.NO_OVERLAY, r, gCol, b, 1.0F, true);
+        emitVoxelizedSkeleton(pose, out, g, damage, healing, 0xF000F0, OverlayTexture.NO_OVERLAY, r, gCol, b, 1.0F, true, null);
         Matrix4f mat = pose.last().pose();
         Matrix3f norm = pose.last().normal();
         for (int y = 0; y < g.h; y++) {

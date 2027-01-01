@@ -167,7 +167,7 @@ public final class DeadpoolClient {
         DeadpoolDamageRenderer.tick(0.05F);
         Minecraft mc = Minecraft.getInstance();
         var player = mc.player;
-        if (player != null && (!Deadpool.powered(player) || !player.isAlive())) {
+        if (player != null && (!Deadpool.usesLimbRecovery(player) || !player.isAlive())) {
             if (localDownedState != Deadpool.DOWNED_NONE) {
                 localDownedState = Deadpool.DOWNED_NONE;
                 if (player.getForcedPose() == Pose.SWIMMING) player.setForcedPose(null);
@@ -177,7 +177,7 @@ public final class DeadpoolClient {
         }
         boolean canInteract = player != null && mc.level != null && player.isAlive()
             && !player.isSpectator() && mc.screen == null && mc.isWindowActive()
-            && !mc.options.hideGui && Deadpool.powered(player) && localDownedState == Deadpool.DOWNED_NONE;
+            && !mc.options.hideGui && Deadpool.canLoseLimbs(player) && localDownedState == Deadpool.DOWNED_NONE;
 
         if (!canInteract) {
             if (selectorActive || mouseReleasedBySelector) {
@@ -219,7 +219,7 @@ public final class DeadpoolClient {
     public static void onMovementInput(MovementInputUpdateEvent event) {
         if (localDownedState == Deadpool.DOWNED_NONE) return;
         var player = event.getEntity();
-        if (player == null || !Deadpool.powered(player)) return;
+        if (player == null || !Deadpool.usesLimbRecovery(player)) return;
         var in = event.getInput();
         in.forwardImpulse = 0.0F;
         in.leftImpulse = 0.0F;
@@ -236,7 +236,7 @@ public final class DeadpoolClient {
     public static void onInteractionWhileDowned(InputEvent.InteractionKeyMappingTriggered event) {
         if (localDownedState == Deadpool.DOWNED_NONE) return;
         var player = Minecraft.getInstance().player;
-        if (player == null || !Deadpool.powered(player)) return;
+        if (player == null || !Deadpool.usesLimbRecovery(player)) return;
         event.setCanceled(true);
         event.setSwingHand(false);
     }
@@ -245,7 +245,7 @@ public final class DeadpoolClient {
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
         if (!selectorActive || event.getButton() != GLFW.GLFW_MOUSE_BUTTON_LEFT) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null || !Deadpool.powered(mc.player)) {
+        if (mc.player == null || mc.screen != null || !Deadpool.usesLimbRecovery(mc.player)) {
             closeSelector(mc, false);
             return;
         }
@@ -277,7 +277,7 @@ public final class DeadpoolClient {
         if (event.getOverlay() != VanillaGuiOverlay.PLAYER_HEALTH.type()) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
-        if (Deadpool.powered(mc.player)) event.setCanceled(true);
+        if (Deadpool.canLoseLimbs(mc.player)) event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -287,7 +287,7 @@ public final class DeadpoolClient {
         var player = mc.player;
         if (player == null || mc.level == null || !player.isAlive() || player.isSpectator()
                 || mc.options.hideGui || mc.options.renderDebug || mc.screen != null) return;
-        if (!Deadpool.powered(player)) return;
+        if (!Deadpool.canLoseLimbs(player)) return;
         if (!(mc.getEntityRenderDispatcher().getRenderer(player) instanceof PlayerRenderer renderer)) return;
 
         float partialTick = mc.getFrameTime();
@@ -558,7 +558,7 @@ public final class DeadpoolClient {
             VertexConsumer solid = new FlatVertexConsumer(buffers.getBuffer(solidType));
             pose.pushPose();
             applyDollAngle(pose, yawDegrees);
-            DeadpoolVoxelBody.renderDollAnatomy(pose, solid, part, limb, slim,
+            DeadpoolVoxelBody.renderDollAnatomy(pose, solid, player, part, limb, slim,
                 visual, healing, fastHealing, timeSec);
             pose.popPose();
             buffers.endBatch(solidType);

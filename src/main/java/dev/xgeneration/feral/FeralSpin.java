@@ -1,5 +1,7 @@
 package dev.xgeneration.feral;
 
+import dev.xgeneration.deadpool.Deadpool;
+
 import dev.xgeneration.XGeneration;
 import java.util.Map;
 import java.util.Optional;
@@ -21,7 +23,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 
 final class FeralSpin {
-    static final int TURNS=2, DURATION=24, COST=2*FeralRecovery.UNITS_PER_POINT;
+    static final int TURNS=2, DURATION=24;
     private static final int TICKS_PER_TURN=DURATION/TURNS, HIT_OFFSET=5;
     private static final double RADIUS=4;
     private static final Map<ServerPlayer,Spin> ACTIVE=new WeakHashMap<>();
@@ -50,7 +52,7 @@ final class FeralSpin {
 
     static void start(ServerPlayer p){
         if(!eligible(p) || active(p) || FeralPounce.active(p) || FeralClimb.gripping(p))return;
-        if(!FeralRecovery.spend(p,COST)){
+        if(!Deadpool.spendEnergy(p,Deadpool.MAX_ENERGY/6f)){
             p.displayClientMessage(Component.translatable("message.xgeneration.feral.spin.empty"),true);
             return;
         }
@@ -90,6 +92,11 @@ final class FeralSpin {
         double x=p.getX()+edge.x*.78,y=p.getY()+p.getBbHeight()*.53,z=p.getZ()+edge.z*.78;
         // The first bite is heavier; the second has a brighter wind-up pitch.
         var level=p.serverLevel();
+        if (FeralImplants.material(p) != null) {
+            level.playSound(null, x, y, z, FeralClawVfx.METAL_SPIN.get(), SoundSource.PLAYERS,
+                lastTurn ? .93f : .86f, lastTurn ? 1.08f : .96f);
+            return;
+        }
         level.playSound(null,x,y,z,SoundEvents.TRIDENT_RIPTIDE_1,SoundSource.PLAYERS,
             lastTurn?.48f:.39f,lastTurn?1.54f:1.28f);
         level.playSound(null,x,y,z,SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,

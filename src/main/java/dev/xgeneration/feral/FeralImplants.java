@@ -67,19 +67,11 @@ public final class FeralImplants {
     static void register() {
         CHANNEL.registerMessage(0, Visual.class, Visual::encode, Visual::decode, Visual::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(1, RecoveryStatus.class, RecoveryStatus::encode, RecoveryStatus::decode, RecoveryStatus::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(2, DownedStatus.class, DownedStatus::encode, DownedStatus::decode, DownedStatus::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(3, BurnStatus.class, BurnStatus::encode, BurnStatus::decode, BurnStatus::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(4, QuietHealth.class, QuietHealth::encode, QuietHealth::decode, QuietHealth::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(5, ImpactStatus.class, ImpactStatus::encode, ImpactStatus::decode, ImpactStatus::handle,
-            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        FeralImpact.register();
         FeralDowned.register();
-        FeralBurn.register();
         FeralClimb.register();
         var bus = MinecraftForge.EVENT_BUS;
         bus.addListener(FeralImplants::onLivingHurt);
@@ -385,9 +377,6 @@ public final class FeralImplants {
 
     private static String amount(float value) { return String.format(java.util.Locale.ROOT, "%.1f", value); }
 
-    static void syncRecovery(ServerPlayer player,int energy,boolean healing) {
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),new RecoveryStatus(energy,healing));
-    }
 
     static void syncDowned(ServerPlayer player, boolean down) {
         if(down) clearVibranium(player);
@@ -396,24 +385,6 @@ public final class FeralImplants {
 
     static void sendDowned(ServerPlayer watcher, ServerPlayer target, boolean down) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> watcher), new DownedStatus(target.getUUID(), down));
-    }
-
-    static void syncBurn(ServerPlayer p, int heat, boolean impact) {
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new BurnStatus(p.getUUID(),heat,impact));
-    }
-
-    static void sendBurn(ServerPlayer watcher, ServerPlayer p, int heat) {
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> watcher), new BurnStatus(p.getUUID(),heat,false));
-    }
-
-    private record BurnStatus(UUID player, int heat, boolean impact) {
-        void encode(FriendlyByteBuf b) { b.writeUUID(player); b.writeByte(heat); b.writeBoolean(impact); }
-        static BurnStatus decode(FriendlyByteBuf b) { return new BurnStatus(b.readUUID(),b.readUnsignedByte(),b.readBoolean()); }
-        static void handle(BurnStatus m, java.util.function.Supplier<NetworkEvent.Context> supplier) {
-            var context=supplier.get();
-            context.enqueueWork(() -> FeralBurn.receive(m.player,m.heat,m.impact));
-            context.setPacketHandled(true);
-        }
     }
 
     private record DownedStatus(UUID player, boolean down) {
@@ -430,25 +401,6 @@ public final class FeralImplants {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),new QuietHealth(health));
     }
 
-    static void syncImpact(ServerPlayer p,float fall){
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p),new ImpactStatus(p.getUUID(),fall));
-    }
-
-    static void sendImpact(ServerPlayer watcher,ServerPlayer p,float fall){
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> watcher),new ImpactStatus(p.getUUID(),fall));
-    }
-
-    private record ImpactStatus(UUID player,float fall){
-        void encode(FriendlyByteBuf b){b.writeUUID(player);b.writeFloat(fall);}
-        static ImpactStatus decode(FriendlyByteBuf b){return new ImpactStatus(b.readUUID(),b.readFloat());}
-        static void handle(ImpactStatus packet,java.util.function.Supplier<NetworkEvent.Context> context){
-            var ctx=context.get();
-            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
-                () -> () -> FeralImpact.syncClient(packet.player,packet.fall)));
-            ctx.setPacketHandled(true);
-        }
-    }
-
     private record QuietHealth(float health) {
         void encode(FriendlyByteBuf b){b.writeFloat(health);}
         static QuietHealth decode(FriendlyByteBuf b){return new QuietHealth(b.readFloat());}
@@ -460,16 +412,6 @@ public final class FeralImplants {
         }
     }
 
-    private record RecoveryStatus(int energy,boolean healing) {
-        void encode(FriendlyByteBuf buf){buf.writeByte(energy+1);buf.writeBoolean(healing);}
-        static RecoveryStatus decode(FriendlyByteBuf buf){return new RecoveryStatus(buf.readUnsignedByte()-1,buf.readBoolean());}
-        static void handle(RecoveryStatus packet,java.util.function.Supplier<NetworkEvent.Context> context){
-            var ctx=context.get();
-            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
-                () -> () -> FeralClient.syncRecovery(packet.energy,packet.healing)));
-            ctx.setPacketHandled(true);
-        }
-    }
 
     private record Visual(UUID player, ResourceLocation material, boolean hot) {
         void encode(FriendlyByteBuf buf) {
