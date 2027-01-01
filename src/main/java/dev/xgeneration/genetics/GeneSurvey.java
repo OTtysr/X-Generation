@@ -44,7 +44,8 @@ public final class GeneSurvey {
         QUICKSILVER("quicksilver",Items.IRON_INGOT,Items.FEATHER,false),
         BLACK_BOLT("black_bolt",Items.IRON_INGOT,Items.AMETHYST_SHARD,true),
         SCARLET_WITCH("scarlet_witch",Items.REDSTONE,Items.GLOWSTONE_DUST,false),
-        ANGEL("angel",Items.FEATHER,Items.QUARTZ,false);
+        ANGEL("angel",Items.FEATHER,Items.QUARTZ,false),
+        DEADPOOL("deadpool",Items.IRON_INGOT,Items.RED_DYE,false);
         public final String id;
         public final ResourceLocation power;
         public final Item primary,secondary;

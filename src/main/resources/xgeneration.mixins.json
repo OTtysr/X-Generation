@@ -38,6 +38,7 @@
     "defaultRequire": 1
   },
   "client": [
+    "PlayerMotionMixin",
     "FangCrosshairMixin",
     "MagnetoNativeFlightRootMixin",
     "MagnetoReturnDisplayMixin",
@@ -52,6 +53,7 @@
     "ShadowcatLocalPlayerMixin",
     "FeralAttackPoseMixin",
     "IceSprayPoseMixin",
+    "WeaponThirdPersonMixin",
     "VanillaHandInvoker",
     "ColossusSkinMixin",
     "ColossusScaleMixin",
@@ -64,6 +66,13 @@
     "SunspotVectorFlightMixin",
     "AeroFlightTravelMixin",
     "AngelPlayerRootPoseMixin",
-    "AngelPlayerLimbsPoseMixin"
+    "AngelPlayerLimbsPoseMixin",
+    "JeanGreyEntityGlowMixin",
+    "JeanGreyEntityColorMixin",
+    "DeadpoolLimbRenderMixin",
+    "DeadpoolLimbOverlayMixin",
+    "DeadpoolArmorLayerMixin",
+    "DeadpoolHeldItemMixin",
+    "DeadpoolFirstPersonItemMixin"
   ]
 }

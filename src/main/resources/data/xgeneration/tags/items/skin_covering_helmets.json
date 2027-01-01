@@ -12,6 +12,9 @@
     "xgeneration:cyclops_astonishing_helmet",
     "xgeneration:cyclops_gold_x_helmet",
     "xgeneration:shadowcat_suit_ninja_helmet",
-    "xgeneration:phoenix_cyclops_helmet"
+    {"id": "xgeneration:phoenix_cyclops_helmet", "required": false},
+    "xgeneration:deadpool_suit_mcu_helmet",
+    "xgeneration:juggernaut_dmc_helmet",
+    "xgeneration:juggernaut_round_cube_helmet"
   ]
 }

@@ -36,7 +36,8 @@ public final class SolarFlight {
     private SolarFlight() {}
 
     public static boolean powered(Player p) {
-        return p != null && p.isAlive() && !p.isSpectator() && SolarFire.blackForm(p);
+        return p != null && p.isAlive() && !p.isSpectator() && SolarFire.blackForm(p)
+                && !dev.xgeneration.jeangrey.JeanGreyPsychicSkills.isGravitySuppressed(p);
     }
 
     /** A legitimate flight already active independently of the Blackout intake. */

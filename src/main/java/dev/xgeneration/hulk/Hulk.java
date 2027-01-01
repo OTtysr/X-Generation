@@ -21,6 +21,8 @@ public final class Hulk {
      */
     public static void init(IEventBus modBus) {
         HulkEntities.register(modBus);
+        CrimsonRuby.register(modBus);
+        JuggernautSuits.register(modBus);
         GammaPower.register();
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> HulkClient.register(modBus));
     }

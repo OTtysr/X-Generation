@@ -11,6 +11,7 @@ import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.weapon.DesertEagle;
 import dev.xgeneration.weapon.DesertEagleFeel;
 import dev.xgeneration.weapon.DesertEagleNet;
+import dev.xgeneration.weapon.WeaponMuzzle;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
@@ -68,44 +69,42 @@ public final class DesertEagleClient {
     private static final org.slf4j.Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation GEO = XGeneration.id("geo/item/chrome_desert_eagle.geo.json");
     private static final ResourceLocation TEX = XGeneration.id("textures/item/chrome_desert_eagle.png");
-    /** 模型包围盒中心（Palladium 已翻转 Y，模型像素坐标）：x 0.3、y -6.0、z 0。 */
-    private static final float CENTER_X = 0.3F;
-    private static final float CENTER_Y = -6.0F;
+    /** 模型包围盒中心（Palladium 烘焙后格坐标，y=(24-geoY)/16；实测 x -7.9..8.5, y -0.6..12.6, z -1.8..1.8）。 */
+    private static final float CENTER_X = 0.01875F;
+    private static final float CENTER_Y = 1.125F;
     private static final float CENTER_Z = 0.0F;
-    /** 第一人称与物品渲染的模型缩放（模型像素 → 格：0.0625 × 视觉倍率）。 */
-    private static final float VIEWMODEL_SCALE = 0.0625F * 0.62F;
-    private static final float ITEM_SCALE = 0.0625F * 0.95F;
+    /** 第一人称与物品渲染的模型视觉倍率（ModelPart 已自动做像素→格换算，不能再次乘 0.0625）。 */
+    private static final float VIEWMODEL_SCALE = 0.42F;
+    private static final float ITEM_SCALE = 0.80F;
+    private static final float FIXED_SCALE = 0.92F;
 
     public static final KeyMapping RELOAD_KEY = new KeyMapping(
         "key.xgeneration.desert_eagle_reload", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R,
         "key.categories.xgeneration.weapon");
 
     private static volatile ModelPart model;
+    private static boolean attempted;
     private static volatile ModelPart slideBone;
     private static volatile BlockEntityWithoutLevelRenderer renderer;
 
     /* ---- 客户端本地状态（服务端通过 StateMsg/FxMsg 校正） ---- */
+    private static final WeaponMotion MOTION = new WeaponMotion();
+    private static final long FIRE_BUFFER_NANOS = 180_000_000L;
     private static int clientTicks;
+    private static boolean wasHolding;
+    private static int lastSlot = -1;
     private static int localAmmo = DesertEagleFeel.MAGAZINE_SIZE;
     private static int localCooldown;
     private static boolean reloadActive;
     private static long reloadStartTick;
-    private static long fireStartTick = -1000L;
-    private static long shakeStartTick = -1000L;
+    private static long reloadStartNanos;
+    private static long fireStartNanos;
+    private static long shakeStartNanos;
+    private static long fireBufferUntilNanos;
+    private static long lastMousePressNanos;
     private static int patternIndex;
-    private static float adsBlend;
-    private static float walkPhase;
-    private static float walkAmount;
-    private static float swayYaw;
-    private static float swayPitch;
-    private static float prevYaw;
-    private static float prevPitch;
-    private static boolean hasPrevView;
-    private static int hitMarkerTicks;
+    private static long hitMarkerStartNanos;
     private static int hitMarkerFlags;
-    private static long recoverAtTick = -1L;
-    private static float recoverRemaining;
-    private static int recoverStepsLeft;
     private static final List<Tracer> TRACERS = new ArrayList<>();
 
     private record Tracer(Vec3 start, Vec3 end, long bornTick, int flags) {
@@ -116,8 +115,8 @@ public final class DesertEagleClient {
 
     /** 客户端模组总线注册（按键与资源重载监听）。 */
     @Mod.EventBusSubscriber(modid = XGeneration.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
-    public static final class ModEvents {
-        private ModEvents() {
+    public static final class DesertEagleModEvents {
+        private DesertEagleModEvents() {
         }
 
         @SubscribeEvent
@@ -133,8 +132,21 @@ public final class DesertEagleClient {
 
     /** 游戏总线事件（输入、渲染、HUD、状态重置）。 */
     @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
-    public static final class ForgeEvents {
-        private ForgeEvents() {
+    public static final class DesertEagleForgeEvents {
+        private DesertEagleForgeEvents() {
+        }
+
+        @SubscribeEvent(priority = EventPriority.HIGHEST)
+        public static void onMouseButton(InputEvent.MouseButton.Pre event) {
+            if (event.getAction() != GLFW.GLFW_PRESS) return;
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player == null || mc.screen != null || !mc.isWindowActive()) return;
+            if (!DesertEagle.isHolding(mc.player)) return;
+            var attackKey = mc.options.keyAttack.getKey();
+            if (attackKey.getType() == InputConstants.Type.MOUSE && event.getButton() == attackKey.getValue()) {
+                lastMousePressNanos = System.nanoTime();
+                requestFire(mc);
+            }
         }
 
         @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -142,11 +154,17 @@ public final class DesertEagleClient {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.screen != null || !mc.isWindowActive()) return;
             if (!DesertEagle.isHolding(mc.player)) return;
-            if (event.getHand() != InteractionHand.MAIN_HAND) return;
-            if (event.isAttack() || event.isUseItem()) {
+            if (event.isUseItem()) {
                 event.setSwingHand(false);
                 event.setCanceled(true);
-                if (event.isAttack()) tryFire(mc);
+                return;
+            }
+            if (event.isAttack() && event.getHand() == InteractionHand.MAIN_HAND) {
+                event.setSwingHand(false);
+                event.setCanceled(true);
+                if (System.nanoTime() - lastMousePressNanos > 70_000_000L) {
+                    requestFire(mc);
+                }
             }
         }
 
@@ -160,44 +178,32 @@ public final class DesertEagleClient {
             }
             clientTicks++;
             boolean holding = DesertEagle.isHolding(mc.player);
+            int curSlot = mc.player.getInventory().selected;
+            if (holding && (!wasHolding || curSlot != lastSlot)) {
+                ItemStack held = mc.player.getMainHandItem();
+                localAmmo = DesertEagle.ammo(held);
+                reloadActive = DesertEagle.isReloading(held, mc.level.getGameTime());
+                fireBufferUntilNanos = 0L;
+                MOTION.triggerEquip();
+            }
+            wasHolding = holding;
+            lastSlot = curSlot;
             while (RELOAD_KEY.consumeClick()) {
                 if (holding && !reloadActive && localAmmo < DesertEagleFeel.MAGAZINE_SIZE) startLocalReload();
             }
             if (localCooldown > 0) localCooldown--;
 
-            if (recoverStepsLeft > 0 && clientTicks >= recoverAtTick) {
-                float step = recoverRemaining / recoverStepsLeft;
-                recoverRemaining -= step;
-                recoverStepsLeft--;
-                mc.player.setXRot(Mth.clamp(mc.player.getXRot() + step, -90.0F, 90.0F));
+            if (holding && localCooldown == 0 && fireBufferUntilNanos > 0L) {
+                long now = System.nanoTime();
+                if (now <= fireBufferUntilNanos && mc.screen == null && mc.isWindowActive()) {
+                    fireBufferUntilNanos = 0L;
+                    tryFire(mc);
+                } else {
+                    fireBufferUntilNanos = 0L;
+                }
             }
-
-            boolean wantAds = holding && mc.screen == null && mc.isWindowActive()
-                && mc.options.keyUse.isDown() && !reloadActive;
-            adsBlend = approach(adsBlend, wantAds ? 1.0F : 0.0F, wantAds ? 0.22F : 0.28F);
-
-            double horizontalSpeed = mc.player.getDeltaMovement().horizontalDistance();
-            float targetWalk = mc.player.onGround() ? (float) Math.min(1.0, horizontalSpeed / 0.18) : 0.0F;
-            walkAmount = approach(walkAmount, holding ? targetWalk : 0.0F, 0.2F);
-            if (holding) walkPhase += (float) (0.35 + horizontalSpeed * 1.4);
-
-            float yaw = mc.player.getYRot();
-            float pitch = mc.player.getXRot();
-            if (hasPrevView && holding) {
-                float dYaw = Mth.wrapDegrees(yaw - prevYaw);
-                float dPitch = pitch - prevPitch;
-                swayYaw = approach(swayYaw, Mth.clamp(-dYaw * 0.35F, -4.0F, 4.0F), 0.35F);
-                swayPitch = approach(swayPitch, Mth.clamp(-dPitch * 0.35F, -3.0F, 3.0F), 0.35F);
-            } else {
-                swayYaw = approach(swayYaw, 0.0F, 0.3F);
-                swayPitch = approach(swayPitch, 0.0F, 0.3F);
-            }
-            prevYaw = yaw;
-            prevPitch = pitch;
-            hasPrevView = holding;
 
             TRACERS.removeIf(tracer -> clientTicks - tracer.bornTick >= 4);
-            if (hitMarkerTicks > 0) hitMarkerTicks--;
             if (reloadActive && clientTicks - reloadStartTick > DesertEagleFeel.RELOAD_TICKS + 4) {
                 reloadActive = false;
             }
@@ -212,30 +218,33 @@ public final class DesertEagleClient {
                 event.getHand() == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
             if (!stack.is(DesertEagle.ITEM.get())) return;
             event.setCanceled(true);
-            ModelPart root = model;
+            ModelPart root = ensureModel();
             if (root == null) return;
 
-            float partial = event.getPartialTick();
-            double now = clientTicks + partial;
-            double fireAge = now - fireStartTick;
+            stepMotion(mc);
+            long now = System.nanoTime();
+            double fireAge = WeaponMotion.ticksSince(fireStartNanos, now);
             if (fireAge < 0.0 || fireAge > 30.0) fireAge = -1.0;
-            double reloadElapsed = reloadActive ? now - reloadStartTick : -1.0;
+            double reloadElapsed = reloadActive ? WeaponMotion.ticksSince(reloadStartNanos, now) : -1.0;
             if (reloadElapsed >= DesertEagleFeel.RELOAD_TICKS) reloadElapsed = -1.0;
 
-            float timeSeconds = (mc.player.tickCount + partial) * 0.05F;
+            double timeSeconds = WeaponMotion.timeSeconds(now);
             DesertEagleViewmodel.Pose pose = DesertEagleViewmodel.sample(
-                adsBlend, fireAge, reloadElapsed, walkPhase, walkAmount, swayYaw, swayPitch, timeSeconds);
+                MOTION.adsBlend(), fireAge, reloadElapsed, MOTION.walkPhase(), MOTION.walkAmount(),
+                MOTION.swayYaw(), MOTION.swayPitch(), timeSeconds);
 
             ModelPart slide = slideBone;
-            if (slide != null) slide.x = pose.slidePx();
+            if (slide != null) slide.x = slide.getInitialPose().x + pose.slidePx();
 
+            float drop = MOTION.equipDrop();
+            float adsLift = 0.045F * MOTION.adsBlend();
             float side = event.getHand() == InteractionHand.MAIN_HAND ? 1.0F : -1.0F;
             PoseStack poseStack = event.getPoseStack();
             poseStack.pushPose();
-            poseStack.translate(pose.tx() * side, pose.ty(), pose.tz());
+            poseStack.translate(pose.tx() * side, pose.ty() + adsLift - 0.14F * drop, pose.tz());
             poseStack.mulPose(Axis.YP.rotationDegrees(pose.ry() * side));
-            poseStack.mulPose(Axis.XP.rotationDegrees(pose.rx()));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(pose.rz() * side));
+            poseStack.mulPose(Axis.XP.rotationDegrees(pose.rx() - 16.0F * drop));
+            poseStack.mulPose(Axis.ZP.rotationDegrees((pose.rz() - 10.0F * drop) * side));
             poseStack.mulPose(Axis.YP.rotationDegrees(-90.0F));
             poseStack.scale(VIEWMODEL_SCALE, -VIEWMODEL_SCALE, VIEWMODEL_SCALE);
             poseStack.translate(-CENTER_X, -CENTER_Y, -CENTER_Z);
@@ -248,9 +257,10 @@ public final class DesertEagleClient {
         public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.getCameraEntity() != mc.player) return;
-            if (mc.options.getCameraType() != CameraType.FIRST_PERSON) return;
             if (!DesertEagle.isHolding(mc.player)) return;
-            double age = clientTicks + event.getPartialTick() - shakeStartTick;
+            MOTION.stepCameraRecoil(mc.player);
+            if (mc.options.getCameraType() != CameraType.FIRST_PERSON) return;
+            double age = WeaponMotion.ticksSince(shakeStartNanos, System.nanoTime());
             if (age < 0.0 || age > 14.0) return;
             float amp = DesertEagleFeel.shakeCurve(age);
             float t = (float) age * 1.9F;
@@ -263,8 +273,11 @@ public final class DesertEagleClient {
         public static void onFov(ViewportEvent.ComputeFov event) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.getCameraEntity() != mc.player) return;
-            if (adsBlend <= 0.001F || !DesertEagle.isHolding(mc.player)) return;
-            event.setFOV(event.getFOV() * (1.0 - 0.22 * adsBlend));
+            if (!DesertEagle.isHolding(mc.player)) return;
+            stepMotion(mc);
+            float ads = MOTION.adsBlend();
+            if (ads <= 0.001F) return;
+            event.setFOV(event.getFOV() * (1.0 - 0.22 * ads));
         }
 
         @SubscribeEvent
@@ -340,6 +353,10 @@ public final class DesertEagleClient {
     public static void acceptState(int ammo, int reloadRemaining) {
         localAmmo = Math.max(0, Math.min(DesertEagleFeel.MAGAZINE_SIZE, ammo));
         if (reloadRemaining > 0) {
+            long expectedStart = System.nanoTime() - (long) (DesertEagleFeel.RELOAD_TICKS - reloadRemaining) * 50_000_000L;
+            if (!reloadActive || Math.abs(expectedStart - reloadStartNanos) > 160_000_000L) {
+                reloadStartNanos = expectedStart;
+            }
             reloadActive = true;
             reloadStartTick = clientTicks - (DesertEagleFeel.RELOAD_TICKS - reloadRemaining);
         } else {
@@ -351,18 +368,13 @@ public final class DesertEagleClient {
     public static void acceptFx(double endX, double endY, double endZ, int flags) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
-        Vec3 look = mc.player.getViewVector(1.0F);
-        Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0));
-        if (right.lengthSqr() < 1e-4) right = new Vec3(1.0, 0.0, 0.0);
-        right = right.normalize();
-        Vec3 start = mc.player.getEyePosition(1.0F)
-            .add(look.scale(0.86))
-            .add(right.scale(0.28 * (1.0 - adsBlend)))
-            .add(0.0, -0.10 * (1.0 - adsBlend), 0.0);
+        boolean firstPerson = mc.options.getCameraType() == CameraType.FIRST_PERSON;
+        Vec3 start = WeaponMuzzle.viewMuzzle(mc.player, firstPerson, MOTION.adsBlend(),
+            0.84, 0.29, 0.24, 0.80, 0.13, 0.96, 0.34, 0.02);
         TRACERS.add(new Tracer(start, new Vec3(endX, endY, endZ), clientTicks, flags));
         if (TRACERS.size() > 16) TRACERS.remove(0);
         if ((flags & DesertEagleNet.FLAG_HIT_ENTITY) != 0) {
-            hitMarkerTicks = 12;
+            hitMarkerStartNanos = System.nanoTime();
             hitMarkerFlags = flags;
             boolean kill = (flags & DesertEagleNet.FLAG_KILL) != 0;
             boolean headshot = (flags & DesertEagleNet.FLAG_HEADSHOT) != 0;
@@ -377,30 +389,46 @@ public final class DesertEagleClient {
 
     /* ---- 本地预测与反馈 ---- */
 
+    private static void stepMotion(Minecraft mc) {
+        boolean holding = mc.player != null && DesertEagle.isHolding(mc.player);
+        boolean wantAds = holding && mc.screen == null && mc.isWindowActive()
+            && mc.options.keyUse.isDown() && !reloadActive;
+        MOTION.stepFrame(mc.player, holding, wantAds, 24.0F, 28.0F);
+    }
+
+    private static void requestFire(Minecraft mc) {
+        if (localCooldown > 0 && !reloadActive) {
+            fireBufferUntilNanos = System.nanoTime() + FIRE_BUFFER_NANOS;
+            return;
+        }
+        fireBufferUntilNanos = 0L;
+        tryFire(mc);
+    }
+
     private static void tryFire(Minecraft mc) {
         LocalPlayer player = mc.player;
         if (player == null || !DesertEagle.isHolding(player)) return;
         if (localCooldown > 0 || reloadActive) return;
-        boolean ads = adsBlend > 0.5F;
+        boolean ads = MOTION.adsBlend() > 0.5F;
         if (localAmmo > 0) {
             localAmmo--;
             localCooldown = DesertEagleFeel.FIRE_COOLDOWN_TICKS;
-            long tick = clientTicks;
-            fireStartTick = tick;
-            shakeStartTick = tick;
-            hitMarkerTicks = 0;
+            long now = System.nanoTime();
+            fireStartNanos = now;
+            shakeStartNanos = now;
+            hitMarkerStartNanos = 0L;
             float kickPitch = DesertEagleFeel.kickPitch(ads);
             float kickYaw = DesertEagleFeel.kickYaw(patternIndex++, ads);
-            player.setXRot(Mth.clamp(player.getXRot() - kickPitch, -90.0F, 90.0F));
-            player.setYRot(player.getYRot() + kickYaw);
-            recoverAtTick = tick + DesertEagleFeel.KICK_RECOVERY_START_TICKS;
-            recoverRemaining = kickPitch * DesertEagleFeel.KICK_RECOVERY_RATIO;
-            recoverStepsLeft = DesertEagleFeel.KICK_RECOVERY_DURATION_TICKS;
+            MOTION.addRecoil(player, kickPitch, kickYaw,
+                DesertEagleFeel.KICK_RECOVERY_START_TICKS,
+                DesertEagleFeel.KICK_RECOVERY_RATIO,
+                DesertEagleFeel.KICK_RECOVERY_DURATION_TICKS);
             spawnLocalMuzzleFx(mc, player);
         } else if (!reloadActive) {
             // 空仓立即本地进入换弹表现，服务端同时收到开火请求并自动开始换弹。
             reloadActive = true;
             reloadStartTick = clientTicks;
+            reloadStartNanos = System.nanoTime();
         }
         DesertEagleNet.sendFire(ads);
     }
@@ -408,13 +436,9 @@ public final class DesertEagleClient {
     private static void spawnLocalMuzzleFx(Minecraft mc, LocalPlayer player) {
         if (mc.level == null) return;
         Vec3 look = player.getViewVector(1.0F);
-        Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0));
-        if (right.lengthSqr() < 1e-4) right = new Vec3(1.0, 0.0, 0.0);
-        right = right.normalize();
-        Vec3 muzzle = player.getEyePosition(1.0F)
-            .add(look.scale(0.86))
-            .add(right.scale(0.28 * (1.0 - adsBlend)))
-            .add(0.0, -0.10 * (1.0 - adsBlend), 0.0);
+        boolean firstPerson = mc.options.getCameraType() == CameraType.FIRST_PERSON;
+        Vec3 muzzle = WeaponMuzzle.viewMuzzle(player, firstPerson, MOTION.adsBlend(),
+            0.84, 0.29, 0.24, 0.80, 0.13, 0.96, 0.34, 0.02);
         var random = player.getRandom();
         for (int i = 0; i < 3; i++) {
             mc.level.addParticle(ParticleTypes.SMOKE,
@@ -435,50 +459,69 @@ public final class DesertEagleClient {
     private static void startLocalReload() {
         reloadActive = true;
         reloadStartTick = clientTicks;
+        reloadStartNanos = System.nanoTime();
+        fireBufferUntilNanos = 0L;
         DesertEagleNet.sendReload();
     }
 
     private static void resetState() {
+        MOTION.reset();
+        wasHolding = false;
+        lastSlot = -1;
         localAmmo = DesertEagleFeel.MAGAZINE_SIZE;
         localCooldown = 0;
         reloadActive = false;
         reloadStartTick = 0L;
-        fireStartTick = -1000L;
-        shakeStartTick = -1000L;
+        reloadStartNanos = 0L;
+        fireStartNanos = 0L;
+        shakeStartNanos = 0L;
+        fireBufferUntilNanos = 0L;
+        lastMousePressNanos = 0L;
         patternIndex = 0;
-        adsBlend = 0.0F;
-        walkPhase = 0.0F;
-        walkAmount = 0.0F;
-        swayYaw = 0.0F;
-        swayPitch = 0.0F;
-        hasPrevView = false;
-        hitMarkerTicks = 0;
+        hitMarkerStartNanos = 0L;
         hitMarkerFlags = 0;
-        recoverAtTick = -1L;
-        recoverRemaining = 0.0F;
-        recoverStepsLeft = 0;
         TRACERS.clear();
-    }
-
-    private static float approach(float current, float target, float step) {
-        if (current < target) return Math.min(target, current + step);
-        if (current > target) return Math.max(target, current - step);
-        return target;
     }
 
     /* ---- 模型加载与物品渲染 ---- */
 
+    private static ModelPart ensureModel() {
+        if (model == null && !attempted) {
+            attempted = true;
+            reloadModel(Minecraft.getInstance().getResourceManager());
+        }
+        return model;
+    }
+
     private static void reloadModel(ResourceManager resources) {
+        attempted = false;
         try (Reader reader = resources.openAsReader(GEO)) {
             LayerDefinition layer = BedrockModelUtil.parseAsLayerDefinition(JsonParser.parseReader(reader).getAsJsonObject());
             ModelPart root = layer.bakeRoot();
             model = root;
-            slideBone = root.hasChild("slide") ? root.getChild("slide") : null;
+            ModelPart base = root.hasChild("root") ? root.getChild("root") : root;
+            slideBone = base.hasChild("slide") ? base.getChild("slide") : null;
         } catch (Exception failure) {
             model = null;
             slideBone = null;
             LOGGER.error("无法加载沙漠之鹰模型 {}", GEO, failure);
         }
+    }
+
+    static float thirdPersonAds() {
+        stepMotion(Minecraft.getInstance());
+        return MOTION.adsBlend();
+    }
+
+    static double thirdPersonFireAge(long now) {
+        double age = WeaponMotion.ticksSince(fireStartNanos, now);
+        return age >= 0.0 && age <= 30.0 ? age : -1.0;
+    }
+
+    static double thirdPersonReloadElapsed(long now) {
+        if (!reloadActive) return -1.0;
+        double elapsed = WeaponMotion.ticksSince(reloadStartNanos, now);
+        return elapsed >= 0.0 && elapsed < DesertEagleFeel.RELOAD_TICKS ? elapsed : -1.0;
     }
 
     public static IClientItemExtensions extension() {
@@ -491,12 +534,35 @@ public final class DesertEagleClient {
                         @Override
                         public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack pose,
                                                  MultiBufferSource buffers, int light, int overlay) {
-                            ModelPart root = model;
+                            ModelPart root = ensureModel();
                             if (root == null) return;
+                            ModelPart slide = slideBone;
+                            boolean thirdPerson = context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND
+                                || context == ItemDisplayContext.THIRD_PERSON_LEFT_HAND;
+                            if (slide != null) {
+                                float slideOffset = 0.0F;
+                                if (thirdPerson) {
+                                    long now = System.nanoTime();
+                                    slideOffset = DesertEagleFeel.SLIDE_BACK_PIXELS
+                                        * DesertEagleFeel.slideCurve(thirdPersonFireAge(now));
+                                    double rel = thirdPersonReloadElapsed(now);
+                                    if (rel >= 0.0) slideOffset += 1.7F * DesertEagleFeel.reloadRackCurve(rel);
+                                }
+                                slide.x = slide.getInitialPose().x + slideOffset;
+                            }
                             pose.pushPose();
-                            pose.mulPose(Axis.YP.rotationDegrees(-90.0F));
-                            pose.scale(ITEM_SCALE, -ITEM_SCALE, ITEM_SCALE);
-                            pose.translate(-CENTER_X, -CENTER_Y, -CENTER_Z);
+                            if (thirdPerson) {
+                                // Cancel the baked item corner offset and anchor the geo grip at the palm.
+                                pose.translate(0.5, 0.5 - 3.5/16.0/0.9, 0.5);
+                                pose.scale(0.58F, -0.58F, 0.58F);
+                                pose.translate(-5/16.0, -20/16.0, 0.0);
+                            } else {
+                                float itemScale = context == ItemDisplayContext.FIXED ? FIXED_SCALE : ITEM_SCALE;
+                                pose.translate(0.5, 0.5, 0.5);
+                                pose.mulPose(Axis.YP.rotationDegrees(-90.0F));
+                                pose.scale(itemScale, -itemScale, itemScale);
+                                pose.translate(-CENTER_X, -CENTER_Y, -CENTER_Z);
+                            }
                             root.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, overlay);
                             pose.popPose();
                         }
@@ -510,70 +576,20 @@ public final class DesertEagleClient {
     /* ---- HUD ---- */
 
     private static void drawHud(net.minecraft.client.gui.GuiGraphics g, Minecraft mc) {
-        int width = g.guiWidth();
-        int height = g.guiHeight();
-        int cx = width / 2;
-        int cy = height / 2;
-        float kick = DesertEagleFeel.recoilKickCurve(clientTicks - fireStartTick);
+        long now = System.nanoTime();
+        float kick = DesertEagleFeel.recoilKickCurve(WeaponMotion.ticksSince(fireStartNanos, now));
         boolean moving = mc.player != null && mc.player.getDeltaMovement().horizontalDistanceSqr() > 0.0025;
-        float spread = DesertEagleFeel.spreadDegrees(adsBlend > 0.5F, moving);
+        float spread = Mth.lerp(MOTION.adsBlend(),
+            DesertEagleFeel.spreadDegrees(false, moving), DesertEagleFeel.spreadDegrees(true, moving));
         int gap = Math.round(2.0F + spread * 2.2F + kick * 4.0F);
-        int arm = 5;
-        int cross = 0xE6FFFFFF;
-        int shadow = 0x70000000;
-        // 动态准星：散布越大间隙越大，开镜收紧，开火瞬间扩张。
-        rect(g, cx - 1, cy - gap - arm - 1, cx + 1, cy - gap + 1, shadow);
-        rect(g, cx - 1, cy + gap - 1, cx + 1, cy + gap + arm + 1, shadow);
-        rect(g, cx - gap - arm - 1, cy - 1, cx - gap + 1, cy + 1, shadow);
-        rect(g, cx + gap - 1, cy - 1, cx + gap + arm + 1, cy + 1, shadow);
-        rect(g, cx - 1, cy - gap - arm, cx, cy - gap, cross);
-        rect(g, cx, cy + gap, cx + 1, cy + gap + arm, cross);
-        rect(g, cx - gap - arm, cy - 1, cx - gap, cy, cross);
-        rect(g, cx + gap, cy, cx + gap + arm, cy + 1, cross);
-        rect(g, cx - 1, cy - 1, cx + 1, cy + 1, cross);
-
-        // 命中标记：白色命中、金色爆头、红色击杀，12 刻内淡出并略微外扩。
-        if (hitMarkerTicks > 0) {
-            int age = 12 - hitMarkerTicks;
-            int alpha = Mth.clamp((int) (255 * (1.0F - age / 14.0F)), 0, 255);
-            int rgb = (hitMarkerFlags & DesertEagleNet.FLAG_KILL) != 0 ? 0xFF4545
-                : (hitMarkerFlags & DesertEagleNet.FLAG_HEADSHOT) != 0 ? 0xFFD24A : 0xFFFFFF;
-            int color = (alpha << 24) | rgb;
-            int inner = 3 + Math.round(age * 0.25F);
-            int length = 5;
-            PoseStack pose = g.pose();
-            pose.pushPose();
-            pose.translate(cx, cy, 0.0F);
-            pose.mulPose(Axis.ZP.rotationDegrees(45.0F));
-            rect(g, -inner - length, -1, -inner, 1, color);
-            rect(g, inner, -1, inner + length, 1, color);
-            rect(g, -1, -inner - length, 1, -inner, color);
-            rect(g, -1, inner, 1, inner + length, color);
-            pose.popPose();
-        }
-
-        // 换弹进度条（只显示填充，不显示数字）。
+        WeaponHud.drawCrosshair(g, gap, 5, 0xE6FFFFFF);
+        WeaponHud.drawHitMarker(g, WeaponMotion.ticksSince(hitMarkerStartNanos, now),
+            (hitMarkerFlags & DesertEagleNet.FLAG_KILL) != 0,
+            (hitMarkerFlags & DesertEagleNet.FLAG_HEADSHOT) != 0, 5);
         if (reloadActive) {
-            float progress = Mth.clamp((clientTicks - reloadStartTick) / (float) DesertEagleFeel.RELOAD_TICKS, 0.0F, 1.0F);
-            int barWidth = 40;
-            int barX = cx - barWidth / 2;
-            int barY = cy + 22;
-            rect(g, barX - 1, barY - 1, barX + barWidth + 1, barY + 3, 0x80000000);
-            rect(g, barX, barY, barX + Math.round(barWidth * progress), barY + 2, 0xFFD8E8FF);
+            float progress = (float) (WeaponMotion.ticksSince(reloadStartNanos, now) / DesertEagleFeel.RELOAD_TICKS);
+            WeaponHud.drawReloadBar(g, progress, 0xFFD8E8FF);
         }
-
-        // 弹匣余弹刻度：7 格竖条，亮色为已装填，暗色为空仓。
-        int pipBaseX = cx + 100;
-        int pipBaseY = height - 50;
-        for (int i = 0; i < DesertEagleFeel.MAGAZINE_SIZE; i++) {
-            int x = pipBaseX + i * 5;
-            rect(g, x - 1, pipBaseY - 1, x + 4, pipBaseY + 11, 0x66000000);
-            rect(g, x, pipBaseY, x + 3, pipBaseY + 10, i < localAmmo ? 0xFFFFE6A8 : 0x40FFFFFF);
-        }
-    }
-
-    private static void rect(net.minecraft.client.gui.GuiGraphics g, int x1, int y1, int x2, int y2, int color) {
-        if (x2 <= x1 || y2 <= y1) return;
-        g.fill(x1, y1, x2, y2, color);
+        WeaponHud.drawSegmentedAmmoBar(g, localAmmo, DesertEagleFeel.MAGAZINE_SIZE, 0xFFFFE6A8, 0xFFD49E3B);
     }
 }

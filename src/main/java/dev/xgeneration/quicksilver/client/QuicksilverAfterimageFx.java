@@ -90,7 +90,7 @@ public final class QuicksilverAfterimageFx {
 
     private record Snapshot(Vec3 pos, float bodyYaw, float viewYaw, float pitch,
                             float limbSwing, float limbSwingAmount, float age, double time,
-                            Vec3[] anchors) {}
+                            float wallEase, float wallSide, Vec3[] anchors) {}
     private record PathPoint(Snapshot snap, double s) {}
     private record FrozenGhost(Snapshot snap, double born, double lifetime) {}
 
@@ -253,8 +253,11 @@ public final class QuicksilverAfterimageFx {
             state.lastTime = now;
             return;
         }
-        double dx = pos.x - state.lastPos.x, dz = pos.z - state.lastPos.z;
-        double dist = Math.sqrt(dx * dx + dz * dz);
+        boolean wallRun = QuicksilverPowersClient.isWallRunning(player);
+        float wallEase = QuicksilverAnim.wallBlend(player);
+        float wallSide = QuicksilverAnim.wallSide(player);
+        double dx = pos.x - state.lastPos.x, dy = wallRun ? (pos.y - state.lastPos.y) : 0.0, dz = pos.z - state.lastPos.z;
+        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double instantSpeed = dist / dt * 20.0;
         boolean teleport = instantSpeed > TELEPORT_SPEED;
         if (teleport) {
@@ -296,9 +299,9 @@ public final class QuicksilverAfterimageFx {
             float limbSwingAmount = player.walkAnimation.speed(partial);
             float age = player.tickCount + partial;
             Vec3[] anchors = computeAnchors(player, pos, partial, bodyYaw, viewYaw, pitch,
-                    limbSwing, limbSwingAmount, age);
+                    limbSwing, limbSwingAmount, age, wallEase, wallSide);
             Snapshot snap = new Snapshot(pos, bodyYaw, viewYaw, pitch,
-                    limbSwing, limbSwingAmount, age, now, anchors);
+                    limbSwing, limbSwingAmount, age, now, wallEase, wallSide, anchors);
             state.history.addLast(snap);
             int maxGhosts = ghostCount(tier);
             if (now >= state.nextGhostAt) {
@@ -321,7 +324,8 @@ public final class QuicksilverAfterimageFx {
 
     private static Vec3[] computeAnchors(AbstractClientPlayer player, Vec3 pos, float partial,
                                          float bodyYaw, float viewYaw, float pitch,
-                                         float limbSwing, float limbSwingAmount, float age) {
+                                         float limbSwing, float limbSwingAmount, float age,
+                                         float wallEase, float wallSide) {
         PlayerModel<AbstractClientPlayer> model = modelFor(player);
         applySkinLayers(model, player);
         model.riding = player.isPassenger();
@@ -337,6 +341,12 @@ public final class QuicksilverAfterimageFx {
         root.scale(0.9375F, 0.9375F, 0.9375F);
         root.scale(-1.0F, -1.0F, 1.0F);
         root.translate(0.0D, -1.501D, 0.0D);
+        if (wallEase > 0.01f) {
+            root.translate(0.0D, 0.75D, 0.39D * wallEase);
+            root.mulPose(Axis.XP.rotationDegrees(-87.0F * wallEase));
+            root.mulPose(Axis.YP.rotation(wallSide * wallEase));
+            root.translate(0.0D, -0.75D, 0.0D);
+        }
 
         Vec3[] out = new Vec3[BODY_ANCHORS.length];
         for (int i = 0; i < BODY_ANCHORS.length; i++) {
@@ -431,6 +441,12 @@ public final class QuicksilverAfterimageFx {
                     poses.scale(0.9375F, 0.9375F, 0.9375F);
                     poses.scale(-1.0F, -1.0F, 1.0F);
                     poses.translate(0.0D, -1.501D, 0.0D);
+                    if (snap.wallEase() > 0.01f) {
+                        poses.translate(0.0D, 0.75D, 0.39D * snap.wallEase());
+                        poses.mulPose(Axis.XP.rotationDegrees(-87.0F * snap.wallEase()));
+                        poses.mulPose(Axis.YP.rotation(snap.wallSide() * snap.wallEase()));
+                        poses.translate(0.0D, -0.75D, 0.0D);
+                    }
                     model.riding = false;
                     model.young = false;
                     model.crouching = player.isCrouching();
@@ -660,6 +676,8 @@ public final class QuicksilverAfterimageFx {
                 Mth.lerp(t, a.limbSwingAmount(), b.limbSwingAmount()),
                 Mth.lerp(t, a.age(), b.age()),
                 Mth.lerp(t, a.time(), b.time()),
+                Mth.lerp(t, a.wallEase(), b.wallEase()),
+                Mth.lerp(t, a.wallSide(), b.wallSide()),
                 anchors);
     }
 

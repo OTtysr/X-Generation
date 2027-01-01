@@ -91,7 +91,7 @@ final class GeneGuiCatalog {
         String ns = profile.getNamespace();
         String path = profile.getPath();
 
-        if (XGeneration.ID.equals(ns) && "phoenix".equals(path)) {
+        if (XGeneration.ID.equals(ns) && ("phoenix".equals(path) || "jean_grey".equals(path))) {
             ModelPart base = bakeRigOrHumanoid(ns, "phoenix");
             return List.of(
                 new FormVariant("gui.xgeneration.form.jean", XGeneration.id("textures/armor/phoenix.png"), base, 49.0f, 0.50f),

@@ -1,5 +1,13 @@
 # 《X世代》主线交接
 
+## 2027-01-01（北京时间） / @OTtysr / 工具 Dot · 当前本地主线进展整合
+
+- 基线：本地 `39de187` 已包含远端剑齿虎提交 `431427e`；同步确认本地领先 4 个提交、远端没有额外提交。将当前根工作区的已暂存和未暂存项目源码、模型贴图与文档一并保全；保留其他独立工作区和历史分支，不提交日志、mods、缓存、存档、临时补丁或构建产物。
+- 当前源码包括死侍框架、肢体与战衣/装备槽，琴·葛蕾念动力与飞行，红坦克深红宝石与两套战衣、快银动作和特效、浩克相关调整，以及游戏内物品与第一/第三人称动作层。上述是当前代码进展而非全量实机验收；保留已有版本号 alpha.30，不发布替换旧归档包。
+- 本次整合补齐 `WeaponThirdPersonMixin` 的既有 `PlayerModel.setupAnim` 双区 production refmap 映射。JDK 17：`gradlew.bat --offline --no-daemon compileJava compileTestJava verifyProductionRefmap jar` 成功（含 reobfJar）。本地构建目录的新 JAR：7,730,311 字节，SHA-256 `3EBD94D6B76B7E40E7CC3B25B83CAAD57674E7FB79E2C8CAFF067CBD6330EDD7`；未作为 Release 上传，旧 alpha.30 不变。
+- 离线行为检查通过 7 项：QuicksilverBehaviorCheck、DeadpoolFastHealChecks、DeadpoolLimbServerChecks、DeadpoolRackChecks（986 断言）、JeanGreyTelekinesisChecks（4850 断言）、CrimsonRubyCheck、JuggernautArmorGeometryChecks（1020+10 检查）。FlightProfileReuseRegression 单独进程缺少游戏注册表初始化，未完成；客户端实机、光影、联机及新改动完整联动仍未验证。未启动用户游戏。
+
+
 **2026-12-25 · main · `1.0.0-alpha.30` 预发布 · 快银重做 + 冰人交互/凝聚特效 + 远端太阳黑子重做/万磁王战衣 + 天使正式打包**
 仓库为 [OTtysr/X-Generation](https://github.com/OTtysr/X-Generation)，默认分支为 `main`。本文件记录已整合结果。旧版手册、历史测试、分工和合并记录保存在[历史交接](docs/历史交接.md)，旧分工不自动延续。
 

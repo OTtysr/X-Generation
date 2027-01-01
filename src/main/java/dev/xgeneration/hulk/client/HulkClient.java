@@ -15,6 +15,8 @@ public final class HulkClient {
     public static void register(IEventBus modBus) {
         modBus.addListener(HulkClient::registerEntityRenderers);
         GammaBodyClient.register(modBus);
+        CrimsonRubyClient.register(modBus);
+        JuggernautSuitClient.register(modBus);
         if (ModList.get().isLoaded("photon")) {
             GammaPhotonVfx.register();
         }

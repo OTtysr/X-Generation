@@ -33,11 +33,18 @@ public final class XGeneration {
                         output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(profile));
                         if(profile.equals(id("beast")))output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
                     }
+                    output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("deadpool")));
+                    output.accept(dev.xgeneration.hulk.CrimsonRuby.ITEM.get());
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
                     dev.xgeneration.weapon.DesertEagle.fillTab(output);
+                    dev.xgeneration.weapon.Uzi.fillTab(output);
+                    dev.xgeneration.weapon.Shotgun.fillTab(output);
+                    dev.xgeneration.weapon.Gatling.fillTab(output);
+                    dev.xgeneration.weapon.Grenade.fillTab(output);
+                    dev.xgeneration.weapon.DeadpoolKatana.fillTab(output);
                 })
                 .build());
     }
@@ -56,6 +63,8 @@ public final class XGeneration {
                     dev.xgeneration.shadowcat.ShadowcatSuits.fillTab(output);
                     dev.xgeneration.storm.StormSuits.fillTab(output);
                     dev.xgeneration.magneto.MagnetoSuits.fillTab(output);
+                    dev.xgeneration.deadpool.DeadpoolSuits.fillTab(output);
+                    dev.xgeneration.hulk.JuggernautSuits.fillTab(output);
                     dev.xgeneration.cyclops.Cyclops.fillTab(output);
                     dev.xgeneration.clothing.BusinessSuit.fillTab(output);
                 }).build());
@@ -78,6 +87,7 @@ public final class XGeneration {
         dev.xgeneration.sentinel.MutantAlert.register(bus);
         MagnetoPreview.register(bus);
         dev.xgeneration.magneto.MagnetoSuits.register(bus);
+        dev.xgeneration.deadpool.DeadpoolSuits.register(bus);
         Apocalypse.init(bus);
         Phoenix.init(bus);
         dev.xgeneration.xavier.XavierAbility.init(bus);
@@ -107,6 +117,13 @@ public final class XGeneration {
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
         dev.xgeneration.hulk.Hulk.init(bus);
         dev.xgeneration.weapon.DesertEagle.init(bus);
+        dev.xgeneration.weapon.Uzi.init(bus);
+        dev.xgeneration.weapon.Shotgun.init(bus);
+        dev.xgeneration.weapon.Gatling.init(bus);
+        dev.xgeneration.weapon.Grenade.init(bus);
+        dev.xgeneration.weapon.DeadpoolKatana.init(bus);
+        dev.xgeneration.jeangrey.JeanGrey.init(bus);
+        dev.xgeneration.deadpool.Deadpool.init(bus);
         dev.xgeneration.flight.AngelFlightGene.init();
         dev.xgeneration.flight.FlightTestAccess.init();
     }

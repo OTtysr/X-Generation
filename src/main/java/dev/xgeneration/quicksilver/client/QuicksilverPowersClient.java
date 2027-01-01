@@ -196,22 +196,22 @@ public final class QuicksilverPowersClient {
             orbitCenter = null;
         }
 
-        // Gear 2+ Wall-running
+        // Gear 4+ Wall-running
         boolean canWall = p.isAlive() && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying
                 && !p.isShiftKeyDown() && !armVortexing && !QuicksilverStrikeClient.isCharging(p)
                 && Quicksilver.speedforceActive(p)
-                && QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.DASH.ordinal()
+                && QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.SUPERSONIC.ordinal()
                 && mc.options.keyUp.isDown();
 
         Direction face = canWall ? Quicksilver.findWallRunFace(mc.level, p) : null;
         if (face != null) {
-            Quicksilver.Gear g = QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.DASH);
-            double vy = g.wallRunSpeed();
+            Quicksilver.Gear g = QuicksilverClient.gear(p.getUUID(), Quicksilver.Gear.SUPERSONIC);
+            double vy = Mth.lerp(0.45, Math.max(0.0, p.getDeltaMovement().y), g.wallRunSpeed());
             Vec3 look = p.getLookAngle().multiply(1.0, 0.0, 1.0);
             Vec3 normal = new Vec3(face.getStepX(), 0.0, face.getStepZ());
             Vec3 tangent = look.subtract(normal.scale(look.dot(normal)));
             p.setSprinting(true);
-            p.setDeltaMovement(tangent.x * 0.28 + normal.x * 0.08, vy, tangent.z * 0.28 + normal.z * 0.08);
+            p.setDeltaMovement(tangent.x * 0.52 + normal.x * 0.08, vy, tangent.z * 0.52 + normal.z * 0.08);
             p.fallDistance = 0f;
             setLocalWallRun(true, face);
         } else {

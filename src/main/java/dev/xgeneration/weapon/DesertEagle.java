@@ -72,9 +72,13 @@ public final class DesertEagle {
         player.getInventory().setChanged();
     }
 
-    private static boolean reloading(ItemStack stack, long gameTime) {
+    public static boolean isReloading(ItemStack stack, long gameTime) {
         CompoundTag tag = stack.getTag();
         return tag != null && tag.getLong(RELOAD_END_KEY) > gameTime;
+    }
+
+    private static boolean reloading(ItemStack stack, long gameTime) {
+        return isReloading(stack, gameTime);
     }
 
     public static boolean isHolding(Player player) {
@@ -147,11 +151,8 @@ public final class DesertEagle {
             }
         }
 
-        Vec3 right = look.cross(new Vec3(0.0, 1.0, 0.0));
-        if (right.lengthSqr() < 1e-4) right = new Vec3(1.0, 0.0, 0.0);
-        right = right.normalize();
-        Vec3 muzzle = start.add(look.scale(0.60)).add(right.scale(0.10)).add(0.0, -0.10, 0.0);
-        Vec3 eject = start.add(look.scale(0.28)).add(right.scale(0.32)).add(0.0, -0.04, 0.0);
+        Vec3 muzzle = WeaponMuzzle.worldMuzzle(player, 0.96, 0.34, 0.02);
+        Vec3 eject = WeaponMuzzle.worldMuzzle(player, 0.56, 0.44, 0.00);
 
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 2, 0.015, 0.015, 0.015, 0.02);
@@ -259,8 +260,8 @@ public final class DesertEagle {
 
     /** 手持时抑制原版左键挖矿/近战与右键方块交互，避免与射击/瞄准输入冲突。 */
     @Mod.EventBusSubscriber(modid = XGeneration.ID)
-    public static final class Events {
-        private Events() {
+    public static final class DesertEagleEvents {
+        private DesertEagleEvents() {
         }
 
         @SubscribeEvent

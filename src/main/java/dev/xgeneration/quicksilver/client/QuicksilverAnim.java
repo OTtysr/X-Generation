@@ -15,7 +15,10 @@ import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationRegistry;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.quicksilver.Quicksilver;
 import java.util.Optional;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -67,6 +70,20 @@ public final class QuicksilverAnim {
         }
     }
 
+    public static float wallBlend(AbstractClientPlayer p) {
+        if (p != null && PlayerAnimationAccess.getPlayerAssociatedData(p).get(LAYER_ID) instanceof Track t) {
+            return t.wallEase();
+        }
+        return 0f;
+    }
+
+    public static float wallSide(AbstractClientPlayer p) {
+        if (p != null && PlayerAnimationAccess.getPlayerAssociatedData(p).get(LAYER_ID) instanceof Track t) {
+            return t.wallSide;
+        }
+        return 0f;
+    }
+
     private static final class Track extends ModifierLayer<IAnimation> {
         private final AbstractClientPlayer owner;
         private final SpeedModifier speedMod = new SpeedModifier(1.0f);
@@ -75,9 +92,12 @@ public final class QuicksilverAnim {
         private boolean hasPrev, hasYaw;
         private float prevHeadYaw, turnVel, pivotPhase;
         private float smoothSpeed, peakSpeed, charge01, burstDecay;
+        private float wallBlend, wallSide;
         private boolean armVortexing, wallRunning, orbitRunning;
         private int skidTicks;
         private long lastPunchTick = Long.MIN_VALUE;
+
+        float wallEase() { return wallBlend * wallBlend * (3.0f - 2.0f * wallBlend); }
 
         Track(AbstractClientPlayer owner) {
             this.owner = owner;
@@ -101,17 +121,23 @@ public final class QuicksilverAnim {
                 };
             }
 
-            // Wall-running: the dedicated quicksilver_wall_run clip carries the climbing-run pose (leaning back with legs
-            // pushing the wall, arms swept back so nothing clips into the wall). Head stays unlocked: only add a lookup
-            // tilt plus light live turn dynamics here.
-            if (current == State.WALL_RUN) {
-                return switch (part) {
-                    case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(-0.30f, tv * 0.10f, tv * 0.08f), Vec3f.ZERO));
-                    case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
-                            new Vec3f(0f, tv * 0.12f, tv * 0.16f), Vec3f.ZERO));
-                    default -> Optional.empty();
-                };
+            // Wall-running: smooth ground-to-wall pitch blend + diagonal wall-plane banking + live turn dynamics.
+            if (current == State.WALL_RUN || wallBlend > 0.01f) {
+                float ease = wallEase();
+                if (current == State.WALL_RUN) {
+                    float pitch = -80.0f * Mth.DEG_TO_RAD * ease;
+                    float posZ = 6.25f * ease;
+                    return switch (part) {
+                        case "body" -> Optional.of(new AdjustmentModifier.PartModifier(
+                                new Vec3f(pitch, wallSide * ease, -wallSide * 0.25f * ease),
+                                new Vec3f(0f, 0f, posZ)));
+                        case "head" -> Optional.of(new AdjustmentModifier.PartModifier(
+                                new Vec3f(0.18f * ease, -wallSide * 0.35f * ease + tv * 0.10f, tv * 0.08f), Vec3f.ZERO));
+                        case "torso" -> Optional.of(new AdjustmentModifier.PartModifier(
+                                new Vec3f(0f, wallSide * 0.20f * ease + tv * 0.12f, tv * 0.16f), Vec3f.ZERO));
+                        default -> Optional.empty();
+                    };
+                }
             }
 
             // Rock-solid Blockbench track-sprinter crouch: zero idle jitter; smooth upper-body twist only when turning mouse
@@ -148,8 +174,10 @@ public final class QuicksilverAnim {
         }
 
         private boolean eligible() {
+            boolean waterSkimSurface = Quicksilver.speedforceActive(owner) && !owner.isUnderWater()
+                    && Quicksilver.findWaterSurface(owner.level(), owner) != null;
             return owner.isAlive() && !owner.isRemoved() && !owner.isSpectator() && !owner.isPassenger()
-                    && !owner.isSwimming() && !owner.isSleeping() && !owner.isFallFlying()
+                    && (!owner.isSwimming() || waterSkimSurface) && !owner.isSleeping() && !owner.isFallFlying()
                     && !owner.isAutoSpinAttack() && !owner.isUsingItem()
                     && (Quicksilver.speedforceActive(owner)
                         || QuicksilverStrikeClient.isDashing(owner)
@@ -157,6 +185,22 @@ public final class QuicksilverAnim {
                         || QuicksilverStrikeClient.isBursting(owner)
                         || QuicksilverPowersClient.isArmVortexing(owner)
                         || QuicksilverPowersClient.isWallRunning(owner));
+        }
+
+        private boolean isWaterSkimming() {
+            if (!Quicksilver.speedforceActive(owner) || owner.isShiftKeyDown() || owner.getAbilities().flying) {
+                return false;
+            }
+            if (owner == Minecraft.getInstance().player
+                    && QuicksilverClient.gear(owner.getUUID(), Quicksilver.Gear.STRIDE).ordinal() < Quicksilver.Gear.SUPERSONIC.ordinal()) {
+                return false;
+            }
+            if (!owner.isSprinting() && smoothSpeed <= 0.10f) return false;
+            BlockPos water = Quicksilver.findWaterSurface(owner.level(), owner);
+            if (water == null) return false;
+            double skimY = Quicksilver.waterSkimY(owner.level(), owner, water);
+            return !Double.isNaN(skimY) && owner.getY() <= skimY + 0.35
+                    && owner.getY() >= water.getY() - 0.20 && owner.getDeltaMovement().y <= 0.15;
         }
 
         void update() {
@@ -178,9 +222,13 @@ public final class QuicksilverAnim {
             armVortexing = QuicksilverPowersClient.isArmVortexing(owner);
             wallRunning = QuicksilverPowersClient.isWallRunning(owner);
             orbitRunning = Quicksilver.orbitTornadoActive(owner);
+            wallBlend = wallRunning
+                    ? Math.min(1.0f, wallBlend + 0.14f)
+                    : Math.max(0.0f, wallBlend - 0.18f);
 
             if (!eligible()) {
                 peakSpeed = 0f; skidTicks = 0; pivotPhase = 0f;
+                wallSide = Mth.lerp(0.25f, wallSide, 0f);
                 armVortexing = wallRunning = orbitRunning = false;
                 transition(State.IDLE, 3, 1.0f);
                 return;
@@ -206,9 +254,21 @@ public final class QuicksilverAnim {
                 return;
             }
             if (wallRunning) {
-                transition(State.WALL_RUN, 4, 1.75f);
+                Direction face = QuicksilverPowersClient.wallRunFace(owner);
+                if (face != null) {
+                    owner.yBodyRot = Mth.rotLerp(0.22f, owner.yBodyRot, face.toYRot());
+                    // Compute sideways travel along the wall plane for smooth diagonal wall-run banking
+                    double nx = face.getStepX(), nz = face.getStepZ();
+                    double rx = -nz, rz = nx;
+                    Vec3 lookDir = owner.getLookAngle().multiply(1.0, 0.0, 1.0);
+                    double len = lookDir.length();
+                    float sideTarget = len > 1e-4 ? (float) ((lookDir.x / len) * rx + (lookDir.z / len) * rz) : 0f;
+                    wallSide = Mth.lerp(0.20f, wallSide, Mth.clamp(sideTarget * 0.60f, -0.45f, 0.45f));
+                }
+                transition(State.WALL_RUN, 8, 1.75f);
                 return;
             }
+            wallSide = Mth.lerp(0.25f, wallSide, 0f);
             if (orbitRunning) {
                 transition(State.SUPER_RUN, 3, 2.4f);
                 return;
@@ -217,7 +277,7 @@ public final class QuicksilverAnim {
 
             boolean dashing = QuicksilverStrikeClient.isDashing(owner);
             boolean bursting = QuicksilverStrikeClient.isBursting(owner);
-            boolean onGround = owner.onGround();
+            boolean onGround = owner.onGround() || isWaterSkimming();
             Vec3 look = owner.getLookAngle();
             double flatLen = Math.hypot(look.x, look.z);
             boolean backward = onGround && !dashing && !bursting && smoothSpeed > 0.14f

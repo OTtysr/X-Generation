@@ -209,7 +209,8 @@ final class StormLevelOneFlight {
                 && !p.isPassenger() && !p.isVehicle() && !p.isSleeping()
                 && !p.isFallFlying() && !p.isInWaterOrBubble() && !p.isInLava() && !p.onClimbable()
                 && !StormParalysis.active(p)
-                && !dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p);
+                && !dev.xgeneration.nightcrawler.NightcrawlerSting.locked(p)
+                && !dev.xgeneration.jeangrey.JeanGreyPsychicSkills.isGravitySuppressed(p);
     }
 
     private boolean leaseActive(long now) {

@@ -89,7 +89,7 @@ public final class Quicksilver {
             return all[Mth.clamp(ordinal, 0, all.length - 1)];
         }
 
-        public double wallRunSpeed() { return 0.34 + 0.11 * Mth.clamp(tier, 2, 6); }
+        public double wallRunSpeed() { return 0.34 + 0.11 * Mth.clamp(tier, 4, 6); }
 
         public Component label() {
             return Component.translatable("hud.xgeneration.quicksilver.gear." + id);
@@ -253,14 +253,29 @@ public final class Quicksilver {
         Vec3 look = player.getLookAngle().multiply(1.0, 0.0, 1.0);
         if (look.lengthSqr() < 1e-4) return null;
         Direction face = Direction.getNearest(look.x, 0.0, look.z);
-        if (face.getAxis() == Direction.Axis.Y) return null;
+        if (face.getAxis() != Direction.Axis.Y && hasRunnableWall(level, player, face)) {
+            return face;
+        }
+        // Diagonal look fallback: keep latched to the adjacent wall when running obliquely
+        if (Math.abs(look.x) > 0.2 && Math.abs(look.z) > 0.2) {
+            Direction alt = Math.abs(look.x) > Math.abs(look.z)
+                    ? Direction.getNearest(0.0, 0.0, look.z)
+                    : Direction.getNearest(look.x, 0.0, 0.0);
+            if (alt.getAxis() != Direction.Axis.Y && hasRunnableWall(level, player, alt)) {
+                return alt;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasRunnableWall(Level level, Player player, Direction face) {
         double probe = player.getBbWidth() * 0.5 + 0.32;
         BlockPos lower = BlockPos.containing(player.getX() + face.getStepX() * probe,
                 player.getY() + 0.35, player.getZ() + face.getStepZ() * probe);
         BlockPos upper = lower.above();
         boolean lowerSolid = !level.getBlockState(lower).getCollisionShape(level, lower).isEmpty();
         boolean upperSolid = !level.getBlockState(upper).getCollisionShape(level, upper).isEmpty();
-        return (lowerSolid && upperSolid) ? face : null;
+        return lowerSolid && upperSolid;
     }
 
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
@@ -295,7 +310,7 @@ public final class Quicksilver {
             return;
         }
         syncAttributes(p, gear, false);
-        if (gear.ordinal() >= Gear.DASH.ordinal() && !p.isShiftKeyDown()) {
+        if (gear.ordinal() >= Gear.SUPERSONIC.ordinal() && !p.isShiftKeyDown()) {
             // Only when actually running (moving/sprinting): standing still must NOT keep walking on water.
             boolean running = p.isSprinting() || es.moved > 0.10;
             if (running) {

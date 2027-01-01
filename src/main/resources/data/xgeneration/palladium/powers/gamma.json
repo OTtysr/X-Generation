@@ -135,6 +135,15 @@
           }
         ]
       }
+    },
+    "gamma_vitality": {
+      "type": "palladium:attribute_modifier",
+      "attribute": "minecraft:generic.max_health",
+      "amount": 40,
+      "operation": 0,
+      "uuid": "7d1a4b2c-8e93-4f10-b2a1-5c6d7e8f9a01",
+      "hidden": true,
+      "hidden_in_bar": true
     }
   }
 }

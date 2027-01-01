@@ -1,0 +1,65 @@
+package dev.xgeneration.weapon;
+
+import dev.xgeneration.weapon.client.DeadpoolKatanaViewmodel;
+
+/**
+ * 死侍武士刀离线自检：校验双持左键左手/右键右手路由（含左撇子）、单持回退、挥砍曲线与第一人称三段连招位姿。
+ */
+public final class DeadpoolKatanaChecks {
+    private static int passed;
+
+    private static void check(boolean cond, String msg) {
+        if (!cond) throw new AssertionError("FAILED: " + msg);
+        passed++;
+    }
+
+    public static void main(String[] args) {
+        // 1. 双持路由：无论玩家主手设置左/右，双持下左键恒为左手、右键恒为右手。
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(true, true, false, true, true) == DeadpoolKatanaFeel.HAND_LEFT,
+            "dual right-arm LMB -> left hand");
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(true, true, false, true, false) == DeadpoolKatanaFeel.HAND_RIGHT,
+            "dual right-arm RMB -> right hand");
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(true, true, false, false, true) == DeadpoolKatanaFeel.HAND_LEFT,
+            "dual left-arm LMB -> left hand");
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(true, true, false, false, false) == DeadpoolKatanaFeel.HAND_RIGHT,
+            "dual left-arm RMB -> right hand");
+
+        // 2. 单持主手：左键攻击对应主手侧，右键保留给副手物品。
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(true, false, false, true, true) == DeadpoolKatanaFeel.HAND_RIGHT,
+            "single main right-arm LMB -> right hand");
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(true, false, false, false, true) == DeadpoolKatanaFeel.HAND_LEFT,
+            "single main left-arm LMB -> left hand");
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(true, false, false, true, false) == DeadpoolKatanaFeel.HAND_NONE,
+            "single main RMB does not hijack offhand");
+
+        // 3. 单持副手：仅主手为空时右键可用副手刀斩击，主手拿枪/方块时不抢占右键。
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(false, true, true, true, false) == DeadpoolKatanaFeel.HAND_LEFT,
+            "single offhand with empty main RMB -> left hand");
+        check(DeadpoolKatanaFeel.resolvePhysicalHand(false, true, false, true, false) == DeadpoolKatanaFeel.HAND_NONE,
+            "single offhand with occupied main RMB -> none");
+
+        // 4. 伤害与连段循环
+        check(DeadpoolKatanaFeel.damage(0, false) == 8.0F, "combo 0 base damage");
+        check(DeadpoolKatanaFeel.damage(2, false) == 10.0F, "combo 2 finisher damage");
+        check(DeadpoolKatanaFeel.damage(2, true) == 12.5F, "combo 2 crit damage");
+        check(DeadpoolKatanaFeel.clampCombo(-1) == 2 && DeadpoolKatanaFeel.clampCombo(3) == 0, "combo wrap");
+
+        // 5. 挥砍曲线与第一人称位姿连续无 NaN
+        check(DeadpoolKatanaFeel.swingEnvelope(-1.0) == 0.0F, "envelope before start");
+        check(DeadpoolKatanaFeel.swingEnvelope(2.6) > 0.98F, "envelope near peak");
+        check(DeadpoolKatanaFeel.swingEnvelope(9.0) == 0.0F, "envelope after end");
+        check(DeadpoolKatanaFeel.slashArcProgress(0.8) < 0.0F, "windup negative arc");
+        check(DeadpoolKatanaFeel.slashArcProgress(3.1) > 0.95F, "strike peak positive arc");
+        check(DeadpoolKatanaFeel.cameraRollCurve(1.8) > 0.98F, "camera roll peak");
+
+        for (int step = 0; step < DeadpoolKatanaFeel.COMBO_STEPS; step++) {
+            for (double t = -0.5; t <= 9.0; t += 0.5) {
+                var p = DeadpoolKatanaViewmodel.sample(true, t, step, 1.2F, 0.7F, 2.0F, -1.5F, 3.4, 0.5F);
+                check(Float.isFinite(p.tx()) && Float.isFinite(p.ty()) && Float.isFinite(p.tz())
+                    && Float.isFinite(p.rx()) && Float.isFinite(p.ry()) && Float.isFinite(p.rz()),
+                    "finite viewmodel pose step=" + step + " t=" + t);
+            }
+        }
+        System.out.println("DeadpoolKatanaChecks PASS (" + passed + " checks)");
+    }
+}

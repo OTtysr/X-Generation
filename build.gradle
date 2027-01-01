@@ -19,6 +19,12 @@ minecraft {
             mods { xgeneration { source sourceSets.main } }
         }
         client {
+            if (providers.gradleProperty('weaponQA').isPresent()) {
+                property 'xgeneration.weaponQA', 'true'
+            }
+            if (providers.gradleProperty('weaponSmokeQA').isPresent()) {
+                property 'xgeneration.weaponSmokeQA', 'true'
+            }
             if (providers.gradleProperty('magikEchoPhotonQA').isPresent()) {
                 workingDirectory project.file('build/magik-echo-photon-qa')
                 property 'xgeneration.magikEchoPhotonQA', 'true'
@@ -58,6 +64,13 @@ minecraft {
                 workingDirectory project.file('build/quicksilver-qa')
                 property 'xgeneration.quicksilverQA', 'true'
                 args '--width', '1080', '--height', '680'
+            }
+            if (providers.gradleProperty('jeanGreyQA').isPresent()) {
+                property 'xgeneration.jeanGreyQA', 'true'
+                if (providers.gradleProperty('jeanGreyQADir').isPresent()) {
+                    property 'xgeneration.jeanGreyQADir', providers.gradleProperty('jeanGreyQADir').get()
+                }
+                args '--width', '1280', '--height', '720'
             }
             if (providers.gradleProperty('blackBoltQA').isPresent()) {
                 workingDirectory project.file('build/black-bolt-qa')
@@ -183,7 +196,7 @@ dependencies {
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('jar') {
     manifest.attributes('MixinConfigs': 'xgeneration.mixins.json', 'Implementation-Title': 'X世代', 'Implementation-Version': project.version)
-    exclude '**/StormSmoke*.class', '**/KreeSmoke*.class', '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/BlackBoltSmoke*.class', '**/ScarletWitchSmoke*.class', '**/PhoenixFiveSmoke*.class', '**/MagikSmoke*.class', '**/MagikEchoSmoke*.class', '**/MagikEchoBuffSmoke*.class', '**/MagikEchoPhotonSmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
+    exclude '**/StormSmoke*.class', '**/KreeSmoke*.class', '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/JeanGreySmoke*.class', '**/BlackBoltSmoke*.class', '**/ScarletWitchSmoke*.class', '**/PhoenixFiveSmoke*.class', '**/MagikSmoke*.class', '**/MagikEchoSmoke*.class', '**/MagikEchoBuffSmoke*.class', '**/MagikEchoPhotonSmoke*.class', '**/WeaponQASmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
             '**/VenomTests*.class', '**/VenomClientTest*.class', '**/VenomDevourClientTest*.class',
             '**/DoomTests*.class', '**/DoomClientTest*.class',
             '**/UltronTests*.class', '**/UltronClientTest*.class',

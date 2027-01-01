@@ -20,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class ColossusArmorContourMixin {
     @Inject(method="getArmorModelHook",at=@At("RETURN"),cancellable=true,remap=false)
     private void xgeneration$contourChestplate(LivingEntity wearer,ItemStack stack,EquipmentSlot slot,HumanoidModel<?> fallback,CallbackInfoReturnable<Model> ci){
+        if(stack.getItem() instanceof dev.xgeneration.hulk.JuggernautSuits.Piece)return;
         if(!(wearer instanceof Player p)||!(ci.getReturnValue() instanceof HumanoidModel<?> model))return;
         if(dev.xgeneration.feral.FangPhysique.appearance(p)){
             Model fitted=dev.xgeneration.feral.FangArmorFit.fit(model,fallback,slot);

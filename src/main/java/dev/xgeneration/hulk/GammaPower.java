@@ -221,19 +221,9 @@ public final class GammaPower {
         if (!event.isWasDeath()) {
             return;
         }
-        Player original = event.getOriginal();
         Player respawned = event.getEntity();
-        // 即使玩家在伽马爆炸中阵亡，重生后仍保留已获得的伽马超能力。
-        // Forge 克隆事件中原始实体的 Capability 默认处于失效状态，需临时恢复后读取。
-        original.reviveCaps();
-        try {
-            if (SuperpowerUtil.hasSuperpower(original, POWER_ID)
-                && !SuperpowerUtil.hasSuperpower(respawned, POWER_ID)) {
-                SuperpowerUtil.addSuperpower(respawned, POWER_ID);
-            }
-        } finally {
-            original.invalidateCaps();
-        }
+        // 红坦克能力完全由背包中的邪神红宝石决定：死亡掉落宝石后重生不再保留伽马能力，
+        // 由 CrimsonRuby 的服务端 tick 按背包状态重新授予或移除，无需在克隆事件中无条件恢复。
         SERVER_PROGRESS.put(respawned.getUUID(), 0);
     }
 

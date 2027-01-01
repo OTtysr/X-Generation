@@ -1,0 +1,62 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.deadpool"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/deadpool/icon.png"
+  },
+  "primary_color": "#b3161c",
+  "secondary_color": "#1c1c1f",
+  "abilities": {
+    "limb_fast_heal": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.deadpool.limb_fast_heal"
+      },
+      "description": {
+        "translate": "ability.xgeneration.deadpool.limb_fast_heal.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/deadpool/fast_heal.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    },
+    "weapon_rack": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.deadpool.weapon_rack"
+      },
+      "description": {
+        "translate": "ability.xgeneration.deadpool.weapon_rack.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/deadpool/weapon_rack.png"
+      },
+      "list_index": 1,
+      "conditions": {
+        "unlocking": [
+          {
+            "type": "xgeneration:deadpool_suit"
+          }
+        ],
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
+}

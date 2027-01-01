@@ -182,8 +182,9 @@ public final class FlightClientState {
             featherFalling = false;
         }
 
-        if (dev.xgeneration.angel.client.AngelCombatClient.guarding(player)) {
-            // Wing Guard drops any active flight and suppresses launch edges.
+        if (dev.xgeneration.angel.client.AngelCombatClient.guarding(player)
+                || dev.xgeneration.jeangrey.client.JeanGreyClient.isGravitySuppressed(player)) {
+            // Wing Guard or Jean Grey's Gravity Well drops any active flight and suppresses launch edges.
             CONTROLS.ignoreHeldJumpEdge(mc, player);
             burstQueued = false;
             poisedTicks = 0;

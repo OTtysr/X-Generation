@@ -132,7 +132,7 @@ public final class QuicksilverVortex {
                 ? net.minecraft.core.Direction.from3DDataValue(faceData) : null;
         if (face != null && face.getAxis() == net.minecraft.core.Direction.Axis.Y) face = null;
         boolean allowed = face != null && Quicksilver.speedforceActive(p)
-                && Quicksilver.gear(p).ordinal() >= Quicksilver.Gear.DASH.ordinal();
+                && Quicksilver.gear(p).ordinal() >= Quicksilver.Gear.SUPERSONIC.ordinal();
         boolean changed;
         if (allowed) changed = WALL_RUNS.put(id, face) != face;
         else changed = WALL_RUNS.remove(id) != null;

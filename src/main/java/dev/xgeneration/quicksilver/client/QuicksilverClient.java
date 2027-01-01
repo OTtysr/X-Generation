@@ -136,11 +136,11 @@ public final class QuicksilverClient {
         waterPrevZ = p.getZ();
         waterHasPrev = true;
 
-        // Water-skimming on gear 2+ (DASH+) ONLY while actually running — standing still on water must sink into it.
+        // Water-skimming on gear 4+ (SUPERSONIC+) ONLY while actually running — standing still on water must sink into it.
         boolean waterRunning = p.isSprinting() || moved > 0.10;
         if (waterRunning && p.isAlive() && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying
                 && !p.isShiftKeyDown() && !mc.options.keyJump.isDown() && Quicksilver.speedforceActive(p)
-                && gear(p.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.DASH.ordinal()) {
+                && gear(p.getUUID(), Quicksilver.Gear.STRIDE).ordinal() >= Quicksilver.Gear.SUPERSONIC.ordinal()) {
             BlockPos water = Quicksilver.findWaterSurface(p.level(), p);
             if (water != null) {
                 double surfaceY = Quicksilver.waterSkimY(p.level(), p, water);

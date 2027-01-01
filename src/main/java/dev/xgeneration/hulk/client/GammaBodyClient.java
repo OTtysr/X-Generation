@@ -148,6 +148,11 @@ public final class GammaBodyClient {
         MinecraftForge.EVENT_BUS.addListener(GammaBodyClient::onClientLogout);
     }
 
+    /** 供红坦克专属套装层复用当前帧的已动画浩克骨骼（与身体模型严格同 rig）。 */
+    public static ModelPart currentHulkRoot() {
+        return assets == null ? null : assets.root;
+    }
+
     private static void receiveSyncedProgress(int entityId, int progress) {
         var level = Minecraft.getInstance().level;
         if (level != null && level.getEntity(entityId) instanceof Player player) {
@@ -505,6 +510,8 @@ public final class GammaBodyClient {
                 arm.setRotation(0F, 0F, 0F);
                 arm.render(pose, event.getMultiBufferSource().getBuffer(RenderType.entityCutoutNoCull(BODY_TEXTURE)),
                     event.getPackedLight(), OverlayTexture.NO_OVERLAY);
+                JuggernautSuitClient.renderFirstPersonArm(
+                    pose, event.getMultiBufferSource(), event.getPackedLight(), player, right);
             } finally {
                 arm.loadPose(old);
             }
@@ -829,19 +836,21 @@ public final class GammaBodyClient {
                 }
             }
 
-            // 4. 浩克肌肉身体从玩家体内由瘦到壮平滑淡入；完全变身后切回不透明 cutout 保证排序与性能。
-            if (hulkAlpha > 0.01F) {
-                pose.pushPose();
-                try {
-                    pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+            // 4. 浩克肌肉身体从玩家体内由瘦到壮平滑淡入；红坦克专属套装全程沿同一骨骼随体型无缝同步膨胀，不闪烁消失。
+            pose.pushPose();
+            try {
+                pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+                if (hulkAlpha > 0.01F) {
                     RenderType bodyType = hulkAlpha >= 0.99F
                         ? RenderType.entityCutoutNoCull(BODY_TEXTURE)
                         : RenderType.entityTranslucent(BODY_TEXTURE);
                     current.root.render(pose, buffers.getBuffer(bodyType),
                         packedLight, OverlayTexture.NO_OVERLAY, 1.0F, 1.0F, 1.0F, hulkAlpha);
-                } finally {
-                    pose.popPose();
                 }
+                JuggernautSuitClient.renderTransformedSuit(
+                    pose, buffers, packedLight, player, current.root, 1.0F, netHeadYaw, headPitch);
+            } finally {
+                pose.popPose();
             }
 
             // 还原浩克骨骼缩放，避免污染第一人称手臂或下一帧初始状态。
