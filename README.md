@@ -25,13 +25,39 @@
 
 ## 实机演示
 
+### 最新开发实机 · 2026 年 12 月 26–29 日
+
+下列图片来自本项目实际 Minecraft 客户端的开发测试世界（原始截图或真实录制帧，保留界面）；展示近期功能和动作进度，不是 1 月 1 日整合包的最终实机验收，也非 Blockbench 模型渲染。
+
+| 琴·葛蕾 · 念力储弹 / 描边 | 琴·葛蕾 · 第一人称施放 |
+| :---: | :---: |
+| [![念力悬浮方块与青色描边（12月26日）](art/characters/gallery/development-20261226-29/jean-telekinesis.png)](art/characters/gallery/development-20261226-29/jean-telekinesis.png) | [![第一人称念力攻击特效（12月26日）](art/characters/gallery/development-20261226-29/jean-barrage.png)](art/characters/gallery/development-20261226-29/jean-barrage.png) |
+
+| 快银 · 贴墙奔跑 | 快银 · 速度特效与档位 HUD |
+| :---: | :---: |
+| [![贴墙奔跑测试（12月26日）](art/characters/gallery/development-20261226-29/quicksilver-wall-run.png)](art/characters/gallery/development-20261226-29/quicksilver-wall-run.png) | [![快银速度特效测试（12月26日）](art/characters/gallery/development-20261226-29/quicksilver-speed-fx.png)](art/characters/gallery/development-20261226-29/quicksilver-speed-fx.png) |
+
+| 死侍 · 肢体状态与 HUD | 死侍 · 部位受伤反馈 |
+| :---: | :---: |
+| [![死侍能力测试，满血纸娃娃HUD（12月27日）](art/characters/gallery/development-20261226-29/deadpool-limb-hud.png)](art/characters/gallery/development-20261226-29/deadpool-limb-hud.png) | [![死侍受伤肢体与纸娃娃反馈（12月27日）](art/characters/gallery/development-20261226-29/deadpool-injured-hud.png)](art/characters/gallery/development-20261226-29/deadpool-injured-hud.png) |
+
+| 新道具 · 第一人称模型与界面 | 新道具 · 第三人称持握动作 |
+| :---: | :---: |
+| [![游戏内道具第一人称预览（12月29日）](art/characters/gallery/development-20261226-29/item-first-person.png)](art/characters/gallery/development-20261226-29/item-first-person.png) | [![游戏内道具第三人称姿势测试（12月27日）](art/characters/gallery/development-20261226-29/item-third-person.png)](art/characters/gallery/development-20261226-29/item-third-person.png) |
+
+- [红坦克圆盔套装与邪神红宝石：12 月 27 日穿戴 QA](art/characters/gallery/development-20261226-29/juggernaut-armor-qa.png)（开发测试混合能力场景，非最终纯红坦克造型；头部穿模仍待复查）。
+
+<details><summary>较早的万磁王与幻影猫实机演示</summary>
+
 | 万磁王 · 原生飞行动态披风 | 幻影猫 · 虚化视野 |
 | :---: | :---: |
 | [![万磁王实际 Palladium 横飞披风效果](art/characters/gallery/magneto-cape-flight-game.png)](art/characters/gallery/magneto-cape-flight-game.png) | [![幻影猫虚化后可从方块内看到外界](art/characters/gallery/shadowcat-phase-view.png)](art/characters/gallery/shadowcat-phase-view.png) |
 
+</details>
+
 ## 角色图鉴
 
-以下展示当前角色、战衣和实体模型。点击图片查看大图；非实机的项目注明为模型预览。
+以下是已有的角色图鉴及历史战衣、实体模型素材。近期新能力的实际画面见上方最新开发实机；点击图片查看大图，非实机项目标注为模型预览。
 
 ### 实机角色阵容
 
