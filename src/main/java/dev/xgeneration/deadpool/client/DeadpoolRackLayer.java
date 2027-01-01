@@ -3,7 +3,12 @@ package dev.xgeneration.deadpool.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.deadpool.Deadpool;
+import dev.xgeneration.deadpool.DeadpoolRack;
+import dev.xgeneration.deadpool.DeadpoolSuits;
 import dev.xgeneration.deadpool.DeadpoolRackAnim;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.client.renderer.RenderType;
 import dev.xgeneration.deadpool.DeadpoolRackLayout;
 import dev.xgeneration.deadpool.client.DeadpoolRackClient.ActionVisual;
 import net.minecraft.client.Minecraft;
@@ -37,6 +42,19 @@ import org.joml.Vector3f;
  * 因而自动跟随躯干/腿部骨骼动作以及第一/第三人称既有持枪姿势。</p>
  */
 public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+    private static final ModelPart BUCKLE = new ModelPart(java.util.List.of(
+        bar(-1.08F, 9.20F, -2.72F, 2.16F, 0.30F, 0.46F),
+        bar(-1.08F, 10.70F, -2.72F, 2.16F, 0.30F, 0.46F),
+        bar(-1.08F, 9.50F, -2.72F, 0.30F, 1.20F, 0.46F),
+        bar(0.78F, 9.50F, -2.72F, 0.30F, 1.20F, 0.46F),
+        bar(-0.12F, 9.97F, -2.76F, 1.08F, 0.26F, 0.38F)
+    ), java.util.Map.of());
+
+    private static ModelPart.Cube bar(float x, float y, float z, float w, float h, float depth) {
+        return new ModelPart.Cube(0, 0, x, y, z, w, h, depth, 0, 0, 0, false, 16, 16,
+            java.util.EnumSet.allOf(net.minecraft.core.Direction.class));
+    }
+
     public DeadpoolRackLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
     }
@@ -47,6 +65,26 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
                        float netHeadYaw, float headPitch) {
         if (!DeadpoolRackClient.rackVisible(player)) return;
         PlayerModel<AbstractClientPlayer> model = getParentModel();
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        // The suit chestplate already includes these waist parts.
+        if (!(chest.getItem() instanceof DeadpoolSuits.Piece) && DeadpoolRack.beltVisible(player)) {
+            pose.pushPose();
+            model.body.translateAndRotate(pose);
+            // Clear the skin overlay or the outer layer of vanilla armor.
+            if (chest.isEmpty()) pose.scale(1.04F, 1, 1.04F);
+            else pose.scale(1.22F, 1, 1.34F);
+            var atlas = DeadpoolSuitClient.texture(DeadpoolSuits.Style.MCU, player, EquipmentSlot.CHEST);
+            var consumer = buffers.getBuffer(RenderType.armorCutoutNoCull(atlas));
+            for (var accessory : DeadpoolSuitClient.accessoriesFor(Deadpool.Limb.TORSO, false)) {
+                // Omit the suit emblem at the front center, keeping the full strap behind it.
+                if (accessory.iz() == 0 && (accessory.ix() == 3 || accessory.ix() == 4)) continue;
+                if (accessory.iy() == 9 || accessory.iy() == 10)
+                    accessory.part().render(pose, consumer, light, OverlayTexture.NO_OVERLAY);
+            }
+            var metal = buffers.getBuffer(RenderType.armorCutoutNoCull(DeadpoolVoxelBody.WHITE_TEXTURE));
+            BUCKLE.render(pose, metal, light, OverlayTexture.NO_OVERLAY, 0.76F, 0.80F, 0.84F, 1);
+            pose.popPose();
+        }
         int entityId = player.getId();
         long now = System.nanoTime();
         float timeSec = (now % 60_000_000_000L) / 1_000_000_000.0F;

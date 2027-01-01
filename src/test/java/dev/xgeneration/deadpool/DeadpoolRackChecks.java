@@ -244,6 +244,9 @@ public final class DeadpoolRackChecks {
         }
 
         // 非死侍 / 旁观 / 死亡 / 未穿死侍套装反例：必须全部满足才允许操作
+        expect(DeadpoolRack.canUseState(true, false, false, false, true), "belt alone grants rack access");
+        expect(!DeadpoolRack.canUseState(true, true, false, false, true), "belt cannot bypass spectator restriction");
+        expect(!DeadpoolRack.canUseState(false, false, true, true, true), "belt cannot bypass death restriction");
         expect(DeadpoolRack.canUseState(true, false, true, true), "alive non-spectator powered full suit allowed");
         expect(!DeadpoolRack.canUseState(true, false, true, false), "powered without Deadpool suit denied");
         expect(!DeadpoolRack.canUseState(true, false, false, true), "non-Deadpool denied even with suit");

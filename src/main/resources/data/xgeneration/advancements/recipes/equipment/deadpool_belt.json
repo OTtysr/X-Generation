@@ -1,0 +1,40 @@
+{
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "curios"
+    }
+  ],
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_leather": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:leather"
+            ]
+          }
+        ]
+      }
+    },
+    "has_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipe": "xgeneration:deadpool_belt"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_leather",
+      "has_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "xgeneration:deadpool_belt"
+    ]
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": {
+    "translate": "item.xgeneration.deadpool_belt"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/deadpool/weapon_rack.png"
+  },
+  "primary_color": "#b3161c",
+  "secondary_color": "#1c1c1f",
+  "abilities": {
+    "weapon_rack": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.deadpool.weapon_rack"
+      },
+      "description": {
+        "translate": "ability.xgeneration.deadpool.weapon_rack.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/deadpool/weapon_rack.png"
+      },
+      "list_index": 0,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
+        ]
+      }
+    }
+  }
+}

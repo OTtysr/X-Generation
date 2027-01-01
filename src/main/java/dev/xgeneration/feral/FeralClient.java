@@ -85,6 +85,10 @@ public final class FeralClient {
             return HEATED.contains(player.getUUID()) ? 0xff5d21 : 0xb4b4b4;
         var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id);
         if (item == null || item == net.minecraft.world.item.Items.AIR) return 0xb4b4b4;
+        return itemPigment(item);
+    }
+
+    public static int itemPigment(net.minecraft.world.item.Item item) {
         var sprite = net.minecraft.client.Minecraft.getInstance().getItemRenderer().getItemModelShaper().getItemModel(item).getParticleIcon();
         return SPRITES.computeIfAbsent(sprite, FeralClient::sampleSprite);
     }

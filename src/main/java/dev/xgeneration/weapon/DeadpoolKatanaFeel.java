@@ -79,7 +79,12 @@ public final class DeadpoolKatanaFeel {
 
     /** 计算该段挥砍伤害。 */
     public static float damage(int comboStep, boolean critical) {
-        float base = clampCombo(comboStep) == 2 ? FINISHER_DAMAGE : BASE_DAMAGE;
+        return damage(comboStep, critical, 0);
+    }
+
+    public static float damage(int comboStep, boolean critical, int bonus) {
+        float base = (clampCombo(comboStep) == 2 ? FINISHER_DAMAGE : BASE_DAMAGE)
+            + Math.max(-1, Math.min(2, bonus));
         return critical ? base * 1.25F : base;
     }
 
@@ -128,6 +133,26 @@ public final class DeadpoolKatanaFeel {
             base = (int) Math.max(0L, base - decay);
         }
         return Math.min(FATIGUE_MAX_STEPS, base + 1);
+    }
+
+    public static int durability(int weight) {
+        return 256 * Math.max(1, Math.min(7, weight));
+    }
+
+    public static int hitWear(float charge) {
+        return 1 + (int) Math.ceil(Math.max(0f, Math.min(8f, charge)));
+    }
+
+    public static double attackSpeed(int weight) {
+        return (20 - weight) / 10.0;
+    }
+
+    public static int handCooldownTicks(int fatigue, int weight) {
+        return handCooldownTicks(fatigue) + weight - 4;
+    }
+
+    public static int crossHandStaggerTicks(int fatigue, int weight) {
+        return crossHandStaggerTicks(fatigue) + Math.round((weight - 4) * .5f);
     }
 
     /** 根据当前连续挥砍疲劳值计算本次单手冷却（刻）：起手快，持续长按逐渐变慢到正常偏下值。 */

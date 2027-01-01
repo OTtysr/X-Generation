@@ -3,6 +3,10 @@ package dev.xgeneration.weapon.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.weapon.DeadpoolKatana;
+import dev.xgeneration.weapon.KatanaForge;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -34,29 +38,56 @@ final class DeadpoolKatanaModel {
         float nx, float ny, float nz
     ) {}
 
-    private static final Quad[] QUADS = buildQuads();
+    private static final Quad[] HILT = buildHilt();
+    private static final Quad[] BLADE = buildBlade();
 
     private DeadpoolKatanaModel() {}
 
-    static void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+    static void render(PoseStack pose, MultiBufferSource buffers, int light, int overlay, ItemStack stack, boolean gui) {
+        boolean hilt = stack.is(DeadpoolKatana.HILT.get());
+        boolean blade = stack.is(DeadpoolKatana.BLADE.get());
+        if ((hilt && gui) || blade) {
+            pose.translate(0, CENTER_Y, 0);
+            float scale = hilt ? 3.1F : 1.25F;
+            pose.scale(scale, scale, scale);
+            pose.translate(0, hilt ? -3.3F * PX : -16F * PX, 0);
+        }
+        if (!blade) draw(pose, buffers, light, overlay, HILT, 0xffffff);
+        if (!hilt) draw(pose, buffers, light, overlay, BLADE, tint(stack));
+    }
+
+    private static int tint(ItemStack stack) {
+        var item = KatanaForge.material(stack);
+        if (item == Items.AIR) return 0xffffff;
+        if (item == Items.IRON_INGOT) return 0xd7e5f4;
+        if (item == Items.DIAMOND) return 0x52f8ec;
+        if (item == Items.NETHERITE_INGOT) return 0x796b83;
+        if (item == Items.GOLD_INGOT) return 0xffca43;
+        if (item == Items.COPPER_INGOT) return 0xff9465;
+        if (item == Items.EMERALD) return 0x41ed87;
+        return dev.xgeneration.feral.FeralClient.itemPigment(item);
+    }
+
+    private static void draw(PoseStack pose, MultiBufferSource buffers, int light, int overlay, Quad[] quads, int tint) {
+        int r = tint >> 16 & 255, g = tint >> 8 & 255, b = tint & 255;
         VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX));
         PoseStack.Pose last = pose.last();
         Matrix4f m4 = last.pose();
         Matrix3f m3 = last.normal();
-        for (Quad q : QUADS) {
-            vc.vertex(m4, q.x0, q.y0, q.z0).color(255, 255, 255, 255).uv(q.u0, q.v0)
+        for (Quad q : quads) {
+            vc.vertex(m4, q.x0, q.y0, q.z0).color(r, g, b, 255).uv(q.u0, q.v0)
                 .overlayCoords(overlay).uv2(light).normal(m3, q.nx, q.ny, q.nz).endVertex();
-            vc.vertex(m4, q.x1, q.y1, q.z1).color(255, 255, 255, 255).uv(q.u1, q.v1)
+            vc.vertex(m4, q.x1, q.y1, q.z1).color(r, g, b, 255).uv(q.u1, q.v1)
                 .overlayCoords(overlay).uv2(light).normal(m3, q.nx, q.ny, q.nz).endVertex();
-            vc.vertex(m4, q.x2, q.y2, q.z2).color(255, 255, 255, 255).uv(q.u2, q.v2)
+            vc.vertex(m4, q.x2, q.y2, q.z2).color(r, g, b, 255).uv(q.u2, q.v2)
                 .overlayCoords(overlay).uv2(light).normal(m3, q.nx, q.ny, q.nz).endVertex();
-            vc.vertex(m4, q.x3, q.y3, q.z3).color(255, 255, 255, 255).uv(q.u3, q.v3)
+            vc.vertex(m4, q.x3, q.y3, q.z3).color(r, g, b, 255).uv(q.u3, q.v3)
                 .overlayCoords(overlay).uv2(light).normal(m3, q.nx, q.ny, q.nz).endVertex();
         }
     }
 
-    private static Quad[] buildQuads() {
-        List<Quad> out = new ArrayList<>(25);
+    private static Quad[] buildHilt() {
+        List<Quad> out = new ArrayList<>(18);
         // 1. 刀首（Pommel）：[-0.5, 0, -0.5] -> [0.5, 0.6, 0.5]
         addBox(out, -0.5F, 0.0F, -0.5F, 0.5F, 0.6F, 0.5F,
             12, 20, 14, 22,  // north
@@ -84,6 +115,11 @@ final class DeadpoolKatanaModel {
             30, 20, 32, 22,  // up
             30, 22, 32, 24); // down
 
+        return out.toArray(new Quad[0]);
+    }
+
+    private static Quad[] buildBlade() {
+        List<Quad> out = new ArrayList<>(7);
         // 4. 刀身网格（Blade mesh，origin = [0, 6.4, 0]）
         float oy = 6.4F;
         float[] vO4lo = {0.45F, 0.0F + oy, 0.0F};

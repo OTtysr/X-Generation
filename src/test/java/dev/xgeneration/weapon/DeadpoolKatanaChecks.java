@@ -39,6 +39,26 @@ public final class DeadpoolKatanaChecks {
             "single offhand with occupied main RMB -> none");
 
         // 4. 伤害与连段循环
+        check(DeadpoolKatanaFeel.durability(0) == 256, "minimum durability");
+        check(DeadpoolKatanaFeel.durability(99) == 1792, "maximum durability");
+        for (int w = 2; w <= 7; w++)
+            check(DeadpoolKatanaFeel.durability(w) > DeadpoolKatanaFeel.durability(w - 1), "heavier lasts longer");
+        check(DeadpoolKatanaFeel.hitWear(0) == 1, "standard wear");
+        check(DeadpoolKatanaFeel.hitWear(2.4f) == 4, "recoil wear");
+        check(DeadpoolKatanaFeel.hitWear(12) == 9, "recoil wear cap");
+        check(DeadpoolKatanaFeel.attackSpeed(4) == 1.6, "default speed unchanged");
+        for (int fatigue : new int[]{1, DeadpoolKatanaFeel.FATIGUE_MAX_STEPS}) {
+            check(DeadpoolKatanaFeel.handCooldownTicks(fatigue, 4) == DeadpoolKatanaFeel.handCooldownTicks(fatigue), "standard cooldown");
+            for (int weight = 2; weight <= 7; weight++) {
+                check(DeadpoolKatanaFeel.attackSpeed(weight) < DeadpoolKatanaFeel.attackSpeed(weight - 1), "heavier attacks slower");
+                check(DeadpoolKatanaFeel.handCooldownTicks(fatigue, weight) > DeadpoolKatanaFeel.handCooldownTicks(fatigue, weight - 1), "heavier hand delay");
+                check(DeadpoolKatanaFeel.crossHandStaggerTicks(fatigue, weight) >= DeadpoolKatanaFeel.crossHandStaggerTicks(fatigue, weight - 1), "alternating delay");
+            }
+        }
+        check(DeadpoolKatanaFeel.damage(0, false, -1) == 7.0F, "copper slash");
+        check(DeadpoolKatanaFeel.damage(0, false, 1) == 9.0F, "diamond slash");
+        check(DeadpoolKatanaFeel.damage(2, true, 2) == 15.0F, "netherite finisher");
+        check(DeadpoolKatanaFeel.damage(2, true, 100) == 15.0F, "cap forged bonus");
         check(DeadpoolKatanaFeel.damage(0, false) == 8.0F, "combo 0 base damage");
         check(DeadpoolKatanaFeel.damage(2, false) == 10.0F, "combo 2 finisher damage");
         check(DeadpoolKatanaFeel.damage(2, true) == 12.5F, "combo 2 crit damage");

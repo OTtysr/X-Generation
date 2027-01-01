@@ -7,7 +7,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * 死侍武器挂架的服务端生命周期同步：登录、重生、换维度、死亡克隆保留数据，
+ * 死侍武器挂架的服务端生命周期同步：登录、重生、换维度、更换胸甲，
  * 以及旁观者开始追踪时立即下发目标玩家的六槽内容。
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
@@ -16,7 +16,10 @@ public final class DeadpoolRackEvents {
 
     @SubscribeEvent
     public static void onLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) DeadpoolRackNet.syncTracking(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            DeadpoolRack.migrateLegacy(player);
+            DeadpoolRackNet.syncTracking(player);
+        }
     }
 
     @SubscribeEvent
@@ -29,10 +32,14 @@ public final class DeadpoolRackEvents {
         if (event.getEntity() instanceof ServerPlayer player) DeadpoolRackNet.syncTracking(player);
     }
 
-    /** 死亡或末地返回克隆玩家实体时保留挂架内容，只复制一次，不复制旧实体。 */
     @SubscribeEvent
-    public static void onClone(PlayerEvent.Clone event) {
-        DeadpoolRack.copyOnClone(event.getOriginal(), event.getEntity());
+    public static void onEquipmentChange(net.minecraftforge.event.entity.living.LivingEquipmentChangeEvent event) {
+        if (event.getSlot() == net.minecraft.world.entity.EquipmentSlot.CHEST
+                && event.getEntity() instanceof ServerPlayer player
+                && (event.getFrom().getItem() instanceof DeadpoolSuits.Piece
+                    || event.getTo().getItem() instanceof DeadpoolSuits.Piece)) {
+            DeadpoolRackNet.syncTracking(player);
+        }
     }
 
     /** 旁观者/其他玩家开始追踪死侍玩家时，把挂架内容同步给该观察者。 */

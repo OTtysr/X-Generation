@@ -69,6 +69,15 @@ public final class DeadpoolKatana {
 
     public static final RegistryObject<Item> ITEM = ITEMS.register("deadpool_katana", KatanaItem::new);
 
+    public static final RegistryObject<Item> TEMPLATE = ITEMS.register("katana_template", () -> new Item(new Item.Properties()) {
+        @Override
+        public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
+            tooltip.add(Component.translatable("item.xgeneration.katana_blade.desc").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    });
+    public static final RegistryObject<Item> HILT = ITEMS.register("katana_hilt", PartItem::new);
+    public static final RegistryObject<Item> BLADE = ITEMS.register("katana_blade", PartItem::new);
+
     private static final String NEXT_LEFT_KEY = "xgeneration.deadpool_katana.next_left";
     private static final String NEXT_RIGHT_KEY = "xgeneration.deadpool_katana.next_right";
     private static final String NEXT_ANY_KEY = "xgeneration.deadpool_katana.next_any";
@@ -83,10 +92,14 @@ public final class DeadpoolKatana {
 
     public static void init(IEventBus modBus) {
         ITEMS.register(modBus);
+        KatanaForge.register(modBus);
         DeadpoolKatanaNet.register();
     }
 
     public static void fillTab(CreativeModeTab.Output output) {
+        output.accept(TEMPLATE.get());
+        output.accept(HILT.get());
+        output.accept(BLADE.get());
         output.accept(ITEM.get());
     }
 
@@ -136,8 +149,9 @@ public final class DeadpoolKatana {
         data.putInt(FATIGUE_KEY, fatigue);
         data.putLong(LAST_SWING_TICK_KEY, now);
         // 服务端留 1 刻网络抖动容差，防止客户端合法连招被 1 刻延迟误吞。
-        int handCd = Math.max(1, DeadpoolKatanaFeel.handCooldownTicks(fatigue) - 1);
-        int anyCd = Math.max(1, DeadpoolKatanaFeel.crossHandStaggerTicks(fatigue) - 1);
+        int weight = KatanaForge.weight(player.getItemInHand(hand));
+        int handCd = Math.max(1, DeadpoolKatanaFeel.handCooldownTicks(fatigue, weight) - 1);
+        int anyCd = Math.max(1, DeadpoolKatanaFeel.crossHandStaggerTicks(fatigue, weight) - 1);
         data.putLong(handKey, now + handCd);
         data.putLong(NEXT_ANY_KEY, now + anyCd);
         data.putBoolean(LAST_HAND_KEY, physicalRight);
@@ -147,7 +161,7 @@ public final class DeadpoolKatana {
 
         int combo = DeadpoolKatanaFeel.clampCombo(rawCombo);
         boolean critical = player.fallDistance > 0.0F && !player.onGround() && !player.onClimbable() && !player.isInWater();
-        float dmg = DeadpoolKatanaFeel.damage(combo, critical);
+        float dmg = DeadpoolKatanaFeel.damage(combo, critical, KatanaForge.bonus(player.getItemInHand(hand)));
 
         Level level = player.level();
         Vec3 eye = player.getEyePosition();
@@ -182,6 +196,9 @@ public final class DeadpoolKatana {
         }
         candidates.sort(Comparator.comparing((Candidate c) -> !c.direct).thenComparingDouble(c -> c.dist));
 
+        ItemStack sword = player.getItemInHand(hand);
+        float charge = KatanaVibration.charge(sword, player.level().getGameTime());
+        LivingEntity firstHit = null;
         boolean hitAny = false;
         boolean killedAny = false;
         int hits = 0;
@@ -197,8 +214,10 @@ public final class DeadpoolKatana {
             } else if (target.invulnerableTime > 2) {
                 target.invulnerableTime = 2;
             }
-            boolean hurt = target.hurt(player.damageSources().playerAttack(player), dmg);
+            float strike = hitAny ? dmg : Math.min(15f, dmg + charge);
+            boolean hurt = target.hurt(player.damageSources().playerAttack(player), strike);
             if (!hurt) continue;
+            if (!hitAny) firstHit = target;
             hits++;
             hitAny = true;
             player.setLastHurtMob(target);
@@ -228,6 +247,7 @@ public final class DeadpoolKatana {
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.20F, 1.78F + pitchOffset);
         if (hitAny) {
+            KatanaVibration.hit(player, hand, sword, firstHit);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.70F, 1.18F + pitchOffset * 0.5F);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -315,23 +335,13 @@ public final class DeadpoolKatana {
 
     private record Candidate(LivingEntity target, Vec3 hitPos, double dist, boolean direct) {}
 
-    public static final class KatanaItem extends Item {
-        /** 普通玩家手持时的标准近战武器属性（总攻击伤害 7.0，攻速 1.6，与原版钻石剑一致）。 */
-        private final Multimap<Attribute, AttributeModifier> defaultModifiers;
-
-        private KatanaItem() {
-            super(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
-            ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
-            builder.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(
-                BASE_ATTACK_DAMAGE_UUID, "Weapon modifier", 6.0D, AttributeModifier.Operation.ADDITION));
-            builder.put(Attributes.ATTACK_SPEED, new AttributeModifier(
-                BASE_ATTACK_SPEED_UUID, "Weapon modifier", -2.4D, AttributeModifier.Operation.ADDITION));
-            this.defaultModifiers = builder.build();
+    private static class PartItem extends Item {
+        PartItem() {
+            this(new Item.Properties().stacksTo(1));
         }
 
-        @Override
-        public Multimap<Attribute, AttributeModifier> getDefaultAttributeModifiers(EquipmentSlot slot) {
-            return slot == EquipmentSlot.MAINHAND ? this.defaultModifiers : super.getDefaultAttributeModifiers(slot);
+        PartItem(Item.Properties properties) {
+            super(properties);
         }
 
         @Override
@@ -340,14 +350,54 @@ public final class DeadpoolKatana {
         }
 
         @Override
-        public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
-            return !player.isCreative();
+        public Optional<net.minecraft.world.inventory.tooltip.TooltipComponent> getTooltipImage(ItemStack stack) {
+            Item material = KatanaForge.material(stack);
+            return material == net.minecraft.world.item.Items.AIR ? Optional.empty() : Optional.of(new AlloyTooltip(material));
         }
 
         @Override
         public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("item.xgeneration.deadpool_katana.desc"));
+            if (!isKatana(stack) && KatanaForge.material(stack) == net.minecraft.world.item.Items.AIR)
+                tooltip.add(Component.translatable(getDescriptionId() + ".desc"));
         }
+    }
+
+    public record AlloyTooltip(Item material) implements net.minecraft.world.inventory.tooltip.TooltipComponent {}
+
+    public static final class KatanaItem extends PartItem {
+        private KatanaItem() {
+            super(new Item.Properties().durability(DeadpoolKatanaFeel.durability(4)).rarity(Rarity.EPIC));
+        }
+
+        @Override
+        public int getMaxDamage(ItemStack stack) {
+            return DeadpoolKatanaFeel.durability(KatanaForge.weight(stack));
+        }
+
+        @Override
+        public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+            if (attacker instanceof ServerPlayer player) {
+                KatanaVibration.hit(player, InteractionHand.MAIN_HAND, stack, target);
+            }
+            return true;
+        }
+
+        @Override
+        public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
+            if (slot != EquipmentSlot.MAINHAND) return super.getAttributeModifiers(slot, stack);
+            ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
+            builder.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(
+                BASE_ATTACK_DAMAGE_UUID, "Weapon modifier", 6.0D + KatanaForge.bonus(stack), AttributeModifier.Operation.ADDITION));
+            builder.put(Attributes.ATTACK_SPEED, new AttributeModifier(
+                BASE_ATTACK_SPEED_UUID, "Weapon modifier", DeadpoolKatanaFeel.attackSpeed(KatanaForge.weight(stack)) - 4.0D, AttributeModifier.Operation.ADDITION));
+            return builder.build();
+        }
+
+        @Override
+        public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
+            return !player.isCreative();
+        }
+
     }
 
     /** 仅对死侍抑制原版近战/方块交互，确保双持连击无双倍判定；普通玩家保留原版武器攻击与交互。 */

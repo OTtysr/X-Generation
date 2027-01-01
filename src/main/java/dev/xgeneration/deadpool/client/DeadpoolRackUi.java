@@ -11,11 +11,10 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import dev.xgeneration.XGeneration;
-import dev.xgeneration.deadpool.Deadpool;
+import dev.xgeneration.deadpool.DeadpoolRack;
 import dev.xgeneration.deadpool.DeadpoolRackAnim;
 import dev.xgeneration.deadpool.DeadpoolRackLayout;
 import dev.xgeneration.deadpool.DeadpoolRackNet;
-import dev.xgeneration.deadpool.DeadpoolSuits;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -237,8 +236,7 @@ public final class DeadpoolRackUi {
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
         if (!open) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.screen != null || !Deadpool.powered(mc.player)
-                || !DeadpoolSuits.wearingFullSuit(mc.player)) {
+        if (mc.player == null || mc.screen != null || !DeadpoolRack.canUse(mc.player)) {
             forceClose(mc, false);
             return;
         }
@@ -302,7 +300,7 @@ public final class DeadpoolRackUi {
 
     private static void requestTake(Minecraft mc, int slot) {
         if (!open || slot < 0 || slot >= DeadpoolRackLayout.SLOT_COUNT) return;
-        if (mc.player == null || !Deadpool.powered(mc.player) || !DeadpoolSuits.wearingFullSuit(mc.player)) return;
+        if (mc.player == null || !DeadpoolRack.canUse(mc.player)) return;
         long now = System.nanoTime();
         if (now - lastTakeNanos < TAKE_DEBOUNCE_NANOS) return;
         lastTakeNanos = now;
@@ -362,7 +360,7 @@ public final class DeadpoolRackUi {
         if (!open && openPos <= 0.001F && Math.abs(openVel) < 0.01F) return;
         AbstractClientPlayer player = mc.player;
         if (player == null || mc.level == null || !player.isAlive() || player.isSpectator()
-                || !Deadpool.powered(player) || !DeadpoolSuits.wearingFullSuit(player)) {
+                || !DeadpoolRack.canUse(player)) {
             forceClose(mc, false);
             return;
         }

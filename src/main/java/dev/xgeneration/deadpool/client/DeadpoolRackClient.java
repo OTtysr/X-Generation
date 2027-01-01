@@ -6,7 +6,6 @@ import dev.xgeneration.deadpool.DeadpoolRack;
 import dev.xgeneration.deadpool.DeadpoolRackAnim;
 import dev.xgeneration.deadpool.DeadpoolRackLayout;
 import dev.xgeneration.deadpool.DeadpoolRackNet;
-import dev.xgeneration.deadpool.DeadpoolSuits;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -123,6 +122,7 @@ public final class DeadpoolRackClient {
     static void predictStore(Minecraft mc) {
         if (mc.player == null) return;
         ItemStack hand = mc.player.getMainHandItem();
+        if (!hand.isEmpty() && !DeadpoolRack.canStore(hand)) return;
         if (hand.isEmpty()) return;
         int id = mc.player.getId();
         int slot = DeadpoolRack.preferredEmptySlot(occupiedMask(id), hand);
@@ -138,6 +138,7 @@ public final class DeadpoolRackClient {
         int id = mc.player.getId();
         ItemStack stored = slotStack(id, slot);
         ItemStack hand = mc.player.getMainHandItem();
+        if (!hand.isEmpty() && !DeadpoolRack.canStore(hand)) return;
         if (stored.isEmpty()) {
             if (hand.isEmpty()) return;
             EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
@@ -197,10 +198,10 @@ public final class DeadpoolRackClient {
         return latest;
     }
 
-    /** 渲染层调用：死侍角色且穿戴完整死侍套装（且非隐身/旁观）才显示挂架。 */
+    /** 渲染层调用：可使用挂架且非隐身才显示挂架。 */
     public static boolean rackVisible(AbstractClientPlayer player) {
         return player != null && player.isAlive() && !player.isInvisible() && !player.isSpectator()
-            && Deadpool.powered(player) && DeadpoolSuits.wearingFullSuit(player);
+            && DeadpoolRack.canUse(player);
     }
 
     /** 渲染层调用：帧插值后的身体转动惯性角（度），消除 20Hz 卡顿。 */
@@ -236,8 +237,10 @@ public final class DeadpoolRackClient {
         Player player = mc.player;
         boolean canInteract = player != null && mc.level != null && player.isAlive()
             && !player.isSpectator() && mc.screen == null && mc.isWindowActive()
-            && !mc.options.hideGui && Deadpool.powered(player) && DeadpoolSuits.wearingFullSuit(player);
-        boolean holding = canInteract && AbilityUtil.isEnabled(player, Deadpool.ID, DeadpoolRack.ABILITY);
+            && !mc.options.hideGui && DeadpoolRack.canUse(player);
+        boolean holding = canInteract && (
+            AbilityUtil.isEnabled(player, Deadpool.ID, DeadpoolRack.ABILITY)
+            || AbilityUtil.isEnabled(player, DeadpoolRack.BELT_POWER, DeadpoolRack.ABILITY));
         boolean fastHealHeld = canInteract && AbilityUtil.isEnabled(player, Deadpool.ID, Deadpool.FAST_HEAL_ABILITY);
 
         if (!canInteract || fastHealHeld) {

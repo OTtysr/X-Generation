@@ -51,7 +51,7 @@ public final class FeralImplants {
     private static final java.util.Map<ServerPlayer, Charge> CHARGES = new java.util.WeakHashMap<>();
     private record Charge(float energy, int expires) {}
     private static final java.util.Map<ServerPlayer,Integer> VIBRANIUM_COOLDOWN = new java.util.WeakHashMap<>();
-    static final int CHARGE_WINDOW = 120, VIBRANIUM_LOCKOUT = 40;
+    public static final int CHARGE_WINDOW = 120, VIBRANIUM_LOCKOUT = 40;
     static final float CHARGE_MAX = 8f, RELEASE_MAX = 8f;
     private static final UUID FERAL_SWIM_ID = UUID.fromString("1a438c89-5200-4806-897d-097b4717c6b2");
     private static final ResourceKey<DamageType> BACKLASH =
@@ -60,7 +60,7 @@ public final class FeralImplants {
     private static final AttributeModifier FERAL_HEALTH = new AttributeModifier(
         UUID.fromString("20197199-a43e-4850-b188-10716b35a526"), "xgeneration.feral_health", 20,
         AttributeModifier.Operation.ADDITION);
-    private static final TagKey<DamageType> FERAL_RESISTED =
+    public static final TagKey<DamageType> FERAL_RESISTED =
         TagKey.create(Registries.DAMAGE_TYPE, XGeneration.id("feral_resisted"));
     private FeralImplants() {}
 
@@ -256,7 +256,7 @@ public final class FeralImplants {
             event.setAmount(event.getAmount() * 1.25f);
     }
 
-    static boolean vibranium(ResourceLocation id) {
+    public static boolean vibranium(ResourceLocation id) {
         return id != null && id.getPath().contains("vibranium");
     }
 
@@ -297,7 +297,7 @@ public final class FeralImplants {
     }
 
     // Post-armor damage: only the part that would enter the last ten hearts is eligible.
-    static float vibraniumAbsorption(float health,float damage,float stored) {
+    public static float vibraniumAbsorption(float health,float damage,float stored) {
         if (!Float.isFinite(damage) || damage<=0) return 0;
         float eligible=Math.max(0,damage-Math.max(0,health-20f));
         return Math.max(0,Math.min(CHARGE_MAX-stored,eligible*.4f));

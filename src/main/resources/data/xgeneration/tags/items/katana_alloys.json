@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "#forge:ingots",
+    "#forge:gems",
+    "minecraft:netherite_ingot"
+  ]
+}

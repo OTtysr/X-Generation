@@ -9,6 +9,7 @@ import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.deadpool.client.DeadpoolClient;
 import dev.xgeneration.deadpool.client.DeadpoolDamageRenderer;
 import dev.xgeneration.weapon.DeadpoolKatana;
+import dev.xgeneration.weapon.KatanaForge;
 import dev.xgeneration.weapon.DeadpoolKatanaFeel;
 import dev.xgeneration.weapon.DeadpoolKatanaNet;
 import java.util.ArrayList;
@@ -170,8 +171,9 @@ public final class DeadpoolKatanaClient {
         long elapsedTicks = lastSwingNanos == 0L
             ? 1000L : (long) Math.max(0.0, Math.floor(WeaponMotion.ticksSince(lastSwingNanos, now)));
         sustainedFatigue = DeadpoolKatanaFeel.nextFatigue(sustainedFatigue, elapsedTicks);
-        int handCd = DeadpoolKatanaFeel.handCooldownTicks(sustainedFatigue);
-        int crossCd = DeadpoolKatanaFeel.crossHandStaggerTicks(sustainedFatigue);
+        int weight = KatanaForge.weight(player.getItemInHand(DeadpoolKatana.handForPhysicalSide(player, physicalRight)));
+        int handCd = DeadpoolKatanaFeel.handCooldownTicks(sustainedFatigue, weight);
+        int crossCd = DeadpoolKatanaFeel.crossHandStaggerTicks(sustainedFatigue, weight);
         int combo;
         if (physicalRight) {
             double since = WeaponMotion.ticksSince(rightSwingNanos, now);
@@ -416,7 +418,7 @@ public final class DeadpoolKatanaClient {
             pose.scale(VIEWMODEL_SCALE, VIEWMODEL_SCALE, VIEWMODEL_SCALE);
             pose.translate(0.0F, -DeadpoolKatanaModel.GRIP_Y, 0.0F);
             DeadpoolKatanaModel.render(pose, event.getMultiBufferSource(),
-                event.getPackedLight(), OverlayTexture.NO_OVERLAY);
+                event.getPackedLight(), OverlayTexture.NO_OVERLAY, stack, false);
             pose.popPose();
         }
 
@@ -608,7 +610,7 @@ public final class DeadpoolKatanaClient {
                                 pose.scale(0.75F, 0.75F, 0.75F);
                                 pose.translate(0.0F, -DeadpoolKatanaModel.GRIP_Y, 0.0F);
                             }
-                            DeadpoolKatanaModel.render(pose, buffers, light, overlay);
+                            DeadpoolKatanaModel.render(pose, buffers, light, overlay, stack, ctx == ItemDisplayContext.GUI);
                             pose.popPose();
                         }
                     };

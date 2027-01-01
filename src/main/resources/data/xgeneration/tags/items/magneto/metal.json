@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
+    "xgeneration:katana_blade",
+    "xgeneration:katana_hilt",
+    "xgeneration:deadpool_katana",
     "minecraft:iron_block",
     "minecraft:gold_block",
     "minecraft:copper_block",
