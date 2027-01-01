@@ -41,7 +41,7 @@ import org.joml.Quaternionf;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * 死侍二技能长按打开的 3D 装备界面：玩家角色 + 六槽真实挂件。
+ * 死侍二技能长按打开的 3D 装备界面：玩家角色 + 五槽真实挂件。
  *
  * <p>交互：左键或右键拖动旋转（带释放惯性）、滚轮平滑缩放、悬停 3D 挂件或右侧列表行时
  * 同步高亮并显示名称提示、左键点击请求服务端把对应槽位物品取到主手（空槽/非法请求由服务端拒绝
@@ -314,7 +314,7 @@ public final class DeadpoolRackUi {
     }
 
     /**
-     * GUI 布局参数：左侧为 3D 角色预览，右侧为六槽列表，随展开进度平滑滑入并缩放入场。
+     * GUI 布局参数：左侧为 3D 角色预览，右侧为五槽列表，随展开进度平滑滑入并缩放入场。
      */
     record Layout(float cx, float cy, float scale, float panelX, float panelY, float panelW,
                   float panelH, float rowH) {}
@@ -327,8 +327,8 @@ public final class DeadpoolRackUi {
         float cx = guiW * (open ? Mth.lerp(ease, 0.50F, 0.42F) : Mth.lerp(ease, 0.44F, 0.42F));
         float cy = guiH * (0.515F + (open ? 0.03F : 0.015F) * (1.0F - ease));
         float panelW = Mth.clamp(guiW * 0.30F, 148.0F, 214.0F);
-        float rowH = Mth.clamp((guiH - 124.0F) / 6.0F, 24.0F, 36.0F);
-        float panelH = PANEL_HEADER + 6.0F * rowH + 8.0F;
+        float rowH = Mth.clamp((guiH - 124.0F) / DeadpoolRackLayout.SLOT_COUNT, 24.0F, 36.0F);
+        float panelH = PANEL_HEADER + DeadpoolRackLayout.SLOT_COUNT * rowH + 8.0F;
         float slide = (1.0F - ease) * (open ? (panelW + 34.0F) : 22.0F);
         float panelX = guiW - panelW - 22.0F + slide;
         float panelY = (guiH - panelH) * 0.5F - 6.0F;
@@ -672,8 +672,8 @@ public final class DeadpoolRackUi {
                                              Layout layout, float renderYaw, float pitch, float ease,
                                              float timeSec, int occupiedMask) {
         int slot = hoveredSlot;
-        float[] anchor = DeadpoolRackLayout.anchorPx(slot);
-        float[] tip = DeadpoolRackLayout.hitTipPx(slot);
+        float[] anchor = DeadpoolRackLayout.previewPoint(slot, false);
+        float[] tip = DeadpoolRackLayout.previewPoint(slot, true);
         float[] screenAnchor = DeadpoolRackLayout.project(anchor, layout.scale, layout.cx, layout.cy,
             renderYaw, pitch, 0.0F);
         float[] screenTip = DeadpoolRackLayout.project(tip, layout.scale, layout.cx, layout.cy,

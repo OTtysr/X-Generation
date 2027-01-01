@@ -14,11 +14,11 @@ import java.util.UUID;
 public final class MotionVideo {
     private static final boolean enabled=Boolean.getBoolean("xgeneration.motionVideo");
     private static final boolean weapons=Boolean.getBoolean("xgeneration.motionWeapons");
-    private static final String[] items={"desert_eagle","uzi","shotgun","gatling","frag_grenade"};
+    private static final String[] items={"desert_eagle","shotgun","gatling","frag_grenade"};
     private static String previous="";
     private static void equip(Minecraft mc) {
         int time=ticks-40;
-        if(time>=0 && time<200 && time%20==0) {
+        if(time>=0 && time<items.length*40 && time%20==0) {
             var server=mc.getSingleplayerServer();
             var uuid=mc.player.getUUID();
             var item=net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(

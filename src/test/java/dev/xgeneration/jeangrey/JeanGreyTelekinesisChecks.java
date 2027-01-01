@@ -726,6 +726,10 @@ public final class JeanGreyTelekinesisChecks {
         JsonObject power = JsonParser.parseString(Files.readString(powerFile, StandardCharsets.UTF_8)).getAsJsonObject();
         JsonObject abilities = power.getAsJsonObject("abilities");
         assertTrue(abilities.has("attack_mode"), "必须包含一技能 attack_mode");
+        JsonObject switcher = abilities.getAsJsonObject("attack_mode");
+        assertTrue("xgeneration:jean_grey_mode".equals(switcher.get("type").getAsString()), "一技能使用同步的三态形态");
+        assertTrue("palladium:action".equals(switcher.getAsJsonObject("conditions").getAsJsonArray("enabling")
+                .get(0).getAsJsonObject().get("type").getAsString()), "一技能按次循环");
         assertTrue(abilities.has("mind_scramble"), "必须包含二技能 mind_scramble");
         assertTrue(abilities.has("gravity_well"), "必须包含三技能 gravity_well");
         assertTrue(abilities.getAsJsonObject("mind_scramble").get("list_index").getAsInt() == 1, "mind_scramble 应位于第 2 格（list_index=1）");

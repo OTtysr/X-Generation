@@ -12,7 +12,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /** Immutable, reload-time bake of this rig's per-face Bedrock cuboids into player-model space. */
-final class AngelWingMesh {
+public final class AngelWingMesh {
     private static final float UNIT=1f/16, DEG=(float)(Math.PI/180);
     private static final String[] FACES={"north","south","east","west","up","down"};
     // Game-space UL,UR,LR,LL from the author's Blockbench face frame, with X,Y,Z as bits 0,1,2.
@@ -23,7 +23,8 @@ final class AngelWingMesh {
     private final Bone root;
     private AngelWingMesh(Bone root){this.root=root;}
 
-    static AngelWingMesh read(Reader reader){
+    static AngelWingMesh read(Reader reader){ return read(reader,"body_mount"); }
+    public static AngelWingMesh read(Reader reader,String rootName){
         JsonObject geo=JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("minecraft:geometry").get(0).getAsJsonObject();
         JsonObject desc=geo.getAsJsonObject("description");
         int w=desc.get("texture_width").getAsInt(), h=desc.get("texture_height").getAsInt();
@@ -36,7 +37,7 @@ final class AngelWingMesh {
             if(b.has("parent"))children.computeIfAbsent(b.get("parent").getAsString(),k->new ArrayList<>()).add(name);
         }
         Set<String> seen=new HashSet<>();
-        Bone root=build("body_mount",new Vector3f(),nodes,children,seen,w,h);
+        Bone root=build(rootName,new Vector3f(),nodes,children,seen,w,h);
         if(seen.size()!=nodes.size()) throw new IllegalArgumentException("Unreachable wing bones");
         return new AngelWingMesh(root);
     }
@@ -90,10 +91,14 @@ final class AngelWingMesh {
         return idx;
     }
 
-    void render(PoseStack stack,VertexConsumer sink,int light,Map<String,Quaternionf> rotations){
-        emit(root,stack,sink,light,rotations);
+    public void render(PoseStack stack,VertexConsumer sink,int light,Map<String,Quaternionf> rotations){
+        render(stack,sink,light,rotations,Set.of());
     }
-    private static void emit(Bone b,PoseStack s,VertexConsumer sink,int light,Map<String,Quaternionf> rotations){
+    public void render(PoseStack stack,VertexConsumer sink,int light,Map<String,Quaternionf> rotations,Set<String> hidden){
+        emit(root,stack,sink,light,rotations,hidden);
+    }
+    private static void emit(Bone b,PoseStack s,VertexConsumer sink,int light,Map<String,Quaternionf> rotations,Set<String> hidden){
+        if(hidden.contains(b.name))return;
         s.pushPose();s.translate(b.dx,b.dy,b.dz);
         if(b.rest!=null)s.mulPose(b.rest);
         Quaternionf authored=rotations.get(b.name);if(authored!=null)s.mulPose(authored);
@@ -102,7 +107,7 @@ final class AngelWingMesh {
             sink.vertex(m,v[i],v[i+1],v[i+2]).color(255,255,255,255).uv(v[i+3],v[i+4])
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(n,v[i+5],v[i+6],v[i+7]).endVertex();
         }
-        for(var child:b.children)emit(child,s,sink,light,rotations);
+        for(var child:b.children)emit(child,s,sink,light,rotations,hidden);
         s.popPose();
     }
 }

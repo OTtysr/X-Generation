@@ -7,7 +7,7 @@
   "secondary_color": "#e8b948",
   "abilities": {
     "attack_mode": {
-      "type": "palladium:dummy",
+      "type": "xgeneration:jean_grey_mode",
       "title": {
         "translate": "ability.xgeneration.jean_grey.attack_mode"
       },
@@ -22,7 +22,7 @@
       "conditions": {
         "enabling": [
           {
-            "type": "palladium:toggle",
+            "type": "palladium:action",
             "cooldown": 0,
             "key_type": "key_bind"
           }

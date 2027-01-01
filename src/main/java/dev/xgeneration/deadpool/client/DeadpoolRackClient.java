@@ -34,7 +34,7 @@ import net.threetag.palladium.power.ability.AbilityUtil;
 /**
  * 死侍武器挂架的客户端状态、二技能长按/短按识别与第三人称伸手动画。
  *
- * <p>服务端同步六槽内容与收纳/取用动作事件；客户端按实体保存真实挂件、动作时间戳与
+ * <p>服务端同步五槽内容与收纳/取用动作事件；客户端按实体保存真实挂件、动作时间戳与
  * 身体转动惯性弹簧，渲染层和 3D 装备界面均从这里读取，保证自己与旁观者看到的完全同步。</p>
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
@@ -96,7 +96,7 @@ public final class DeadpoolRackClient {
 
     private DeadpoolRackClient() {}
 
-    /** 接收服务端下发的六槽完整内容。 */
+    /** 接收服务端下发的五槽完整内容。 */
     public static void acceptSync(int entityId, ItemStack[] incoming) {
         EntityVisual visual = VISUALS.computeIfAbsent(entityId, ignored -> new EntityVisual());
         for (int i = 0; i < DeadpoolRackLayout.SLOT_COUNT; i++) {
@@ -125,7 +125,7 @@ public final class DeadpoolRackClient {
         ItemStack hand = mc.player.getMainHandItem();
         if (hand.isEmpty()) return;
         int id = mc.player.getId();
-        int slot = DeadpoolRack.firstEmptySlot(occupiedMask(id));
+        int slot = DeadpoolRack.storageSlot(hand, occupiedMask(id));
         if (slot < 0) return;
         EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
         visual.actions.put(slot, new ActionVisual(slot, DeadpoolRack.ActionKind.STOW,
@@ -343,20 +343,19 @@ public final class DeadpoolRackClient {
         float headYaw;
         float sideLook = slot % 2 == 0 ? -1.0F : 1.0F;
         if (parent == DeadpoolRackLayout.PARENT_BODY) {
-            boolean upperBack = slot <= DeadpoolRackLayout.KATANA_LEFT;
-            targetX = upperBack ? 2.30F : 0.62F;
-            targetY = inward * (upperBack ? 0.20F : 0.35F);
-            targetZ = inward * (upperBack ? 0.60F : 0.26F);
-            bodyLean = upperBack ? -0.10F : 0.06F;
-            headPitch = upperBack ? -0.08F : 0.12F;
-            headYaw = sideLook * 0.34F;
+            targetX = 2.30F;
+            targetY = inward * .20F;
+            targetZ = inward * .60F;
+            bodyLean = -.10F;
+            headPitch = -.08F;
+            headYaw = sideLook * .34F;
         } else {
-            // 大腿外侧挂点：上身前倾微屈、手臂下探并从外侧收拢。
-            targetX = 0.95F;
-            targetY = inward * 0.18F;
-            targetZ = inward * 0.12F;
-            bodyLean = 0.30F;
-            headPitch = 0.28F;
+            boolean calf = slot == DeadpoolRackLayout.RIGHT_CALF;
+            targetX = calf ? .60F : .95F;
+            targetY = inward * .18F;
+            targetZ = inward * .12F;
+            bodyLean = calf ? .46F : .30F;
+            headPitch = calf ? .43F : .28F;
             headYaw = sideLook * 0.42F;
         }
         arm.xRot = Mth.lerp(weight, arm.xRot, targetX);

@@ -13,7 +13,7 @@ public final class MotionMixer {
     }
     public enum Grip {
         FREE(0,0,0), SINGLE(1.1,0,.13), DOUBLE(1.22,1.08,.12),
-        PISTOL(1.18,0,.23), SMG(1.05,.92,.10), SHOTGUN(1.19,1.32,.33), ROTARY(.92,.87,.07);
+        PISTOL(1.18,0,.23), SHOTGUN(1.19,1.32,.33), ROTARY(.92,.87,.07);
         final double main, support, kick;
         Grip(double main,double support,double kick) { this.main=main; this.support=support; this.kick=kick; }
     }
@@ -91,10 +91,8 @@ public final class MotionMixer {
             boolean main=(s<0)==i.leftHanded;
             int a=s>0 ? 5 : 8;
             double grip=main ? i.grip.main : i.grip.support;
-            // 左手持 Uzi（右利手玩家副手持枪）时枪身会横挡脸：主臂与支撑臂略降，让枪落在胸口。
-            if(i.leftHanded && i.grip==Grip.SMG) grip*=main ? .64 : .68;
             t[a]=-grip-.025*breath-.24*i.air-(grip>0 ? recoil*i.grip.kick : 0);
-            t[a+1]=grip>0 ? -s*(main ? .12 : i.grip==Grip.SMG ? .28 : .55) : 0;
+            t[a+1]=grip>0 ? -s*(main ? .12 : .55) : 0;
             t[a+2]=s*(.06+.03*breath+.16*i.air+.15*brake);
             if(grip==0) t[a]+=.27*brake-.18*s*bank;
             t[a]+=(-1.05-t[a])*i.menu;

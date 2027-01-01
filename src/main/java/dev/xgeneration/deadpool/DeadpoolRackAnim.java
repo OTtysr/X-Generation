@@ -147,8 +147,8 @@ public final class DeadpoolRackAnim {
 
     /** 收纳/取用过程中的附加自旋角（度），与四元数插值叠加。 */
     public static float travelSpin(float t, boolean draw) {
-        float remain = 1.0F - easeOutCubic(t);
-        return draw ? 70.0F * remain : -85.0F * remain;
+        float u = clamp(t, 0.0F, 1.0F);
+        return (draw ? 9 : -9) * 4 * u * (1-u);
     }
 
     /** 收纳/取用期间主手手臂伸向挂点的权重曲线（0 → 1 → 0）。 */

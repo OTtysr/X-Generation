@@ -13,10 +13,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * 死侍六槽武器挂架的服务端权威数据与操作。
+ * 死侍五槽武器挂架的服务端权威数据与操作。
  *
- * <p>六个槽位数据保存在玩家持久化 NBT（{@code xgeneration.deadpool.rack}）中：
- * 槽位 0、1 为空时渲染默认双刀，槽位 2~5 为后腰与大腿外侧新增挂点。
+ * <p>五个槽位数据保存在玩家持久化 NBT（{@code xgeneration.deadpool.rack}）中：
+ * 两肩后方、两侧大腿和右小腿仅展示实际存入的物品。
  * 收纳、取用与交换全部在服务端一次性搬移真实 ItemStack，任何越权、空手、空槽或满槽请求
  * 都会被拒绝，不复制也不吞掉玩家物品。</p>
  */
@@ -61,12 +61,12 @@ public final class DeadpoolRack {
         return canUseState(alive, spectator, powered, true);
     }
 
-    /** 槽位序号是否在 0~5 合法范围内（越界请求由服务端拒绝，不访问数组）。 */
+    /** 槽位序号是否在 0~4 合法范围内（越界请求由服务端拒绝，不访问数组）。 */
     public static boolean isValidSlot(int slot) {
         return slot >= 0 && slot < DeadpoolRackLayout.SLOT_COUNT;
     }
 
-    /** 纯函数：给定 6 位占用掩码，返回第一个空槽；全满返回 -1。 */
+    /** 纯函数：给定 5 位占用掩码，返回第一个空槽；全满返回 -1。 */
     public static int firstEmptySlot(int occupiedMask) {
         for (int slot = 0; slot < DeadpoolRackLayout.SLOT_COUNT; slot++) {
             if ((occupiedMask & (1 << slot)) == 0) return slot;
@@ -74,13 +74,24 @@ public final class DeadpoolRack {
         return -1;
     }
 
-    /** 纯函数：目标槽为空且主手也为空时拒绝；否则按空手/满手区分取用或交换。 */
+    /** 客户端预测与服务端搬移共用同一槽位顺序。 */
+    public static int storageSlot(ItemStack hand, int mask) {
+        return hand.is(RackItems.PISTOLS) ? pistolSlot(mask) : firstEmptySlot(mask);
+    }
+
+    public static int pistolSlot(int mask) {
+        for (int slot = DeadpoolRackLayout.RIGHT_THIGH; slot <= DeadpoolRackLayout.LEFT_THIGH; slot++) {
+            if ((mask & (1 << slot)) == 0) return slot;
+        }
+        return firstEmptySlot(mask);
+    }
+
     public static Transfer classifyTake(boolean slotEmpty, boolean handEmpty) {
         if (slotEmpty) return Transfer.REJECT;
         return handEmpty ? Transfer.TAKE : Transfer.SWAP;
     }
 
-    /** 纯函数：取用分类同时校验槽位范围（-1、6 等越界槽位一律拒绝）。 */
+    /** 纯函数：取用分类同时校验槽位范围（-1、5 等越界槽位一律拒绝）。 */
     public static Transfer classifyTakeSlot(int slot, boolean slotEmpty, boolean handEmpty) {
         if (!isValidSlot(slot)) return Transfer.REJECT;
         return classifyTake(slotEmpty, handEmpty);
@@ -92,7 +103,31 @@ public final class DeadpoolRack {
         return firstEmptySlot(occupiedMask) >= 0 ? Transfer.STORE : Transfer.REJECT;
     }
 
-    /** 读取玩家六个槽位的独立副本，长度恒为 {@link DeadpoolRackLayout#SLOT_COUNT}。 */
+    private static final String RESERVE = DATA_KEY + ".legacy_item";
+
+    // Keep both shoulders and thighs. Old belt contents move to the calf and
+    // any free mount. A full rack releases the last stack on the first draw.
+    static ListTag normalizeSlots(CompoundTag data) {
+        ListTag list = data.getList(DATA_KEY, Tag.TAG_COMPOUND);
+        if (list.size() == 6) {
+            ListTag current = new ListTag();
+            for (int index : new int[]{0, 1, 4, 5, 2}) current.add(list.getCompound(index));
+            if (!list.getCompound(3).isEmpty()) data.put(RESERVE, list.getCompound(3));
+            data.put(DATA_KEY, current);
+            list = current;
+        }
+        if (data.contains(RESERVE, Tag.TAG_COMPOUND)) {
+            for (int i = list.size() - 1; i >= 0; i--) {
+                if (!list.getCompound(i).isEmpty()) continue;
+                list.set(i, data.getCompound(RESERVE));
+                data.remove(RESERVE);
+                break;
+            }
+        }
+        return list;
+    }
+
+    /** 读取玩家五个槽位的独立副本，长度恒为 {@link DeadpoolRackLayout#SLOT_COUNT}。 */
     public static ItemStack[] readSlots(Player player) {
         ItemStack[] slots = new ItemStack[DeadpoolRackLayout.SLOT_COUNT];
         if (player == null) {
@@ -100,7 +135,7 @@ public final class DeadpoolRack {
             return slots;
         }
         CompoundTag data = player.getPersistentData();
-        ListTag list = data.getList(DATA_KEY, Tag.TAG_COMPOUND);
+        ListTag list = normalizeSlots(data);
         for (int slot = 0; slot < slots.length; slot++) {
             ItemStack stack = ItemStack.EMPTY;
             if (slot < list.size()) {
@@ -117,7 +152,7 @@ public final class DeadpoolRack {
         return slots;
     }
 
-    /** 将六个槽位写回玩家持久化 NBT；空槽写空 CompoundTag 保持固定长度。 */
+    /** 将五个槽位写回玩家持久化 NBT；空槽写空 CompoundTag 保持固定长度。 */
     public static void writeSlots(Player player, ItemStack[] slots) {
         if (player == null || slots == null) return;
         ListTag list = new ListTag();
@@ -126,6 +161,7 @@ public final class DeadpoolRack {
             list.add(stack.isEmpty() ? new CompoundTag() : stack.save(new CompoundTag()));
         }
         player.getPersistentData().put(DATA_KEY, list);
+        normalizeSlots(player.getPersistentData());
     }
 
     /** 将旧玩家实体（死亡/末地返回）的挂架数据完整复制到新实体，避免丢物或复制。 */
@@ -136,6 +172,7 @@ public final class DeadpoolRack {
         CompoundTag newData = replacement.getPersistentData();
         if (!newData.contains(DATA_KEY)) {
             newData.put(DATA_KEY, oldData.get(DATA_KEY).copy());
+            if (oldData.contains(RESERVE)) newData.put(RESERVE, oldData.get(RESERVE).copy());
         }
     }
 
@@ -166,7 +203,7 @@ public final class DeadpoolRack {
             DeadpoolRackNet.syncTracking(player);
             return false;
         }
-        int slot = firstEmptySlot(mask);
+        int slot = storageSlot(hand, mask);
         if (slot < 0) {
             feedback(player, "hud.xgeneration.deadpool.rack.full");
             DeadpoolRackNet.syncTracking(player);

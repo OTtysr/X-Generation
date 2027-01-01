@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "id": "xgeneration:captain/ready",
+  "durationTicks": 40,
+  "poseMode": "r15",
+  "tags": [
+    "xgeneration:captain"
+  ],
+  "tracks": [
+    {
+      "id": "body",
+      "clip": "xgeneration:captain/ready",
+      "startTick": 0,
+      "endTick": 40,
+      "clipStart": 0,
+      "clipEnd": 2.0,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "all",
+      "weight": 1
+    }
+  ],
+  "events": [],
+  "colliders": []
+}

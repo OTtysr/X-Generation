@@ -45,7 +45,7 @@ public final class JeanGreyAmmoHud {
                 || mc.options.hideGui || (mc.screen != null && !(mc.screen instanceof ChatScreen))) {
             return;
         }
-        if (!JeanGrey.hasPower(player)) {
+        if (!JeanGrey.active(player)) {
             displayCount = 0.0F;
             return;
         }

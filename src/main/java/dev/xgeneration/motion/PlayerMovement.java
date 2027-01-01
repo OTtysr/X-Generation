@@ -17,7 +17,6 @@ final class PlayerMovement {
         if(id==null || !"xgeneration".equals(id.getNamespace())) return Grip.FREE;
         return switch(id.getPath()) {
             case "desert_eagle" -> Grip.PISTOL;
-            case "uzi" -> Grip.SMG;
             case "shotgun" -> Grip.SHOTGUN;
             case "gatling" -> Grip.ROTARY;
             case "frag_grenade" -> Grip.SINGLE;

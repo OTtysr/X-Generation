@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "id": "xgeneration:captain/reverse",
+  "durationTicks": 9,
+  "poseMode": "r15",
+  "tags": [
+    "xgeneration:captain"
+  ],
+  "tracks": [
+    {
+      "id": "body",
+      "clip": "xgeneration:captain/reverse",
+      "startTick": 0,
+      "endTick": 9,
+      "clipStart": 0,
+      "clipEnd": 0.45,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "all",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 1,
+      "kind": "sound",
+      "id": "minecraft:entity.player.attack.sweep",
+      "volume": 0.75,
+      "pitch": 1.04,
+      "socket": "right_hand"
+    },
+    {
+      "tick": 2,
+      "kind": "marker",
+      "id": "xgeneration:captain/contact"
+    },
+    {
+      "tick": 5,
+      "kind": "marker",
+      "id": "xgeneration:captain/chain"
+    }
+  ],
+  "colliders": [
+    {
+      "id": "rim",
+      "bone": "right_hand",
+      "role": "hit",
+      "startTick": 2,
+      "endTick": 3,
+      "shape": "box",
+      "center": [
+        0,
+        2,
+        0
+      ],
+      "halfExtents": [
+        7.8,
+        7.8,
+        7.8
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

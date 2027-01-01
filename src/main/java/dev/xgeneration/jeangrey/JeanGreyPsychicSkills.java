@@ -48,6 +48,9 @@ import net.threetag.palladium.power.IPowerHolder;
 import net.threetag.palladium.power.ability.Ability;
 import net.threetag.palladium.power.ability.AbilityInstance;
 import net.threetag.palladium.util.property.IntegerProperty;
+import net.threetag.palladium.util.property.PalladiumProperty;
+import net.threetag.palladium.util.property.PropertyManager;
+import net.threetag.palladium.util.property.SyncType;
 
 /**
  * 琴·葛蕾主动技能（二技能「心灵错乱」与三技能「念力重压场」）的服务端权威控制器。
@@ -56,6 +59,33 @@ import net.threetag.palladium.util.property.IntegerProperty;
  * {@link PsychicShield}，重压场压飞状态通过 {@link #isGravitySuppressed(Entity)} 对各飞行控制器暴露。
  */
 public final class JeanGreyPsychicSkills extends Ability {
+    static final PalladiumProperty<Integer> MODE = new IntegerProperty("jean_mode").sync(SyncType.EVERYONE);
+
+    public static final class ModeSwitch extends Ability {
+        @Override
+        public void registerUniqueProperties(PropertyManager properties) {
+            super.registerUniqueProperties(properties);
+            properties.register(MODE, JeanGrey.BARRAGE);
+        }
+
+        @Override
+        public void firstTick(LivingEntity entity, AbilityInstance entry, IPowerHolder holder, boolean enabled) {
+            if (!enabled || !(entity instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()) return;
+            int next = (entry.getProperty(MODE) + 1) % 3;
+            entry.setUniqueProperty(MODE, next);
+            if (next == JeanGrey.HUMAN) {
+                removeWellsOwnedBy(player.server, player.getUUID());
+                // End only this caster's ongoing influence. Incoming debuffs and cooldowns stay intact.
+                SCRAMBLED_PLAYERS.replaceAll((id, effect) -> effect.casterId().equals(player.getUUID())
+                    ? new ScrambledPlayer(effect.dimension(), effect.casterId(), 0, effect.totalTicks()) : effect);
+                for (var effect : CONFUSED_MOBS.values()) {
+                    if (effect.casterId.equals(player.getUUID())) effect.untilTick = 0;
+                }
+            }
+            JeanGreyTelekinesis.onAttackModeSwitched(player, next);
+        }
+    }
+
     public static final int SLOT_MIND_SCRAMBLE = 1;
     public static final int SLOT_GRAVITY_WELL = 2;
 
@@ -99,12 +129,12 @@ public final class JeanGreyPsychicSkills extends Ability {
         long gravityLastPressTick = Long.MIN_VALUE;
     }
 
-    private record ScrambledPlayer(ResourceKey<Level> dimension, long untilTick, int totalTicks) {}
+    private record ScrambledPlayer(ResourceKey<Level> dimension, UUID casterId, long untilTick, int totalTicks) {}
 
     private static final class ConfusedMob {
         final ResourceKey<Level> dimension;
         final UUID casterId;
-        final long untilTick;
+        long untilTick;
         final int totalTicks;
         long lastRetargetTick;
 
@@ -163,6 +193,7 @@ public final class JeanGreyPsychicSkills extends Ability {
             return;
         }
         initialized = true;
+        ABILITIES.register("jean_grey_mode", ModeSwitch::new);
         ABILITIES.register("jean_grey_psychic", JeanGreyPsychicSkills::new);
         ABILITIES.register(modBus);
 
@@ -248,7 +279,7 @@ public final class JeanGreyPsychicSkills extends Ability {
 
     private static boolean canCastBase(ServerPlayer player) {
         return player != null
-                && JeanGrey.hasPower(player)
+                && JeanGrey.active(player)
                 && player.isAlive()
                 && !player.isRemoved()
                 && !player.isSpectator()
@@ -306,7 +337,7 @@ public final class JeanGreyPsychicSkills extends Ability {
             }
             SCRAMBLED_PLAYERS.put(
                     victim.getUUID(),
-                    new ScrambledPlayer(level.dimension(), now + MIND_SCRAMBLE_PLAYER_TICKS, MIND_SCRAMBLE_PLAYER_TICKS));
+                    new ScrambledPlayer(level.dimension(), caster.getUUID(), now + MIND_SCRAMBLE_PLAYER_TICKS, MIND_SCRAMBLE_PLAYER_TICKS));
             JeanGreyNet.broadcastMindScramble(
                     level, victim, MIND_SCRAMBLE_PLAYER_TICKS, MIND_SCRAMBLE_PLAYER_TICKS, false);
             level.playSound(null, victim.getX(), victim.getEyeY(), victim.getZ(),
@@ -559,6 +590,7 @@ public final class JeanGreyPsychicSkills extends Ability {
                 if (!(raw instanceof Mob mob) || !mob.isAlive() || mob.isRemoved() || now >= cm.untilTick) {
                     it.remove();
                     if (raw instanceof Mob expiredMob && level != null) {
+                        if (cm.untilTick == 0) expiredMob.setTarget(null);
                         JeanGreyNet.broadcastMindScramble(level, expiredMob, 0, cm.totalTicks, false);
                     }
                     continue;

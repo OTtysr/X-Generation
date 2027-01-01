@@ -39,7 +39,7 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * 武器自动实机验证（仅在 JVM 参数 {@code -Dxgeneration.weaponQA=true} 时启用）：
- * 自动创建超平坦创造世界，依次验证创造搜索、第一人称/第三人称渲染、乌兹全自动连射与换弹、
+ * 自动创建超平坦创造世界，依次验证创造搜索、第一人称/第三人称渲染、沙鹰点射与换弹、
  * 霰弹枪单发齐射/泵动/逐发装填与打断，并保存截图与结果摘要到 {@code run/weapon-qa/}。
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID, value = Dist.CLIENT)
@@ -52,18 +52,18 @@ public final class WeaponQa {
     private static boolean launched;
     private static int stage;
     private static int stageTick;
-    private static int uziSlot = -1;
+    private static int eagleSlot = -1;
     private static int shotgunSlot = -1;
     private static int ammoBefore;
     private static float rotBefore;
-    private static int uziShots;
-    private static float uziRotAfter;
+    private static int eagleShots;
+    private static float eagleRotAfter;
     private static int shotgunAmmoAfterReload;
     private static int shotgunAmmoAfterInterrupt;
     private static int shotgunAmmoAfterRefill;
     private static boolean shotgunReloadActiveMid;
     private static boolean shotgunReloadCancelled;
-    private static int uziReloadAmmo;
+    private static int eagleReloadAmmo;
     private static final List<String> SUMMARY = new ArrayList<>();
     private static final StringBuilder SEARCH_LOG = new StringBuilder();
 
@@ -102,8 +102,8 @@ public final class WeaponQa {
         ServerPlayer sp = serverPlayer(mc);
         if (sp == null) return -999;
         ItemStack stack = sp.getMainHandItem();
-        if (shotgun ? !stack.is(Shotgun.ITEM.get()) : !stack.is(Uzi.ITEM.get())) return -998;
-        return shotgun ? Shotgun.ammo(stack) : Uzi.ammo(stack);
+        if (shotgun ? !stack.is(Shotgun.ITEM.get()) : !stack.is(DesertEagle.ITEM.get())) return -998;
+        return shotgun ? Shotgun.ammo(stack) : DesertEagle.ammo(stack);
     }
 
     private static boolean serverReloading(Minecraft mc) {
@@ -146,26 +146,25 @@ public final class WeaponQa {
             var menu = screen.getMenu();
             Field itemsField = menu.getClass().getDeclaredField("items");
             itemsField.setAccessible(true);
-            for (String term : new String[]{"沙漠", "乌兹", "霰弹枪", "uzi", "shotgun", "desert eagle"}) {
+            for (String term : new String[]{"沙漠", "霰弹枪", "shotgun", "desert eagle"}) {
                 searchBox.setValue(term);
                 refresh.invoke(screen);
                 @SuppressWarnings("unchecked")
                 List<ItemStack> items = (List<ItemStack>) itemsField.get(menu);
                 List<String> names = new ArrayList<>();
-                boolean uzi = false, shotgun = false, eagle = false;
+                boolean shotgun = false, eagle = false;
                 for (ItemStack stack : items) {
                     if (stack.isEmpty()) continue;
                     names.add(stack.getItem().toString().replace("xgeneration:", "") + "=" + stack.getHoverName().getString());
-                    if (stack.is(Uzi.ITEM.get())) uzi = true;
                     if (stack.is(Shotgun.ITEM.get())) shotgun = true;
                     if (stack.is(DesertEagle.ITEM.get())) eagle = true;
                 }
-                String line = "search[" + term + "] count=" + names.size() + " uzi=" + uzi + " shotgun=" + shotgun
+                String line = "search[" + term + "] count=" + names.size() + " shotgun=" + shotgun
                     + " eagle=" + eagle + " names=" + names.subList(0, Math.min(8, names.size()));
                 log(line);
                 SEARCH_LOG.append(line).append('\n');
             }
-            searchBox.setValue("乌兹");
+            searchBox.setValue("沙漠");
             refresh.invoke(screen);
         } catch (Exception failure) {
             log("creative search check failed: " + failure);
@@ -214,40 +213,35 @@ public final class WeaponQa {
                 if (stageTick < 70 || serverPlayer(mc) == null) return;
                 ServerPlayer sp = serverPlayer(mc);
                 log("world ready player=" + mc.player.getName().getString() + " gameMode=" + sp.gameMode.getGameModeForPlayer());
-                ItemStack uziStack = new ItemStack(Uzi.ITEM.get());
                 ItemStack shotgunStack = new ItemStack(Shotgun.ITEM.get());
                 ItemStack eagleStack = new ItemStack(DesertEagle.ITEM.get());
-                sp.getInventory().add(uziStack);
                 sp.getInventory().add(shotgunStack);
                 sp.getInventory().add(eagleStack);
                 sp.getInventory().setChanged();
                 sp.inventoryMenu.broadcastChanges();
-                log("given uzi/shotgun/desert_eagle to server inventory");
+                log("given shotgun/desert_eagle to server inventory");
                 stage = 2;
                 stageTick = 0;
             }
             case 2 -> {
                 if (stageTick < 15) return;
-                uziSlot = findSlot(mc, Uzi.ITEM.get());
+                eagleSlot = findSlot(mc, DesertEagle.ITEM.get());
                 shotgunSlot = findSlot(mc, Shotgun.ITEM.get());
-                log("client slots uzi=" + uziSlot + " shotgun=" + shotgunSlot
-                    + " uziName=" + new ItemStack(Uzi.ITEM.get()).getHoverName().getString()
+                log("client slots eagle=" + eagleSlot + " shotgun=" + shotgunSlot
                     + " shotgunName=" + new ItemStack(Shotgun.ITEM.get()).getHoverName().getString()
                     + " eagleName=" + new ItemStack(DesertEagle.ITEM.get()).getHoverName().getString());
                 var registry = mc.level.registryAccess().registryOrThrow(Registries.CREATIVE_MODE_TAB);
                 CreativeModeTab mainTab = registry.get(XGeneration.id("main"));
                 if (mainTab != null) {
                     var items = mainTab.getDisplayItems();
-                    boolean u = items.stream().anyMatch(s -> s.is(Uzi.ITEM.get()));
                     boolean sh = items.stream().anyMatch(s -> s.is(Shotgun.ITEM.get()));
                     boolean de = items.stream().anyMatch(s -> s.is(DesertEagle.ITEM.get()));
-                    log("main tab size=" + items.size() + " uzi=" + u + " shotgun=" + sh + " eagle=" + de);
+                    log("main tab size=" + items.size() + " shotgun=" + sh + " eagle=" + de);
                 } else {
                     log("main tab missing in registry");
                 }
                 var searchItems = CreativeModeTabs.searchTab().getDisplayItems();
                 log("searchTab items=" + searchItems.size()
-                    + " uzi=" + searchItems.stream().anyMatch(s -> s.is(Uzi.ITEM.get()))
                     + " shotgun=" + searchItems.stream().anyMatch(s -> s.is(Shotgun.ITEM.get()))
                     + " eagle=" + searchItems.stream().anyMatch(s -> s.is(DesertEagle.ITEM.get())));
                 CreativeModeInventoryScreen screen = new CreativeModeInventoryScreen(
@@ -264,7 +258,6 @@ public final class WeaponQa {
                         log("creative screen not open");
                     }
                 }
-                if (stageTick == 12) shot(mc, "creative-search-uzi");
                 if (stageTick == 14) {
                     try {
                         if (mc.screen instanceof CreativeModeInventoryScreen screen) {
@@ -288,10 +281,10 @@ public final class WeaponQa {
                 }
             }
             case 4 -> {
-                if (stageTick == 1) selectSlot(mc, uziSlot);
+                if (stageTick == 1) selectSlot(mc, eagleSlot);
                 if (stageTick == 28) {
-                    log("uzi held slot=" + mc.player.getInventory().selected + " main=" + mc.player.getMainHandItem().getItem());
-                    shot(mc, "uzi-hip");
+                    log("eagle held slot=" + mc.player.getInventory().selected + " main=" + mc.player.getMainHandItem().getItem());
+                    shot(mc, "eagle-hip");
                 }
                 if (stageTick == 34) {
                     stage = 5;
@@ -300,7 +293,7 @@ public final class WeaponQa {
             }
             case 5 -> {
                 if (stageTick == 1) KeyMapping.set(MOUSE_RIGHT, true);
-                if (stageTick == 32) shot(mc, "uzi-ads");
+                if (stageTick == 32) shot(mc, "eagle-ads");
                 if (stageTick == 36) {
                     KeyMapping.set(MOUSE_RIGHT, false);
                     stage = 6;
@@ -311,28 +304,27 @@ public final class WeaponQa {
                 if (stageTick == 1) {
                     ammoBefore = serverAmmo(mc, false);
                     rotBefore = mc.player.getXRot();
-                    log("uzi burst start ammo=" + ammoBefore + " rot=" + rotBefore);
-                    KeyMapping.set(MOUSE_LEFT, true);
+                    KeyMapping.click(MOUSE_LEFT);
                 }
-                if (stageTick == 9) shot(mc, "uzi-firing");
-                if (stageTick == 34) KeyMapping.set(MOUSE_LEFT, false);
+                if (stageTick == 9) shot(mc, "eagle-firing");
+                if (stageTick == 12 || stageTick == 24) KeyMapping.click(MOUSE_LEFT);
                 if (stageTick == 42) {
                     int after = serverAmmo(mc, false);
-                    uziShots = ammoBefore - after;
-                    uziRotAfter = mc.player.getXRot();
-                    log("uzi burst end ammo=" + after + " shots=" + uziShots + " rot=" + uziRotAfter);
-                    shot(mc, "uzi-after-burst");
+                    eagleShots = ammoBefore - after;
+                    eagleRotAfter = mc.player.getXRot();
+                    log("eagle shots end ammo=" + after + " shots=" + eagleShots + " rot=" + eagleRotAfter);
+                    shot(mc, "eagle-after-shots");
                     stage = 7;
                     stageTick = 0;
                 }
             }
             case 7 -> {
                 if (stageTick == 1) KeyMapping.click(KEY_R);
-                if (stageTick == 13) shot(mc, "uzi-reload-magout");
-                if (stageTick == 36) shot(mc, "uzi-reload-rack");
+                if (stageTick == 13) shot(mc, "eagle-reload-magout");
+                if (stageTick == 36) shot(mc, "eagle-reload-rack");
                 if (stageTick == 58) {
-                    uziReloadAmmo = serverAmmo(mc, false);
-                    log("uzi reload complete ammo=" + uziReloadAmmo + " reloading=" + serverReloading(mc));
+                    eagleReloadAmmo = serverAmmo(mc, false);
+                    log("eagle reload complete ammo=" + eagleReloadAmmo + " reloading=" + serverReloading(mc));
                     stage = 8;
                     stageTick = 0;
                 }
@@ -418,9 +410,9 @@ public final class WeaponQa {
             case 14 -> {
                 if (stageTick == 1) {
                     mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-                    selectSlot(mc, uziSlot);
+                    selectSlot(mc, eagleSlot);
                 }
-                if (stageTick == 22) shot(mc, "uzi-third-person");
+                if (stageTick == 22) shot(mc, "eagle-third-person");
                 if (stageTick == 24) selectSlot(mc, shotgunSlot);
                 if (stageTick == 44) shot(mc, "shotgun-third-person");
                 if (stageTick == 48) {
@@ -436,7 +428,7 @@ public final class WeaponQa {
             }
             case 15 -> {
                 if (stageTick == 2) {
-                    log("RESULT uziShots=" + uziShots + " uziRotAfter=" + uziRotAfter + " uziReloadAmmo=" + uziReloadAmmo
+                    log("RESULT eagleShots=" + eagleShots + " eagleRotAfter=" + eagleRotAfter + " eagleReloadAmmo=" + eagleReloadAmmo
                         + " shotgunReloadMid=" + shotgunReloadActiveMid + " shotgunInterruptAmmo=" + shotgunAmmoAfterInterrupt
                         + " shotgunCancelled=" + shotgunReloadCancelled + " shotgunRefillAmmo=" + shotgunAmmoAfterRefill);
                     writeSummary(mc);

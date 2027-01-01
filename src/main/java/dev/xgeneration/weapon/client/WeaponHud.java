@@ -91,8 +91,19 @@ final class WeaponHud {
         int top = anchorTop(height);
         int outerW = AMMO_W + 2;
         int left = anchorLeft(width, height, top, outerW);
-        int x = left + 1;
+        drawSegments(g,left,top,ammo,maxAmmo,topColor,bottomColor);
+    }
 
+    static void drawDualAmmo(GuiGraphics g, int leftAmmo, int rightAmmo, int capacity) {
+        int top = anchorTop(g.guiHeight());
+        int width = 2*(AMMO_W+2) + HEAT_GAP;
+        int x = anchorLeft(g.guiWidth(),g.guiHeight(),top,width);
+        drawSegments(g,x,top,leftAmmo,capacity,0xFFE2F3FF,0xFF80B9E1);
+        drawSegments(g,x+AMMO_W+2+HEAT_GAP,top,rightAmmo,capacity,0xFFFFE6A8,0xFFD49E3B);
+    }
+
+    private static void drawSegments(GuiGraphics g, int left, int top, int ammo, int maxAmmo, int topColor, int bottomColor) {
+        int x = left + 1;
         drawFrame(g, left, top - 1, AMMO_W, BAR_H);
         int gap = 1;
         int usable = BAR_H - gap * (maxAmmo - 1);
@@ -110,7 +121,7 @@ final class WeaponHud {
     }
 
     /**
-     * 右侧统一连续竖向弹匣条（用于乌兹 32 发）：
+     * 右侧统一连续竖向弹匣条：
      * 与分段弹匣条同位同尺寸，用均匀刻度线划分容量区段。
      */
     static void drawContinuousAmmoBar(GuiGraphics g, int ammo, int maxAmmo, int divisions,

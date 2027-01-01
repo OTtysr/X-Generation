@@ -43,7 +43,7 @@ import net.threetag.palladium.power.ability.AbilityUtil;
 public final class JeanGrey {
     /** 琴·葛蕾 Palladium 能力注册标识。 */
     public static final ResourceLocation POWER = XGeneration.id("jean_grey");
-    /** 一技能「切换攻击形式」在 Palladium 能力表中的键名（关闭=形态一储弹与拼接，开启=形态二纯体素流）。 */
+    /** 一技能按储弹、纯体素、普通人的顺序切换。 */
     public static final String ATTACK_MODE_ABILITY = "attack_mode";
     /** 二技能「心灵错乱」在 Palladium 能力表中的键名。 */
     public static final String MIND_SCRAMBLE_ABILITY = "mind_scramble";
@@ -96,12 +96,20 @@ public final class JeanGrey {
         return entity != null && PowerUtil.hasPower(entity, POWER);
     }
 
-    /**
-     * 判断琴·葛蕾当前是否处于第二种攻击形式（一技能开启：体素拖尾洪流 + 拼接组合发射）。
-     * 关闭时为第一种攻击形式（常规悬浮弹药 + 4 发连射弹幕）。
-     */
+    static final int BARRAGE = 0, VOXEL = 1, HUMAN = 2;
+
+    public static int mode(LivingEntity entity) {
+        if (!hasPower(entity)) return HUMAN;
+        var entry = AbilityUtil.getInstance(entity, POWER, ATTACK_MODE_ABILITY);
+        return entry == null ? HUMAN : entry.getProperty(JeanGreyPsychicSkills.MODE);
+    }
+
+    public static boolean active(LivingEntity entity) {
+        return mode(entity) != HUMAN;
+    }
+
     public static boolean isVoxelMode(LivingEntity entity) {
-        return hasPower(entity) && AbilityUtil.isEnabled(entity, POWER, ATTACK_MODE_ABILITY);
+        return mode(entity) == VOXEL;
     }
 
     /**
@@ -112,7 +120,7 @@ public final class JeanGrey {
      */
     public static boolean canUseTelekinesis(Player player) {
         return player != null
-                && hasPower(player)
+                && active(player)
                 && player.isAlive()
                 && !player.isRemoved()
                 && !player.isSpectator()

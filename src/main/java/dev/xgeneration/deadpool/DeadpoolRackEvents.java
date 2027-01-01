@@ -8,7 +8,7 @@ import net.minecraftforge.fml.common.Mod;
 
 /**
  * 死侍武器挂架的服务端生命周期同步：登录、重生、换维度、死亡克隆保留数据，
- * 以及旁观者开始追踪时立即下发目标玩家的六槽内容。
+ * 以及旁观者开始追踪时立即下发目标玩家的五槽内容。
  */
 @Mod.EventBusSubscriber(modid = XGeneration.ID)
 public final class DeadpoolRackEvents {

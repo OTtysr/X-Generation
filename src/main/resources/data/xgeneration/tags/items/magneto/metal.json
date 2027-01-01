@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
+    "xgeneration:vibranium_shield",
     "minecraft:iron_block",
     "minecraft:gold_block",
     "minecraft:copper_block",

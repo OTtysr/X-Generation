@@ -11,8 +11,6 @@ import dev.xgeneration.weapon.Grenade;
 import dev.xgeneration.weapon.GrenadeFeel;
 import dev.xgeneration.weapon.Shotgun;
 import dev.xgeneration.weapon.ShotgunFeel;
-import dev.xgeneration.weapon.Uzi;
-import dev.xgeneration.weapon.UziFeel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -42,10 +40,11 @@ public final class WeaponThirdPerson {
         HumanoidArm hand = player.getMainArm();
         boolean posed = false;
         if (stack.is(DesertEagle.ITEM.get())) {
-            poseDesertEagle(model, player, hand);
-            posed = true;
-        } else if (stack.is(Uzi.ITEM.get())) {
-            poseUzi(model, player, hand);
+            if (DesertEagle.dual(player)) {
+                long now = System.nanoTime();
+                posePistol(model, player, true, now);
+                posePistol(model, player, false, now);
+            } else poseDesertEagle(model, player, hand);
             posed = true;
         } else if (stack.is(Shotgun.ITEM.get())) {
             poseShotgun(model, player, hand);
@@ -79,6 +78,21 @@ public final class WeaponThirdPerson {
         return Mth.clamp(model.head.yRot, -0.75F, 0.75F);
     }
 
+    private static void posePistol(PlayerModel<?> model, Player player, boolean right, long now) {
+        boolean off = right != (player.getMainArm() == HumanoidArm.RIGHT);
+        ModelPart arm = right ? model.rightArm : model.leftArm;
+        float side = right ? 1 : -1;
+        float kick = DesertEagleFeel.recoilKickCurve(DesertEagleClient.fireAge(player,off,now));
+        var stack = off ? player.getOffhandItem() : player.getMainHandItem();
+        double age = isLocal(player) ? DesertEagleClient.thirdPersonReloadElapsed(off,now)
+            : DesertEagle.isReloading(stack,player.level().getGameTime())
+                ? DesertEagleFeel.RELOAD_TICKS - (stack.getTag().getLong(DesertEagle.RELOAD_END_KEY)-player.level().getGameTime()) : -1;
+        float reload = age < 0 ? 0 : Mth.sin(DesertEagleFeel.reloadProgress(age) * Mth.PI);
+        arm.xRot = -1.48F + clampPitch(model) - .34F*kick + .62F*reload;
+        arm.yRot = clampYaw(model) + side*(.04F-.22F*reload);
+        arm.zRot = side*(.06F + .08F*kick - .45F*reload);
+    }
+
     private static void poseDesertEagle(PlayerModel<?> model, Player player, HumanoidArm hand) {
         boolean right = hand == HumanoidArm.RIGHT;
         float dir = right ? 1.0F : -1.0F;
@@ -88,13 +102,12 @@ public final class WeaponThirdPerson {
         float yaw = clampYaw(model);
 
         float ads = 0.0F;
-        double fireAge = -1.0;
+        long now = System.nanoTime();
+        double fireAge = DesertEagleClient.fireAge(player,false,now);
         double reloadElapsed = -1.0;
         if (isLocal(player)) {
-            long now = System.nanoTime();
             ads = DesertEagleClient.thirdPersonAds();
-            fireAge = DesertEagleClient.thirdPersonFireAge(now);
-            reloadElapsed = DesertEagleClient.thirdPersonReloadElapsed(now);
+            reloadElapsed = DesertEagleClient.thirdPersonReloadElapsed(false,now);
         }
 
         float kick = DesertEagleFeel.recoilKickCurve(fireAge);
@@ -118,54 +131,6 @@ public final class WeaponThirdPerson {
             offX = Mth.lerp(hold, offX, -0.78F + magOut * 0.35F - magIn * 0.40F - rack * 0.35F);
             offY = Mth.lerp(hold, offY, (0.48F + rack * 0.16F) * dir + yaw * 0.5F);
             offZ = Mth.lerp(hold, offZ, -0.16F * dir);
-        }
-
-        main.xRot = mainX;
-        main.yRot = mainY;
-        main.zRot = mainZ;
-        off.xRot = offX;
-        off.yRot = offY;
-        off.zRot = offZ;
-    }
-
-    private static void poseUzi(PlayerModel<?> model, Player player, HumanoidArm hand) {
-        boolean right = hand == HumanoidArm.RIGHT;
-        float dir = right ? 1.0F : -1.0F;
-        ModelPart main = right ? model.rightArm : model.leftArm;
-        ModelPart off = right ? model.leftArm : model.rightArm;
-        float pitch = clampPitch(model);
-        float yaw = clampYaw(model);
-
-        float ads = 0.0F;
-        double fireAge = -1.0;
-        double reloadElapsed = -1.0;
-        if (isLocal(player)) {
-            long now = System.nanoTime();
-            ads = UziClient.thirdPersonAds();
-            fireAge = UziClient.thirdPersonFireAge(now);
-            reloadElapsed = UziClient.thirdPersonReloadElapsed(now);
-        }
-
-        float kick = UziFeel.recoilKickCurve(fireAge);
-        float mainX = Mth.lerp(ads, -1.38F, -1.54F) + pitch - kick * 0.18F;
-        float mainY = Mth.lerp(ads, -0.14F, -0.06F) * dir + yaw;
-        float mainZ = kick * 0.05F * dir;
-        float offX = Mth.lerp(ads, -1.34F, -1.52F) + pitch - kick * 0.16F;
-        float offY = Mth.lerp(ads, 0.54F, 0.60F) * dir + yaw;
-        float offZ = -0.08F * dir;
-
-        if (reloadElapsed >= 0.0 && reloadElapsed < UziFeel.RELOAD_TICKS) {
-            float p = UziFeel.reloadProgress(reloadElapsed);
-            float hold = smoothstep(Mth.clamp(p / 0.12F, 0.0F, 1.0F))
-                * (1.0F - smoothstep(Mth.clamp((p - 0.86F) / 0.14F, 0.0F, 1.0F)));
-            float drop = UziFeel.reloadMagDropCurve(reloadElapsed);
-            float rack = UziFeel.reloadRackCurve(reloadElapsed);
-            mainX = Mth.lerp(hold, mainX, -1.14F + pitch * 0.45F - rack * 0.08F);
-            mainY = Mth.lerp(hold, mainY, -0.38F * dir + yaw * 0.5F);
-            mainZ = Mth.lerp(hold, mainZ, -0.28F * dir);
-            offX = Mth.lerp(hold, offX, -0.82F + drop * 0.42F - rack * 0.36F);
-            offY = Mth.lerp(hold, offY, (0.50F + rack * 0.14F) * dir + yaw * 0.5F);
-            offZ = Mth.lerp(hold, offZ, -0.14F * dir);
         }
 
         main.xRot = mainX;

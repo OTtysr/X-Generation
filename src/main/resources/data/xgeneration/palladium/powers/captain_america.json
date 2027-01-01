@@ -1,0 +1,27 @@
+{
+  "name": {
+    "translate": "suit.xgeneration.captain_america"
+  },
+  "icon": {
+    "type": "palladium:texture",
+    "texture": "xgeneration:textures/gui/captain_shield.png"
+  },
+  "primary_color": "#254b85",
+  "secondary_color": "#b83039",
+  "abilities": {
+    "shield": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "item.xgeneration.vibranium_shield"
+      },
+      "description": {
+        "translate": "ability.xgeneration.captain_america.shield.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/captain_shield.png"
+      },
+      "list_index": 0
+    }
+  }
+}

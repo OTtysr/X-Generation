@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "target": "forge-1.20.1",
+  "poseMode": "rigid",
+  "modId": "xgeneration",
+  "name": "X世代",
+  "package": "dev.xgeneration",
+  "version": "1.0.0-alpha.30",
+  "entrypoint": "dev.xgeneration.XGeneration"
+}

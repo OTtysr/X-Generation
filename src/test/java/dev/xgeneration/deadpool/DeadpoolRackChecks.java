@@ -12,9 +12,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 死侍六槽武器挂架的离线自检：不启动游戏客户端，不访问存档或键鼠。
+ * 死侍五槽武器挂架的离线自检：不启动游戏客户端，不访问存档或键鼠。
  *
- * <p>覆盖：六槽布局与几何投影/拾取不变量、服务端槽位搬移与空槽/越界/非死侍反例、
+ * <p>覆盖：五槽布局与几何投影/拾取不变量、服务端槽位搬移与空槽/越界/非死侍反例、
  * 动画弹簧/轨迹/惯性/悬停/脉冲数学，以及技能 JSON、中英文翻译键与战衣双刀骨骼资源。</p>
  */
 public final class DeadpoolRackChecks {
@@ -57,7 +57,7 @@ public final class DeadpoolRackChecks {
     // ------------------------------------------------------------------ 布局与几何
     private static void checkLayout() {
         begin("layout");
-        expect(DeadpoolRackLayout.SLOT_COUNT == 6, "six slots");
+        expect(DeadpoolRackLayout.SLOT_COUNT == 5, "five slots");
         Set<String> keys = new HashSet<>();
         for (int slot = 0; slot < DeadpoolRackLayout.SLOT_COUNT; slot++) {
             String key = DeadpoolRackLayout.slotKey(slot);
@@ -80,7 +80,8 @@ public final class DeadpoolRackChecks {
             // 命中线段长度等于该槽位定义长度
             double length = Math.hypot(tip[0] - DeadpoolRackLayout.anchorPx(slot)[0],
                 tip[1] - DeadpoolRackLayout.anchorPx(slot)[1]);
-            expect(length > 6.0D && length < 16.0D, "hit segment length slot " + slot + " = " + length);
+            length = Math.hypot(length, tip[2] - DeadpoolRackLayout.anchorPx(slot)[2]);
+            expect(Math.abs(length - (slot < 2 ? 11.2 : slot < 4 ? 2.6 : 1.85)) < .001, "hit segment length slot " + slot + " = " + length);
         }
         for (int slot = 0; slot < DeadpoolRackLayout.SLOT_COUNT; slot++) {
             expect(!DeadpoolRackLayout.defaultKatana(slot), "slot " + slot + " no default katana");
@@ -89,29 +90,31 @@ public final class DeadpoolRackChecks {
         expect(DeadpoolRackLayout.defaultKatanaBone(1).equals("katana_left"), "left katana bone");
         expect(DeadpoolRackLayout.parentPart(0) == DeadpoolRackLayout.PARENT_BODY, "slot 0 parent body");
         expect(DeadpoolRackLayout.parentPart(1) == DeadpoolRackLayout.PARENT_BODY, "slot 1 parent body");
-        expect(DeadpoolRackLayout.parentPart(2) == DeadpoolRackLayout.PARENT_BODY, "slot 2 parent body");
-        expect(DeadpoolRackLayout.parentPart(3) == DeadpoolRackLayout.PARENT_BODY, "slot 3 parent body");
-        expect(DeadpoolRackLayout.parentPart(4) == DeadpoolRackLayout.PARENT_RIGHT_LEG, "slot 4 parent right leg");
-        expect(DeadpoolRackLayout.parentPart(5) == DeadpoolRackLayout.PARENT_LEFT_LEG, "slot 5 parent left leg");
-        // 左右成对对称：挂点 x/z 镜像、Z 旋转相反、缩放一致
-        int[][] pairs = {{0, 1}, {2, 3}, {4, 5}};
+        expect(DeadpoolRackLayout.parentPart(2) == DeadpoolRackLayout.PARENT_RIGHT_LEG, "right thigh");
+        expect(DeadpoolRackLayout.parentPart(3) == DeadpoolRackLayout.PARENT_LEFT_LEG, "left thigh");
+        expect(DeadpoolRackLayout.parentPart(4) == DeadpoolRackLayout.PARENT_RIGHT_LEG, "right calf");
+        int[][] pairs = {{0, 1}, {2, 3}};
         for (int[] pair : pairs) {
             float[] a = DeadpoolRackLayout.anchorPx(pair[0]);
             float[] b = DeadpoolRackLayout.anchorPx(pair[1]);
             expectNear(a[0], -b[0], 0.001F, "mirror anchor x pair " + pair[0]);
             expectNear(a[1], b[1], 0.001F, "mirror anchor y pair " + pair[0]);
-            // 原版交叉双刀左右 z 深度略有错位避免穿插（约 0.35px），新增腰部/大腿挂点严格镜像。
-            expectNear(a[2], b[2], pair[0] <= 1 ? 0.4F : 0.001F, "mirror anchor z pair " + pair[0]);
+            // 双刀从侧面重合，仅保留防闪烁的微小间距。
+            expectNear(a[2], b[2], pair[0] <= 1 ? .04F : 0.001F, "mirror anchor z pair " + pair[0]);
             expectNear(DeadpoolRackLayout.itemRotation(pair[0])[2],
                 -DeadpoolRackLayout.itemRotation(pair[1])[2], 0.001F, "mirror rz pair " + pair[0]);
             expectNear(DeadpoolRackLayout.itemScale(pair[0]),
                 DeadpoolRackLayout.itemScale(pair[1]), 0.001F, "mirror scale pair " + pair[0]);
         }
-        // 挂点应位于身体外侧/背后：后背 z>0，腰部 z>0，大腿 z≈0
+        // 挂点应位于身体外侧/背后：背部贴合，小腿袋与大腿枪套分开
         expect(DeadpoolRackLayout.anchorPx(0)[2] > 1.5F && DeadpoolRackLayout.anchorPx(1)[2] > 1.5F, "back z");
-        expect(DeadpoolRackLayout.anchorPx(2)[2] > 1.0F && DeadpoolRackLayout.anchorPx(3)[2] > 1.0F, "hip z");
-        expect(Math.abs(DeadpoolRackLayout.anchorPx(4)[2]) < 0.5F, "thigh z");
+        expect(DeadpoolRackLayout.previewPoint(4, true)[1] > DeadpoolRackLayout.previewPoint(2, false)[1],
+            "right calf pocket below thigh holster");
+        expect(DeadpoolRackLayout.previewPoint(4, false)[1] < 24, "calf pocket above feet");
+        expect(DeadpoolRackLayout.HOLSTER_SCALE < .65F, "compact thigh holsters");
 
+        float dz = Math.abs(DeadpoolRackLayout.anchorPx(0)[2] - DeadpoolRackLayout.anchorPx(1)[2]);
+        expect(dz > .01F && dz <= .04F, "katana surfaces overlap without z-fighting");
         // 背面法线与遮挡：背视全可见，正视仅腿槽可见
         expectNear(DeadpoolRackLayout.backFacing(180.0F, 0.0F, 0.0F), 1.0F, 0.001F, "back facing at 180");
         expectNear(DeadpoolRackLayout.backFacing(0.0F, 0.0F, 0.0F), -1.0F, 0.001F, "back facing at 0");
@@ -150,48 +153,24 @@ public final class DeadpoolRackChecks {
             "empty slot 0 has no default katana");
         expect(DeadpoolRackLayout.pickSlot(mx, my, cx, cy, scale, 0.0F, 0.0F, 0.0F, 1, true) == -1,
             "back slot occluded from front view");
-        float[] thighTip = DeadpoolRackLayout.project(DeadpoolRackLayout.hitTipPx(5), scale, cx, cy, 0.0F, 0.0F, 0.0F);
-        float[] thighAnchor = DeadpoolRackLayout.project(DeadpoolRackLayout.anchorPx(5), scale, cx, cy, 0.0F, 0.0F, 0.0F);
-        expect(DeadpoolRackLayout.pickSlot((thighAnchor[0] + thighTip[0]) * 0.5D, (thighAnchor[1] + thighTip[1]) * 0.5D,
-            cx, cy, scale, 0.0F, 0.0F, 0.0F, 1 << 5, true) == 5, "pick visible thigh slot from front");
-        float[] hipA = DeadpoolRackLayout.project(DeadpoolRackLayout.anchorPx(2), scale, cx, cy, 180.0F, 0.0F, 0.0F);
-        float[] hipB = DeadpoolRackLayout.project(DeadpoolRackLayout.hitTipPx(2), scale, cx, cy, 180.0F, 0.0F, 0.0F);
-        double hipMidX = (hipA[0] + hipB[0]) * 0.5D;
-        double hipMidY = (hipA[1] + hipB[1]) * 0.5D;
-        int hipPicked = DeadpoolRackLayout.pickSlot(hipMidX, hipMidY, cx, cy, scale, 180.0F, 0.0F, 0.0F, 1 << 2, true);
-        expect(hipPicked == 2, "pick occupied hip slot");
-        expect(DeadpoolRackLayout.pickSlot(hipMidX, hipMidY, cx, cy, scale, 180.0F, 0.0F, 0.0F, 0, false) == -1,
-            "empty non-default hip slot not picked");
-        expect(DeadpoolRackLayout.pickSlot(hipMidX, hipMidY, cx, cy, scale, 180.0F, 0.0F, 0.0F, 0, true) == -1,
-            "empty slots not picked without stored items");
-        // 严格几何重叠：取默认刀槽 0 与真实占用后腰槽 2 两条命中线段的实际交点，而非近似中点。
-        double r0x = pB[0] - pA[0];
-        double r0y = pB[1] - pA[1];
-        double r2x = hipB[0] - hipA[0];
-        double r2y = hipB[1] - hipA[1];
-        double cross = r0x * r2y - r0y * r2x;
-        expect(Math.abs(cross) > 1.0E-4D, "overlap regression lines not parallel");
-        double qx = hipA[0] - pA[0];
-        double qy = hipA[1] - pA[1];
-        double t0 = (qx * r2y - qy * r2x) / cross;
-        double t2 = (qx * r0y - qy * r0x) / cross;
-        expect(t0 > 0.0D && t0 < 1.0D && t2 > 0.0D && t2 < 1.0D,
-            "overlap regression intersection inside both segments t0=" + t0 + " t2=" + t2);
-        double overlapX = pA[0] + r0x * t0;
-        double overlapY = pA[1] + r0y * t0;
-        expect(DeadpoolRackLayout.distanceToSegment(overlapX, overlapY, pA[0], pA[1], pB[0], pB[1]) < 0.001D,
-            "overlap point strictly on default katana hit segment");
-        expect(DeadpoolRackLayout.distanceToSegment(overlapX, overlapY, hipA[0], hipA[1], hipB[0], hipB[1]) < 0.001D,
-            "overlap point strictly on occupied hip hit segment");
-        expect(DeadpoolRackLayout.pickSlot(overlapX, overlapY, cx, cy, scale, 180.0F, 0.0F, 0.0F, 1 << 2, true) == 2,
-            "occupied item beats overlapping empty default katana");
-        expect(DeadpoolRackLayout.pickSlot(overlapX, overlapY, cx, cy, scale, 180.0F, 0.0F, 0.0F, 1 << 2, false) == 2,
-            "occupied item still picked when defaults excluded");
-        expect(DeadpoolRackLayout.pickSlot(overlapX, overlapY, cx, cy, scale, 180.0F, 0.0F, 0.0F, 0, true) == -1,
-            "empty slots not picked at overlap when no slot occupied");
-        expect(DeadpoolRackLayout.pickSlot(-9999.0D, -9999.0D, cx, cy, scale, 180.0F, 0.0F, 0.0F, 0x3F, true) == -1,
+        for (int slot = 2; slot < DeadpoolRackLayout.SLOT_COUNT; slot++) {
+            for (float yaw : new float[]{0, 180}) {
+                float[] tip = DeadpoolRackLayout.project(DeadpoolRackLayout.previewPoint(slot, true), scale, cx, cy, yaw, 0, 0);
+                float[] base = DeadpoolRackLayout.project(DeadpoolRackLayout.previewPoint(slot, false), scale, cx, cy, yaw, 0, 0);
+                double x = (tip[0]+base[0])/2, y = (tip[1]+base[1])/2;
+                expect(DeadpoolRackLayout.pickSlot(x,y,cx,cy,scale,yaw,0,0,31,true) == slot, "separate leg slots " + slot);
+                expect(DeadpoolRackLayout.pickSlot(x,y,cx,cy,scale,yaw,0,0,0,true) == -1, "empty pocket " + slot);
+            }
+        }
+        // At a side angle both thighs overlap. Only the occupied one may be selected.
+        float[] side = DeadpoolRackLayout.project(DeadpoolRackLayout.previewPoint(2,false),scale,cx,cy,90,0,0);
+        for (int slot : new int[]{2,3}) {
+            expect(DeadpoolRackLayout.pickSlot(side[0],side[1],cx,cy,scale,90,0,0,1<<slot,true)==slot,
+                "occupied slot wins at overlap " + slot);
+        }
+        expect(DeadpoolRackLayout.pickSlot(-9999.0D, -9999.0D, cx, cy, scale, 180.0F, 0.0F, 0.0F, 0x1F, true) == -1,
             "far mouse misses");
-        expect(DeadpoolRackLayout.pickSlot(mx, my, cx, cy, 0.0F, 180.0F, 0.0F, 0.0F, 0x3F, true) == -1,
+        expect(DeadpoolRackLayout.pickSlot(mx, my, cx, cy, 0.0F, 180.0F, 0.0F, 0.0F, 0x1F, true) == -1,
             "non-positive scale misses");
         // 点到线段距离
         expectNear((float) DeadpoolRackLayout.distanceToSegment(5, 3, 0, 0, 10, 0), 3.0F, 0.001F, "segment distance");
@@ -201,23 +180,54 @@ public final class DeadpoolRackChecks {
     // ------------------------------------------------------------------ 服务端规则反例
     private static void checkServerRules() {
         begin("server-rules");
+        for (int mask = 0; mask < 64; mask++) {
+            var data = new net.minecraft.nbt.CompoundTag();
+            var old = new net.minecraft.nbt.ListTag();
+            for (int i = 0; i < 6; i++) {
+                var stack = new net.minecraft.nbt.CompoundTag();
+                if ((mask & (1 << i)) != 0) stack.putInt("original", i+1);
+                old.add(stack);
+            }
+            data.put(DeadpoolRack.DATA_KEY, old);
+            var current = DeadpoolRack.normalizeSlots(data);
+            expect(current.size() == 5, "legacy rack size " + mask);
+            int recovered = 0;
+            for (int draw = 0; draw < 6; draw++) {
+                current = DeadpoolRack.normalizeSlots(data);
+                for (int i = 0; i < 5; i++) {
+                    var tag = current.getCompound(i);
+                    if (tag.isEmpty()) continue;
+                    int bit = 1 << (tag.getInt("original")-1);
+                    expect((recovered & bit) == 0, "legacy stack returned once " + mask);
+                    recovered |= bit;
+                    current.set(i, new net.minecraft.nbt.CompoundTag());
+                    break;
+                }
+            }
+            expect(recovered == mask, "all original items accessible " + mask);
+        }
+        expect(DeadpoolRack.pistolSlot(0) == 2, "first pistol on right thigh");
+        expect(DeadpoolRack.pistolSlot(4) == 3, "second pistol on left thigh");
+        expect(DeadpoolRack.pistolSlot(15) == 4, "last mount");
+        expect(DeadpoolRack.pistolSlot(31) == -1, "full rack");
+        expect(DeadpoolRackLayout.hitTipPx(0)[0] < -5 && DeadpoolRackLayout.hitTipPx(1)[0] > 5, "grips above separate shoulders");
         expect(DeadpoolRack.firstEmptySlot(0) == 0, "empty mask first empty 0");
-        expect(DeadpoolRack.firstEmptySlot(0b101011) == 2, "mask 101011 first empty 2");
-        expect(DeadpoolRack.firstEmptySlot(0b111110) == 0, "mask 111110 first empty 0");
-        expect(DeadpoolRack.firstEmptySlot(0b111111) == -1, "full mask no empty slot");
+        expect(DeadpoolRack.firstEmptySlot(0b01011) == 2, "mask 01011 first empty 2");
+        expect(DeadpoolRack.firstEmptySlot(0b11110) == 0, "mask 11110 first empty 0");
+        expect(DeadpoolRack.firstEmptySlot(0b11111) == -1, "full mask no empty slot");
 
         expect(DeadpoolRack.classifyStore(0, false) == DeadpoolRack.Transfer.STORE, "store into empty rack");
-        expect(DeadpoolRack.classifyStore(0b111110, false) == DeadpoolRack.Transfer.STORE, "store into last slot");
+        expect(DeadpoolRack.classifyStore(0b11110, false) == DeadpoolRack.Transfer.STORE, "store into last slot");
         expect(DeadpoolRack.classifyStore(0, true) == DeadpoolRack.Transfer.REJECT, "store with empty hand rejected");
-        expect(DeadpoolRack.classifyStore(0b111111, false) == DeadpoolRack.Transfer.REJECT, "store when full rejected");
-        expect(DeadpoolRack.classifyStore(0b111111, true) == DeadpoolRack.Transfer.REJECT, "store full+empty hand rejected");
+        expect(DeadpoolRack.classifyStore(0b11111, false) == DeadpoolRack.Transfer.REJECT, "store when full rejected");
+        expect(DeadpoolRack.classifyStore(0b11111, true) == DeadpoolRack.Transfer.REJECT, "store full+empty hand rejected");
 
         expect(DeadpoolRack.classifyTake(false, true) == DeadpoolRack.Transfer.TAKE, "take into empty hand");
         expect(DeadpoolRack.classifyTake(false, false) == DeadpoolRack.Transfer.SWAP, "take swaps with full hand");
         expect(DeadpoolRack.classifyTake(true, true) == DeadpoolRack.Transfer.REJECT, "take from empty slot rejected");
         expect(DeadpoolRack.classifyTake(true, false) == DeadpoolRack.Transfer.REJECT, "empty slot + full hand rejected");
 
-        // 槽位边界：0~5 合法，负数与 6+ 一律拒绝
+        // 槽位边界：0~4 合法，负数与 5+ 一律拒绝
         for (int slot = 0; slot < DeadpoolRackLayout.SLOT_COUNT; slot++) {
             expect(DeadpoolRack.isValidSlot(slot), "valid slot " + slot);
             expect(DeadpoolRack.classifyTakeSlot(slot, false, true) == DeadpoolRack.Transfer.TAKE,
@@ -225,7 +235,7 @@ public final class DeadpoolRackChecks {
             expect(DeadpoolRack.classifyTakeSlot(slot, true, false) == DeadpoolRack.Transfer.REJECT,
                 "valid slot empty reject " + slot);
         }
-        int[] badSlots = {-2147483648, -100, -1, 6, 7, 99, Integer.MAX_VALUE};
+        int[] badSlots = {-2147483648, -100, -1, 5, 6, 7, 99, Integer.MAX_VALUE};
         for (int slot : badSlots) {
             expect(!DeadpoolRack.isValidSlot(slot), "invalid slot " + slot);
             expect(DeadpoolRack.classifyTakeSlot(slot, false, true) == DeadpoolRack.Transfer.REJECT,
@@ -367,9 +377,9 @@ public final class DeadpoolRackChecks {
         expect(DeadpoolRackAnim.travelScale(0.4F, true) < DeadpoolRackAnim.travelScale(0.2F, true),
             "draw scale shrinks smoothly");
 
-        expectNear(DeadpoolRackAnim.travelSpin(0.0F, false), -85.0F, 1.0E-4F, "stow spin start");
+        expectNear(DeadpoolRackAnim.travelSpin(0.0F, false), 0.0F, 1.0E-4F, "stow spin start");
         expectNear(DeadpoolRackAnim.travelSpin(1.0F, false), 0.0F, 1.0E-4F, "stow spin end");
-        expectNear(DeadpoolRackAnim.travelSpin(0.0F, true), 70.0F, 1.0E-4F, "draw spin start");
+        expectNear(DeadpoolRackAnim.travelSpin(0.0F, true), 0.0F, 1.0E-4F, "draw spin start");
         expectNear(DeadpoolRackAnim.travelSpin(1.0F, true), 0.0F, 1.0E-4F, "draw spin end");
         expect(Math.abs(DeadpoolRackAnim.travelSpin(0.5F, false)) < 85.0F, "stow spin decays");
 
@@ -522,9 +532,43 @@ public final class DeadpoolRackChecks {
         boolean rightFound = false;
         boolean leftFound = false;
         boolean oldSingleFound = false;
+        int clamps = 0;
+        boolean beltFound = false;
         for (var element : bones) {
             JsonObject bone = element.getAsJsonObject();
             String name = bone.get("name").getAsString();
+            if ("body".equals(name)) {
+                for (var cube : bone.getAsJsonArray("cubes")) {
+                    JsonArray origin = cube.getAsJsonObject().getAsJsonArray("origin");
+                    JsonArray size = cube.getAsJsonObject().getAsJsonArray("size");
+                    if (size.get(0).getAsFloat() == 8.22F && size.get(2).getAsFloat() == 4.5F) {
+                        beltFound = true;
+                        float beltMid = 12 - origin.get(1).getAsFloat() - size.get(1).getAsFloat() / 2;
+                        for (int slot : new int[]{DeadpoolRackLayout.RIGHT_THIGH, DeadpoolRackLayout.LEFT_THIGH}) {
+                            float rim = DeadpoolRackLayout.anchorPx(slot)[1] - 2.15F * DeadpoolRackLayout.HOLSTER_SCALE;
+                            expectNear(rim, beltMid, .15F, "holster rim at belt slot " + slot);
+                        }
+                    }
+                    if (size.get(0).getAsFloat() != 3 || size.get(1).getAsFloat() != 4) continue;
+                    if (origin.get(0).getAsFloat() != -1.5F || origin.get(2).getAsFloat() <= 0) continue;
+                    clamps++;
+                    float centerY = 24 - origin.get(1).getAsFloat() - size.get(1).getAsFloat() / 2;
+                    float inner = origin.get(2).getAsFloat(), outer = inner + size.get(2).getAsFloat();
+                    expect(inner <= 2 && outer <= 3.2F, "empty clamp sits flush against back");
+                    for (int slot = 0; slot < 2; slot++) {
+                        float[] a = DeadpoolRackLayout.anchorPx(slot);
+                        float[] rotation = DeadpoolRackLayout.itemRotation(slot);
+                        expectNear(rotation[0], 0, .01F, "sheath parallel to back");
+                        float crossY = a[1] + (float)(a[0] / Math.tan(Math.toRadians(rotation[2])));
+                        expectNear(crossY, centerY, .01F, "cross at clamp centre");
+                        float halfDepth = .57F * DeadpoolRackLayout.itemScale(slot);
+                        expect(a[2] - halfDepth > inner && a[2] + halfDepth < outer, "sheath fits inside clamp");
+                    }
+                }
+            }
+            if ("left_leg".equals(name) || "right_leg".equals(name)) {
+                expect(bone.getAsJsonArray("cubes").size() == 1, name + " has no duplicate baked pouches");
+            }
             if ("katana_right".equals(name) || "katana_left".equals(name)) {
                 expect(bone.has("parent") && "body".equals(bone.get("parent").getAsString()),
                     name + " parent body");
@@ -534,6 +578,8 @@ public final class DeadpoolRackChecks {
             }
             if ("katanas".equals(name)) oldSingleFound = true;
         }
+        expect(clamps == 1, "single back clamp");
+        expect(beltFound, "MCU belt present");
         expect(rightFound && leftFound, "mcu.geo has katana_right/katana_left");
         expect(!oldSingleFound, "single old katanas bone removed");
 

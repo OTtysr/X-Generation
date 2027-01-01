@@ -37,7 +37,7 @@ public final class JeanGreyFlight {
      */
     public static boolean canFly(Player player) {
         return player != null
-                && JeanGrey.hasPower(player)
+                && JeanGrey.active(player)
                 && player.isAlive()
                 && !player.isRemoved()
                 && !player.isSpectator()
@@ -151,7 +151,7 @@ public final class JeanGreyFlight {
             data.remove(FLIGHT_GRANT_TAG);
             return false;
         }
-        if (!JeanGrey.hasPower(player) || !player.isAlive() || player.isRemoved()
+        if (!JeanGrey.active(player) || !player.isAlive() || player.isRemoved()
                 || JeanGreyPsychicSkills.isGravitySuppressed(player)) {
             return revokeFlightGrant(player);
         }

@@ -54,6 +54,7 @@
     "FeralAttackPoseMixin",
     "IceSprayPoseMixin",
     "WeaponThirdPersonMixin",
+    "CaptainSkinMixin",
     "VanillaHandInvoker",
     "ColossusSkinMixin",
     "ColossusScaleMixin",

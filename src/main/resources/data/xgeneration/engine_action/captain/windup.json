@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "xgeneration:captain/windup",
+  "durationTicks": 6,
+  "poseMode": "r15",
+  "tags": [
+    "xgeneration:captain"
+  ],
+  "tracks": [
+    {
+      "id": "body",
+      "clip": "xgeneration:captain/windup",
+      "startTick": 0,
+      "endTick": 6,
+      "clipStart": 0,
+      "clipEnd": 0.3,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "all",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 6,
+      "kind": "marker",
+      "id": "xgeneration:captain/aim"
+    }
+  ],
+  "colliders": []
+}

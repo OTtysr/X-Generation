@@ -24,5 +24,8 @@ abstract class DeadpoolHeldItemMixin {
                                                   CallbackInfo ci) {
         if (stack.isEmpty()) return;
         if (DeadpoolDamageRenderer.isArmSevered(entity, arm == HumanoidArm.RIGHT)) ci.cancel();
+        else if (entity instanceof net.minecraft.world.entity.player.Player player
+                && stack.is(dev.xgeneration.captain.Captain.SHIELD.get())
+                && dev.xgeneration.captain.CaptainClient.held(player, arm, pose, buffers, light)) ci.cancel();
     }
 }

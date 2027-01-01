@@ -34,13 +34,13 @@ public final class XGeneration {
                         if(profile.equals(id("beast")))output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
                     }
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("deadpool")));
+                    output.accept(dev.xgeneration.captain.Captain.SHIELD.get());
                     output.accept(dev.xgeneration.hulk.CrimsonRuby.ITEM.get());
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
                     output.accept(dev.xgeneration.sentinel.HeavySentinel.EGG.get());
                     dev.xgeneration.sentinel.MutantAlert.fillTab(output);
                     dev.xgeneration.weapon.DesertEagle.fillTab(output);
-                    dev.xgeneration.weapon.Uzi.fillTab(output);
                     dev.xgeneration.weapon.Shotgun.fillTab(output);
                     dev.xgeneration.weapon.Gatling.fillTab(output);
                     dev.xgeneration.weapon.Grenade.fillTab(output);
@@ -105,6 +105,7 @@ public final class XGeneration {
         dev.xgeneration.shadowcat.ShadowcatSuits.init(bus);
         dev.xgeneration.sunspot.SunspotBlocks.register(bus);
         dev.xgeneration.sunspot.SolarFire.init(bus);
+        dev.xgeneration.captain.Captain.register(bus);
         dev.xgeneration.nightcrawler.NightcrawlerSuits.init(bus);
         dev.xgeneration.colossus.ColossusSuits.init(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);
@@ -117,7 +118,6 @@ public final class XGeneration {
         dev.xgeneration.scarletwitch.ScarletWitch.init(bus);
         dev.xgeneration.hulk.Hulk.init(bus);
         dev.xgeneration.weapon.DesertEagle.init(bus);
-        dev.xgeneration.weapon.Uzi.init(bus);
         dev.xgeneration.weapon.Shotgun.init(bus);
         dev.xgeneration.weapon.Gatling.init(bus);
         dev.xgeneration.weapon.Grenade.init(bus);

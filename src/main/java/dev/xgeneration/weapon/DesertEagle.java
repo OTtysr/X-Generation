@@ -1,6 +1,8 @@
 package dev.xgeneration.weapon;
 
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.deadpool.Deadpool;
+import net.minecraft.world.entity.HumanoidArm;
 import dev.xgeneration.weapon.client.DesertEagleClient;
 import java.util.List;
 import java.util.Optional;
@@ -85,14 +87,27 @@ public final class DesertEagle {
         return player != null && player.getMainHandItem().is(ITEM.get());
     }
 
-    /** 服务端处理开火请求（左键）。 */
-    public static void handleFire(ServerPlayer player, boolean ads) {
-        if (player == null || player.isSpectator() || !isHolding(player)) return;
-        ItemStack stack = player.getMainHandItem();
+    public static boolean dual(Player player) {
+        return isHolding(player) && player.getOffhandItem().is(ITEM.get());
+    }
+
+    private static boolean usable(ServerPlayer player, boolean off) {
+        if (player == null || !player.isAlive() || player.isSpectator() || !isHolding(player)
+                || (off && !dual(player))) return false;
+        if (!Deadpool.powered(player)) return true;
+        boolean right = (player.getMainArm() == HumanoidArm.RIGHT) != off;
+        return !Deadpool.isDowned(player) && !Deadpool.isSevered(player,
+            right ? Deadpool.Limb.RIGHT_ARM : Deadpool.Limb.LEFT_ARM);
+    }
+
+    public static void handleFire(ServerPlayer player, boolean ads, boolean off) {
+        if (!usable(player, off)) return;
+        ItemStack stack = off ? player.getOffhandItem() : player.getMainHandItem();
         long now = player.level().getGameTime();
         if (reloading(stack, now)) return;
-        long nextShot = player.getPersistentData().getLong(NEXT_SHOT_KEY);
-        if (now < nextShot) return;
+        String timer = off ? NEXT_SHOT_KEY + ".off" : NEXT_SHOT_KEY;
+        if (now < player.getPersistentData().getLong(timer)) return;
+        ads &= !dual(player);
 
         int ammo = ammo(stack);
         if (ammo <= 0) {
@@ -102,7 +117,7 @@ public final class DesertEagle {
             startReload(player, stack);
             return;
         }
-        player.getPersistentData().putLong(NEXT_SHOT_KEY, now + DesertEagleFeel.FIRE_COOLDOWN_TICKS);
+        player.getPersistentData().putLong(timer, now + DesertEagleFeel.FIRE_COOLDOWN_TICKS);
         setAmmo(player, stack, ammo - 1);
 
         boolean moving = player.getDeltaMovement().horizontalDistanceSqr() > 0.012 || !player.onGround();
@@ -151,8 +166,8 @@ public final class DesertEagle {
             }
         }
 
-        Vec3 muzzle = WeaponMuzzle.worldMuzzle(player, 0.96, 0.34, 0.02);
-        Vec3 eject = WeaponMuzzle.worldMuzzle(player, 0.56, 0.44, 0.00);
+        Vec3 muzzle = WeaponMuzzle.worldMuzzle(player, 0.96, off ? -0.34 : 0.34, 0.02);
+        Vec3 eject = WeaponMuzzle.worldMuzzle(player, 0.56, off ? -0.44 : 0.44, 0.00);
 
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.FLAME, muzzle.x, muzzle.y, muzzle.z, 2, 0.015, 0.015, 0.015, 0.02);
@@ -175,11 +190,11 @@ public final class DesertEagle {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 0.55F, 0.78F);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.70F, 1.5F);
 
-        DesertEagleNet.sendState(player, ammo - 1, 0);
+        DesertEagleNet.sendState(player, stack, ammo - 1, 0);
         if (level instanceof ServerLevel serverLevel) {
             for (ServerPlayer viewer : serverLevel.players()) {
                 if (viewer.distanceToSqr(player) <= 96.0 * 96.0) {
-                    DesertEagleNet.sendFx(viewer, hitPos.x, hitPos.y, hitPos.z, flags);
+                    DesertEagleNet.sendFx(viewer, player.getId(), off, hitPos.x, hitPos.y, hitPos.z, flags);
                 }
             }
         }
@@ -187,8 +202,8 @@ public final class DesertEagle {
 
     /** 服务端处理换弹请求（R）。 */
     public static void handleReload(ServerPlayer player) {
-        if (player == null || player.isSpectator() || !isHolding(player)) return;
-        startReload(player, player.getMainHandItem());
+        if (usable(player, false)) startReload(player, player.getMainHandItem());
+        if (usable(player, true)) startReload(player, player.getOffhandItem());
     }
 
     private static boolean startReload(ServerPlayer player, ItemStack stack) {
@@ -197,7 +212,7 @@ public final class DesertEagle {
         if (tag.contains(RELOAD_END_KEY) && tag.getLong(RELOAD_END_KEY) > now) return false;
         int ammo = ammo(stack);
         if (ammo >= DesertEagleFeel.MAGAZINE_SIZE) {
-            DesertEagleNet.sendState(player, ammo, 0);
+            DesertEagleNet.sendState(player, stack, ammo, 0);
             return false;
         }
         tag.putLong(RELOAD_END_KEY, now + DesertEagleFeel.RELOAD_TICKS);
@@ -205,7 +220,7 @@ public final class DesertEagle {
         Level level = player.level();
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.55F, 1.35F);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.40F, 0.9F);
-        DesertEagleNet.sendState(player, ammo, DesertEagleFeel.RELOAD_TICKS);
+        DesertEagleNet.sendState(player, stack, ammo, DesertEagleFeel.RELOAD_TICKS);
         return true;
     }
 
@@ -254,7 +269,7 @@ public final class DesertEagle {
             player.getInventory().setChanged();
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.55F, 1.65F);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.50F, 1.35F);
-            DesertEagleNet.sendState(player, DesertEagleFeel.MAGAZINE_SIZE, 0);
+            DesertEagleNet.sendState(player, stack, DesertEagleFeel.MAGAZINE_SIZE, 0);
         }
     }
 

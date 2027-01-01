@@ -14,13 +14,13 @@ import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /**
- * 死侍武器挂架专用网络通道：同步六槽内容与收纳/取用动画事件，并接收客户端操作请求。
+ * 死侍武器挂架专用网络通道：同步五槽内容与收纳/取用动画事件，并接收客户端操作请求。
  * 与肢体网络通道分离，避免与并行开发中的肢体破坏/同步改动互相覆盖。
  */
 public final class DeadpoolRackNet {
     private DeadpoolRackNet() {}
 
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         XGeneration.id("deadpool_rack"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -97,7 +97,7 @@ public final class DeadpoolRackNet {
         CHANNEL.sendToServer(new TakeSlot(slot));
     }
 
-    /** 向实体追踪者与玩家本人同步完整六槽内容。 */
+    /** 向实体追踪者与玩家本人同步完整五槽内容。 */
     static void syncTracking(ServerPlayer player) {
         if (player == null) return;
         ItemStack[] slots = DeadpoolRack.readSlots(player);
@@ -105,7 +105,7 @@ public final class DeadpoolRackNet {
             new SyncRack(player.getId(), slots));
     }
 
-    /** 向指定观察者发送某个玩家当前的六槽内容（开始追踪 / 登录 / 维度切换）。 */
+    /** 向指定观察者发送某个玩家当前的五槽内容（开始追踪 / 登录 / 维度切换）。 */
     static void syncTo(ServerPlayer owner, ServerPlayer receiver) {
         if (owner == null || receiver == null) return;
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> receiver),

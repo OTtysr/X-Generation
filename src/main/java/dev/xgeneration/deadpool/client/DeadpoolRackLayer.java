@@ -3,6 +3,11 @@ package dev.xgeneration.deadpool.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.deadpool.RackItems;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.*;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
 import dev.xgeneration.deadpool.DeadpoolRackAnim;
 import dev.xgeneration.deadpool.DeadpoolRackLayout;
 import dev.xgeneration.deadpool.client.DeadpoolRackClient.ActionVisual;
@@ -28,13 +33,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * 死侍玩家模型上的六槽武器挂架渲染层。
+ * 死侍玩家模型上的五槽武器挂架渲染层。
  *
- * <p>同时服务于世界中的玩家实体（自己与旁观者一致）以及二技能 3D 装备界面：
- * 空槽 0/1 复用战衣原始默认双刀，其余槽位使用真实 {@link ItemStack} 物品模型挂载；
- * 收纳/取用/交换时物品沿弧线从主手与挂点之间飞行，并叠加旋转插值、缩放回弹、
- * 身体转动惯性摆动、悬停抬升呼吸与到位脉冲。模型与动画全部在玩家本地模型空间计算，
- * 因而自动跟随躯干/腿部骨骼动作以及第一/第三人称既有持枪姿势。</p>
+ * 世界与装备预览使用同一挂点。只显示真实库存，挂载和取放共用物品朝向。
  */
 public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     public DeadpoolRackLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
@@ -53,7 +54,6 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
         var mc = Minecraft.getInstance();
         int localId = mc.player == null ? -1 : mc.player.getId();
         boolean local = entityId == localId;
-        int hovered = local ? DeadpoolRackUi.hoveredSlot() : -1;
         float swayYaw = DeadpoolRackClient.swayYaw(entityId, partialTick);
         float swayPitch = DeadpoolRackClient.swayPitch(entityId, partialTick);
 
@@ -71,6 +71,11 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
                 || action.kind == dev.xgeneration.deadpool.DeadpoolRack.ActionKind.SWAP)
                 && !action.movedOut.isEmpty() && elapsed < DeadpoolRackAnim.DRAW_SECONDS;
 
+            if (DeadpoolRackLayout.thigh(slot) && (!hasItem || staticStack.is(RackItems.PISTOLS))) {
+                renderHolster(pose, buffers, light, model, slot);
+            } else if (slot == DeadpoolRackLayout.RIGHT_CALF) {
+                renderCalfPocket(pose, buffers, light, model, slot);
+            }
             if (!incoming && hasItem) {
                 renderStatic(pose, buffers, light, player, model, slot, staticStack,
                     hover, pulse, timeSec, swayYaw, swayPitch);
@@ -103,43 +108,178 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
 
     private static void applyItemRotation(PoseStack pose, int slot) {
         float[] rot = DeadpoolRackLayout.itemRotation(slot);
-        // 姿态矩阵先乘 Y 再乘 Z，使点先绕 Z 倾斜、再绕 Y 贴合身体侧面。
+        // 先在背板平面交叉，再整体后倾，刀柄避开头部。
+        if (rot[0] != 0.0F) pose.mulPose(Axis.XP.rotationDegrees(rot[0]));
         if (rot[1] != 0.0F) pose.mulPose(Axis.YP.rotationDegrees(rot[1]));
         if (rot[2] != 0.0F) pose.mulPose(Axis.ZP.rotationDegrees(rot[2]));
-        if (rot[0] != 0.0F) pose.mulPose(Axis.XP.rotationDegrees(rot[0]));
+    }
+
+    // Local item axes vary. A katana runs along +Y, a firearm along X,
+    // and vanilla tool sprites run diagonally across their item frame.
+    private static float mount(PoseStack pose, PlayerModel<AbstractClientPlayer> model, int slot,
+                               ItemStack stack, float swayYaw, float swayPitch) {
+        enterParent(pose, model, slot);
+        float[] a = DeadpoolRackLayout.anchorPx(slot);
+        boolean pistol = stack.is(RackItems.PISTOLS);
+        boolean heavy = stack.is(RackItems.HEAVY_GUNS);
+        boolean longGun = heavy || stack.is(RackItems.LONG_GUNS);
+        float scale = DeadpoolRackLayout.itemScale(slot);
+        if (slot == DeadpoolRackLayout.RIGHT_CALF) {
+            // Small tools sit vertically with the grip just above the pocket.
+            pose.translate(a[0]/16, (a[1]-.53F)/16, a[2]/16);
+            applyItemRotation(pose, slot);
+            if (pistol || longGun) {
+                pose.mulPose(Axis.ZP.rotationDegrees(90));
+                return scale * (longGun ? .30F : .54F);
+            }
+            if (stack.getItem() instanceof net.minecraft.world.item.TieredItem) {
+                pose.mulPose(Axis.ZP.rotationDegrees(-45));
+                return scale * .62F;
+            }
+            return scale * (stack.is(RackItems.KATANAS) ? .48F : .34F);
+        }
+        if (longGun) scale *= slot < 2 ? .69F : .53F;
+        if (pistol && slot < 2) scale *= .72F;
+        if (slot < 2 && longGun) a[2] += heavy ? 2.8F : 1.0F;
+        if (DeadpoolRackLayout.thigh(slot) && pistol) {
+            holsterFrame(pose, slot, a);
+            scale *= HOLSTER_SCALE;
+        } else {
+            pose.translate(a[0]/16, a[1]/16, a[2]/16);
+            if (slot >= 2 || !stack.is(RackItems.KATANAS)) {
+                pose.mulPose(Axis.YP.rotationDegrees(swayYaw * .22F));
+                pose.mulPose(Axis.XP.rotationDegrees(swayPitch * .22F));
+            }
+            applyItemRotation(pose, slot);
+        }
+        if (pistol || longGun) {
+            pose.mulPose(Axis.ZP.rotationDegrees(90));
+            if ((slot & 1) != 0 && !(DeadpoolRackLayout.thigh(slot) && pistol)) pose.mulPose(Axis.XP.rotationDegrees(180));
+        } else if (stack.getItem() instanceof net.minecraft.world.item.TieredItem) {
+            pose.mulPose(Axis.ZP.rotationDegrees(45));
+        }
+        return scale;
+    }
+
+    private static final RenderType LEATHER = RenderType.entityCutoutNoCull(
+        ResourceLocation.fromNamespaceAndPath("minecraft", "textures/block/white_concrete.png"));
+    private static final ModelPart SHEATH = fittings(false), BANDS = fittings(true);
+
+    private static final ModelPart LEG_STRAP = part(CubeListBuilder.create()
+        .texOffs(0,0).addBox(-2.37F,DeadpoolRackLayout.THIGH_Y-.17F,-2.38F,4.74F,.71F,4.76F));
+    private static final ModelPart STRAP_BUCKLE = part(CubeListBuilder.create()
+        .texOffs(0,0).addBox(-.40F,DeadpoolRackLayout.THIGH_Y-.22F,-2.47F,.80F,.81F,.15F));
+    private static final float HOLSTER_SCALE = DeadpoolRackLayout.HOLSTER_SCALE;
+
+    private static void holsterFrame(PoseStack pose, int slot, float[] anchor) {
+        pose.translate(anchor[0]/16, anchor[1]/16, anchor[2]/16);
+        applyItemRotation(pose, slot);
+        if ((slot & 1) != 0) pose.mulPose(Axis.YP.rotationDegrees(180));
+    }
+
+    // In the mounted pistol's frame the front sight reaches x=-3.52, the
+    // muzzle y=4.38 and the slide z=+/-0.97. Leave clearance inside the shell.
+    private static final ModelPart HOLSTER = holster();
+    private static ModelPart holster() {
+        var boxes = CubeListBuilder.create();
+        for (float z : new float[]{-1.30F, 1.04F}) {
+            boxes.texOffs(0,0).addBox(-3.98F,-2.15F,z,2.70F,.70F,.26F)
+                .texOffs(0,0).addBox(-3.98F,-1.45F,z,4.15F,.75F,.26F)
+                .texOffs(0,0).addBox(-3.98F,-.70F,z,5.58F,1.85F,.26F)
+                .texOffs(0,0).addBox(-3.98F,1.15F,z,4.52F,3.40F,.26F);
+        }
+        return part(boxes
+            .texOffs(0,0).addBox(-3.98F,-2.15F,-1.04F,.26F,6.70F,2.08F)
+            .texOffs(0,0).addBox(1.34F,-.70F,-1.04F,.26F,1.85F,2.08F)
+            .texOffs(0,0).addBox(.28F,1.15F,-1.04F,.26F,3.40F,2.08F)
+            .texOffs(0,0).addBox(.54F,.92F,-1.04F,.80F,.23F,2.08F));
+    }
+    private static final ModelPart HOLSTER_TRIM = part(CubeListBuilder.create()
+        .texOffs(0,0).addBox(-4.07F,4.55F,-1.38F,4.70F,.46F,2.76F)
+        .texOffs(0,0).addBox(-4.06F,-.53F,-1.39F,5.74F,.74F,2.78F)
+        .texOffs(0,0).addBox(-3.32F,1.56F,-1.35F,.36F,2.63F,2.70F));
+    private static final ModelPart CLASP = part(CubeListBuilder.create()
+        .texOffs(0,0).addBox(-.72F,-.64F,-1.47F,.91F,.95F,2.94F));
+
+    private static ModelPart fittings(boolean bands) {
+        var boxes = CubeListBuilder.create();
+        if (bands) {
+            for (float y : new float[]{-6.0F, -2.85F, 2.1F, 11.55F})
+                boxes.texOffs(0,0).addBox(-.87F,y,-.57F,1.74F,.74F,1.14F);
+        } else {
+            boxes.texOffs(0,0).addBox(-.72F,-6.0F,-.46F,1.44F,18.45F,.92F);
+        }
+        return part(boxes);
+    }
+
+    private static ModelPart part(CubeListBuilder boxes) {
+        MeshDefinition mesh = new MeshDefinition();
+        mesh.getRoot().addOrReplaceChild("case",boxes,PartPose.ZERO);
+        return LayerDefinition.create(mesh,16,32).bakeRoot().getChild("case");
+    }
+
+    private static void renderHolster(PoseStack pose, MultiBufferSource buffers, int light,
+                                      PlayerModel<AbstractClientPlayer> model, int slot) {
+        pose.pushPose();
+        try {
+            enterParent(pose, model, slot);
+            var sink = buffers.getBuffer(LEATHER);
+            int overlay = OverlayTexture.NO_OVERLAY;
+            LEG_STRAP.render(pose, sink, light, overlay, .09F, .08F, .095F, 1);
+            STRAP_BUCKLE.render(pose, sink, light, overlay, .65F, .47F, .24F, 1);
+            holsterFrame(pose, slot, DeadpoolRackLayout.anchorPx(slot));
+            pose.scale(HOLSTER_SCALE, HOLSTER_SCALE, HOLSTER_SCALE);
+            HOLSTER.render(pose, sink, light, overlay, .105F, .095F, .115F, 1);
+            HOLSTER_TRIM.render(pose, sink, light, overlay, .18F, .16F, .17F, 1);
+            CLASP.render(pose, sink, light, overlay, .62F, .48F, .27F, 1);
+        } finally { pose.popPose(); }
+    }
+
+    private static final ModelPart CALF_POCKET = part(CubeListBuilder.create()
+        .texOffs(0,0).addBox(-.96F,-1.36F,-.60F,1.92F,3.52F,1.20F)
+        .texOffs(0,0).addBox(-1.03F,-1.46F,-.65F,2.06F,.44F,1.31F)
+        .texOffs(0,0).addBox(-.83F,-.86F,.59F,1.66F,2.61F,.13F));
+    private static final ModelPart CALF_FASTENERS = part(CubeListBuilder.create()
+        .texOffs(0,0).addBox(-1.03F,-.70F,.12F,.19F,.38F,.51F)
+        .texOffs(0,0).addBox(-1.03F,1.16F,.12F,.19F,.38F,.51F));
+
+    private static void renderCalfPocket(PoseStack pose, MultiBufferSource buffers, int light,
+                                         PlayerModel<AbstractClientPlayer> model, int slot) {
+        pose.pushPose();
+        try {
+            enterParent(pose, model, slot);
+            float[] a = DeadpoolRackLayout.anchorPx(slot);
+            pose.translate(a[0]/16, a[1]/16, a[2]/16);
+            applyItemRotation(pose, slot);
+            var sink = buffers.getBuffer(LEATHER);
+            CALF_POCKET.render(pose, sink, light, OverlayTexture.NO_OVERLAY, .085F, .08F, .10F, 1);
+            CALF_FASTENERS.render(pose, sink, light, OverlayTexture.NO_OVERLAY, .58F, .40F, .23F, 1);
+        } finally { pose.popPose(); }
     }
 
     private static void renderStatic(PoseStack pose, MultiBufferSource buffers, int light,
                                      AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model,
                                      int slot, ItemStack stack, float hover, float pulse, float timeSec,
                                      float swayYaw, float swayPitch) {
-        float scale = DeadpoolRackLayout.itemScale(slot)
-            * DeadpoolRackAnim.hoverScale(hover, timeSec) * (1.0F + 0.075F * pulse);
-        float lift = DeadpoolRackAnim.hoverLift(hover) + 0.018F * pulse;
         pose.pushPose();
-        enterParent(pose, model, slot);
-        float[] anchor = DeadpoolRackLayout.anchorPx(slot);
-        pose.translate(anchor[0] / 16.0F, anchor[1] / 16.0F, anchor[2] / 16.0F);
-        pose.mulPose(Axis.YP.rotationDegrees(swayYaw));
-        pose.mulPose(Axis.XP.rotationDegrees(swayPitch));
-        applyItemRotation(pose, slot);
-        pose.translate(0.0F, 0.0F, lift);
-        pose.scale(scale, scale, scale);
-        Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light,
-            OverlayTexture.NO_OVERLAY, pose, buffers, player.level(), player.getId() + slot * 31);
-        pose.popPose();
-    }
-
-    private static void renderDefaultKatana(PoseStack pose, MultiBufferSource buffers, int light,
-                                            AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model,
-                                            int slot, float hover, float pulse, float swayYaw, float swayPitch) {
-        pose.pushPose();
-        model.body.translateAndRotate(pose);
-        pose.mulPose(Axis.YP.rotationDegrees(swayYaw * 0.6F));
-        pose.mulPose(Axis.XP.rotationDegrees(swayPitch * 0.6F));
-        float lift = DeadpoolRackAnim.hoverLift(hover) + 0.018F * pulse;
-        DeadpoolSuitClient.renderDefaultKatana(pose, buffers, light, player, slot, lift);
-        pose.popPose();
+        try {
+            boolean holstered = DeadpoolRackLayout.thigh(slot) && stack.is(RackItems.PISTOLS);
+            float scale = mount(pose,model,slot,stack,swayYaw,swayPitch);
+            if (holstered) {
+                pose.translate(-DeadpoolRackAnim.hoverLift(hover)-.018F*pulse,0,0);
+            } else {
+                scale *= DeadpoolRackAnim.hoverScale(hover,timeSec) * (1 + .075F*pulse);
+                pose.translate(0,0,DeadpoolRackAnim.hoverLift(hover) + .018F*pulse);
+            }
+            pose.scale(scale,scale,scale);
+            if (slot < 2 && stack.is(RackItems.KATANAS)) {
+                var sink = buffers.getBuffer(LEATHER);
+                SHEATH.render(pose,sink,light,OverlayTexture.NO_OVERLAY,.115F,.10F,.12F,1);
+                BANDS.render(pose,sink,light,OverlayTexture.NO_OVERLAY,.44F,.22F,.17F,1);
+            }
+            Minecraft.getInstance().getItemRenderer().renderStatic(stack,ItemDisplayContext.FIXED,light,
+                OverlayTexture.NO_OVERLAY,pose,buffers,player.level(),player.getId()+slot*31);
+        } finally { pose.popPose(); }
     }
 
     /**
@@ -162,12 +302,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
         Quaternionf handRot = handMatrix.getNormalizedRotation(new Quaternionf());
 
         PoseStack mount = new PoseStack();
-        enterParent(mount, model, slot);
-        float[] anchor = DeadpoolRackLayout.anchorPx(slot);
-        mount.translate(anchor[0] / 16.0F, anchor[1] / 16.0F, anchor[2] / 16.0F);
-        mount.mulPose(Axis.YP.rotationDegrees(swayYaw));
-        mount.mulPose(Axis.XP.rotationDegrees(swayPitch));
-        applyItemRotation(mount, slot);
+        float mountedScale = mount(mount,model,slot,stack,swayYaw,swayPitch);
         Matrix4f mountMatrix = mount.last().pose();
         Vector3f mountPos = mountMatrix.getTranslation(new Vector3f());
         Quaternionf mountRot = mountMatrix.getNormalizedRotation(new Quaternionf());
@@ -182,7 +317,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
         Quaternionf rot = new Quaternionf(draw ? mountRot : handRot)
             .slerp(draw ? handRot : mountRot, rotationT);
         rot.rotateY((float) Math.toRadians(DeadpoolRackAnim.travelSpin(t, draw)));
-        float scale = DeadpoolRackLayout.itemScale(slot) * DeadpoolRackAnim.travelScale(t, draw);
+        float scale = mountedScale * DeadpoolRackAnim.travelScale(t, draw);
 
         pose.pushPose();
         pose.translate(pos[0], pos[1], pos[2]);

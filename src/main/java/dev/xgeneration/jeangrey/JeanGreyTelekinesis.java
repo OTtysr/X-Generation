@@ -58,8 +58,6 @@ import net.minecraftforge.fml.common.Mod;
 public final class JeanGreyTelekinesis {
     /** 键为施放玩家的 UUID，值为该玩家当前的服务端念力状态。 */
     private static final Map<UUID, PlayerState> STATES = new HashMap<>();
-    /** 记录每位琴·葛蕾玩家上一次观察到的一技能形态（用于检测切换瞬间播放提示音与状态提示）。 */
-    private static final Map<UUID, Boolean> LAST_VOXEL_MODE = new HashMap<>();
     /** 服务端当前飞行中的念力方块弹幕列表。 */
     private static final List<FiredShard> PROJECTILES = new ArrayList<>();
     /** 服务端当前正在高速飞行的被发射实体追踪列表。 */
@@ -599,17 +597,8 @@ public final class JeanGreyTelekinesis {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) {
             return;
         }
-        boolean hasPower = JeanGrey.hasPower(player) && player.isAlive() && !player.isRemoved() && !player.isSpectator();
+        boolean hasPower = JeanGrey.active(player) && player.isAlive() && !player.isRemoved() && !player.isSpectator();
         boolean voxelMode = hasPower && JeanGrey.isVoxelMode(player);
-        if (hasPower) {
-            Boolean prevMode = LAST_VOXEL_MODE.put(player.getUUID(), voxelMode);
-            if (prevMode != null && prevMode != voxelMode) {
-                onAttackModeSwitched(player, voxelMode);
-            }
-        } else {
-            LAST_VOXEL_MODE.remove(player.getUUID());
-        }
-
         PlayerState state = STATES.get(player.getUUID());
         if (state == null) {
             return;
@@ -895,13 +884,22 @@ public final class JeanGreyTelekinesis {
             releaseHeldEntity(state);
         }
         STATES.clear();
-        LAST_VOXEL_MODE.clear();
         PROJECTILES.clear();
         LAUNCHED_ENTITIES.clear();
     }
 
     /** 一技能切换攻击形式时的服务端切换反馈与进行中状态清理。 */
-    private static void onAttackModeSwitched(ServerPlayer player, boolean voxelMode) {
+    static void onAttackModeSwitched(ServerPlayer player, int mode) {
+        boolean voxelMode = mode == JeanGrey.VOXEL;
+        if (mode == JeanGrey.HUMAN) {
+            clearAll(player, true);
+            PROJECTILES.removeIf(shard -> {
+                if (!shard.ownerId.equals(player.getUUID())) return false;
+                JeanGreyNet.broadcastProjectile(shard.level, shard.id, -1, 0, null, shard.pos, Vec3.ZERO, true);
+                return true;
+            });
+            LAUNCHED_ENTITIES.removeIf(launch -> launch.ownerId.equals(player.getUUID()));
+        }
         PlayerState state = STATES.get(player.getUUID());
         if (state != null) {
             boolean changed = state.isAssembling() || state.swarming;
@@ -921,9 +919,11 @@ public final class JeanGreyTelekinesis {
                 0.70F,
                 voxelMode ? 1.48F : 1.05F);
         player.displayClientMessage(
-                Component.translatable(voxelMode
-                        ? "hud.xgeneration.jean_grey.mode.voxel"
-                        : "hud.xgeneration.jean_grey.mode.barrage"),
+                Component.translatable(switch (mode) {
+                    case JeanGrey.HUMAN -> "hud.xgeneration.jean_grey.mode.human";
+                    case JeanGrey.VOXEL -> "hud.xgeneration.jean_grey.mode.voxel";
+                    default -> "hud.xgeneration.jean_grey.mode.barrage";
+                }),
                 true);
     }
 
@@ -2089,7 +2089,6 @@ public final class JeanGreyTelekinesis {
     }
 
     private static void clearAll(ServerPlayer player, boolean broadcast) {
-        LAST_VOXEL_MODE.remove(player.getUUID());
         PlayerState removed = STATES.remove(player.getUUID());
         if (removed == null) {
             return;
