@@ -53,10 +53,9 @@ public final class FeralAbility extends Ability {
         MinecraftForge.EVENT_BUS.addListener(FeralAbility::onHealthTick);
         MinecraftForge.EVENT_BUS.addListener(FeralAbility::beforeHeal);
         FeralJump.register();
-        FeralRecovery.register();
         FeralPounce.register();
         FeralSpin.register();
-        FeralClawVfx.register();
+        FeralClawVfx.register(bus);
         FangPhysique.register();
     }
 
@@ -73,8 +72,10 @@ public final class FeralAbility extends Ability {
             var reach = player.getAttribute(ForgeMod.ENTITY_REACH.get());
             if (reach == null) return;
             boolean extended = clawsOut(player);
-            if (extended && !reach.hasModifier(CLAW_REACH)) reach.addTransientModifier(CLAW_REACH);
-            if (!extended && reach.hasModifier(CLAW_REACH)) reach.removeModifier(CLAW_REACH);
+            if (extended == reach.hasModifier(CLAW_REACH)) return;
+            if (extended) reach.addTransientModifier(CLAW_REACH);
+            else reach.removeModifier(CLAW_REACH);
+            if (player.isAlive() && FeralImplants.hasPower(player)) clawsSound(player, extended);
         }
     }
 
@@ -111,7 +112,6 @@ public final class FeralAbility extends Ability {
         player.getPersistentData().putFloat(CLAW_LAST_HP, health);
         // Sync quietly before vanilla sees the reduction and starts a hurt flash.
         FeralImplants.syncQuietHealth(player, health);
-        FeralRecovery.deferPassive(player, 14);
     }
 
     static boolean clawsOut(LivingEntity player) {
@@ -134,25 +134,18 @@ public final class FeralAbility extends Ability {
             case 0 -> {
                 if (!player.getMainHandItem().isEmpty()) return;
                 chargeExtension(player);
-                clawsSound(player, true);
             }
             case 2 -> sense(player);
-            case 3 -> FeralRecovery.burst(player);
             case 4 -> FeralSpin.start(player);
         }
     }
 
-    @Override
-    public void lastTick(LivingEntity entity, AbilityInstance ability, IPowerHolder holder, boolean enabled) {
-        if (!(entity instanceof ServerPlayer player)) return;
-        switch (ability.getProperty(SLOT)) {
-            case 0 -> clawsSound(player, false);
-        }
-    }
-
     private static void clawsSound(ServerPlayer player, boolean extended) {
-        player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON,
-            SoundSource.PLAYERS, .85f, extended ? 1.5f : .75f);
+        boolean implanted = FeralImplants.material(player) != null;
+        var sound = implanted ? (extended ? FeralClawVfx.METAL_EXTEND : FeralClawVfx.METAL_RETRACT).get()
+                              : SoundEvents.ARMOR_EQUIP_IRON;
+        player.serverLevel().playSound(null, player.blockPosition(), sound,
+            SoundSource.PLAYERS, .85f, implanted ? 1f : (extended ? 1.5f : .75f));
         player.displayClientMessage(Component.translatable(extended
             ? "message.xgeneration.feral.extend" : "message.xgeneration.feral.retract"), true);
     }

@@ -1,5 +1,12 @@
 # @OTtysr
 
+## 2027-01-02（北京时间） / @OTtysr / 工具 ChatGPT · 主线整合与五槽验收
+
+- `codex/OTtysr/captain-shield` 本地快照 `8b976de` 合并 `origin/main` 的 `3d4e028`，共同基线 `71c4e56`。按委托直接推送主线，无 PR。以下旧记录中的本地状态和挂架设计为阶段记录，以本条为准。
+- 处理挂架读写、渲染、选取、语言、武器标签、测试和 Uzi 删除冲突。复用远程腰带权限及武器判定、客户端指定挂点存入和独立装备库存，保持五个挂点、腰侧枪套及贴背双刀。旧玩家数据退还，旧装备数据按五槽转换。保留双枪与武士刀挡弹，金属标签同时包含盾牌和武士刀组件。
+- JDK 17 执行 `gradlew.bat --offline compileJava compileTestJava verifyProductionRefmap jar` 通过。已核对重混淆 JAR 中的资源、内嵌核心和角色类，未包含临时测试入口或 Uzi。离线构建使用 `D:\CodexProjects\xgeneration-curios-maven`，通过 `ORG_GRADLE_PROJECT_xgCuriosMirror` 指定，Curios 来自 Modrinth，已核对 SHA-512。
+- 11 组检查通过，含挂架 1,314 项、武士刀 162 项、美队 R6 15,773 项及 R15 10,649 项，另有死侍自愈和肢体、爪刃、双枪相关手感、霰弹枪及念力检查。`gradlew.bat --offline runClient` 专用场景 J17 有 20 项通过，含三枪两刀满载、拒绝第六位、独立腰带、非武器拒绝、指定位置存取和换回胸甲库存。临时入口和本次场景已移除。未实测多人、旧存档登录迁移和第三方装备。
+
 ## 2027-01-02（北京时间） / @OTtysr / 工具 ChatGPT · 死侍五个挂点与背部刀架
 
 - 本地 `codex/OTtysr/captain-shield`，基线 `71c4e56`。以下五槽布局取代上一条的六槽布局。仅本地，未提交、推送或发布。

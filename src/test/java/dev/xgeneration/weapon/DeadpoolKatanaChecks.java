@@ -39,6 +39,26 @@ public final class DeadpoolKatanaChecks {
             "single offhand with occupied main RMB -> none");
 
         // 4. 伤害与连段循环
+        check(DeadpoolKatanaFeel.durability(0) == 256, "minimum durability");
+        check(DeadpoolKatanaFeel.durability(99) == 1792, "maximum durability");
+        for (int w = 2; w <= 7; w++)
+            check(DeadpoolKatanaFeel.durability(w) > DeadpoolKatanaFeel.durability(w - 1), "heavier lasts longer");
+        check(DeadpoolKatanaFeel.hitWear(0) == 1, "standard wear");
+        check(DeadpoolKatanaFeel.hitWear(2.4f) == 4, "recoil wear");
+        check(DeadpoolKatanaFeel.hitWear(12) == 9, "recoil wear cap");
+        check(DeadpoolKatanaFeel.attackSpeed(4) == 1.6, "default speed unchanged");
+        for (int fatigue : new int[]{1, DeadpoolKatanaFeel.FATIGUE_MAX_STEPS}) {
+            check(DeadpoolKatanaFeel.handCooldownTicks(fatigue, 4) == DeadpoolKatanaFeel.handCooldownTicks(fatigue), "standard cooldown");
+            for (int weight = 2; weight <= 7; weight++) {
+                check(DeadpoolKatanaFeel.attackSpeed(weight) < DeadpoolKatanaFeel.attackSpeed(weight - 1), "heavier attacks slower");
+                check(DeadpoolKatanaFeel.handCooldownTicks(fatigue, weight) > DeadpoolKatanaFeel.handCooldownTicks(fatigue, weight - 1), "heavier hand delay");
+                check(DeadpoolKatanaFeel.crossHandStaggerTicks(fatigue, weight) >= DeadpoolKatanaFeel.crossHandStaggerTicks(fatigue, weight - 1), "alternating delay");
+            }
+        }
+        check(DeadpoolKatanaFeel.damage(0, false, -1) == 7.0F, "copper slash");
+        check(DeadpoolKatanaFeel.damage(0, false, 1) == 9.0F, "diamond slash");
+        check(DeadpoolKatanaFeel.damage(2, true, 2) == 15.0F, "netherite finisher");
+        check(DeadpoolKatanaFeel.damage(2, true, 100) == 15.0F, "cap forged bonus");
         check(DeadpoolKatanaFeel.damage(0, false) == 8.0F, "combo 0 base damage");
         check(DeadpoolKatanaFeel.damage(2, false) == 10.0F, "combo 2 finisher damage");
         check(DeadpoolKatanaFeel.damage(2, true) == 12.5F, "combo 2 crit damage");
@@ -60,6 +80,44 @@ public final class DeadpoolKatanaChecks {
                     "finite viewmodel pose step=" + step + " t=" + t);
             }
         }
+
+        // 6. 死侍双刀攻击格挡子弹判定（正面大部分格挡、漏网保留、反例不触发）
+        check(DeadpoolKatanaFeel.canDeflectAngle(0.0, 1.0, 0.0, 1.0), "deflect straight front");
+        check(DeadpoolKatanaFeel.canDeflectAngle(0.0, 1.0, 0.7, 0.7), "deflect front diagonal");
+        check(!DeadpoolKatanaFeel.canDeflectAngle(0.0, 1.0, 0.0, -1.0), "no deflect from behind");
+        check(DeadpoolKatanaFeel.shouldDeflectBullet(true, true, false, true, true, 0.50F),
+            "deadpool dual-wield attack deflects most bullets");
+        check(!DeadpoolKatanaFeel.shouldDeflectBullet(true, true, false, true, true, 0.90F),
+            "some bullets still slip through");
+        check(!DeadpoolKatanaFeel.shouldDeflectBullet(false, true, false, true, true, 0.10F),
+            "non-deadpool never deflects");
+        check(!DeadpoolKatanaFeel.shouldDeflectBullet(true, false, false, true, true, 0.10F),
+            "single katana does not dual-deflect");
+        check(!DeadpoolKatanaFeel.shouldDeflectBullet(true, true, false, false, true, 0.10F),
+            "idle outside attack window does not deflect");
+        check(!DeadpoolKatanaFeel.shouldDeflectBullet(true, true, true, true, true, 0.10F),
+            "downed deadpool does not deflect");
+
+        // 7. 连续长按挥剑渐进 CD：起手快、持续连斩逐渐变慢到上限、停挥后恢复起手速度
+        int f = 0;
+        int prevHandCd = 0;
+        for (int i = 0; i < DeadpoolKatanaFeel.FATIGUE_MAX_STEPS + 3; i++) {
+            f = DeadpoolKatanaFeel.nextFatigue(f, 5L);
+            int cd = DeadpoolKatanaFeel.handCooldownTicks(f);
+            check(cd >= prevHandCd, "cooldown is monotonically non-decreasing while holding");
+            prevHandCd = cd;
+        }
+        check(DeadpoolKatanaFeel.handCooldownTicks(1) == DeadpoolKatanaFeel.HAND_COOLDOWN_TICKS,
+            "first swing uses fast hand cooldown");
+        check(DeadpoolKatanaFeel.handCooldownTicks(f) == DeadpoolKatanaFeel.MAX_HAND_COOLDOWN_TICKS,
+            "sustained holding caps at moderate slower cooldown");
+        check(DeadpoolKatanaFeel.crossHandStaggerTicks(1) == DeadpoolKatanaFeel.CROSS_HAND_STAGGER_TICKS,
+            "first dual swing uses fast stagger");
+        check(DeadpoolKatanaFeel.crossHandStaggerTicks(f) == DeadpoolKatanaFeel.MAX_CROSS_HAND_STAGGER_TICKS,
+            "sustained dual holding caps at moderate stagger");
+        int recovered = DeadpoolKatanaFeel.nextFatigue(f, 80L);
+        check(recovered == 1, "pausing resets fatigue back to fast opening swing");
+
         System.out.println("DeadpoolKatanaChecks PASS (" + passed + " checks)");
     }
 }

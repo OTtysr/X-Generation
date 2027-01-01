@@ -1,5 +1,15 @@
 # @twelverusuo-liang
 
+## 2027-01-01 · 部位战损与战衣显示补交（北京时间）
+
+- @twelverusuo-liang 使用 ChatGPT dot 上传本地已有改动，分支 `codex/twelverusuo-liang/feral-fang-injuries`，基线 `bb3d680`。涉及共享部位战损渲染、64×64 金刚狼战衣体素外层、第一人称袖筒避让和盔甲部位可见性状态恢复。
+- Git 差异检查通过；本次未重新编译或启动游戏，战衣与第三方盔甲实际显示、断肢和视角切换待验证。日志与废弃战衣草稿保留本地。
+
+## 2027-01-01 · 本地开发进度补交（北京时间）
+
+- @twelverusuo-liang 使用 ChatGPT dot 协助上传，分支 `codex/twelverusuo-liang/feral-fang-injuries`，基线 `a088347`，补交当前死侍能力与挂架、客户端表现、游戏道具联动、快银残影、语言和 README 变更。
+- 本批仅上传已有本地开发成果；提交前通过 Git 差异检查，未重新编译、启动游戏或进行实机验收。保留此前 PR #12 的测试记录，未跟踪日志与废弃战衣草稿不纳入提交。
+
 ## 2026-12-26 · 剑齿虎与野性爪击联动（北京时间）
 
 - @twelverusuo-liang 使用 ChatGPT dot 协助开发，工作区 `main`，基线 `4f489dc`。新增裂牙（剑齿虎）的基因、兽爪四连段、第五击冷却提示、飞扑、攀墙、独立能量、嗜血狂暴、两次倒地自愈、体型与两套战衣；毛领保留原静态模型。金刚狼与剑齿虎普通爪击扩展扇形命中；剑齿虎拾取保护、普通左右挥爪与疾跑攻击对齐金刚狼，更新模型、语言、README 与生产 Mixin 映射。
@@ -85,3 +95,9 @@
 - 看 JAR 内 `META-INF/mods.toml`，不要只看文件名：本机 PCL 文件名为 4.5.10，实际是 **Palladium 4.5.11**；开发缓存是 4.5.10。两版的眼位类，以及本项目直接注入的 `AbilityKeyPressedMessage`、`FlightAnimation`、`DualWieldingPlayerHandler` 字节一致。4.5.11 仍提供现有飞行与技能查询接口，但飞行 tick 和能力实例查询的实现有变化。静态核对不等于游戏内验证。
 - 发布前用最终重混淆 JAR 检查 `xgeneration.refmap.json`：逐一核对原版 Minecraft 注入点的类、SRG 方法名、描述符，特别是 `MagnetoHeldArrowTickMixin` 的 `AbstractArrow.tick()V`；不能用开发环境启动成功代替生产环境验证。PCL 日志报告的是该箭矢注入未找到目标，不是钯版本校验失败。
 - 用干净测试实例和新存档验收：启动并进世界、施放和松开能力、扣住和释放箭矢、起飞/疾飞/退出飞行、眼位效果。分别记录实际测试的 Forge、钯版本、JAR 校验值及结果。这里仅做了静态对比，未据此认定 4.5.11 实机通过。
+
+## 金刚狼和裂牙的部位损伤（基线 71c4e56）
+
+- twelverusuo-liang 使用 Codex 修改 feral、deadpool、能量条布局、音效、能力资源与使用说明。
+- 金刚狼按住自愈键恢复全身，骨架按材料着色，更新爪子、手套和音效。裂牙共用六部位损伤与恢复，保留独立能量、吸血和两次复起。两者均无断肢或纸娃娃。
+- 生产包构建、DeadpoolLimbServerChecks、DeadpoolFastHealChecks、FangClawRecoveryChecks、FeralClawSweepChecks 通过。仍需实机检查受伤伸爪、切基因、裂牙复起及多人视角。

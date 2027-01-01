@@ -62,7 +62,7 @@ final class FeralDowned {
     }
 
     static boolean isDown(LivingEntity entity) {
-        return entity instanceof ServerPlayer p ? remaining(p) > 0
+        return entity instanceof ServerPlayer p ? remaining(p) > 0 || dev.xgeneration.deadpool.Deadpool.isDowned(p)
             : entity.level().isClientSide && CLIENT.contains(entity.getUUID());
     }
 
@@ -117,19 +117,13 @@ final class FeralDowned {
         }
 
         // Fang's natural regeneration does not require a skeleton implant.
-        // If both roles are present, Fang's finite recovery takes precedence.
-        boolean fang = hasFang(p);
-        if (fang) {
-            int used = fangRecoveriesUsed(p);
-            if (used >= FANG_RECOVERIES) return;
-            // Consume the opportunity now, so disconnecting or removing the power
-            // during a collapse cannot refund a recovery.
-            p.getPersistentData().putInt(FANG_USED, used + 1);
-            p.getPersistentData().putBoolean(FANG_DOWNED, true);
-        } else {
-            if (!canWolverineRecover(p)) return;
-            p.getPersistentData().remove(FANG_DOWNED);
-        }
+        if (!hasFang(p)) return;
+        int used = fangRecoveriesUsed(p);
+        if (used >= FANG_RECOVERIES) return;
+        // Consume the opportunity now, so disconnecting or removing the power
+        // during a collapse cannot refund a recovery.
+        p.getPersistentData().putInt(FANG_USED, used + 1);
+        p.getPersistentData().putBoolean(FANG_DOWNED, true);
         event.setCanceled(true);
         p.setHealth(1);
         p.getPersistentData().putInt(TIMER, DURATION);
@@ -159,6 +153,7 @@ final class FeralDowned {
         FeralImplants.syncDowned(p, false);
         if (recovered) {
             p.setHealth(p.getMaxHealth());
+            if (hasFang(p)) dev.xgeneration.deadpool.Deadpool.restoreLimbs(p);
             PROTECTED.put(p, p.tickCount + 25);
             notice(p, "up");
         }
@@ -185,7 +180,6 @@ final class FeralDowned {
     private static void onAttack(LivingAttackEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || normalDeath(event.getSource())) return;
         if (remaining(p) > 0) {
-            if (!fangDowned(p)) FeralBurn.downedHit(p,event.getSource(),event.getAmount());
             event.setCanceled(true);
         } else if (PROTECTED.getOrDefault(p, 0) > p.tickCount) event.setCanceled(true);
     }
@@ -197,7 +191,6 @@ final class FeralDowned {
         // Vanilla hunger healing grants 1 HP per pulse. Don't let a full food bar rescue a downed player.
         // A regeneration potion can help with its smaller pulses; an instant-heal potion grants 4/8 HP.
         if (!Float.isFinite(amount) || amount <= 0 || (amount <= 1 && !p.hasEffect(MobEffects.REGENERATION))) return;
-        if (!fangDowned(p)) FeralBurn.externalAid(p,amount);
         int remaining = Math.max(1, remaining(p) - Math.round(Math.min(20f, amount) * 20));
         p.getPersistentData().putInt(TIMER, remaining);
         if (remaining == 1) finish(p, true);

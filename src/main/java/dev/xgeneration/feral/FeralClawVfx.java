@@ -7,7 +7,10 @@ import java.util.WeakHashMap;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkEvent;
@@ -24,7 +27,21 @@ public final class FeralClawVfx {
 
     private FeralClawVfx() {}
 
-    static void register() {
+    private static final DeferredRegister<SoundEvent> SOUNDS =
+        DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, XGeneration.ID);
+    private static final Supplier<SoundEvent> METAL_SWIPE = sound("feral.metal_swipe");
+    static final Supplier<SoundEvent> METAL_EXTEND = sound("feral.metal_extend");
+    static final Supplier<SoundEvent> METAL_RETRACT = sound("feral.metal_retract");
+    static final Supplier<SoundEvent> METAL_SPIN = sound("feral.metal_spin");
+    static final Supplier<SoundEvent> METAL_POUNCE = sound("feral.metal_pounce");
+    static final Supplier<SoundEvent> METAL_IMPACT = sound("feral.metal_impact");
+
+    private static Supplier<SoundEvent> sound(String name) {
+        return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(XGeneration.id(name)));
+    }
+
+    static void register(net.minecraftforge.eventbus.api.IEventBus bus) {
+        SOUNDS.register(bus);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(FeralClawVfx::sampleSprint);
         CHANNEL.registerMessage(0, Request.class, (m,b)->{}, b->new Request(), Request::handle,
             Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -97,10 +114,15 @@ public final class FeralClawVfx {
         boolean right=last==null||!last.right;
         boolean running=fang?beastSprintSwing(p):p.isSprinting();
         LAST.put(p,new Swing(now,right));
-        p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),SoundEvents.PLAYER_ATTACK_SWEEP,
-                SoundSource.PLAYERS,fang?.7f:.64f,right?(fang?1.14f:1.28f):(fang?1.02f:1.16f));
-        if(!fang)p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),SoundEvents.TRIDENT_THROW,
-                SoundSource.PLAYERS,.25f,right?1.63f:1.47f);
+        if (!fang && FeralImplants.material(p) != null) {
+            p.serverLevel().playSound(null, p.getX(), p.getEyeY()-.16, p.getZ(), METAL_SWIPE.get(),
+                SoundSource.PLAYERS, .78f, right ? 1.04f : .97f);
+        } else {
+            p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),SoundEvents.PLAYER_ATTACK_SWEEP,
+                    SoundSource.PLAYERS,fang?.7f:.64f,right?(fang?1.14f:1.28f):(fang?1.02f:1.16f));
+            if(!fang)p.serverLevel().playSound(null,p.getX(),p.getEyeY()-.16,p.getZ(),SoundEvents.TRIDENT_THROW,
+                    SoundSource.PLAYERS,.25f,right?1.63f:1.47f);
+        }
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
                 new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,fang,false,fang,0,sweepReach));
         return new Style(right,running);

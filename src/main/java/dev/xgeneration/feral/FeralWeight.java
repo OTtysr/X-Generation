@@ -10,7 +10,7 @@ import net.minecraft.world.item.Item;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /** Gameplay weight, not kilograms and not a proxy for claw hardness. */
-final class FeralWeight {
+public final class FeralWeight {
     static final int MAX=7;
     private static final List<TagKey<Item>> OVERRIDES=java.util.stream.IntStream.rangeClosed(1,MAX)
         .mapToObj(n->TagKey.create(Registries.ITEM,XGeneration.id("implant_weight/"+n))).toList();
@@ -24,7 +24,7 @@ final class FeralWeight {
 
     private FeralWeight(){}
 
-    static int weight(ResourceLocation id){
+    public static int weight(ResourceLocation id){
         if(id==null)return 0;
         var item=ForgeRegistries.ITEMS.getValue(id);
         var holder=item==null?null:item.builtInRegistryHolder();

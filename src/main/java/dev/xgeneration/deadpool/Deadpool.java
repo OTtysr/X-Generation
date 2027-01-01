@@ -52,6 +52,10 @@ public final class Deadpool {
     public static final float MAX_LIMB_HP = 20.0F;
     /** 常规被动缓慢自愈的间隔（刻）。 */
     public static final int REGEN_INTERVAL = 60;
+    /** 金刚狼与剑齿虎常规被动肉体自愈的间隔（刻）：每 1 秒恢复 1 点，比死侍（60 刻）快 3 倍。 */
+    public static final int FERAL_REGEN_INTERVAL = 20;
+    /** 金刚狼按住自愈技能时每刻回复的本体与各肢体生命值（10.0 HP/秒）。 */
+    public static final float FERAL_HEAL_PER_TICK = 0.50F;
     /** 死侍自愈能量上限。 */
     public static final float MAX_ENERGY = 100.0F;
     /** 启动一技能定向快修所需的最低能量。 */
@@ -60,6 +64,8 @@ public final class Deadpool {
     public static final float FAST_HEAL_ENERGY_DRAIN = 0.75F;
     /** 未启用快修时每刻自然回复的能量（5/秒，20 秒由空回满）。 */
     public static final float ENERGY_REGEN_PER_TICK = 0.25F;
+    /** 金刚狼未启用自愈时每刻自然回复的能量（7/秒，约 14.3 秒由空回满）。 */
+    public static final float FERAL_ENERGY_REGEN_PER_TICK = 0.35F;
     /** 濒死趴地自愈状态：正常 / 急速耗能回血 / 能量归零等待回满。 */
     public static final int DOWNED_NONE = 0;
     public static final int DOWNED_HEALING = 1;
@@ -124,6 +130,29 @@ public final class Deadpool {
 
     public static boolean powered(Player player) {
         return player != null && SuperpowerUtil.getSuperpowerIds(player).contains(ID);
+    }
+
+    public static boolean usesLimbRecovery(Player player) {
+        if (player == null) return false;
+        var powers = SuperpowerUtil.getSuperpowerIds(player);
+        return powers.contains(ID) || powers.contains(dev.xgeneration.feral.FeralImplants.POWER);
+    }
+
+    private static boolean hasFang(Player player) {
+        return SuperpowerUtil.getSuperpowerIds(player).contains(dev.xgeneration.feral.FangCombat.POWER);
+    }
+
+    public static boolean usesLimbDamage(Player player) {
+        return player != null && (usesLimbRecovery(player) || hasFang(player));
+    }
+
+    public static boolean spendEnergy(ServerPlayer player, float cost) {
+        if (!player.isAlive() || isDowned(player) || !usesLimbRecovery(player) || cost <= 0) return false;
+        float available = energy(player);
+        if (available + 0.0001F < cost) return false;
+        storeEnergy(player, available - cost);
+        DeadpoolNet.sync(player);
+        return true;
     }
 
     public static float current(ServerPlayer player, Limb limb) {
@@ -223,7 +252,7 @@ public final class Deadpool {
      */
     public static boolean startFastHeal(ServerPlayer player, Limb limb) {
         if (player == null || limb == null || !player.isAlive() || player.isSpectator()
-            || !powered(player) || isDowned(player)) {
+            || !canLoseLimbs(player) || isDowned(player)) {
             return false;
         }
         if (current(player, limb) >= limb.max()) {
@@ -277,10 +306,21 @@ public final class Deadpool {
             heal.changed() || exhausted || Math.abs(nextEnergy - clampedEnergy) > 0.001F);
     }
 
+    /** 返回被动肢体自愈间隔（刻）：金刚狼与剑齿虎恢复更快，死侍保持默认节奏。 */
+    static int limbRegenInterval(boolean feralOrFang) {
+        return feralOrFang ? FERAL_REGEN_INTERVAL : REGEN_INTERVAL;
+    }
+
     /** 未启用快修时每刻平滑回复能量。 */
     static float stepPassiveEnergyRegen(float currentEnergy) {
+        return stepPassiveEnergyRegen(currentEnergy, false);
+    }
+
+    /** 未启用快修时每刻平滑回复能量；金刚狼拥有更快的能量回复速度。 */
+    static float stepPassiveEnergyRegen(float currentEnergy, boolean feral) {
         float e = Mth.clamp(currentEnergy, 0.0F, MAX_ENERGY);
-        return e >= MAX_ENERGY ? MAX_ENERGY : Math.min(MAX_ENERGY, e + ENERGY_REGEN_PER_TICK);
+        float rate = feral ? FERAL_ENERGY_REGEN_PER_TICK : ENERGY_REGEN_PER_TICK;
+        return e >= MAX_ENERGY ? MAX_ENERGY : Math.min(MAX_ENERGY, e + rate);
     }
 
     /** 死侍濒死趴地复苏的单刻纯状态结果。 */
@@ -340,9 +380,13 @@ public final class Deadpool {
         return limb != null && DeadpoolLimbDamage.isExtremity(limb) && hp <= SEVERED_HP;
     }
 
-    /** 该肢体的服务端血量是否已经处于真实断离状态（仅四肢有效）。 */
+    /** 金刚狼的骨架始终完整，即使同时拥有死侍能力。 */
+    public static boolean canLoseLimbs(Player player) {
+        return powered(player) && !dev.xgeneration.feral.FeralImplants.hasPower(player) && !hasFang(player);
+    }
+
     public static boolean isSevered(ServerPlayer player, Limb limb) {
-        return player != null && isSeveredHp(limb, current(player, limb));
+        return player != null && isSeveredHp(limb, current(player, limb)) && canLoseLimbs(player);
     }
 
     /** 返回指定模型左右手臂对应的交互手，非手臂返回 {@code null}。 */
@@ -412,32 +456,32 @@ public final class Deadpool {
     @SubscribeEvent
     public static void onInteract(PlayerInteractEvent event) {
         if (event.getLevel().isClientSide || event.getHand() == null) return;
-        if (!(event.getEntity() instanceof ServerPlayer player) || !powered(player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || !usesLimbRecovery(player)) return;
         if (isDowned(player)) {
             event.setCanceled(true);
             return;
         }
         Limb arm = limbForHand(player, event.getHand());
-        if (blocksArmAction(true, arm, current(player, arm))) event.setCanceled(true);
+        if (blocksArmAction(canLoseLimbs(player), arm, current(player, arm))) event.setCanceled(true);
     }
 
     @SubscribeEvent
     public static void onAttack(AttackEntityEvent event) {
         if (event.getEntity().level().isClientSide) return;
-        if (!(event.getEntity() instanceof ServerPlayer player) || !powered(player)) return;
+        if (!(event.getEntity() instanceof ServerPlayer player) || !usesLimbRecovery(player)) return;
         if (isDowned(player)) {
             event.setCanceled(true);
             return;
         }
         Limb arm = limbForHand(player, InteractionHand.MAIN_HAND);
-        if (blocksArmAction(true, arm, current(player, arm))) event.setCanceled(true);
+        if (blocksArmAction(canLoseLimbs(player), arm, current(player, arm))) event.setCanceled(true);
     }
 
     /** 趴地复苏期间免疫普通伤害（虚空与 /kill 等穿透无敌的伤害仍正常生效，防止卡死）。 */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onAttackedWhileDowned(LivingAttackEvent event) {
         if (event.getEntity().level().isClientSide || !(event.getEntity() instanceof ServerPlayer player)) return;
-        if (!powered(player) || !isDowned(player)) return;
+        if (!usesLimbRecovery(player) || !isDowned(player)) return;
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         event.setCanceled(true);
     }
@@ -449,7 +493,7 @@ public final class Deadpool {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onDeath(LivingDeathEvent event) {
         if (event.getEntity().level().isClientSide || !(event.getEntity() instanceof ServerPlayer player)) return;
-        if (!powered(player) || player.isSpectator() || player.isCreative()) return;
+        if (!usesLimbRecovery(player) || player.isSpectator() || player.isCreative()) return;
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         event.setCanceled(true);
         player.setHealth(1.0F);
@@ -470,7 +514,7 @@ public final class Deadpool {
     @SubscribeEvent
     public static void startTracking(PlayerEvent.StartTracking event) {
         if (event.getEntity() instanceof ServerPlayer tracker && event.getTarget() instanceof ServerPlayer tracked) {
-            if (tracker != tracked && powered(tracked)) DeadpoolNet.syncTo(tracker, tracked);
+            if (tracker != tracked && usesLimbDamage(tracked)) DeadpoolNet.syncTo(tracker, tracked);
         }
     }
 
@@ -504,7 +548,7 @@ public final class Deadpool {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onHurt(LivingHurtEvent event) {
         if (event.getEntity().level().isClientSide || !(event.getEntity() instanceof ServerPlayer player)) return;
-        if (!powered(player) || player.isSpectator() || player.isCreative()) return;
+        if (!usesLimbDamage(player) || player.isSpectator() || player.isCreative()) return;
         DamageSource source = event.getSource();
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
         if (isDowned(player)) {
@@ -513,6 +557,9 @@ public final class Deadpool {
         }
         float amount = event.getAmount();
         if (amount <= 0f) return;
+        if (hasFang(player)) {
+            dev.xgeneration.feral.FangCombat.recordInjury(player);
+        }
         Limb limb = chooseLimb(player, source);
         float hp = current(player, limb);
         float absorbed = Math.min(hp, amount);
@@ -520,7 +567,7 @@ public final class Deadpool {
         store(player, limb, nextHp);
         float remaining = amount - absorbed;
         boolean changed = absorbed > 0f;
-        if (absorbed > 0f && DeadpoolLimbDamage.isExtremity(limb) && hp > SEVERED_HP && nextHp <= SEVERED_HP) {
+        if (absorbed > 0f && DeadpoolLimbDamage.isExtremity(limb) && hp > SEVERED_HP && nextHp <= SEVERED_HP && canLoseLimbs(player)) {
             onSevered(player, limb);
         }
         // 四肢已被打空（0 血）后，溢出伤害优先传导至躯干，避免持续砍打空血手脚时躯干始终完好无损。
@@ -720,10 +767,43 @@ public final class Deadpool {
         return tMin;
     }
 
+    private static boolean recoverLimbs(ServerPlayer player, boolean feral) {
+        boolean dirty = false;
+        if (player.level().getGameTime() % limbRegenInterval(feral) == 0) {
+            for (Limb limb : Limb.values()) {
+                float hp = current(player, limb);
+                if (hp < limb.max()) {
+                    store(player, limb, Math.min(limb.max(), hp + 1.0F));
+                    dirty = true;
+                }
+            }
+        }
+        return dirty;
+    }
+
+    public static void restoreLimbs(ServerPlayer player) {
+        for (Limb limb : Limb.values()) store(player, limb, limb.max());
+        DeadpoolNet.sync(player);
+    }
+
     @SubscribeEvent
     public static void regen(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) return;
-        if (!player.isAlive() || !powered(player)) {
+        boolean recovery = usesLimbRecovery(player);
+        if (player.isAlive() && !recovery && hasFang(player)) {
+            // Fang keeps its own stamina and limited revivals.
+            var data = player.getPersistentData();
+            boolean changed = data.contains(DOWNED_KEY) || data.contains(FAST_HEAL_LIMB_KEY) || data.contains(ENERGY_KEY);
+            if (changed) {
+                if (data.contains(DOWNED_KEY) && player.getForcedPose() == Pose.SWIMMING) player.setForcedPose(null);
+                clearFastHeal(player);
+                data.remove(DOWNED_KEY);
+                data.remove(ENERGY_KEY);
+            }
+            if (recoverLimbs(player, true) || changed) DeadpoolNet.sync(player);
+            return;
+        }
+        if (!player.isAlive() || !recovery) {
             if (player.getForcedPose() == Pose.SWIMMING && player.getPersistentData().contains(DOWNED_KEY)) {
                 player.setForcedPose(null);
             }
@@ -777,7 +857,30 @@ public final class Deadpool {
         boolean dirty = false;
         boolean energySyncDue = false;
         int fastOrdinal = fastHealLimbOrdinal(player);
-        if (fastOrdinal >= 0) {
+        boolean feral = dev.xgeneration.feral.FeralImplants.hasPower(player);
+        if (feral && fastOrdinal >= 0) {
+            clearFastHeal(player);
+            fastOrdinal = -1;
+            dirty = true;
+        }
+        boolean held = feral && !player.isSpectator() && net.threetag.palladium.power.ability.AbilityUtil
+            .isEnabled(player, dev.xgeneration.feral.FeralImplants.POWER, "heal");
+        boolean healed = false;
+        if (held && energy(player) >= FAST_HEAL_ENERGY_DRAIN) {
+            float before = player.getHealth();
+            if (before < player.getMaxHealth()) player.heal(FERAL_HEAL_PER_TICK);
+            healed = player.getHealth() > before;
+            for (Limb limb : Limb.values()) {
+                float hp = current(player, limb);
+                if (hp >= limb.max()) continue;
+                store(player, limb, Math.min(limb.max(), hp + FERAL_HEAL_PER_TICK));
+                healed = true;
+            }
+        }
+        if (healed) {
+            storeEnergy(player, energy(player) - FAST_HEAL_ENERGY_DRAIN);
+            dirty = true;
+        } else if (fastOrdinal >= 0) {
             Limb target = Limb.values()[fastOrdinal];
             var data = player.getPersistentData();
             float prevHp = current(player, target);
@@ -800,22 +903,14 @@ public final class Deadpool {
         } else {
             float prevEnergy = energy(player);
             if (prevEnergy < MAX_ENERGY) {
-                float nextEnergy = stepPassiveEnergyRegen(prevEnergy);
+                float nextEnergy = stepPassiveEnergyRegen(prevEnergy, feral);
                 storeEnergy(player, nextEnergy);
                 if (nextEnergy >= MAX_ENERGY || player.tickCount % 2 == 0) {
                     dirty = true;
                 }
             }
         }
-        if (player.level().getGameTime() % REGEN_INTERVAL == 0) {
-            for (Limb limb : Limb.values()) {
-                float hp = current(player, limb);
-                if (hp < limb.max()) {
-                    store(player, limb, Math.min(limb.max(), hp + 1.0F));
-                    dirty = true;
-                }
-            }
-        }
+        dirty |= recoverLimbs(player, feral || hasFang(player));
         if (player.level().getGameTime() % 8L == 0L) {
             boolean leftLeg = isSevered(player, Limb.LEFT_LEG);
             boolean rightLeg = isSevered(player, Limb.RIGHT_LEG);
@@ -839,7 +934,7 @@ public final class Deadpool {
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            if (powered(player)) DeadpoolNet.sync(player);
+            if (usesLimbDamage(player)) DeadpoolNet.sync(player);
             else clearStoredState(player.getPersistentData());
         }
     }

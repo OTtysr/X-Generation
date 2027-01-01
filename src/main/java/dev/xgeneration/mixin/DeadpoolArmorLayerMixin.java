@@ -20,17 +20,17 @@ import java.util.Deque;
  */
 @Mixin(HumanoidArmorLayer.class)
 abstract class DeadpoolArmorLayerMixin {
-    private static final Deque<float[]> xgeneration$savedScales = new ArrayDeque<>();
-    /** 无缩放变化时压栈的哨兵：armorScalesFor 对非死侍或未断肢返回 null，ArrayDeque 不允许 null。 */
-    private static final float[] xgeneration$NO_SCALE = new float[dev.xgeneration.deadpool.Deadpool.Limb.values().length];
+    private static final Deque<DeadpoolDamageRenderer.ArmorState> xgeneration$savedStates = new ArrayDeque<>();
+    /** 无状态变化时压栈的哨兵：ArrayDeque 不允许 null。 */
+    private static final DeadpoolDamageRenderer.ArmorState xgeneration$NO_STATE = new DeadpoolDamageRenderer.ArmorState();
 
     @Inject(method = "renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V",
         at = @At("HEAD"))
     private void xgeneration$deadpoolArmorBegin(PoseStack pose, MultiBufferSource buffers, LivingEntity entity,
                                                 EquipmentSlot slot, int light, HumanoidModel<?> model,
                                                 CallbackInfo ci) {
-        float[] saved = DeadpoolDamageRenderer.armorScalesFor(entity, model);
-        xgeneration$savedScales.push(saved == null ? xgeneration$NO_SCALE : saved);
+        DeadpoolDamageRenderer.ArmorState saved = DeadpoolDamageRenderer.beginArmorPiece(entity, slot, model);
+        xgeneration$savedStates.push(saved == null ? xgeneration$NO_STATE : saved);
     }
 
     @Inject(method = "renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V",
@@ -38,7 +38,9 @@ abstract class DeadpoolArmorLayerMixin {
     private void xgeneration$deadpoolArmorEnd(PoseStack pose, MultiBufferSource buffers, LivingEntity entity,
                                               EquipmentSlot slot, int light, HumanoidModel<?> model,
                                               CallbackInfo ci) {
-        float[] saved = xgeneration$savedScales.isEmpty() ? null : xgeneration$savedScales.pop();
-        DeadpoolDamageRenderer.restoreArmorScales(model, saved);
+        DeadpoolDamageRenderer.ArmorState saved = xgeneration$savedStates.isEmpty() ? null : xgeneration$savedStates.pop();
+        if (saved != null && saved != xgeneration$NO_STATE) {
+            DeadpoolDamageRenderer.endArmorPiece(model, saved);
+        }
     }
 }

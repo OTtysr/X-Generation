@@ -1,0 +1,26 @@
+{
+  "replace": false,
+  "values": [
+    "xgeneration:deadpool_katana",
+    "xgeneration:desert_eagle",
+    "xgeneration:shotgun",
+    "xgeneration:gatling",
+    "xgeneration:frag_grenade",
+    {
+      "id": "tacz:modern_kinetic_gun",
+      "required": false
+    },
+    {
+      "id": "#forge:guns",
+      "required": false
+    },
+    {
+      "id": "#c:guns",
+      "required": false
+    },
+    {
+      "id": "#forge:weapons",
+      "required": false
+    }
+  ]
+}

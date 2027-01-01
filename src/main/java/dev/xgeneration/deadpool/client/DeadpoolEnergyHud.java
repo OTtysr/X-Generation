@@ -64,7 +64,7 @@ public final class DeadpoolEnergyHud {
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         var player = Minecraft.getInstance().player;
-        if (player == null || !Deadpool.powered(player)) {
+        if (player == null || !Deadpool.usesLimbRecovery(player)) {
             clear();
         }
     }
@@ -78,7 +78,7 @@ public final class DeadpoolEnergyHud {
             || mc.options.hideGui || mc.screen != null && !(mc.screen instanceof ChatScreen)) {
             return;
         }
-        if (!Deadpool.powered(player)) return;
+        if (!Deadpool.usesLimbRecovery(player)) return;
         var pos = PalladiumConfig.Client.ABILITY_BAR_POSITION.get();
         if (pos == Position.HIDDEN) return;
         if (pos == Position.BOTTOM_RIGHT && mc.screen instanceof ChatScreen) {

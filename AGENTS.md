@@ -4,7 +4,7 @@
 
 ## @OTtysr 的开发工具
 
-后续《X世代》开发默认使用 XG ModEngine SDK 0.8.0。本机路径为 `D:\CodexProjects\XG-ModEngine-SDK-0.8.0`。先查 SDK 的 `AGENT_START_HERE.md` 和对应功能文档，角色模型、动作、第一人称持物和接触检测优先复用 SDK。接入前检查项目已有运行时，避免重复加载。战斗判定由服务端负责，实机测试沿用下方原项目流程。
+后续《X世代》开发默认使用 XG ModEngine SDK 0.10.0 Agent Lite。本机路径为 `D:\CodexProjects\XG-ModEngine-SDK-0.10.0`。先查 SDK 的 `AGENT_START_HERE.md` 和对应功能文档，角色模型、动作、第一人称持物和接触检测优先复用 SDK。接入前检查项目已有运行时，避免重复加载。战斗判定由服务端负责，实机测试沿用下方原项目流程。
 
 ## 新增角色或技能：先查跨角色联动
 

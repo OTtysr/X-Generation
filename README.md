@@ -14,7 +14,7 @@
 
 | 内容 | 本次主线进度 |
 | :--- | :--- |
-| [死侍](#deadpool) | 部位损伤、定向快速自愈、电影版战衣、背部六槽武器挂架与武士刀 |
+| [死侍](#deadpool) | 部位损伤、定向快速自愈、电影版战衣、五槽武器挂架与武士刀 |
 | [琴·葛蕾](#jean-grey) | X 基因能力、念力操控、两种攻击形式、心灵错乱、念力重压场、念力飞行 |
 | [红坦克](#juggernaut) | 邪神红宝石、DMC 与圆盔套装、重装变身及既有重击玩法 |
 | [裂牙与金刚狼](#裂牙fang) | 新增剑齿虎强化体型、战衣、野性能力，更新双角色爪击动作与判定 |
@@ -47,14 +47,6 @@
 
 - [红坦克圆盔套装与邪神红宝石：12 月 27 日穿戴 QA](art/characters/gallery/development-20261226-29/juggernaut-armor-qa.png)（开发测试混合能力场景，非最终纯红坦克造型；头部穿模仍待复查）。
 
-<details><summary>较早的万磁王与幻影猫实机演示</summary>
-
-| 万磁王 · 原生飞行动态披风 | 幻影猫 · 虚化视野 |
-| :---: | :---: |
-| [![万磁王实际 Palladium 横飞披风效果](art/characters/gallery/magneto-cape-flight-game.png)](art/characters/gallery/magneto-cape-flight-game.png) | [![幻影猫虚化后可从方块内看到外界](art/characters/gallery/shadowcat-phase-view.png)](art/characters/gallery/shadowcat-phase-view.png) |
-
-</details>
-
 ## 角色图鉴
 
 以下是已有的角色图鉴及历史战衣、实体模型素材。近期新能力的实际画面见上方最新开发实机；点击图片查看大图，非实机项目标注为模型预览。
@@ -75,13 +67,6 @@
 | :---: | :---: | :---: |
 | [![暴风女白金和黑色电影战衣实机](art/characters/gallery/storm-97-movie-card.png)](art/characters/gallery/storm-97-movie.png) | [![幻影猫经典黑黄和蓝黑忍者战衣实机](art/characters/gallery/shadowcat-suits-card.png)](art/characters/gallery/shadowcat-classic.png) | [![黑蝠王游戏中展开双翼](art/characters/gallery/black-bolt-game-card.png)](art/characters/gallery/black-bolt-game.png) |
 | [披风背面](art/characters/gallery/storm-capes.png) · 风雷切换 | [忍者实机](art/characters/gallery/shadowcat-ninja.png) · 虚化穿墙 | [展翼模型](art/characters/black-bolt/flight.png) · 准声波 |
-
-### 战衣与召唤物模型
-
-| 万磁王 · 经典97 | 凤凰镭射眼 · 凤凰融合 | 秘客 · 地狱恶魔 |
-| :---: | :---: | :---: |
-| [![万磁王经典97游戏模型预览](art/characters/gallery/magneto-model-card.png)](art/characters/magneto-suits/preview-final.png) | [![凤凰镭射眼战衣模型预览](art/characters/gallery/phoenix-cyclops-model-card.png)](art/characters/gallery/phoenix-cyclops-model-card.png) | [![秘客的地狱恶魔召唤物模型预览](art/characters/gallery/magik-limbo-demon-model-card.png)](art/characters/magik/demon/Magik-Limbo-Demon-Preview.png) |
-| [四套战衣实机](art/characters/gallery/magneto-four-suits-game.png) · 磁力操控 | [黑凤凰战衣模型](art/characters/gallery/phoenix-cyclops-dark-model-card.png) · 凤凰融合路线 | 召唤物模型预览 · 灵魂剑和地狱传送门 |
 
 ### 更多战衣与能力展示
 
@@ -164,7 +149,7 @@
 | **[快银](#快银quicksilver)** | 开启神速力后 Ctrl+滚轮切换 6 档速度；2 档起水上疾跑与贴墙跑，蹲下+空格蓄力起跑；左键 6 段实体连击，右键双手双龙卷风；多人联机同步走墙与右键吹风。 |
 | **镭射眼** | 戴红石英护目镜调功率，管住过热。 |
 | **黑蝠王** | 开展翼飞行、准声波；通过泰瑞根路线觉醒。 |
-| **[死侍](#deadpool)** | 部位损伤与定向自愈；电影版战衣、六槽背部挂架、单持与双持武士刀。 |
+| **[死侍](#deadpool)** | 部位损伤与定向自愈；电影版战衣、五槽武器挂架、单持与双持武士刀。 |
 | **[琴·葛蕾](#jean-grey)** | 念力飞行、储弹/体素流两种攻击方式、念力护盾、心灵干扰与重力压制。 |
 | **[红坦克](#juggernaut)** | 背包持有邪神红宝石即获得能力；重装变身、抓取、砸地、冲撞与怒吼。 |
 
@@ -173,7 +158,7 @@
 ## 死侍（Deadpool）
 
 - **定向快速自愈**：通过纸娃娃界面选择指定受伤部位恢复，配套部位损伤表现与能量反馈。对应基因能力 ID 为 `xgeneration:deadpool`。
-- **背部武器挂架**：短按将主手物品收至空槽，长按打开可旋转的三维装备界面，支持六个槽位查看与取用。
+- **武器挂架**有两个背部刀架和三个枪袋（左右腰侧、右小腿）。短按收纳主手武器，长按打开三维界面，左键存入、取用或交换。死侍穿齐战衣可用，装备 Curios 死侍腰带也可独立使用。腰带和胸甲分别保存物品，优先使用腰带。
 - **装备**：电影版面罩、战衣、护腿与靴子，以及单持/双持武士刀和交替挥击动作。当前为 1 月 1 日主线源码内容，尚未随新发布包发行。
 
 <a id="jean-grey"></a>
@@ -195,7 +180,7 @@
 
 ## 新增游戏道具
 
-本轮主线新增独立的游戏内镀铬武器系列（沙漠之鹰、乌兹、泵动霰弹枪、加特林、破片手雷）、死侍武士刀及相应的第一/第三人称模型和动作层。相关开发文档见 [沙漠之鹰](docs/weapons/desert-eagle-fps-feel.md)、[乌兹](docs/weapons/uzi.md)、[霰弹枪](docs/weapons/shotgun.md)、[加特林](docs/weapons/gatling.md)、[手雷](docs/weapons/grenade.md)。这些属于开发中的游戏内容，完整实机体验和联动平衡未全部验证。
+本轮主线新增独立的游戏内镀铬武器系列（沙漠之鹰（支持双持）、泵动霰弹枪、加特林、破片手雷）、死侍武士刀及相应的第一/第三人称模型和动作层。相关开发文档见 [沙漠之鹰](docs/weapons/desert-eagle-fps-feel.md)、[霰弹枪](docs/weapons/shotgun.md)、[加特林](docs/weapons/gatling.md)、[手雷](docs/weapons/grenade.md)。这些属于开发中的游戏内容，完整实机体验和联动平衡未全部验证。
 
 ## 快银（Quicksilver）
 

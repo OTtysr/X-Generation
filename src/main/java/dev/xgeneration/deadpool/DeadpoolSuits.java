@@ -39,6 +39,9 @@ public final class DeadpoolSuits {
         ArmorItem.Type.HELMET, ArmorItem.Type.CHESTPLATE, ArmorItem.Type.LEGGINGS, ArmorItem.Type.BOOTS
     };
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, XGeneration.ID);
+    public static final RegistryObject<Item> BELT = ITEMS.register("deadpool_belt",
+        () -> new Item(new Item.Properties().stacksTo(1)));
+    static final boolean HAS_CURIOS = net.minecraftforge.fml.ModList.get().isLoaded("curios");
     private static final DeferredRegister<ConditionSerializer> CONDITIONS =
         DeferredRegister.create(ConditionSerializer.REGISTRY.getRegistryKey(), XGeneration.ID);
     public static final RegistryObject<ConditionSerializer> SUIT_CONDITION =
@@ -59,6 +62,7 @@ public final class DeadpoolSuits {
     public static void register(IEventBus bus) {
         ITEMS.register(bus);
         CONDITIONS.register(bus);
+        if (HAS_CURIOS) DeadpoolBelt.register();
     }
 
     /** 是否穿戴完整死侍套装（头盔、胸甲、护腿、靴子四件齐备）。 */
@@ -71,6 +75,7 @@ public final class DeadpoolSuits {
     }
 
     public static void fillTab(CreativeModeTab.Output output) {
+        if (HAS_CURIOS) output.accept(BELT.get());
         PIECES.forEach(piece -> output.accept(piece.get()));
     }
 

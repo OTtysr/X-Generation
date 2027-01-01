@@ -14,6 +14,7 @@ public final class DeadpoolFastHealChecks {
         checkSpringAndBezierCurve();
         checkFastHealProgression();
         checkFastHealEnergyDrainAndRegen();
+        checkFeralFasterRecovery();
         checkDownedReviveCycle();
         checkLimbDamageStages();
         checkVisualDamageRecovery();
@@ -226,6 +227,36 @@ public final class DeadpoolFastHealChecks {
         float e = 0.0F;
         for (int i = 0; i < 450; i++) e = Deadpool.stepPassiveEnergyRegen(e);
         assertEq("energyRegen.full", e, Deadpool.MAX_ENERGY);
+    }
+
+    private static void checkFeralFasterRecovery() {
+        // 金刚狼与剑齿虎被动肢体自愈间隔（20 刻）显著短于死侍（60 刻），且死侍默认间隔保持不变。
+        assertEq("feral.regenInterval", Deadpool.limbRegenInterval(true), Deadpool.FERAL_REGEN_INTERVAL);
+        assertEq("feral.regenInterval.value", Deadpool.FERAL_REGEN_INTERVAL, 20);
+        assertEq("deadpool.regenInterval", Deadpool.limbRegenInterval(false), Deadpool.REGEN_INTERVAL);
+        if (Deadpool.FERAL_REGEN_INTERVAL >= Deadpool.REGEN_INTERVAL) {
+            throw new AssertionError("feral regen interval should be faster than default");
+        }
+        if (Deadpool.FERAL_HEAL_PER_TICK < 0.50F) {
+            throw new AssertionError("feral active heal per tick should be boosted: " + Deadpool.FERAL_HEAL_PER_TICK);
+        }
+
+        // 金刚狼能量被动回复快于死侍，且同样封顶 MAX_ENERGY。
+        float feralStep = Deadpool.stepPassiveEnergyRegen(0.0F, true);
+        float baseStep = Deadpool.stepPassiveEnergyRegen(0.0F, false);
+        if (feralStep <= baseStep) {
+            throw new AssertionError("feral energy regen should exceed baseline: feral=" + feralStep + " base=" + baseStep);
+        }
+        float e = 0.0F;
+        int ticks = 0;
+        while (e < Deadpool.MAX_ENERGY && ticks < 400) {
+            e = Deadpool.stepPassiveEnergyRegen(e, true);
+            ticks++;
+        }
+        assertEq("feral.energyFull", e, Deadpool.MAX_ENERGY);
+        if (ticks >= 400) {
+            throw new AssertionError("feral energy regen did not finish faster than baseline: ticks=" + ticks);
+        }
     }
 
     private static void checkDownedReviveCycle() {

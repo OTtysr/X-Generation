@@ -1,12 +1,17 @@
 package dev.xgeneration.weapon;
 
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.deadpool.Deadpool;
+import dev.xgeneration.magneto.MagnetoTaCZ;
 import dev.xgeneration.weapon.client.DeadpoolKatanaClient;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -16,11 +21,18 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -34,13 +46,16 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import org.joml.Vector3f;
 
@@ -54,10 +69,22 @@ public final class DeadpoolKatana {
 
     public static final RegistryObject<Item> ITEM = ITEMS.register("deadpool_katana", KatanaItem::new);
 
+    public static final RegistryObject<Item> TEMPLATE = ITEMS.register("katana_template", () -> new Item(new Item.Properties()) {
+        @Override
+        public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
+            tooltip.add(Component.translatable("item.xgeneration.katana_blade.desc").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    });
+    public static final RegistryObject<Item> HILT = ITEMS.register("katana_hilt", PartItem::new);
+    public static final RegistryObject<Item> BLADE = ITEMS.register("katana_blade", PartItem::new);
+
     private static final String NEXT_LEFT_KEY = "xgeneration.deadpool_katana.next_left";
     private static final String NEXT_RIGHT_KEY = "xgeneration.deadpool_katana.next_right";
     private static final String NEXT_ANY_KEY = "xgeneration.deadpool_katana.next_any";
     private static final String LAST_HAND_KEY = "xgeneration.deadpool_katana.last_hand";
+    private static final String DEFLECT_UNTIL_KEY = "xgeneration.deadpool_katana.deflect_until";
+    private static final String FATIGUE_KEY = "xgeneration.deadpool_katana.fatigue";
+    private static final String LAST_SWING_TICK_KEY = "xgeneration.deadpool_katana.last_swing_tick";
     private static final DustParticleOptions BLOOD_SLASH =
         new DustParticleOptions(new Vector3f(0.68F, 0.04F, 0.04F), 1.05F);
 
@@ -65,10 +92,14 @@ public final class DeadpoolKatana {
 
     public static void init(IEventBus modBus) {
         ITEMS.register(modBus);
+        KatanaForge.register(modBus);
         DeadpoolKatanaNet.register();
     }
 
     public static void fillTab(CreativeModeTab.Output output) {
+        output.accept(TEMPLATE.get());
+        output.accept(HILT.get());
+        output.accept(BLADE.get());
         output.accept(ITEM.get());
     }
 
@@ -84,6 +115,11 @@ public final class DeadpoolKatana {
         return player != null && (isKatana(player.getMainHandItem()) || isKatana(player.getOffhandItem()));
     }
 
+    /** 只有持有死侍能力的玩家才能使用武士刀连击与双持独立斩击；其他玩家按普通近战武器结算。 */
+    public static boolean canUseCombo(Player player) {
+        return Deadpool.powered(player);
+    }
+
     /** 将物理左右手映射为该玩家对应的主手/副手（兼容左撇子设置）。 */
     public static InteractionHand handForPhysicalSide(Player player, boolean physicalRight) {
         boolean mainIsRight = player == null || player.getMainArm() == HumanoidArm.RIGHT;
@@ -92,13 +128,11 @@ public final class DeadpoolKatana {
 
     /** 服务端处理物理左手或右手的武士刀挥砍请求。 */
     public static void handleSlash(ServerPlayer player, boolean physicalRight, int rawCombo) {
-        if (player == null || !player.isAlive() || player.isSpectator()) return;
+        if (player == null || !player.isAlive() || player.isSpectator() || !canUseCombo(player)) return;
         // 死侍联动：趴地复苏或对应手臂已断离时禁止该手挥刀。
-        if (Deadpool.powered(player)) {
-            if (Deadpool.isDowned(player)) return;
-            Deadpool.Limb arm = physicalRight ? Deadpool.Limb.RIGHT_ARM : Deadpool.Limb.LEFT_ARM;
-            if (Deadpool.blocksArmAction(true, arm, Deadpool.current(player, arm))) return;
-        }
+        if (Deadpool.isDowned(player)) return;
+        Deadpool.Limb arm = physicalRight ? Deadpool.Limb.RIGHT_ARM : Deadpool.Limb.LEFT_ARM;
+        if (Deadpool.blocksArmAction(true, arm, Deadpool.current(player, arm))) return;
 
         InteractionHand hand = handForPhysicalSide(player, physicalRight);
         if (!isKatana(player.getItemInHand(hand))) return;
@@ -109,13 +143,25 @@ public final class DeadpoolKatana {
         if (now < data.getLong(handKey) || now < data.getLong(NEXT_ANY_KEY)) return;
 
         boolean alternating = data.contains(LAST_HAND_KEY) && data.getBoolean(LAST_HAND_KEY) != physicalRight;
-        data.putLong(handKey, now + DeadpoolKatanaFeel.HAND_COOLDOWN_TICKS);
-        data.putLong(NEXT_ANY_KEY, now + DeadpoolKatanaFeel.CROSS_HAND_STAGGER_TICKS);
+        long lastSwingTick = data.getLong(LAST_SWING_TICK_KEY);
+        long elapsedTicks = lastSwingTick > 0L ? Math.max(0L, now - lastSwingTick) : 1000L;
+        int fatigue = DeadpoolKatanaFeel.nextFatigue(data.getInt(FATIGUE_KEY), elapsedTicks);
+        data.putInt(FATIGUE_KEY, fatigue);
+        data.putLong(LAST_SWING_TICK_KEY, now);
+        // 服务端留 1 刻网络抖动容差，防止客户端合法连招被 1 刻延迟误吞。
+        int weight = KatanaForge.weight(player.getItemInHand(hand));
+        int handCd = Math.max(1, DeadpoolKatanaFeel.handCooldownTicks(fatigue, weight) - 1);
+        int anyCd = Math.max(1, DeadpoolKatanaFeel.crossHandStaggerTicks(fatigue, weight) - 1);
+        data.putLong(handKey, now + handCd);
+        data.putLong(NEXT_ANY_KEY, now + anyCd);
         data.putBoolean(LAST_HAND_KEY, physicalRight);
+        if (isDualWielding(player)) {
+            data.putLong(DEFLECT_UNTIL_KEY, now + DeadpoolKatanaFeel.DEFLECT_WINDOW_TICKS);
+        }
 
         int combo = DeadpoolKatanaFeel.clampCombo(rawCombo);
         boolean critical = player.fallDistance > 0.0F && !player.onGround() && !player.onClimbable() && !player.isInWater();
-        float dmg = DeadpoolKatanaFeel.damage(combo, critical);
+        float dmg = DeadpoolKatanaFeel.damage(combo, critical, KatanaForge.bonus(player.getItemInHand(hand)));
 
         Level level = player.level();
         Vec3 eye = player.getEyePosition();
@@ -150,6 +196,9 @@ public final class DeadpoolKatana {
         }
         candidates.sort(Comparator.comparing((Candidate c) -> !c.direct).thenComparingDouble(c -> c.dist));
 
+        ItemStack sword = player.getItemInHand(hand);
+        float charge = KatanaVibration.charge(sword, player.level().getGameTime());
+        LivingEntity firstHit = null;
         boolean hitAny = false;
         boolean killedAny = false;
         int hits = 0;
@@ -165,8 +214,10 @@ public final class DeadpoolKatana {
             } else if (target.invulnerableTime > 2) {
                 target.invulnerableTime = 2;
             }
-            boolean hurt = target.hurt(player.damageSources().playerAttack(player), dmg);
+            float strike = hitAny ? dmg : Math.min(15f, dmg + charge);
+            boolean hurt = target.hurt(player.damageSources().playerAttack(player), strike);
             if (!hurt) continue;
+            if (!hitAny) firstHit = target;
             hits++;
             hitAny = true;
             player.setLastHurtMob(target);
@@ -196,6 +247,7 @@ public final class DeadpoolKatana {
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
             SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.20F, 1.78F + pitchOffset);
         if (hitAny) {
+            KatanaVibration.hit(player, hand, sword, firstHit);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.70F, 1.18F + pitchOffset * 0.5F);
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -211,6 +263,69 @@ public final class DeadpoolKatana {
         }
     }
 
+    /**
+     * 尝试用死侍双持武士刀的挥砍动作格挡一颗枪械子弹。
+     * 命中概率与正面扇区均由 {@link DeadpoolKatanaFeel#shouldDeflectBullet} 统一判定；
+     * 格挡成功时播放金属弹开音效与火星粒子并返回 {@code true}。
+     */
+    public static boolean tryDeflectBullet(LivingEntity target, Vec3 shooterOrigin, Vec3 hitPos) {
+        if (!(target instanceof ServerPlayer defender) || !defender.isAlive() || defender.isSpectator()) return false;
+        long now = defender.level().getGameTime();
+        boolean inWindow = now <= defender.getPersistentData().getLong(DEFLECT_UNTIL_KEY);
+        Vec3 look = defender.getViewVector(1.0F);
+        Vec3 toShooter = shooterOrigin != null ? shooterOrigin.subtract(defender.getEyePosition()) : look;
+        boolean frontArc = DeadpoolKatanaFeel.canDeflectAngle(look.x, look.z, toShooter.x, toShooter.z);
+        float roll = ThreadLocalRandom.current().nextFloat();
+        if (!DeadpoolKatanaFeel.shouldDeflectBullet(
+                canUseCombo(defender), isDualWielding(defender), Deadpool.isDowned(defender),
+                inWindow, frontArc, roll)) {
+            return false;
+        }
+        Vec3 sparkAt = hitPos != null ? hitPos : defender.getEyePosition().add(look.scale(0.8));
+        spawnDeflectFx(defender, sparkAt);
+        return true;
+    }
+
+    private static void spawnDeflectFx(ServerPlayer defender, Vec3 at) {
+        ThreadLocalRandom rng = ThreadLocalRandom.current();
+        if (defender.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 8, 0.16, 0.16, 0.16, 0.25);
+            sl.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 6, 0.14, 0.14, 0.14, 0.28);
+            sl.playSound(null, at.x, at.y, at.z, SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS,
+                0.55F, 1.65F + rng.nextFloat() * 0.30F);
+            sl.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS,
+                0.20F, 1.85F + rng.nextFloat() * 0.30F);
+        }
+    }
+
+    /** 判定伤害源是否来自枪械子弹（覆盖 TaCZ 与常见枪械模组的实体子弹及远程子弹伤害）。 */
+    static boolean isBulletDamage(DamageSource source) {
+        if (source == null || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || source.is(DamageTypeTags.IS_EXPLOSION) || source.is(DamageTypeTags.IS_FIRE)) {
+            return false;
+        }
+        Entity direct = source.getDirectEntity();
+        if (direct instanceof Projectile proj) {
+            String cls = proj.getClass().getName();
+            if (MagnetoTaCZ.CLASS_NAME.equals(cls)) return true;
+            String lowerCls = cls.toLowerCase(Locale.ROOT);
+            if (lowerCls.contains("bullet") || lowerCls.contains("pellet") || lowerCls.contains("shell")) return true;
+            var id = ForgeRegistries.ENTITY_TYPES.getKey(proj.getType());
+            if (id != null) {
+                String path = id.getPath().toLowerCase(Locale.ROOT);
+                if (path.contains("bullet") || path.contains("pellet") || path.contains("ammo")) return true;
+            }
+        }
+        if (source.is(DamageTypeTags.IS_PROJECTILE)) {
+            String msg = source.getMsgId();
+            if (msg != null) {
+                String lower = msg.toLowerCase(Locale.ROOT);
+                return lower.contains("bullet") || lower.contains("tacz") || lower.contains("gun");
+            }
+        }
+        return false;
+    }
+
     private static boolean hasLineOfSight(Level level, Player player, Vec3 start, Vec3 end) {
         BlockHitResult clip = level.clip(new ClipContext(
             start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
@@ -220,9 +335,13 @@ public final class DeadpoolKatana {
 
     private record Candidate(LivingEntity target, Vec3 hitPos, double dist, boolean direct) {}
 
-    public static final class KatanaItem extends Item {
-        private KatanaItem() {
-            super(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC));
+    private static class PartItem extends Item {
+        PartItem() {
+            this(new Item.Properties().stacksTo(1));
+        }
+
+        PartItem(Item.Properties properties) {
+            super(properties);
         }
 
         @Override
@@ -231,24 +350,84 @@ public final class DeadpoolKatana {
         }
 
         @Override
-        public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
-            return !player.isCreative();
+        public Optional<net.minecraft.world.inventory.tooltip.TooltipComponent> getTooltipImage(ItemStack stack) {
+            Item material = KatanaForge.material(stack);
+            return material == net.minecraft.world.item.Items.AIR ? Optional.empty() : Optional.of(new AlloyTooltip(material));
         }
 
         @Override
         public void appendHoverText(ItemStack stack, Level level, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("item.xgeneration.deadpool_katana.desc"));
+            if (!isKatana(stack) && KatanaForge.material(stack) == net.minecraft.world.item.Items.AIR)
+                tooltip.add(Component.translatable(getDescriptionId() + ".desc"));
         }
     }
 
-    /** 抑制原版近战/方块交互，确保双持时左键专注左手挥刀、右键专注右手挥刀且无双倍判定。 */
+    public record AlloyTooltip(Item material) implements net.minecraft.world.inventory.tooltip.TooltipComponent {}
+
+    public static final class KatanaItem extends PartItem {
+        private KatanaItem() {
+            super(new Item.Properties().durability(DeadpoolKatanaFeel.durability(4)).rarity(Rarity.EPIC));
+        }
+
+        @Override
+        public int getMaxDamage(ItemStack stack) {
+            return DeadpoolKatanaFeel.durability(KatanaForge.weight(stack));
+        }
+
+        @Override
+        public boolean hurtEnemy(ItemStack stack, LivingEntity target, LivingEntity attacker) {
+            if (attacker instanceof ServerPlayer player) {
+                KatanaVibration.hit(player, InteractionHand.MAIN_HAND, stack, target);
+            }
+            return true;
+        }
+
+        @Override
+        public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
+            if (slot != EquipmentSlot.MAINHAND) return super.getAttributeModifiers(slot, stack);
+            ImmutableMultimap.Builder<Attribute, AttributeModifier> builder = ImmutableMultimap.builder();
+            builder.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(
+                BASE_ATTACK_DAMAGE_UUID, "Weapon modifier", 6.0D + KatanaForge.bonus(stack), AttributeModifier.Operation.ADDITION));
+            builder.put(Attributes.ATTACK_SPEED, new AttributeModifier(
+                BASE_ATTACK_SPEED_UUID, "Weapon modifier", DeadpoolKatanaFeel.attackSpeed(KatanaForge.weight(stack)) - 4.0D, AttributeModifier.Operation.ADDITION));
+            return builder.build();
+        }
+
+        @Override
+        public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
+            return !player.isCreative();
+        }
+
+    }
+
+    /** 仅对死侍抑制原版近战/方块交互，确保双持连击无双倍判定；普通玩家保留原版武器攻击与交互。 */
     @Mod.EventBusSubscriber(modid = XGeneration.ID)
     public static final class KatanaEvents {
         private KatanaEvents() {}
 
+        @SubscribeEvent(priority = EventPriority.HIGH)
+        public static void onBulletAttack(LivingAttackEvent event) {
+            if (event.getEntity().level().isClientSide || !(event.getEntity() instanceof ServerPlayer defender)) return;
+            DamageSource source = event.getSource();
+            if (!isBulletDamage(source)) return;
+            Entity direct = source.getDirectEntity();
+            Entity attacker = source.getEntity();
+            Vec3 origin = direct != null ? direct.position()
+                : (attacker != null ? attacker.getEyePosition() : source.getSourcePosition());
+            Vec3 hitAt = direct != null ? direct.position()
+                : defender.getEyePosition().add(defender.getViewVector(1.0F).scale(0.75));
+            if (tryDeflectBullet(defender, origin, hitAt)) {
+                event.setCanceled(true);
+                if (direct instanceof Projectile proj && proj.isAlive()) {
+                    proj.discard();
+                }
+            }
+        }
+
         @SubscribeEvent
         public static void onAttackEntity(AttackEntityEvent event) {
             Player p = event.getEntity();
+            if (!canUseCombo(p)) return;
             if (isDualWielding(p) || isKatana(p.getMainHandItem())) {
                 event.setCanceled(true);
             }
@@ -257,6 +436,7 @@ public final class DeadpoolKatana {
         @SubscribeEvent
         public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
             Player p = event.getEntity();
+            if (!canUseCombo(p)) return;
             if (isDualWielding(p) || isKatana(p.getMainHandItem())) {
                 event.setCanceled(true);
             }
@@ -265,6 +445,7 @@ public final class DeadpoolKatana {
         @SubscribeEvent
         public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
             Player p = event.getEntity();
+            if (!canUseCombo(p)) return;
             if (isDualWielding(p) || (isKatana(p.getOffhandItem()) && p.getMainHandItem().isEmpty())) {
                 event.setCanceled(true);
             }
@@ -273,6 +454,7 @@ public final class DeadpoolKatana {
         @SubscribeEvent
         public static void onRightClickEntity(PlayerInteractEvent.EntityInteract event) {
             Player p = event.getEntity();
+            if (!canUseCombo(p)) return;
             if (isDualWielding(p) || (isKatana(p.getOffhandItem()) && p.getMainHandItem().isEmpty())) {
                 event.setCanceled(true);
             }

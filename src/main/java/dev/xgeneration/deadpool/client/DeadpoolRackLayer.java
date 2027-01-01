@@ -4,6 +4,10 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.deadpool.RackItems;
+import dev.xgeneration.deadpool.Deadpool;
+import dev.xgeneration.deadpool.DeadpoolRack;
+import dev.xgeneration.deadpool.DeadpoolSuits;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.client.renderer.RenderType;
@@ -38,6 +42,19 @@ import org.joml.Vector3f;
  * 世界与装备预览使用同一挂点。只显示真实库存，挂载和取放共用物品朝向。
  */
 public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+    private static final ModelPart BUCKLE = new ModelPart(java.util.List.of(
+        bar(-1.08F, 9.20F, -2.72F, 2.16F, 0.30F, 0.46F),
+        bar(-1.08F, 10.70F, -2.72F, 2.16F, 0.30F, 0.46F),
+        bar(-1.08F, 9.50F, -2.72F, 0.30F, 1.20F, 0.46F),
+        bar(0.78F, 9.50F, -2.72F, 0.30F, 1.20F, 0.46F),
+        bar(-0.12F, 9.97F, -2.76F, 1.08F, 0.26F, 0.38F)
+    ), java.util.Map.of());
+
+    private static ModelPart.Cube bar(float x, float y, float z, float w, float h, float depth) {
+        return new ModelPart.Cube(0, 0, x, y, z, w, h, depth, 0, 0, 0, false, 16, 16,
+            java.util.EnumSet.allOf(net.minecraft.core.Direction.class));
+    }
+
     public DeadpoolRackLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
         super(parent);
     }
@@ -48,6 +65,26 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
                        float netHeadYaw, float headPitch) {
         if (!DeadpoolRackClient.rackVisible(player)) return;
         PlayerModel<AbstractClientPlayer> model = getParentModel();
+        ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
+        // The suit chestplate already includes these waist parts.
+        if (!(chest.getItem() instanceof DeadpoolSuits.Piece) && DeadpoolRack.beltVisible(player)) {
+            pose.pushPose();
+            model.body.translateAndRotate(pose);
+            // Clear the skin overlay or the outer layer of vanilla armor.
+            if (chest.isEmpty()) pose.scale(1.04F, 1, 1.04F);
+            else pose.scale(1.22F, 1, 1.34F);
+            var atlas = DeadpoolSuitClient.texture(DeadpoolSuits.Style.MCU, player, EquipmentSlot.CHEST);
+            var consumer = buffers.getBuffer(RenderType.armorCutoutNoCull(atlas));
+            for (var accessory : DeadpoolSuitClient.accessoriesFor(Deadpool.Limb.TORSO, false)) {
+                // Omit the suit emblem at the front center, keeping the full strap behind it.
+                if (accessory.iz() == 0 && (accessory.ix() == 3 || accessory.ix() == 4)) continue;
+                if (accessory.iy() == 9 || accessory.iy() == 10)
+                    accessory.part().render(pose, consumer, light, OverlayTexture.NO_OVERLAY);
+            }
+            var metal = buffers.getBuffer(RenderType.armorCutoutNoCull(DeadpoolVoxelBody.WHITE_TEXTURE));
+            BUCKLE.render(pose, metal, light, OverlayTexture.NO_OVERLAY, 0.76F, 0.80F, 0.84F, 1);
+            pose.popPose();
+        }
         int entityId = player.getId();
         long now = System.nanoTime();
         float timeSec = (now % 60_000_000_000L) / 1_000_000_000.0F;
@@ -71,7 +108,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
                 || action.kind == dev.xgeneration.deadpool.DeadpoolRack.ActionKind.SWAP)
                 && !action.movedOut.isEmpty() && elapsed < DeadpoolRackAnim.DRAW_SECONDS;
 
-            if (DeadpoolRackLayout.thigh(slot) && (!hasItem || staticStack.is(RackItems.PISTOLS))) {
+            if (DeadpoolRackLayout.thigh(slot) && (!hasItem || DeadpoolRack.slotPreference(staticStack) == DeadpoolRack.SlotPreference.HANDGUN)) {
                 renderHolster(pose, buffers, light, model, slot);
             } else if (slot == DeadpoolRackLayout.RIGHT_CALF) {
                 renderCalfPocket(pose, buffers, light, model, slot);
@@ -108,7 +145,6 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
 
     private static void applyItemRotation(PoseStack pose, int slot) {
         float[] rot = DeadpoolRackLayout.itemRotation(slot);
-        // 先在背板平面交叉，再整体后倾，刀柄避开头部。
         if (rot[0] != 0.0F) pose.mulPose(Axis.XP.rotationDegrees(rot[0]));
         if (rot[1] != 0.0F) pose.mulPose(Axis.YP.rotationDegrees(rot[1]));
         if (rot[2] != 0.0F) pose.mulPose(Axis.ZP.rotationDegrees(rot[2]));
@@ -120,9 +156,10 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
                                ItemStack stack, float swayYaw, float swayPitch) {
         enterParent(pose, model, slot);
         float[] a = DeadpoolRackLayout.anchorPx(slot);
-        boolean pistol = stack.is(RackItems.PISTOLS);
+        var preference = DeadpoolRack.slotPreference(stack);
+        boolean pistol = preference == DeadpoolRack.SlotPreference.HANDGUN;
         boolean heavy = stack.is(RackItems.HEAVY_GUNS);
-        boolean longGun = heavy || stack.is(RackItems.LONG_GUNS);
+        boolean longGun = preference == DeadpoolRack.SlotPreference.LONG_GUN;
         float scale = DeadpoolRackLayout.itemScale(slot);
         if (slot == DeadpoolRackLayout.RIGHT_CALF) {
             // Small tools sit vertically with the grip just above the pocket.
@@ -138,6 +175,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
             }
             return scale * (stack.is(RackItems.KATANAS) ? .48F : .34F);
         }
+        if (preference == DeadpoolRack.SlotPreference.GRENADE) scale *= .45F;
         if (longGun) scale *= slot < 2 ? .69F : .53F;
         if (pistol && slot < 2) scale *= .72F;
         if (slot < 2 && longGun) a[2] += heavy ? 2.8F : 1.0F;
@@ -263,7 +301,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
                                      float swayYaw, float swayPitch) {
         pose.pushPose();
         try {
-            boolean holstered = DeadpoolRackLayout.thigh(slot) && stack.is(RackItems.PISTOLS);
+            boolean holstered = DeadpoolRackLayout.thigh(slot) && DeadpoolRack.slotPreference(stack) == DeadpoolRack.SlotPreference.HANDGUN;
             float scale = mount(pose,model,slot,stack,swayYaw,swayPitch);
             if (holstered) {
                 pose.translate(-DeadpoolRackAnim.hoverLift(hover)-.018F*pulse,0,0);

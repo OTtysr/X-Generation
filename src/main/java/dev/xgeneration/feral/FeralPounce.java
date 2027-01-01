@@ -1,5 +1,7 @@
 package dev.xgeneration.feral;
 
+import dev.xgeneration.deadpool.Deadpool;
+
 import dev.xgeneration.XGeneration;
 import java.util.Map;
 import java.util.Optional;
@@ -24,7 +26,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 
 final class FeralPounce {
-    static final int COST=FeralRecovery.UNITS_PER_POINT, WINDOW=16, COOLDOWN=20;
+    static final int WINDOW=16, COOLDOWN=20;
     private static final double RANGE=12.0, FANG_RANGE=18.0;
     private static final int FANG_WINDOW=22;
 
@@ -93,7 +95,7 @@ final class FeralPounce {
                 || fang && (active(p) || dev.xgeneration.storm.StormParalysis.active(p)))return false;
         if(fang){
             if(!FangEnergy.spend(p,FangEnergy.POUNCE_COST))return false;
-        }else if(!FeralRecovery.spend(p,COST)){
+        }else if(!Deadpool.spendEnergy(p,Deadpool.MAX_ENERGY/12f)){
             p.displayClientMessage(Component.translatable("message.xgeneration.feral.pounce.empty"),true);
             return false;
         }
@@ -112,7 +114,10 @@ final class FeralPounce {
         READY.put(p,p.tickCount+COOLDOWN);
         velocity(p,launch);
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Animation(p.getId(),aimPitch,fang));
-        p.serverLevel().playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,.75f,.84f);
+        boolean metal = !fang && FeralImplants.material(p) != null;
+        p.serverLevel().playSound(null, p.blockPosition(),
+            metal ? FeralClawVfx.METAL_POUNCE.get() : SoundEvents.PLAYER_ATTACK_SWEEP,
+            SoundSource.PLAYERS, .75f, metal ? 1f : .84f);
         return true;
     }
 
@@ -234,7 +239,10 @@ final class FeralPounce {
                     if(f.fang){
                         int heal=FangFrenzy.pounceHit(p,nearest,p.damageSources().playerAttack(p),9f);
                         if(heal>0)p.heal(heal);
-                    }else nearest.hurt(p.damageSources().playerAttack(p),4f);
+                    } else if (nearest.hurt(p.damageSources().playerAttack(p), 4f) && FeralImplants.material(p) != null) {
+                        p.serverLevel().playSound(null, nearest.getX(), nearest.getY(.5), nearest.getZ(),
+                            FeralClawVfx.METAL_IMPACT.get(), SoundSource.PLAYERS, .95f, 1f);
+                    }
                     f.resolvingFangHit=false;
                 }
             }finally{
