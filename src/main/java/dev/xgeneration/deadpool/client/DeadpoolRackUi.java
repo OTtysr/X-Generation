@@ -263,10 +263,11 @@ public final class DeadpoolRackUi {
                 dragStartY = lastDragY = mouse[1];
                 pressSlot = hoveredSlot;
             } else if (action == GLFW.GLFW_RELEASE) {
+                boolean hadLeftPress = leftDown;
                 boolean wasDragging = dragging;
                 leftDown = false;
                 dragging = false;
-                if (!wasDragging) {
+                if (hadLeftPress && !wasDragging) {
                     int target = pressSlot >= 0 ? pressSlot : hoveredSlot;
                     if (target >= 0) requestTake(mc, target);
                 }
@@ -287,7 +288,16 @@ public final class DeadpoolRackUi {
     public static void onMouseScroll(InputEvent.MouseScrollingEvent event) {
         if (!open) return;
         event.setCanceled(true);
-        zoomTarget = Mth.clamp(zoomTarget + (float) event.getScrollDelta() * 0.08F, ZOOM_MIN, ZOOM_MAX);
+        double delta = event.getScrollDelta();
+        if (delta == 0.0D) return;
+        if (net.minecraft.client.gui.screens.Screen.hasControlDown()) {
+            zoomTarget = Mth.clamp(zoomTarget + (float) delta * 0.08F, ZOOM_MIN, ZOOM_MAX);
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            mc.player.getInventory().swapPaint(delta);
+        }
     }
 
     private static void requestTake(Minecraft mc, int slot) {
@@ -452,7 +462,7 @@ public final class DeadpoolRackUi {
             renderSlotPanel(g, mc, layout, ease, fade, occupiedMask);
         }
         if (open && hoveredSlot >= 0) {
-            renderHoverHighlight(g, mc, player, layout, renderYaw, pitch, fade, timeSec, occupiedMask);
+            renderHoverHighlight(g, mc, player, layout, renderYaw, pitch, fade, timeSec, occupiedMask, mouse[0], mouse[1]);
         }
     }
 
@@ -670,44 +680,55 @@ public final class DeadpoolRackUi {
 
     private static void renderHoverHighlight(GuiGraphics g, Minecraft mc, AbstractClientPlayer player,
                                              Layout layout, float renderYaw, float pitch, float ease,
-                                             float timeSec, int occupiedMask) {
+                                             float timeSec, int occupiedMask, double mouseX, double mouseY) {
         int slot = hoveredSlot;
-        float[] anchor = DeadpoolRackLayout.anchorPx(slot);
-        float[] tip = DeadpoolRackLayout.hitTipPx(slot);
-        float[] screenAnchor = DeadpoolRackLayout.project(anchor, layout.scale, layout.cx, layout.cy,
-            renderYaw, pitch, 0.0F);
-        float[] screenTip = DeadpoolRackLayout.project(tip, layout.scale, layout.cx, layout.cy,
-            renderYaw, pitch, 0.0F);
-        float pulse = 0.5F + 0.5F * Mth.sin(timeSec * 6.5F);
-        // 沿挂件长轴绘制的柔和金色光带，随悬停脉冲呼吸。
-        drawGlowSegment(g, screenAnchor[0], screenAnchor[1], screenTip[0], screenTip[1],
-            withAlpha(0xFFD27A, (0.22F + 0.24F * pulse) * ease), 7.0F);
-        drawGlowSegment(g, screenAnchor[0], screenAnchor[1], screenTip[0], screenTip[1],
-            withAlpha(0xFFF4D2, (0.55F + 0.30F * pulse) * ease), 2.2F);
+        float facing = DeadpoolRackLayout.backFacing(renderYaw, pitch, 0.0F);
+        PoseStack pose = g.pose();
+        pose.pushPose();
+        // 提升至 3D 角色（z≈50）与物品图标之上的最顶层，避免任何深度穿模遮挡。
+        pose.translate(0.0F, 0.0F, 400.0F);
+        if (DeadpoolRackLayout.backVisible(slot, facing)) {
+            float[] anchor = DeadpoolRackLayout.modelAnchorPx(slot);
+            float[] tip = DeadpoolRackLayout.modelHitTipPx(slot);
+            float[] screenAnchor = DeadpoolRackLayout.project(anchor, layout.scale, layout.cx, layout.cy,
+                renderYaw, pitch, 0.0F);
+            float[] screenTip = DeadpoolRackLayout.project(tip, layout.scale, layout.cx, layout.cy,
+                renderYaw, pitch, 0.0F);
+            float pulse = 0.5F + 0.5F * Mth.sin(timeSec * 6.5F);
+            // 沿挂件长轴绘制的柔和金色光带，随悬停脉冲呼吸。
+            drawGlowSegment(g, screenAnchor[0], screenAnchor[1], screenTip[0], screenTip[1],
+                withAlpha(0xFFD27A, (0.22F + 0.24F * pulse) * ease), 7.0F);
+            drawGlowSegment(g, screenAnchor[0], screenAnchor[1], screenTip[0], screenTip[1],
+                withAlpha(0xFFF4D2, (0.55F + 0.30F * pulse) * ease), 2.2F);
+        }
 
         boolean occupied = (occupiedMask & (1 << slot)) != 0;
+        boolean canStoreHere = !occupied && !player.getMainHandItem().isEmpty();
         ItemStack stack = DeadpoolRackClient.slotStack(player.getId(), slot);
         Component slotName = Component.translatable(DeadpoolRackLayout.slotTranslationKey(slot));
         Component display = occupied ? stack.getHoverName()
             : Component.translatable("hud.xgeneration.deadpool.rack.ui.slot_empty");
         Component line1 = Component.empty().append(display).append(Component.literal(" · ")).append(slotName);
         Component line2 = Component.translatable(occupied
-            ? "hud.xgeneration.deadpool.rack.ui.draw" : "hud.xgeneration.deadpool.rack.empty_slot");
+            ? "hud.xgeneration.deadpool.rack.ui.draw"
+            : (canStoreHere ? "hud.xgeneration.deadpool.rack.ui.store_here" : "hud.xgeneration.deadpool.rack.empty_slot"));
         int textW = Math.max(mc.font.width(line1), mc.font.width(line2));
         int tipW = textW + 16;
         int tipH = 30;
         int guiW = mc.getWindow().getGuiScaledWidth();
         int guiH = mc.getWindow().getGuiScaledHeight();
-        int tipX = Math.round(screenAnchor[0] + 14.0F);
-        int tipY = Math.round(screenAnchor[1] - 24.0F);
-        if (tipX + tipW > guiW - 6) tipX = Math.round(screenAnchor[0] - tipW - 14.0F);
+        int tipX = (int) Math.round(mouseX + 12.0D);
+        int tipY = (int) Math.round(mouseY - 14.0D);
+        if (tipX + tipW > guiW - 6) tipX = (int) Math.round(mouseX - tipW - 12.0D);
         tipX = Mth.clamp(tipX, 6, Math.max(6, guiW - tipW - 6));
         tipY = Mth.clamp(tipY, 6, Math.max(6, guiH - tipH - 6));
         drawRoundedBox(g, tipX, tipY, tipX + tipW, tipY + tipH,
             withAlpha(0x0A0D14, 0.94F * ease), withAlpha(0xE0B15A, 0.85F * ease));
         g.drawString(mc.font, line1, tipX + 8, tipY + 5, withAlpha(0xFFF2D0, ease), false);
         g.drawString(mc.font, line2, tipX + 8, tipY + 16,
-            withAlpha(occupied ? 0xE5E7EB : 0x9CA3AF, ease), false);
+            withAlpha((occupied || canStoreHere) ? 0xE5E7EB : 0x9CA3AF, ease), false);
+        g.flush();
+        pose.popPose();
     }
 
     private static void drawGlowSegment(GuiGraphics g, float ax, float ay, float bx, float by,

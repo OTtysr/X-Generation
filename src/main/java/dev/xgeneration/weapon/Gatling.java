@@ -260,14 +260,16 @@ public final class Gatling {
         if (target != null) {
             hitPos = targetHit;
             flags &= ~GatlingNet.FLAG_HIT_BLOCK;
-            boolean headshot = hitPos.y >= target.getEyeY() - 0.12;
-            target.invulnerableTime = 0;
-            boolean hurt = target.hurt(player.damageSources().playerAttack(player), GatlingFeel.damage(headshot));
-            if (hurt) {
-                flags |= GatlingNet.FLAG_HIT_ENTITY;
-                if (headshot) flags |= GatlingNet.FLAG_HEADSHOT;
-                if (target.isDeadOrDying() || !target.isAlive()) flags |= GatlingNet.FLAG_KILL;
-                player.setLastHurtMob(target);
+            if (!DeadpoolKatana.tryDeflectBullet(target, player.getEyePosition(), hitPos)) {
+                boolean headshot = hitPos.y >= target.getEyeY() - 0.12;
+                target.invulnerableTime = 0;
+                boolean hurt = target.hurt(player.damageSources().playerAttack(player), GatlingFeel.damage(headshot));
+                if (hurt) {
+                    flags |= GatlingNet.FLAG_HIT_ENTITY;
+                    if (headshot) flags |= GatlingNet.FLAG_HEADSHOT;
+                    if (target.isDeadOrDying() || !target.isAlive()) flags |= GatlingNet.FLAG_KILL;
+                    player.setLastHurtMob(target);
+                }
             }
         }
 

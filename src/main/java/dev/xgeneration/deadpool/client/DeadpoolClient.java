@@ -271,13 +271,13 @@ public final class DeadpoolClient {
         }
     }
 
-    /** 死侍的生命状态由纸娃娃肢体表现，隐藏原版生命值（红心）显示。 */
+    /** 死侍、金刚狼与剑齿虎均使用六肢体损伤系统，统一隐藏原版生命值（红心）显示。 */
     @SubscribeEvent
     public static void hideHealth(RenderGuiOverlayEvent.Pre event) {
         if (event.getOverlay() != VanillaGuiOverlay.PLAYER_HEALTH.type()) return;
         var mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
-        if (Deadpool.canLoseLimbs(mc.player)) event.setCanceled(true);
+        if (Deadpool.usesLimbDamage(mc.player)) event.setCanceled(true);
     }
 
     @SubscribeEvent

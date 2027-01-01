@@ -74,6 +74,7 @@ public final class DeadpoolKatanaClient {
     private static int anyCooldown;
     private static int leftCombo;
     private static int rightCombo;
+    private static int sustainedFatigue;
     private static long leftSwingNanos;
     private static long rightSwingNanos;
     private static long lastSwingNanos;
@@ -145,6 +146,7 @@ public final class DeadpoolKatanaClient {
 
     private static boolean canLocalSwingHand(LocalPlayer player, boolean physicalRight) {
         if (player == null || !player.isAlive() || player.isSpectator()) return false;
+        if (!DeadpoolKatana.canUseCombo(player)) return false;
         if (DeadpoolClient.isLocalDowned()) return false;
         if (DeadpoolDamageRenderer.isArmSevered(player, physicalRight)) return false;
         InteractionHand hand = DeadpoolKatana.handForPhysicalSide(player, physicalRight);
@@ -165,6 +167,11 @@ public final class DeadpoolKatanaClient {
     private static void executeSlash(LocalPlayer player, boolean physicalRight) {
         if (!canLocalSwingHand(player, physicalRight)) return;
         long now = System.nanoTime();
+        long elapsedTicks = lastSwingNanos == 0L
+            ? 1000L : (long) Math.max(0.0, Math.floor(WeaponMotion.ticksSince(lastSwingNanos, now)));
+        sustainedFatigue = DeadpoolKatanaFeel.nextFatigue(sustainedFatigue, elapsedTicks);
+        int handCd = DeadpoolKatanaFeel.handCooldownTicks(sustainedFatigue);
+        int crossCd = DeadpoolKatanaFeel.crossHandStaggerTicks(sustainedFatigue);
         int combo;
         if (physicalRight) {
             double since = WeaponMotion.ticksSince(rightSwingNanos, now);
@@ -172,7 +179,7 @@ public final class DeadpoolKatanaClient {
                 ? DeadpoolKatanaFeel.clampCombo(rightCombo + 1) : 0;
             rightCombo = combo;
             rightSwingNanos = now;
-            rightCooldown = DeadpoolKatanaFeel.HAND_COOLDOWN_TICKS;
+            rightCooldown = handCd;
             rightBufferUntil = 0L;
         } else {
             double since = WeaponMotion.ticksSince(leftSwingNanos, now);
@@ -180,10 +187,10 @@ public final class DeadpoolKatanaClient {
                 ? DeadpoolKatanaFeel.clampCombo(leftCombo + 1) : 0;
             leftCombo = combo;
             leftSwingNanos = now;
-            leftCooldown = DeadpoolKatanaFeel.HAND_COOLDOWN_TICKS;
+            leftCooldown = handCd;
             leftBufferUntil = 0L;
         }
-        anyCooldown = DeadpoolKatanaFeel.CROSS_HAND_STAGGER_TICKS;
+        anyCooldown = crossCd;
         lastSwingNanos = now;
         lastSwingRight = physicalRight;
 
@@ -220,6 +227,7 @@ public final class DeadpoolKatanaClient {
         anyCooldown = 0;
         leftCombo = 0;
         rightCombo = 0;
+        sustainedFatigue = 0;
         leftSwingNanos = 0L;
         rightSwingNanos = 0L;
         lastSwingNanos = 0L;
@@ -242,7 +250,7 @@ public final class DeadpoolKatanaClient {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer player = mc.player;
             if (player == null || mc.screen != null || !mc.isWindowActive()) return;
-            if (!DeadpoolKatana.isHoldingAny(player)) return;
+            if (!DeadpoolKatana.canUseCombo(player) || !DeadpoolKatana.isHoldingAny(player)) return;
 
             var attackKey = mc.options.keyAttack.getKey();
             var useKey = mc.options.keyUse.getKey();
@@ -264,7 +272,7 @@ public final class DeadpoolKatanaClient {
             Minecraft mc = Minecraft.getInstance();
             LocalPlayer player = mc.player;
             if (player == null || mc.screen != null || !mc.isWindowActive()) return;
-            if (!DeadpoolKatana.isHoldingAny(player)) return;
+            if (!DeadpoolKatana.canUseCombo(player) || !DeadpoolKatana.isHoldingAny(player)) return;
 
             if (event.isAttack()) {
                 int hand = resolveForPlayer(player, true);
@@ -296,12 +304,17 @@ public final class DeadpoolKatanaClient {
                 resetState();
                 return;
             }
-            boolean holding = DeadpoolKatana.isHoldingAny(player);
+            boolean holding = DeadpoolKatana.canUseCombo(player) && DeadpoolKatana.isHoldingAny(player);
             int curSlot = player.getInventory().selected;
             if (holding && (!wasHolding || curSlot != lastSlot)) {
                 leftBufferUntil = 0L;
                 rightBufferUntil = 0L;
+                sustainedFatigue = 0;
                 MOTION.triggerEquip();
+            } else if (!holding && wasHolding) {
+                leftBufferUntil = 0L;
+                rightBufferUntil = 0L;
+                sustainedFatigue = 0;
             }
             wasHolding = holding;
             lastSlot = curSlot;
@@ -364,6 +377,7 @@ public final class DeadpoolKatanaClient {
             LocalPlayer player = mc.player;
             if (player == null || mc.getCameraEntity() != player) return;
             if (mc.options.getCameraType() != CameraType.FIRST_PERSON) return;
+            if (!DeadpoolKatana.canUseCombo(player)) return;
 
             EquipmentSlot slot = event.getHand() == InteractionHand.MAIN_HAND
                 ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
@@ -411,7 +425,7 @@ public final class DeadpoolKatanaClient {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.getCameraEntity() != mc.player) return;
             if (mc.options.getCameraType() != CameraType.FIRST_PERSON) return;
-            if (!DeadpoolKatana.isHoldingAny(mc.player)) return;
+            if (!DeadpoolKatana.canUseCombo(mc.player) || !DeadpoolKatana.isHoldingAny(mc.player)) return;
             double age = WeaponMotion.ticksSince(lastSwingNanos, System.nanoTime());
             float roll = DeadpoolKatanaFeel.cameraRollCurve(age);
             if (roll <= 0.001F) return;
@@ -451,7 +465,7 @@ public final class DeadpoolKatanaClient {
             if (event.getOverlay() != VanillaGuiOverlay.CROSSHAIR.type()) return;
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
-            if (!DeadpoolKatana.isHoldingAny(mc.player)) return;
+            if (!DeadpoolKatana.canUseCombo(mc.player) || !DeadpoolKatana.isHoldingAny(mc.player)) return;
             double age = WeaponMotion.ticksSince(hitMarkerNanos, System.nanoTime());
             if (age >= 0.0 && age < 8.0) {
                 WeaponHud.drawHitMarker(event.getGuiGraphics(), age, hitMarkerKill, false, 6);
@@ -578,6 +592,14 @@ public final class DeadpoolKatanaClient {
                                 pose.mulPose(Axis.XP.rotationDegrees(-10.0F));
                                 pose.mulPose(Axis.YP.rotationDegrees(90.0F));
                                 pose.scale(0.92F, 0.92F, 0.92F);
+                                pose.translate(0.0F, -DeadpoolKatanaModel.GRIP_Y, 0.0F);
+                            } else if (ctx == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND
+                                || ctx == ItemDisplayContext.FIRST_PERSON_LEFT_HAND) {
+                                // 普通玩家（非死侍）第一人称持握：遵循原版挥手动作，刀刃朝向正前方。
+                                pose.translate(0.5, 0.5, 0.5);
+                                pose.mulPose(Axis.XP.rotationDegrees(-12.0F));
+                                pose.mulPose(Axis.YP.rotationDegrees(90.0F));
+                                pose.scale(0.75F, 0.75F, 0.75F);
                                 pose.translate(0.0F, -DeadpoolKatanaModel.GRIP_Y, 0.0F);
                             } else {
                                 // 其余上下文兜底（如头戴或第三方展示）。

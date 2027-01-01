@@ -153,14 +153,16 @@ public final class Shotgun {
             if (target != null) {
                 hitPos = targetHit;
                 flags &= ~ShotgunNet.FLAG_HIT_BLOCK;
-                boolean headshot = hitPos.y >= target.getEyeY() - 0.12;
-                target.invulnerableTime = 0;
-                boolean hurt = target.hurt(player.damageSources().playerAttack(player), ShotgunFeel.damage(headshot, nearest));
-                if (hurt) {
-                    flags |= ShotgunNet.FLAG_HIT_ENTITY;
-                    if (headshot) flags |= ShotgunNet.FLAG_HEADSHOT;
-                    if (target.isDeadOrDying() || !target.isAlive()) flags |= ShotgunNet.FLAG_KILL;
-                    player.setLastHurtMob(target);
+                if (!DeadpoolKatana.tryDeflectBullet(target, player.getEyePosition(), hitPos)) {
+                    boolean headshot = hitPos.y >= target.getEyeY() - 0.12;
+                    target.invulnerableTime = 0;
+                    boolean hurt = target.hurt(player.damageSources().playerAttack(player), ShotgunFeel.damage(headshot, nearest));
+                    if (hurt) {
+                        flags |= ShotgunNet.FLAG_HIT_ENTITY;
+                        if (headshot) flags |= ShotgunNet.FLAG_HEADSHOT;
+                        if (target.isDeadOrDying() || !target.isAlive()) flags |= ShotgunNet.FLAG_KILL;
+                        player.setLastHurtMob(target);
+                    }
                 }
             }
 

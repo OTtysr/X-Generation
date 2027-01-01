@@ -45,6 +45,26 @@ public final class DeadpoolRack {
         REJECT, STORE, TAKE, SWAP
     }
 
+    /** 不同武器/道具的推荐挂点与挂架比例：手枪优先大腿外侧，手雷优先后腰，长枪与武士刀优先背部。 */
+    public enum SlotPreference {
+        BACK_WEAPON(new int[]{0, 1, 2, 3, 4, 5}, 1.0F),
+        LONG_GUN(new int[]{0, 1, 2, 3, 4, 5}, 0.54F),
+        GRENADE(new int[]{2, 3, 4, 5, 0, 1}, 0.45F),
+        HANDGUN(new int[]{4, 5, 2, 3, 0, 1}, 0.46F);
+
+        final int[] order;
+        final float scaleFactor;
+
+        SlotPreference(int[] order, float scaleFactor) {
+            this.order = order;
+            this.scaleFactor = scaleFactor;
+        }
+
+        public float scaleFactor() {
+            return scaleFactor;
+        }
+    }
+
     /** 服务端是否允许该玩家操作挂架（须同时拥有死侍能力并穿戴完整死侍套装）。 */
     public static boolean canUse(ServerPlayer player) {
         return player != null && canUseState(player.isAlive(), player.isSpectator(),
@@ -74,9 +94,60 @@ public final class DeadpoolRack {
         return -1;
     }
 
-    /** 纯函数：目标槽为空且主手也为空时拒绝；否则按空手/满手区分取用或交换。 */
+    /** 纯函数：按物品偏好顺序返回第一个空槽；全满返回 -1。 */
+    public static int preferredEmptySlot(int occupiedMask, SlotPreference preference) {
+        int[] order = (preference == null ? SlotPreference.BACK_WEAPON : preference).order;
+        for (int slot : order) {
+            if ((occupiedMask & (1 << slot)) == 0) return slot;
+        }
+        return -1;
+    }
+
+    /** 根据物品类型选择推荐挂点与比例（手枪/冲锋枪优先大腿外侧，手雷优先后腰，长枪/长武器优先背部）。 */
+    public static SlotPreference slotPreference(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return SlotPreference.BACK_WEAPON;
+        if (stack.is(dev.xgeneration.weapon.DesertEagle.ITEM.get())
+                || stack.is(dev.xgeneration.weapon.Uzi.ITEM.get())) {
+            return SlotPreference.HANDGUN;
+        }
+        if (stack.is(dev.xgeneration.weapon.Grenade.ITEM.get())) {
+            return SlotPreference.GRENADE;
+        }
+        if (stack.is(dev.xgeneration.weapon.Shotgun.ITEM.get())
+                || stack.is(dev.xgeneration.weapon.Gatling.ITEM.get())) {
+            return SlotPreference.LONG_GUN;
+        }
+        var id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (id != null) {
+            String path = id.getPath().toLowerCase(java.util.Locale.ROOT);
+            if (path.contains("pistol") || path.contains("handgun") || path.contains("deagle")
+                    || path.contains("revolver") || path.contains("uzi") || path.contains("smg")) {
+                return SlotPreference.HANDGUN;
+            }
+            if (path.contains("grenade")) {
+                return SlotPreference.GRENADE;
+            }
+            if (id.getNamespace().equals("tacz") || path.contains("rifle") || path.contains("shotgun")
+                    || path.contains("gatling") || path.contains("sniper") || path.contains("gun")) {
+                return SlotPreference.LONG_GUN;
+            }
+        }
+        return SlotPreference.BACK_WEAPON;
+    }
+
+    /** 返回挂架上该物品相对槽位基准的缩放比例（防止展示框尺寸的枪械在角色身上显得过大）。 */
+    public static float rackScaleFactor(ItemStack stack) {
+        return slotPreference(stack).scaleFactor();
+    }
+
+    /** 结合物品类型与占用掩码，返回最佳空槽位。 */
+    public static int preferredEmptySlot(int occupiedMask, ItemStack stack) {
+        return preferredEmptySlot(occupiedMask, slotPreference(stack));
+    }
+
+    /** 纯函数：目标槽为空且主手也为空时拒绝；空槽+满手直接挂载到该槽；有物槽按空手/满手区分取用或交换。 */
     public static Transfer classifyTake(boolean slotEmpty, boolean handEmpty) {
-        if (slotEmpty) return Transfer.REJECT;
+        if (slotEmpty) return handEmpty ? Transfer.REJECT : Transfer.STORE;
         return handEmpty ? Transfer.TAKE : Transfer.SWAP;
     }
 
@@ -166,7 +237,7 @@ public final class DeadpoolRack {
             DeadpoolRackNet.syncTracking(player);
             return false;
         }
-        int slot = firstEmptySlot(mask);
+        int slot = preferredEmptySlot(mask, hand);
         if (slot < 0) {
             feedback(player, "hud.xgeneration.deadpool.rack.full");
             DeadpoolRackNet.syncTracking(player);
@@ -213,6 +284,22 @@ public final class DeadpoolRack {
             feedback(player, "hud.xgeneration.deadpool.rack.empty_slot");
             DeadpoolRackNet.syncTracking(player);
             return false;
+        }
+        if (transfer == Transfer.STORE) {
+            ItemStack moved = hand.copy();
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            slots[slot] = moved;
+            writeSlots(player, slots);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.72F, 1.18F + 0.05F * slot);
+            DeadpoolRackNet.broadcastAction(player, slot, ActionKind.STOW, moved, ItemStack.EMPTY);
+            DeadpoolRackNet.syncTracking(player);
+            feedback(player, "hud.xgeneration.deadpool.rack.stored",
+                moved.getHoverName(), Component.translatable(DeadpoolRackLayout.slotTranslationKey(slot)));
+            return true;
         }
         ItemStack drawn = stored.copy();
         ItemStack previousHand = hand.isEmpty() ? ItemStack.EMPTY : hand.copy();

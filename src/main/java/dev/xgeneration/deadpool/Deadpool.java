@@ -52,6 +52,10 @@ public final class Deadpool {
     public static final float MAX_LIMB_HP = 20.0F;
     /** 常规被动缓慢自愈的间隔（刻）。 */
     public static final int REGEN_INTERVAL = 60;
+    /** 金刚狼与剑齿虎常规被动肉体自愈的间隔（刻）：每 1 秒恢复 1 点，比死侍（60 刻）快 3 倍。 */
+    public static final int FERAL_REGEN_INTERVAL = 20;
+    /** 金刚狼按住自愈技能时每刻回复的本体与各肢体生命值（10.0 HP/秒）。 */
+    public static final float FERAL_HEAL_PER_TICK = 0.50F;
     /** 死侍自愈能量上限。 */
     public static final float MAX_ENERGY = 100.0F;
     /** 启动一技能定向快修所需的最低能量。 */
@@ -60,6 +64,8 @@ public final class Deadpool {
     public static final float FAST_HEAL_ENERGY_DRAIN = 0.75F;
     /** 未启用快修时每刻自然回复的能量（5/秒，20 秒由空回满）。 */
     public static final float ENERGY_REGEN_PER_TICK = 0.25F;
+    /** 金刚狼未启用自愈时每刻自然回复的能量（7/秒，约 14.3 秒由空回满）。 */
+    public static final float FERAL_ENERGY_REGEN_PER_TICK = 0.35F;
     /** 濒死趴地自愈状态：正常 / 急速耗能回血 / 能量归零等待回满。 */
     public static final int DOWNED_NONE = 0;
     public static final int DOWNED_HEALING = 1;
@@ -300,10 +306,21 @@ public final class Deadpool {
             heal.changed() || exhausted || Math.abs(nextEnergy - clampedEnergy) > 0.001F);
     }
 
+    /** 返回被动肢体自愈间隔（刻）：金刚狼与剑齿虎恢复更快，死侍保持默认节奏。 */
+    static int limbRegenInterval(boolean feralOrFang) {
+        return feralOrFang ? FERAL_REGEN_INTERVAL : REGEN_INTERVAL;
+    }
+
     /** 未启用快修时每刻平滑回复能量。 */
     static float stepPassiveEnergyRegen(float currentEnergy) {
+        return stepPassiveEnergyRegen(currentEnergy, false);
+    }
+
+    /** 未启用快修时每刻平滑回复能量；金刚狼拥有更快的能量回复速度。 */
+    static float stepPassiveEnergyRegen(float currentEnergy, boolean feral) {
         float e = Mth.clamp(currentEnergy, 0.0F, MAX_ENERGY);
-        return e >= MAX_ENERGY ? MAX_ENERGY : Math.min(MAX_ENERGY, e + ENERGY_REGEN_PER_TICK);
+        float rate = feral ? FERAL_ENERGY_REGEN_PER_TICK : ENERGY_REGEN_PER_TICK;
+        return e >= MAX_ENERGY ? MAX_ENERGY : Math.min(MAX_ENERGY, e + rate);
     }
 
     /** 死侍濒死趴地复苏的单刻纯状态结果。 */
@@ -750,9 +767,9 @@ public final class Deadpool {
         return tMin;
     }
 
-    private static boolean recoverLimbs(ServerPlayer player) {
+    private static boolean recoverLimbs(ServerPlayer player, boolean feral) {
         boolean dirty = false;
-        if (player.level().getGameTime() % REGEN_INTERVAL == 0) {
+        if (player.level().getGameTime() % limbRegenInterval(feral) == 0) {
             for (Limb limb : Limb.values()) {
                 float hp = current(player, limb);
                 if (hp < limb.max()) {
@@ -783,7 +800,7 @@ public final class Deadpool {
                 data.remove(DOWNED_KEY);
                 data.remove(ENERGY_KEY);
             }
-            if (recoverLimbs(player) || changed) DeadpoolNet.sync(player);
+            if (recoverLimbs(player, true) || changed) DeadpoolNet.sync(player);
             return;
         }
         if (!player.isAlive() || !recovery) {
@@ -851,12 +868,12 @@ public final class Deadpool {
         boolean healed = false;
         if (held && energy(player) >= FAST_HEAL_ENERGY_DRAIN) {
             float before = player.getHealth();
-            if (before < player.getMaxHealth()) player.heal(.25f);
+            if (before < player.getMaxHealth()) player.heal(FERAL_HEAL_PER_TICK);
             healed = player.getHealth() > before;
             for (Limb limb : Limb.values()) {
                 float hp = current(player, limb);
                 if (hp >= limb.max()) continue;
-                store(player, limb, Math.min(limb.max(), hp + 0.25F));
+                store(player, limb, Math.min(limb.max(), hp + FERAL_HEAL_PER_TICK));
                 healed = true;
             }
         }
@@ -886,14 +903,14 @@ public final class Deadpool {
         } else {
             float prevEnergy = energy(player);
             if (prevEnergy < MAX_ENERGY) {
-                float nextEnergy = stepPassiveEnergyRegen(prevEnergy);
+                float nextEnergy = stepPassiveEnergyRegen(prevEnergy, feral);
                 storeEnergy(player, nextEnergy);
                 if (nextEnergy >= MAX_ENERGY || player.tickCount % 2 == 0) {
                     dirty = true;
                 }
             }
         }
-        dirty |= recoverLimbs(player);
+        dirty |= recoverLimbs(player, feral || hasFang(player));
         if (player.level().getGameTime() % 8L == 0L) {
             boolean leftLeg = isSevered(player, Limb.LEFT_LEG);
             boolean rightLeg = isSevered(player, Limb.RIGHT_LEG);

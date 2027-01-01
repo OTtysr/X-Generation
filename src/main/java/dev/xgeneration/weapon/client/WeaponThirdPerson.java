@@ -36,7 +36,7 @@ public final class WeaponThirdPerson {
         // 死侍挂架收纳/拔出伸手动画进行期间主动让位。
         if (DeadpoolRackClient.hasActiveReach(player.getId())) return;
         ItemStack stack = player.getMainHandItem();
-        boolean holdingKatana = DeadpoolKatana.isHoldingAny(player);
+        boolean holdingKatana = DeadpoolKatana.canUseCombo(player) && DeadpoolKatana.isHoldingAny(player);
         if (stack.isEmpty() && !holdingKatana) return;
 
         HumanoidArm hand = player.getMainArm();

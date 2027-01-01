@@ -4,10 +4,20 @@ package dev.xgeneration.weapon;
  * 死侍武士刀的纯数值、双持手位路由与挥砍节拍曲线（不依赖客户端类，可离线单元测试）。
  */
 public final class DeadpoolKatanaFeel {
-    /** 单手独立挥砍冷却（刻，7 刻 = 0.35 秒）。 */
+    /** 单手独立挥砍起手冷却（刻，7 刻 = 0.35 秒）。 */
     public static final int HAND_COOLDOWN_TICKS = 7;
-    /** 双持左右手交替挥砍的最小错峰间隔（刻，3 刻 = 0.15 秒，左右连斩丝滑衔接）。 */
+    /** 持续长按连斩后的单手最慢冷却（刻，14 刻 = 0.70 秒，略慢于原版剑 12.5 刻，处于正常偏下节奏）。 */
+    public static final int MAX_HAND_COOLDOWN_TICKS = 14;
+    /** 双持左右手交替挥砍的起手错峰间隔（刻，3 刻 = 0.15 秒，左右连斩丝滑衔接）。 */
     public static final int CROSS_HAND_STAGGER_TICKS = 3;
+    /** 持续长按连斩后的双持交替最慢间隔（刻，7 刻 = 0.35 秒）。 */
+    public static final int MAX_CROSS_HAND_STAGGER_TICKS = 7;
+    /** 前两刀保持起手疾速，之后随连续挥砍逐步变慢，累计到上限后维持稳定。 */
+    public static final int FATIGUE_FREE_SWINGS = 2;
+    public static final int FATIGUE_MAX_STEPS = 12;
+    /** 停挥超过该刻数后开始快速恢复起手攻速，每间隔 FATIGUE_DECAY_INTERVAL_TICKS 恢复 1 档。 */
+    public static final int FATIGUE_DECAY_DELAY_TICKS = 14;
+    public static final int FATIGUE_DECAY_INTERVAL_TICKS = 3;
     /** 单次挥砍动画总时长（刻）。 */
     public static final double SWING_DURATION_TICKS = 8.5;
     /** 3D 刀光弧线持续时长（刻）。 */
@@ -26,6 +36,12 @@ public final class DeadpoolKatanaFeel {
     /** 基础伤害与第三段终结斩伤害。 */
     public static final float BASE_DAMAGE = 8.0F;
     public static final float FINISHER_DAMAGE = 10.0F;
+    /** 死侍双刀挥砍后可格挡子弹的持续窗口（刻，10 刻 = 0.5 秒）。 */
+    public static final int DEFLECT_WINDOW_TICKS = 10;
+    /** 双刀攻击格挡子弹的概率（格挡大部分子弹，约 78%）。 */
+    public static final float DEFLECT_CHANCE = 0.78F;
+    /** 可格挡的正面水平扇区余弦阈值（约正面 150° 范围）。 */
+    public static final double DEFLECT_FRONT_COS = 0.25;
 
     /** 输入路由结果常量。 */
     public static final int HAND_NONE = 0;
@@ -102,6 +118,47 @@ public final class DeadpoolKatanaFeel {
         float t = (float) ((ageTicks - 3.2) / (SWING_DURATION_TICKS - 3.2));
         float ease = t * t * (3.0F - 2.0F * t);
         return 1.0F - ease;
+    }
+
+    /** 根据距上次挥砍经过的刻数先衰减旧疲劳，再累计本次挥砍的连续疲劳值（1..FATIGUE_MAX_STEPS）。 */
+    public static int nextFatigue(int currentFatigue, long ticksSinceLastSwing) {
+        int base = Math.max(0, Math.min(FATIGUE_MAX_STEPS, currentFatigue));
+        if (ticksSinceLastSwing > FATIGUE_DECAY_DELAY_TICKS) {
+            long decay = (ticksSinceLastSwing - FATIGUE_DECAY_DELAY_TICKS) / FATIGUE_DECAY_INTERVAL_TICKS + 1L;
+            base = (int) Math.max(0L, base - decay);
+        }
+        return Math.min(FATIGUE_MAX_STEPS, base + 1);
+    }
+
+    /** 根据当前连续挥砍疲劳值计算本次单手冷却（刻）：起手快，持续长按逐渐变慢到正常偏下值。 */
+    public static int handCooldownTicks(int fatigue) {
+        if (fatigue <= FATIGUE_FREE_SWINGS) return HAND_COOLDOWN_TICKS;
+        int span = Math.max(1, FATIGUE_MAX_STEPS - FATIGUE_FREE_SWINGS);
+        float t = Math.min(1.0F, (float) (fatigue - FATIGUE_FREE_SWINGS) / span);
+        return Math.round(HAND_COOLDOWN_TICKS + (MAX_HAND_COOLDOWN_TICKS - HAND_COOLDOWN_TICKS) * t);
+    }
+
+    /** 根据当前连续挥砍疲劳值计算双持左右手交替错峰间隔（刻）。 */
+    public static int crossHandStaggerTicks(int fatigue) {
+        if (fatigue <= FATIGUE_FREE_SWINGS) return CROSS_HAND_STAGGER_TICKS;
+        int span = Math.max(1, FATIGUE_MAX_STEPS - FATIGUE_FREE_SWINGS);
+        float t = Math.min(1.0F, (float) (fatigue - FATIGUE_FREE_SWINGS) / span);
+        return Math.round(CROSS_HAND_STAGGER_TICKS + (MAX_CROSS_HAND_STAGGER_TICKS - CROSS_HAND_STAGGER_TICKS) * t);
+    }
+
+    /** 判定子弹来向是否落在死侍正面格挡扇区内（水平方向）。 */
+    public static boolean canDeflectAngle(double lookX, double lookZ, double toShooterX, double toShooterZ) {
+        double lookLenSq = lookX * lookX + lookZ * lookZ;
+        double toLenSq = toShooterX * toShooterX + toShooterZ * toShooterZ;
+        if (lookLenSq < 1.0E-6 || toLenSq < 1.0E-6) return true;
+        double dot = (lookX * toShooterX + lookZ * toShooterZ) / Math.sqrt(lookLenSq * toLenSq);
+        return dot >= DEFLECT_FRONT_COS;
+    }
+
+    /** 死侍双持武士刀攻击窗口内的子弹格挡纯逻辑判定。 */
+    public static boolean shouldDeflectBullet(boolean isDeadpool, boolean dualWielding, boolean downed,
+                                              boolean inAttackWindow, boolean frontArc, float roll01) {
+        return isDeadpool && dualWielding && !downed && inAttackWindow && frontArc && roll01 < DEFLECT_CHANCE;
     }
 
     /** 挥砍瞬间的镜头轻度滚转曲线（0..1）。 */

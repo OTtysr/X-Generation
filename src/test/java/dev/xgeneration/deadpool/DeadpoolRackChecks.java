@@ -150,8 +150,8 @@ public final class DeadpoolRackChecks {
             "empty slot 0 has no default katana");
         expect(DeadpoolRackLayout.pickSlot(mx, my, cx, cy, scale, 0.0F, 0.0F, 0.0F, 1, true) == -1,
             "back slot occluded from front view");
-        float[] thighTip = DeadpoolRackLayout.project(DeadpoolRackLayout.hitTipPx(5), scale, cx, cy, 0.0F, 0.0F, 0.0F);
-        float[] thighAnchor = DeadpoolRackLayout.project(DeadpoolRackLayout.anchorPx(5), scale, cx, cy, 0.0F, 0.0F, 0.0F);
+        float[] thighTip = DeadpoolRackLayout.project(DeadpoolRackLayout.modelHitTipPx(5), scale, cx, cy, 0.0F, 0.0F, 0.0F);
+        float[] thighAnchor = DeadpoolRackLayout.project(DeadpoolRackLayout.modelAnchorPx(5), scale, cx, cy, 0.0F, 0.0F, 0.0F);
         expect(DeadpoolRackLayout.pickSlot((thighAnchor[0] + thighTip[0]) * 0.5D, (thighAnchor[1] + thighTip[1]) * 0.5D,
             cx, cy, scale, 0.0F, 0.0F, 0.0F, 1 << 5, true) == 5, "pick visible thigh slot from front");
         float[] hipA = DeadpoolRackLayout.project(DeadpoolRackLayout.anchorPx(2), scale, cx, cy, 180.0F, 0.0F, 0.0F);
@@ -205,6 +205,13 @@ public final class DeadpoolRackChecks {
         expect(DeadpoolRack.firstEmptySlot(0b101011) == 2, "mask 101011 first empty 2");
         expect(DeadpoolRack.firstEmptySlot(0b111110) == 0, "mask 111110 first empty 0");
         expect(DeadpoolRack.firstEmptySlot(0b111111) == -1, "full mask no empty slot");
+        // 手枪优先大腿外侧（4 -> 5 -> 后腰 2/3 -> 背部 0/1），手雷优先后腰（2 -> 3），长武器优先背部（0 -> 1）
+        expect(DeadpoolRack.preferredEmptySlot(0, DeadpoolRack.SlotPreference.HANDGUN) == 4, "handgun prefers right thigh");
+        expect(DeadpoolRack.preferredEmptySlot(1 << 4, DeadpoolRack.SlotPreference.HANDGUN) == 5, "second handgun prefers left thigh");
+        expect(DeadpoolRack.preferredEmptySlot((1 << 4) | (1 << 5), DeadpoolRack.SlotPreference.HANDGUN) == 2, "handgun falls back to hip");
+        expect(DeadpoolRack.preferredEmptySlot(0, DeadpoolRack.SlotPreference.GRENADE) == 2, "grenade prefers right hip");
+        expect(DeadpoolRack.preferredEmptySlot(0, DeadpoolRack.SlotPreference.BACK_WEAPON) == 0, "back weapon prefers back");
+        expect(DeadpoolRack.preferredEmptySlot(0b111111, DeadpoolRack.SlotPreference.HANDGUN) == -1, "handgun full mask");
 
         expect(DeadpoolRack.classifyStore(0, false) == DeadpoolRack.Transfer.STORE, "store into empty rack");
         expect(DeadpoolRack.classifyStore(0b111110, false) == DeadpoolRack.Transfer.STORE, "store into last slot");
@@ -215,15 +222,17 @@ public final class DeadpoolRackChecks {
         expect(DeadpoolRack.classifyTake(false, true) == DeadpoolRack.Transfer.TAKE, "take into empty hand");
         expect(DeadpoolRack.classifyTake(false, false) == DeadpoolRack.Transfer.SWAP, "take swaps with full hand");
         expect(DeadpoolRack.classifyTake(true, true) == DeadpoolRack.Transfer.REJECT, "take from empty slot rejected");
-        expect(DeadpoolRack.classifyTake(true, false) == DeadpoolRack.Transfer.REJECT, "empty slot + full hand rejected");
+        expect(DeadpoolRack.classifyTake(true, false) == DeadpoolRack.Transfer.STORE, "empty slot + full hand stores into slot");
 
         // 槽位边界：0~5 合法，负数与 6+ 一律拒绝
         for (int slot = 0; slot < DeadpoolRackLayout.SLOT_COUNT; slot++) {
             expect(DeadpoolRack.isValidSlot(slot), "valid slot " + slot);
             expect(DeadpoolRack.classifyTakeSlot(slot, false, true) == DeadpoolRack.Transfer.TAKE,
                 "valid slot take " + slot);
-            expect(DeadpoolRack.classifyTakeSlot(slot, true, false) == DeadpoolRack.Transfer.REJECT,
-                "valid slot empty reject " + slot);
+            expect(DeadpoolRack.classifyTakeSlot(slot, true, false) == DeadpoolRack.Transfer.STORE,
+                "valid slot store into empty " + slot);
+            expect(DeadpoolRack.classifyTakeSlot(slot, true, true) == DeadpoolRack.Transfer.REJECT,
+                "valid slot empty + empty hand reject " + slot);
         }
         int[] badSlots = {-2147483648, -100, -1, 6, 7, 99, Integer.MAX_VALUE};
         for (int slot : badSlots) {

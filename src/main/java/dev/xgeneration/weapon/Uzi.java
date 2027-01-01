@@ -141,14 +141,16 @@ public final class Uzi {
         if (target != null) {
             hitPos = targetHit;
             flags &= ~UziNet.FLAG_HIT_BLOCK;
-            boolean headshot = hitPos.y >= target.getEyeY() - 0.12;
-            target.invulnerableTime = 0;
-            boolean hurt = target.hurt(player.damageSources().playerAttack(player), UziFeel.damage(headshot, nearest));
-            if (hurt) {
-                flags |= UziNet.FLAG_HIT_ENTITY;
-                if (headshot) flags |= UziNet.FLAG_HEADSHOT;
-                if (target.isDeadOrDying() || !target.isAlive()) flags |= UziNet.FLAG_KILL;
-                player.setLastHurtMob(target);
+            if (!DeadpoolKatana.tryDeflectBullet(target, player.getEyePosition(), hitPos)) {
+                boolean headshot = hitPos.y >= target.getEyeY() - 0.12;
+                target.invulnerableTime = 0;
+                boolean hurt = target.hurt(player.damageSources().playerAttack(player), UziFeel.damage(headshot, nearest));
+                if (hurt) {
+                    flags |= UziNet.FLAG_HIT_ENTITY;
+                    if (headshot) flags |= UziNet.FLAG_HEADSHOT;
+                    if (target.isDeadOrDying() || !target.isAlive()) flags |= UziNet.FLAG_KILL;
+                    player.setLastHurtMob(target);
+                }
             }
         }
 

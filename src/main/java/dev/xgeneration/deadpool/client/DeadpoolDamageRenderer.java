@@ -132,11 +132,14 @@ public final class DeadpoolDamageRenderer {
             int id = entry.getKey();
             Player player = level != null && level.getEntity(id) instanceof Player p ? p : null;
             boolean powered = player != null && player.isAlive() && !player.isInvisible() && Deadpool.usesLimbDamage(player);
+            boolean feralFast = powered && dev.xgeneration.feral.FeralImplants.hasPower(player)
+                && net.threetag.palladium.power.ability.AbilityUtil.isEnabled(
+                    player, dev.xgeneration.feral.FeralImplants.POWER, "heal");
 
             for (int i = 0; i < LIMBS; i++) {
                 state.prevVisual[i] = state.visual[i];
                 if (state.ticksSinceHurt[i] < 200) state.ticksSinceHurt[i]++;
-                boolean fast = state.fastHealLimb == i || state.downedState == Deadpool.DOWNED_HEALING;
+                boolean fast = state.fastHealLimb == i || state.downedState == Deadpool.DOWNED_HEALING || feralFast;
                 state.visual[i] = DeadpoolLimbDamage.stepVisual(state.visual[i], state.target[i], dtSec, fast);
                 if (powered) {
                     boolean healing = isLimbHealing(state, i);

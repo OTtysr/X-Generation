@@ -101,19 +101,44 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
         }
     }
 
-    private static void applyItemRotation(PoseStack pose, int slot) {
+    private static void applyItemRotation(PoseStack pose, int slot, ItemStack stack) {
         float[] rot = DeadpoolRackLayout.itemRotation(slot);
         // 姿态矩阵先乘 Y 再乘 Z，使点先绕 Z 倾斜、再绕 Y 贴合身体侧面。
         if (rot[1] != 0.0F) pose.mulPose(Axis.YP.rotationDegrees(rot[1]));
         if (rot[2] != 0.0F) pose.mulPose(Axis.ZP.rotationDegrees(rot[2]));
         if (rot[0] != 0.0F) pose.mulPose(Axis.XP.rotationDegrees(rot[0]));
+        // 大腿外侧枪套位挂载手枪/短冲时枪口朝下微向前、握把朝上微向后贴合腿侧。
+        if ((slot == 4 || slot == 5)
+                && dev.xgeneration.deadpool.DeadpoolRack.slotPreference(stack)
+                    == dev.xgeneration.deadpool.DeadpoolRack.SlotPreference.HANDGUN) {
+            if (slot == 5) pose.mulPose(Axis.YP.rotationDegrees(180.0F));
+            pose.mulPose(Axis.ZP.rotationDegrees(105.0F));
+            return;
+        }
+        // 原版及绝大多数 MOD 武器/工具（item/handheld 与 item/generated）在 FIXED 模式下默认斜置 45°，
+        // 顺时针校正 -45° 使其与直立武士刀基准对齐，从而在背部/腰部/腿部对称挂载。
+        if (needsDiagonalWeaponCorrection(stack)) {
+            pose.mulPose(Axis.ZP.rotationDegrees(-45.0F));
+        }
+    }
+
+    private static boolean needsDiagonalWeaponCorrection(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        var model = Minecraft.getInstance().getItemRenderer().getModel(stack, null, null, 0);
+        if (model.isCustomRenderer()) return false;
+        return !model.isGui3d() || stack.getItem() instanceof net.minecraft.world.item.TieredItem;
+    }
+
+    /** 按挂架物品偏好计算人体比例缩放（不硬编码具体武器白名单）。 */
+    static float rackItemScale(ItemStack stack) {
+        return dev.xgeneration.deadpool.DeadpoolRack.rackScaleFactor(stack);
     }
 
     private static void renderStatic(PoseStack pose, MultiBufferSource buffers, int light,
                                      AbstractClientPlayer player, PlayerModel<AbstractClientPlayer> model,
                                      int slot, ItemStack stack, float hover, float pulse, float timeSec,
                                      float swayYaw, float swayPitch) {
-        float scale = DeadpoolRackLayout.itemScale(slot)
+        float scale = DeadpoolRackLayout.itemScale(slot) * rackItemScale(stack)
             * DeadpoolRackAnim.hoverScale(hover, timeSec) * (1.0F + 0.075F * pulse);
         float lift = DeadpoolRackAnim.hoverLift(hover) + 0.018F * pulse;
         pose.pushPose();
@@ -122,7 +147,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
         pose.translate(anchor[0] / 16.0F, anchor[1] / 16.0F, anchor[2] / 16.0F);
         pose.mulPose(Axis.YP.rotationDegrees(swayYaw));
         pose.mulPose(Axis.XP.rotationDegrees(swayPitch));
-        applyItemRotation(pose, slot);
+        applyItemRotation(pose, slot, stack);
         pose.translate(0.0F, 0.0F, lift);
         pose.scale(scale, scale, scale);
         Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light,
@@ -167,7 +192,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
         mount.translate(anchor[0] / 16.0F, anchor[1] / 16.0F, anchor[2] / 16.0F);
         mount.mulPose(Axis.YP.rotationDegrees(swayYaw));
         mount.mulPose(Axis.XP.rotationDegrees(swayPitch));
-        applyItemRotation(mount, slot);
+        applyItemRotation(mount, slot, stack);
         Matrix4f mountMatrix = mount.last().pose();
         Vector3f mountPos = mountMatrix.getTranslation(new Vector3f());
         Quaternionf mountRot = mountMatrix.getNormalizedRotation(new Quaternionf());
@@ -182,7 +207,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
         Quaternionf rot = new Quaternionf(draw ? mountRot : handRot)
             .slerp(draw ? handRot : mountRot, rotationT);
         rot.rotateY((float) Math.toRadians(DeadpoolRackAnim.travelSpin(t, draw)));
-        float scale = DeadpoolRackLayout.itemScale(slot) * DeadpoolRackAnim.travelScale(t, draw);
+        float scale = DeadpoolRackLayout.itemScale(slot) * rackItemScale(stack) * DeadpoolRackAnim.travelScale(t, draw);
 
         pose.pushPose();
         pose.translate(pos[0], pos[1], pos[2]);

@@ -47,14 +47,6 @@
 
 - [红坦克圆盔套装与邪神红宝石：12 月 27 日穿戴 QA](art/characters/gallery/development-20261226-29/juggernaut-armor-qa.png)（开发测试混合能力场景，非最终纯红坦克造型；头部穿模仍待复查）。
 
-<details><summary>较早的万磁王与幻影猫实机演示</summary>
-
-| 万磁王 · 原生飞行动态披风 | 幻影猫 · 虚化视野 |
-| :---: | :---: |
-| [![万磁王实际 Palladium 横飞披风效果](art/characters/gallery/magneto-cape-flight-game.png)](art/characters/gallery/magneto-cape-flight-game.png) | [![幻影猫虚化后可从方块内看到外界](art/characters/gallery/shadowcat-phase-view.png)](art/characters/gallery/shadowcat-phase-view.png) |
-
-</details>
-
 ## 角色图鉴
 
 以下是已有的角色图鉴及历史战衣、实体模型素材。近期新能力的实际画面见上方最新开发实机；点击图片查看大图，非实机项目标注为模型预览。
@@ -75,13 +67,6 @@
 | :---: | :---: | :---: |
 | [![暴风女白金和黑色电影战衣实机](art/characters/gallery/storm-97-movie-card.png)](art/characters/gallery/storm-97-movie.png) | [![幻影猫经典黑黄和蓝黑忍者战衣实机](art/characters/gallery/shadowcat-suits-card.png)](art/characters/gallery/shadowcat-classic.png) | [![黑蝠王游戏中展开双翼](art/characters/gallery/black-bolt-game-card.png)](art/characters/gallery/black-bolt-game.png) |
 | [披风背面](art/characters/gallery/storm-capes.png) · 风雷切换 | [忍者实机](art/characters/gallery/shadowcat-ninja.png) · 虚化穿墙 | [展翼模型](art/characters/black-bolt/flight.png) · 准声波 |
-
-### 战衣与召唤物模型
-
-| 万磁王 · 经典97 | 凤凰镭射眼 · 凤凰融合 | 秘客 · 地狱恶魔 |
-| :---: | :---: | :---: |
-| [![万磁王经典97游戏模型预览](art/characters/gallery/magneto-model-card.png)](art/characters/magneto-suits/preview-final.png) | [![凤凰镭射眼战衣模型预览](art/characters/gallery/phoenix-cyclops-model-card.png)](art/characters/gallery/phoenix-cyclops-model-card.png) | [![秘客的地狱恶魔召唤物模型预览](art/characters/gallery/magik-limbo-demon-model-card.png)](art/characters/magik/demon/Magik-Limbo-Demon-Preview.png) |
-| [四套战衣实机](art/characters/gallery/magneto-four-suits-game.png) · 磁力操控 | [黑凤凰战衣模型](art/characters/gallery/phoenix-cyclops-dark-model-card.png) · 凤凰融合路线 | 召唤物模型预览 · 灵魂剑和地狱传送门 |
 
 ### 更多战衣与能力展示
 

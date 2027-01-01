@@ -125,20 +125,26 @@ public final class DeadpoolRackClient {
         ItemStack hand = mc.player.getMainHandItem();
         if (hand.isEmpty()) return;
         int id = mc.player.getId();
-        int slot = DeadpoolRack.firstEmptySlot(occupiedMask(id));
+        int slot = DeadpoolRack.preferredEmptySlot(occupiedMask(id), hand);
         if (slot < 0) return;
         EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
         visual.actions.put(slot, new ActionVisual(slot, DeadpoolRack.ActionKind.STOW,
             System.nanoTime(), hand.copy(), ItemStack.EMPTY));
     }
 
-    /** 本地提前播取用/交换动画，消除点击槽位后等待回包的延迟。 */
+    /** 本地提前播取用/交换/指定槽位挂载动画，消除点击槽位后等待回包的延迟。 */
     static void predictTake(Minecraft mc, int slot) {
         if (mc.player == null || slot < 0 || slot >= DeadpoolRackLayout.SLOT_COUNT) return;
         int id = mc.player.getId();
         ItemStack stored = slotStack(id, slot);
-        if (stored.isEmpty()) return;
         ItemStack hand = mc.player.getMainHandItem();
+        if (stored.isEmpty()) {
+            if (hand.isEmpty()) return;
+            EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
+            visual.actions.put(slot, new ActionVisual(slot, DeadpoolRack.ActionKind.STOW,
+                System.nanoTime(), hand.copy(), ItemStack.EMPTY));
+            return;
+        }
         DeadpoolRack.ActionKind kind = hand.isEmpty() ? DeadpoolRack.ActionKind.DRAW : DeadpoolRack.ActionKind.SWAP;
         EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
         visual.actions.put(slot, new ActionVisual(slot, kind, System.nanoTime(),

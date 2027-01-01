@@ -28,8 +28,8 @@ public final class DeadpoolRackLayout {
         {1.9F, 4.6F, 2.55F},
         {-3.65F, 9.3F, 2.1F},
         {3.65F, 9.3F, 2.1F},
-        {-2.55F, 4.9F, 0.05F},
-        {2.55F, 4.9F, 0.05F},
+        {-2.55F, 2.6F, 0.05F},
+        {2.55F, 2.6F, 0.05F},
     };
     private static final int[] PARENTS = {
         PARENT_BODY, PARENT_BODY, PARENT_BODY, PARENT_BODY, PARENT_RIGHT_LEG, PARENT_LEFT_LEG
@@ -88,6 +88,39 @@ public final class DeadpoolRackLayout {
     /** 槽位物品渲染缩放。 */
     public static float itemScale(int slot) {
         return ITEM_SCALE[check(slot)];
+    }
+
+    /**
+     * 槽位挂点转换到玩家模型全局像素空间（原点在肩/颈部，已叠加右/左腿父骨骼轴心偏移），
+     * 供 3D 界面悬停高亮与鼠标拾取投影使用。
+     */
+    public static float[] modelAnchorPx(int slot) {
+        int i = check(slot);
+        float[] a = ANCHORS[i].clone();
+        if (PARENTS[i] == PARENT_RIGHT_LEG) {
+            a[0] -= 1.9F;
+            a[1] += 12.0F;
+        } else if (PARENTS[i] == PARENT_LEFT_LEG) {
+            a[0] += 1.9F;
+            a[1] += 12.0F;
+        }
+        return a;
+    }
+
+    /** 悬停高亮与拾取线段终点（玩家模型全局像素空间）：腿槽沿大腿向下延伸，背部/腰部沿物品长轴延伸。 */
+    public static float[] modelHitTipPx(int slot) {
+        int i = check(slot);
+        float[] a = modelAnchorPx(i);
+        if (PARENTS[i] == PARENT_RIGHT_LEG || PARENTS[i] == PARENT_LEFT_LEG) {
+            return new float[]{a[0], a[1] + 6.0F, a[2]};
+        }
+        double rz = Math.toRadians(ITEM_ROTATION[i][2]);
+        float len = HIT_LENGTH[i];
+        return new float[]{
+            a[0] + (float) (Math.sin(rz) * len),
+            a[1] - (float) (Math.cos(rz) * len),
+            a[2]
+        };
     }
 
     /** 悬停命中线段终点：从挂点沿物品长轴方向延伸（模型像素，相对父骨骼轴心）。 */
@@ -170,8 +203,8 @@ public final class DeadpoolRackLayout {
             boolean occupied = (heldMask & (1 << slot)) != 0;
             if (!occupied && !(includeDefaults && defaultKatana(slot))) continue;
             if (!backVisible(slot, facing)) continue;
-            float[] a = project(anchorPx(slot), scale, centerX, centerY, dragYaw, pitch, bodyYaw);
-            float[] b = project(hitTipPx(slot), scale, centerX, centerY, dragYaw, pitch, bodyYaw);
+            float[] a = project(modelAnchorPx(slot), scale, centerX, centerY, dragYaw, pitch, bodyYaw);
+            float[] b = project(modelHitTipPx(slot), scale, centerX, centerY, dragYaw, pitch, bodyYaw);
             double distance = distanceToSegment(mouseX, mouseY, a[0], a[1], b[0], b[1]);
             if (distance > threshold) continue;
             double score = distance + 0.02D * Math.hypot(mouseX - a[0], mouseY - a[1]);

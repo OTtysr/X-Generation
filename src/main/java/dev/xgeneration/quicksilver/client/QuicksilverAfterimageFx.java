@@ -62,8 +62,8 @@ public final class QuicksilverAfterimageFx {
     private static final double HOLD_TIME = 0.35;
     private static final double HISTORY_LENGTH = 20.0;
     private static final double MAX_RENDER_DISTANCE = 80.0;
-    private static final double GHOST_SPAWN_TICKS = 2.0;
-    private static final float GHOST_START_ALPHA = 0.85f;
+    private static final double GHOST_SPAWN_TICKS = 1.0;
+    private static final float GHOST_START_ALPHA = 0.14f;
     private static final int TRAIL_SEGMENTS = 12;
     private static final int STRANDS_PER_MARK = 5;
 
@@ -455,7 +455,7 @@ public final class QuicksilverAfterimageFx {
                     model.setupAnim(player, snap.limbSwing(), snap.limbSwingAmount(), snap.age(),
                             Mth.wrapDegrees(snap.viewYaw() - snap.bodyYaw()), snap.pitch());
                     model.renderToBuffer(poses, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY,
-                            1.0f, 1.0f, 1.0f, alpha);
+                            .64f, .83f, 1f, alpha);
                 } finally {
                     poses.popPose();
                 }
@@ -564,9 +564,10 @@ public final class QuicksilverAfterimageFx {
 
             double p = (s0 + s1) * 0.5 / Math.max(0.001, state.trailLength);
             widthFunc.setNumber(beamWidth(1.0, strand, p));
-            double shimmer = 0.58 + 0.24 * Math.sin((s0 + s1) * 0.55 + time * 0.9 + strand * 1.91);
+            double shimmer = 0.53 + 0.13 * Math.sin((s0 + s1) * .55 - time * .42 + strand * 1.91);
             float fade = Mth.clamp(state.fade, 0f, 1f);
-            double tailFade = Math.pow(1.0 - Mth.clamp(p, 0.0, 1.0), 1.35);
+            double reach = .58 + .42 * hash(strand, 11);
+            double tailFade = Math.pow(1.0 - Mth.clamp(p / reach, 0.0, 1.0), 1.2);
             int alpha = Mth.clamp((int)(255.0 * shimmer * tailFade * fade), 0, 255);
             int rgb = BODY_ANCHORS[strand].white() ? 0x00FFFFFF : 0x00A0D4FF;
             colorFunc.setNumber((alpha << 24) | rgb);
@@ -576,7 +577,7 @@ public final class QuicksilverAfterimageFx {
     private static float beamWidth(double tier, int strand, double p) {
         double base = 0.022 + 0.0038 * tier;
         double strandVar = 0.78 + 0.34 * hash(strand + 31, 7);
-        double taper = 1.0 - 0.45 * Math.pow(Mth.clamp(p, 0.0, 1.0), 1.2);
+        double taper = 1.0 - 0.76 * Math.pow(Mth.clamp(p, 0.0, 1.0), 1.2);
         return (float)(base * strandVar * taper);
     }
 
