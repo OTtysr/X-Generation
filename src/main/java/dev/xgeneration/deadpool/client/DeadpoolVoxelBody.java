@@ -297,9 +297,10 @@ public final class DeadpoolVoxelBody {
         final boolean[] hollow;
         final FaceRects skinUv;
         final FaceRects suitUv;
+        final FaceRects armor64Uv;
 
         LimbGrid(Deadpool.Limb limb, boolean slim, int w, int h, int d,
-                 float ox, float oy, float oz, FaceRects skinUv, FaceRects suitUv) {
+                 float ox, float oy, float oz, FaceRects skinUv, FaceRects suitUv, FaceRects armor64Uv) {
             this.limb = limb;
             this.slim = slim;
             this.w = w;
@@ -310,6 +311,7 @@ public final class DeadpoolVoxelBody {
             this.oz = oz;
             this.skinUv = skinUv;
             this.suitUv = suitUv;
+            this.armor64Uv = armor64Uv;
             int n = w * h * d;
             this.carve = new float[n];
             this.hollow = new boolean[n];
@@ -405,6 +407,18 @@ public final class DeadpoolVoxelBody {
                                        boolean useSuitUv, boolean wearingBoots,
                                        float damage, boolean healing, boolean fastHealing,
                                        float timeSec, int light, int hurtOverlay) {
+        renderWorldLimb(pose, buffers, player, part, limb, slim, skinOrSuit, useSuitUv, null,
+            wearingBoots, damage, healing, fastHealing, timeSec, light, hurtOverlay);
+    }
+
+    /**
+     * 在第三人称或第一人称世界空间绘制单个损毁体素肢体（外层原皮/战衣体素 + 可选 64×64 战衣战损外壳 + 体素化骨骸 + 血肉/流血/再生肉芽）。
+     */
+    public static void renderWorldLimb(PoseStack pose, MultiBufferSource buffers, net.minecraft.client.player.AbstractClientPlayer player, ModelPart part,
+                                       Deadpool.Limb limb, boolean slim, ResourceLocation skinOrSuit,
+                                       boolean useSuitUv, ResourceLocation armor64Overlay, boolean wearingBoots,
+                                       float damage, boolean healing, boolean fastHealing,
+                                       float timeSec, int light, int hurtOverlay) {
         if (!isVoxelDamaged(damage) || part == null) return;
         LimbGrid g = gridFor(limb, useSuitUv ? false : slim);
         fillCells(g, damage, healing, fastHealing);
@@ -421,6 +435,16 @@ public final class DeadpoolVoxelBody {
         emitTexturedExterior(pose, texOut, g, useSuitUv ? g.suitUv : g.skinUv, light, hurtOverlay,
             1.0F, 1.0F, 1.0F, 1.0F);
         pose.popPose();
+
+        // 可选外层 64×64 战衣（如金刚狼五套战衣）：同步按体素缺口挖空，透明区自然透出底层皮肤与血肉。
+        if (armor64Overlay != null) {
+            pose.pushPose();
+            applySuitFit(pose, limb);
+            VertexConsumer armorOut = buffers.getBuffer(RenderType.entityCutoutNoCull(armor64Overlay));
+            emitTexturedExterior(pose, armorOut, g, g.armor64Uv, light, hurtOverlay,
+                1.0F, 1.0F, 1.0F, 1.0F);
+            pose.popPose();
+        }
 
         // Pass 2：内脏（心脏/肺/肠/脑）+ 撕裂血肉创壁 + 再生粉红肉芽 + 涌流鲜血与下坠血珠（不透明先写深度）。
         VertexConsumer solidOut = buffers.getBuffer(RenderType.entityCutoutNoCull(WHITE_TEXTURE));
@@ -1089,37 +1113,47 @@ public final class DeadpoolVoxelBody {
     private static LimbGrid[] buildGrids(boolean slim) {
         int armW = slim ? 3 : 4;
         float rArmOx = slim ? -2.0F : -3.0F;
+        FaceRects headBox = boxUv(0, 0, 8, 8, 8);
+        FaceRects torsoBox = boxUv(16, 16, 8, 12, 4);
+        FaceRects armorArmBox = boxUv(slim ? 32 : 40, slim ? 48 : 16, armW, 12, 4);
+        FaceRects armorLegBox = boxUv(0, 16, 4, 12, 4);
         return new LimbGrid[]{
             new LimbGrid(Deadpool.Limb.HEAD, false, 8, 8, 8, -4.0F, -8.0F, -4.0F,
-                boxUv(0, 0, 8, 8, 8),
+                headBox,
                 suitUv(new float[]{16, 0, 8, 8}, new float[]{0, 12, 8, 8},
                     new float[]{8, 12, 8, 8}, new float[]{8, 12, 8, 8},
-                    new float[]{16, 8, 8, 8}, new float[]{16, 16, 8, 8})),
+                    new float[]{16, 8, 8, 8}, new float[]{16, 16, 8, 8}),
+                headBox),
             new LimbGrid(Deadpool.Limb.TORSO, false, 8, 12, 4, -4.0F, 0.0F, -2.0F,
-                boxUv(16, 16, 8, 12, 4),
+                torsoBox,
                 suitUv(new float[]{8, 0, 8, 12}, new float[]{0, 0, 8, 12},
                     new float[]{0, 20, 4, 12}, new float[]{0, 20, 4, 12},
-                    new float[]{32, 5, 8, 4}, new float[]{32, 9, 8, 4})),
+                    new float[]{32, 5, 8, 4}, new float[]{32, 9, 8, 4}),
+                torsoBox),
             new LimbGrid(Deadpool.Limb.LEFT_ARM, slim, armW, 12, 4, -1.0F, -2.0F, -2.0F,
                 boxUv(32, 48, armW, 12, 4),
                 suitUv(new float[]{28, 0, 4, 12}, new float[]{20, 24, 4, 12},
                     new float[]{24, 24, 4, 12}, new float[]{24, 24, 4, 12},
-                    new float[]{32, 17, 4, 4}, new float[]{32, 17, 4, 4})),
+                    new float[]{32, 17, 4, 4}, new float[]{32, 17, 4, 4}),
+                armorArmBox),
             new LimbGrid(Deadpool.Limb.RIGHT_ARM, slim, armW, 12, 4, rArmOx, -2.0F, -2.0F,
                 boxUv(40, 16, armW, 12, 4),
                 suitUv(new float[]{12, 20, 4, 12}, new float[]{4, 20, 4, 12},
                     new float[]{8, 20, 4, 12}, new float[]{8, 20, 4, 12},
-                    new float[]{32, 17, 4, 4}, new float[]{32, 17, 4, 4})),
+                    new float[]{32, 17, 4, 4}, new float[]{32, 17, 4, 4}),
+                armorArmBox),
             new LimbGrid(Deadpool.Limb.LEFT_LEG, false, 4, 12, 4, -2.0F, 0.0F, -2.0F,
                 boxUv(16, 48, 4, 12, 4),
                 suitUv(new float[]{0, 32, 4, 12}, new float[]{28, 12, 4, 12},
                     new float[]{28, 24, 4, 12}, new float[]{28, 24, 4, 12},
-                    new float[]{32, 33, 4, 4}, new float[]{32, 17, 4, 4})),
+                    new float[]{32, 33, 4, 4}, new float[]{32, 17, 4, 4}),
+                armorLegBox),
             new LimbGrid(Deadpool.Limb.RIGHT_LEG, false, 4, 12, 4, -2.0F, 0.0F, -2.0F,
-                boxUv(0, 16, 4, 12, 4),
+                armorLegBox,
                 suitUv(new float[]{16, 24, 4, 12}, new float[]{24, 0, 4, 12},
                     new float[]{24, 12, 4, 12}, new float[]{24, 12, 4, 12},
-                    new float[]{32, 33, 4, 4}, new float[]{32, 17, 4, 4}))
+                    new float[]{32, 33, 4, 4}, new float[]{32, 17, 4, 4}),
+                armorLegBox)
         };
     }
 

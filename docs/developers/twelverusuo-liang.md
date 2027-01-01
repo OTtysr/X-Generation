@@ -1,5 +1,10 @@
 # @twelverusuo-liang
 
+## 2027-01-01 · 部位战损与战衣显示补交（北京时间）
+
+- @twelverusuo-liang 使用 ChatGPT dot 上传本地已有改动，分支 `codex/twelverusuo-liang/feral-fang-injuries`，基线 `bb3d680`。涉及共享部位战损渲染、64×64 金刚狼战衣体素外层、第一人称袖筒避让和盔甲部位可见性状态恢复。
+- Git 差异检查通过；本次未重新编译或启动游戏，战衣与第三方盔甲实际显示、断肢和视角切换待验证。日志与废弃战衣草稿保留本地。
+
 ## 2027-01-01 · 本地开发进度补交（北京时间）
 
 - @twelverusuo-liang 使用 ChatGPT dot 协助上传，分支 `codex/twelverusuo-liang/feral-fang-injuries`，基线 `a088347`，补交当前死侍能力与挂架、客户端表现、游戏道具联动、快银残影、语言和 README 变更。

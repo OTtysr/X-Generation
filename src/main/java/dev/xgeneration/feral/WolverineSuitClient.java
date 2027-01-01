@@ -157,6 +157,10 @@ public final class WolverineSuitClient {
                                    ModelPart hand, boolean right) {
         var chest = player.getItemBySlot(EquipmentSlot.CHEST);
         if (player.isInvisible() || !(chest.getItem() instanceof WolverineSuits.Piece piece)) return;
+        // 受损手臂交由 DeadpoolDamageRenderer.endHand 用同步体素挖空的战衣袖筒+血肉+骨骼绘制。
+        if (dev.xgeneration.deadpool.Deadpool.usesLimbDamage(player)
+                && dev.xgeneration.deadpool.client.DeadpoolDamageRenderer.isLimbVoxelDamaged(
+                    player, dev.xgeneration.deadpool.DeadpoolLimbDamage.armLimb(right))) return;
         var model = load(FIRST_PERSON, layer(piece.style(), slim(player)));
         var arm = right ? model.rightArm : model.leftArm;
         arm.copyFrom(hand);

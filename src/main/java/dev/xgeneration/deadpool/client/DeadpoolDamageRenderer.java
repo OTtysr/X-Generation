@@ -291,6 +291,10 @@ public final class DeadpoolDamageRenderer {
             EquipmentSlot suitSlot = suitSlotFor(limb);
             ItemStack equipped = player.getItemBySlot(suitSlot);
             boolean useSuit = equipped.getItem() instanceof DeadpoolSuits.Piece;
+            ResourceLocation wolverineSuitTex = null;
+            if (!useSuit && equipped.getItem() instanceof dev.xgeneration.feral.WolverineSuits.Piece piece) {
+                wolverineSuitTex = ResourceLocation.tryParse(piece.getArmorTexture(equipped, player, suitSlot, null));
+            }
             ResourceLocation tex = useSuit
                 ? DeadpoolSuitClient.texture(((DeadpoolSuits.Piece) equipped.getItem()).style, player, suitSlot)
                 : skin;
@@ -298,7 +302,7 @@ public final class DeadpoolDamageRenderer {
             boolean fastHealing = state.fastHealLimb == i;
             boolean limbBoots = wearingBoots && (limb == Deadpool.Limb.LEFT_LEG || limb == Deadpool.Limb.RIGHT_LEG);
             DeadpoolVoxelBody.renderWorldLimb(pose, buffers, player, partFor(model, limb), limb, slim, tex, useSuit,
-                limbBoots, damage, healing, fastHealing, timeSec, light, overlay);
+                wolverineSuitTex, limbBoots, damage, healing, fastHealing, timeSec, light, overlay);
         }
     }
 
@@ -337,14 +341,18 @@ public final class DeadpoolDamageRenderer {
         boolean slim = "slim".equals(player.getModelName());
         ItemStack chest = player.getItemBySlot(EquipmentSlot.CHEST);
         boolean useSuit = chest.getItem() instanceof DeadpoolSuits.Piece;
+        ResourceLocation wolverineSuitTex = null;
+        if (!useSuit && chest.getItem() instanceof dev.xgeneration.feral.WolverineSuits.Piece piece) {
+            wolverineSuitTex = ResourceLocation.tryParse(piece.getArmorTexture(chest, player, EquipmentSlot.CHEST, null));
+        }
         ResourceLocation tex = useSuit
             ? DeadpoolSuitClient.texture(((DeadpoolSuits.Piece) chest.getItem()).style, player, EquipmentSlot.CHEST)
             : player.getSkinTextureLocation();
         boolean healing = state.fastHealLimb == i || state.target[i] < state.visual[i] - 0.002F;
         boolean fastHealing = state.fastHealLimb == i;
         float timeSec = (player.tickCount + partialTick) * 0.05F;
-        DeadpoolVoxelBody.renderWorldLimb(pose, buffers, player, hand, limb, slim, tex, useSuit, false,
-            damage, healing, fastHealing, timeSec, light, OverlayTexture.NO_OVERLAY);
+        DeadpoolVoxelBody.renderWorldLimb(pose, buffers, player, hand, limb, slim, tex, useSuit, wolverineSuitTex,
+            false, damage, healing, fastHealing, timeSec, light, OverlayTexture.NO_OVERLAY);
     }
 
     /** 纸娃娃专用的无光照体素纯色（体素化原版骨白骷髅、血肉创壁与再生肉芽）渲染类型。 */
@@ -373,6 +381,71 @@ public final class DeadpoolDamageRenderer {
                     .setWriteMaskState(COLOR_DEPTH_WRITE)
                     .createCompositeState(false));
         }
+    }
+
+    /** 盔甲渲染期间临时保存的部位可见性与断肢缩放状态，渲染结束立即恢复。 */
+    public static final class ArmorState {
+        final boolean[] hidden = new boolean[LIMBS];
+        final boolean[] prevVisible = new boolean[LIMBS];
+        boolean hatHidden;
+        boolean prevHatVisible;
+        final float[] prevScale = new float[LIMBS];
+    }
+
+    /**
+     * 隐藏已进入体素战损的盔甲/战衣部位（涵盖金刚狼战衣、剑齿虎战衣及原版/MOD 装备），
+     * 避免完整实心盔甲盖住底层的体素战损、血肉与骨骼；并对未隐藏的断肢残端做长度缩放。
+     */
+    public static ArmorState beginArmorPiece(LivingEntity entity, EquipmentSlot slot, HumanoidModel<?> model) {
+        if (!(entity instanceof AbstractClientPlayer player) || !Deadpool.usesLimbDamage(player)) return null;
+        // 死侍 MCU 战衣已由 DeadpoolSuitClient + DeadpoolVoxelBody 自行隐藏与挖空。
+        if (model.getClass().getName().contains("DeadpoolSuitClient")) return null;
+        LimbState state = STATES.get(player.getId());
+        if (state == null) return null;
+        ArmorState saved = null;
+        for (Deadpool.Limb limb : Deadpool.Limb.values()) {
+            if (!slotCoversLimb(slot, limb)) continue;
+            float d = state.visual[limb.ordinal()];
+            ModelPart part = armorPartFor(model, limb);
+            if (part == null) continue;
+            if (DeadpoolVoxelBody.isVoxelDamaged(d)) {
+                if (saved == null) saved = new ArmorState();
+                saved.hidden[limb.ordinal()] = true;
+                saved.prevVisible[limb.ordinal()] = part.visible;
+                part.visible = false;
+                if (limb == Deadpool.Limb.HEAD && !saved.hatHidden) {
+                    saved.hatHidden = true;
+                    saved.prevHatVisible = model.hat.visible;
+                    model.hat.visible = false;
+                }
+            } else if (DeadpoolLimbDamage.isExtremity(limb) && d >= DeadpoolLimbDamage.SEVERED) {
+                if (saved == null) saved = new ArmorState();
+                saved.prevScale[limb.ordinal()] = part.yScale;
+                part.yScale *= DeadpoolLimbDamage.stumpFactor(limb, d);
+            }
+        }
+        return saved;
+    }
+
+    public static void endArmorPiece(HumanoidModel<?> model, ArmorState saved) {
+        if (saved == null || model == null) return;
+        for (Deadpool.Limb limb : Deadpool.Limb.values()) {
+            int i = limb.ordinal();
+            ModelPart part = armorPartFor(model, limb);
+            if (part == null) continue;
+            if (saved.hidden[i]) part.visible = saved.prevVisible[i];
+            if (saved.prevScale[i] != 0.0F) part.yScale = saved.prevScale[i];
+        }
+        if (saved.hatHidden) model.hat.visible = saved.prevHatVisible;
+    }
+
+    private static boolean slotCoversLimb(EquipmentSlot slot, Deadpool.Limb limb) {
+        return switch (slot) {
+            case HEAD -> limb == Deadpool.Limb.HEAD;
+            case CHEST -> limb == Deadpool.Limb.TORSO || limb == Deadpool.Limb.LEFT_ARM || limb == Deadpool.Limb.RIGHT_ARM;
+            case LEGS, FEET -> limb == Deadpool.Limb.LEFT_LEG || limb == Deadpool.Limb.RIGHT_LEG;
+            default -> false;
+        };
     }
 
     /** 供非死侍战衣的普通/原版盔甲在断肢时避免在缺失的四肢末端悬空显示靴子或残段。 */
