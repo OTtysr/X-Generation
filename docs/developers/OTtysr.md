@@ -1,5 +1,28 @@
 # @OTtysr
 
+## 2027-01-02（北京时间） / @OTtysr / 工具 Gemini（整合 ChatGPT 0.26.0 基线） · 死侍全面接入 XG ModEngine 0.26.0、双刀动作与武器手感收口并推送主线
+
+- **分支及基线提交**：`codex/OTtysr/captain-engine-026`（基线 `d2745d6`，`origin/main` 同步为 `d2745d6` 无远端分叉）→ 快进合入 `main` 并按委托推送 `origin/main`（无 PR）。
+- **本次目标与涉及文件**：
+  - **整合 ChatGPT 0.26.0 基线**：保留 `build.gradle`、`gradle.properties`、`engine-project.json`、`libs/xg-engine-core.jar`、`libs/xgengine-forge-support-dev.jar`、`dev/xgeneration/combat/{ActionLibrary,SkeletalContact}.java`、Mixin 迁移至 `dev.xgeneration.forge.mixin.*` 以及美国队长完整撤下。
+  - **死侍 XG ModEngine 0.26.0 引擎与战斗系统**：新增 `src/main/java/dev/xgeneration/deadpool/engine/{DeadpoolKit,DeadpoolEnginePure,DeadpoolCombat,DeadpoolEngine,DeadpoolEngineNet,DeadpoolSpring}.java` 与 `deadpool/client/{DeadpoolMotion,DeadpoolPhoton,DeadpoolMorpheHud,DeadpoolEngineClient}.java`；新增 `tools/deadpool26/{generate.py,ue4_to_r6.py,preview_r6.py,verify_release.py}` 及 16 份 UE4 规范源动作 `tools/deadpool26/sources/twinsword_*.json`，确定性生成 136 份 `data/xgeneration/xgengine/**` 与 `assets/xgeneration/xgengine/**` 资产。
+  - **双刀连段、8 向翻滚与 Q 弹曲线手感**：全部双刀连段/格挡/反击/抽刀/8 向翻滚采用 UE4.27 `TwinSword Animset Expansion` 60 Hz 无奇点 SO(3) 转换并经 3D 预览审核；翻滚挂接至 Palladium 三技能 `combat_roll`（`data/xgeneration/palladium/powers/deadpool.json`、`textures/gui/deadpool/combat_roll.png`、中英文词条）；客户端通过 `R6RenderBridge.bindLayeredAction` + 单调纳秒时钟 + `DeadpoolSpring`（二阶 `so(3)` 弹簧曲线与起跳/落地/起身回弹）在挺拔原版移动基底上平滑过渡，消除切回 1 帧跳变与 20 Hz 抖动；双刀 4 段连击改为零冷却无限续连（服务端 `comboRechainBuffered` 在 `finisher` 第 11 刻或 `recover` 无缝续段，客户端 4 刻连按节拍，移除杂乱连段粒子）。
+  - **武器、挂架与手雷打磨**：修正背部下界合金剑朝向、双枪按住左右键快速交替连射与防声音卡吞、缩小第三人称手枪并放大背部霰弹枪、挂架收刀后再按可取出且支持单手换双持自动入副手、加强加特林伤害与电影镜头表现、优化手雷抛投流畅度、调整 Morphe HUD 偏移。
+  - **跨角色联动核查**：复用 `Deadpool` 既有能力/断臂/倒地判定、`DeadpoolRack` 挂架库存与 `XGeneration` 既有金属标签/战斗通道；仅作用于死侍与武器层，不改变其他角色能力、战衣或基因池。
+- **验证命令、实际结果、未测项目**：
+  - `python -B tools/deadpool26/generate.py --check` → PASS（136 份 `data ↔ assets` 逐字节一致）。
+  - JDK 17 离线 `.\gradlew.bat --offline '-PxgCuriosMirror=D:\CodexProjects\xgeneration-curios-maven' '-Dnet.minecraftforge.gradle.check.certs=false' compileJava compileTestJava processResources verifyProductionRefmap --console=plain` → `BUILD SUCCESSFUL`。
+  - 8 组离线 Java 17 回归全部通过：`DeadpoolEngineChecks`（241 断言）、`DeadpoolRackChecks`（1,323 断言）、`DeadpoolKatanaChecks`（162 项）、`DeadpoolFastHealChecks`、`DeadpoolLimbServerChecks`、`DesertEagleFeelCheck`、`GatlingGrenadeCheck`、`ShotgunFeelCheck`。
+  - XG ModEngine 0.26.0 SDK 校验全通过（0 error / 0 warning）：`doctor`、`r6 --warnings-as-errors`（28 clips / 13 actions / 6 abilities / 4 flows）、`check`、`catalog scan`、`resource-release`（`init → plan → apply → status → rollback`）。
+  - 多轮 `runClient` 单人集成服实机验证双刀无限连段、8 向翻滚、Q 弹曲线过渡、挺拔原版移动、挂架与双枪/加特林/手雷表现均正常无崩溃。
+  - **未测项目**：多人联机远端同步表现、Oculus 光影兼容、旧存档美国队长盾牌/能力自动迁移、正式发布 JAR 打包与上传。
+- **待处理事项、是否可合并、关联 PR**：已按委托合并并推送 `origin/main`；版本号保持 `1.0.0-alpha.30`，未发新 Release 包；无 PR。
+
+## 2027-01-02（北京时间） / @OTtysr / 工具 ChatGPT · 移除美国队长
+
+- 本地分支 `codex/OTtysr/captain-engine-026`，基线 `d2745d6`。已撤下角色、振金盾牌、能力、动作、渲染、网络和专用制作及测试入口，移除创造栏、金属标签、语言及持物渲染钩子中的关联。保留 SDK 0.26 和通用战斗组件，其他角色的振金、冰盾和武士刀不变。以下历史合并记录不代表当前可用内容。
+- 离线编译、资源处理、测试源编译、生产映射校验与打包通过。新 JAR 的 3384 个条目中未检出旧角色类、注册 ID 或资产。普通客户端启动后，日志显示载入存档时仅缺少已移除的振金盾牌物品，随后成功进入世界并正常退出。继续加载会移除旧盾牌，未验证旧能力迁移、自动备份或多人联机。未提交、推送或发布。
+
 ## 2027-01-02（北京时间） / @OTtysr / 工具 ChatGPT · 主线整合与五槽验收
 
 - `codex/OTtysr/captain-shield` 本地快照 `8b976de` 合并 `origin/main` 的 `3d4e028`，共同基线 `71c4e56`。按委托直接推送主线，无 PR。以下旧记录中的本地状态和挂架设计为阶段记录，以本条为准。
@@ -23,52 +46,6 @@
 - 琴的一技能通过 Palladium 同步储弹与拼接、纯体素流、普通人三态。普通人保留基因，停用琴的飞行、念力、二三技能和弹药显示，清理自己发出的念力与持续控制，保留原有冷却、他人施加的效果及创造飞行。已更新中英文提示。
 - `gradlew.bat --offline runClient` 单人集成服 J5 已核对左右腿及背面截图、双刀双枪收纳、Uzi 未注册。七发双枪依次左击、右击、换弹、同时按下左右键开火，主副手余弹依次为 7/6、6/6、7/7、6/6。卸副手后副手请求未扣主手弹药，单持再射击剩 5 发。琴客户端与服务端同步 0→1→2→0，普通人无法念动或飞行，二三技能未进入冷却，切回后念动与飞行恢复。临时测试入口已移除。
 - `gradlew.bat --offline compileJava compileTestJava verifyProductionRefmap` 通过。独立检查挂架 991 项、念力 4852 项、武士刀 79 项以及沙鹰和霰弹枪检查均通过。待手测多人旁观、左利手设置、不同装备和其他模组枪型。暂无 PR。
-
-## 2027-01-01（北京时间） / @OTtysr / 工具 ChatGPT · 移除举盾冲撞
-
-- 本地分支 `codex/OTtysr/captain-shield`，基线 `71c4e56`。美队主手持盾时，右键只负责防御和受击反馈。移动与疾跑沿用原版输入，移除冲撞推进、撞墙锁定、接触伤害、击退及冷却。保留左键三连击的第三击盾击、握边投盾及回手。其他角色未改。
-- 修改 `Captain`、`CaptainClient`、`CaptainAction`、`CaptainPose`、`ShieldControl`，删除 `ShieldDrive` 及两套骨架的 10 份冲撞资源，同步动作生成器和中英文说明。客户端和服务端需使用相同版本和骨架，通道为 `6-rigid` 或 `6-r15`。
-- SDK 0.10.0 doctor、check、r6 和动作索引通过。每套 11 个动作，两个生成器各 55 份资源与源码一致，构建目录核对 110 份，无冲撞资源残留。`CaptainMotionChecks` 通过 R6 15,773 项及 R15 10,649 项，覆盖持续举盾、忽略旧疾跑及撞墙输入、格挡受击、松键退出、攻击与投盾。已运行 `gradlew.bat --offline runClient` 供手测，本轮未进存档验证操作或多人联机。未推送、未发布。
-
-## 2027-01-01（北京时间） / @OTtysr / 工具 ChatGPT · 第一人称投盾握点
-
-- `codex/OTtysr/captain-shield`，基线 `71c4e56`。仅本地。调整 `CaptainPose.firstPersonHand`，依据盾牌在第一人称画面中的左右边界，取正中射线与近侧盾缘的交点。与 `ShieldRenderer` 共用第一人称缩放。待机背带、第三人称、服务端投掷位置和飞行规则保持原样。
-- `CaptainMotionChecks` 增加抬手末段、瞄准、出手和离手首帧的近侧与投影居中检查，覆盖左右手。R6 16,419 项、R15 11,064 项通过。
-- 原项目 `gradlew.bat --offline runClient` 启动单人集成服，R6 右手实机采集 6 帧，核对蓄力、挥出及离手前的握点和星标可见性。已移除临时采样入口。左手、R15 与其他视野设置未实机复测，待本人手感验收。未推送或发布。
-
-## 2027-01-01（北京时间） / @OTtysr / 工具 ChatGPT · 美队前臂背带、握边投盾与限时冲撞
-
-- 任务分支 `codex/OTtysr/captain-shield`，基线 `71c4e56`。仅本地，未提交、推送或发布。美队获取仍限指令，未改其他角色及基因随机池。
-- 使用 XG ModEngine SDK 0.10.0 Agent Lite。默认 R6，R15 供对照。两端协议须同为 `5-rigid` 或 `5-r15`。先运行 `python -B tools/captain_actions.py`，再运行 `python -B tools/captain_r6.py --sdk D:\CodexProjects\XG-ModEngine-SDK-0.10.0`。每套 12 个动作，移除两套滑行的 10 份资源和跳跃接管。待机、举盾及瞄准躯干直立，挥击主要靠转肩，冲撞保留轻微前倾。
-- `captain_shield.geo.json` 的盾背改为两道前臂皮带。第一人称手位下移 1.35 个模型像素，盾绕自身法线转 90°。`ShieldRenderer` 保持手部尺寸并把袖子延伸到画面外。长按左键时手臂从背带退出，手移到盾缘，蓄力到离手都保持星面朝上。`CaptainPose` 分别计算第一人称握点和第三人称挂点，服务端沿用第三人称离手位置。未改三连击及逆序标记规则。
-- `ShieldControl` 将举盾冲撞限制为 24 tick，退出后恢复 40 tick。按住不连冲，恢复后松开再按前进或举盾可重新触发。恢复期内的输入不排队，换盾不能清除恢复时间。右键加跳跃恢复正常跳跃。
-- SDK doctor、check、r6、action library index 通过。R6 生成器 `--check` 检查 60 份资源无差异，两种骨架共 120 份资源与构建目录一致。JDK 17 的 `CaptainMotionChecks` 通过 R6 16,099 项、R15 10,744 项检查，含手位、盾缘距离、镜像、躯干角度、投掷衔接和冲撞限制。
-- 单人集成服 H4 采集 60 张固定时刻实机图，检查第一人称、正面、侧面及背面。普通持盾未触发，美队激活后生效。输入包测试中第一次冲撞从第 361 tick 到第 385 tick，持续按键不再冲撞，松开重按生效。近距离投盾将铁傀儡生命从 100 降至 91，随后接盾回到待机。多人旁观、左手实机、R15 实机和第三方盔甲未复测，待本地手感验收。
-- 临时实机测试入口已移除。`gradlew.bat --offline compileJava compileTestJava verifyProductionRefmap` 通过，确认编译目录没有测试入口残留。从原项目运行 `gradlew.bat --offline runClient` 供手测。
-
-## 2027-01-01（北京时间） / @OTtysr / 工具 ChatGPT · 美队持盾 R6
-
-- 当前分支 `codex/OTtysr/captain-shield`，基线 `71c4e56`。本地开发，未提交、推送或发布。以下为当前实现，后面的 0.8.0 记录保留作历史参考。美队仍限指令 `/superpower add xgeneration:captain_america @s`，主手盾牌用 `/give @s xgeneration:vibranium_shield`。
-- 使用用户提供的 XG ModEngine 0.10.0 Agent Lite。沿用 embedded-core，核心库 SHA-256 为 `A79ABB4E46E2FD5C9E177C69AB67F480CE4837ABC7AEE4AD3F86A252DAB9B60C`。无需另装 Forge 支持模组。`engine-project.json` 和 `CaptainAction` 默认选 rigid。保留原 `captain` 下的 R15，可在客户端和服务端 JVM 同时传 `-Dxgeneration.captain.pose=r15` 进行对照。美队通道按所选骨架区分 `4-rigid` 和 `4-r15`，两端需一致。
-- `tools/captain_r6.py` 定义独立的六块式身体姿势，复用 `tools/captain_actions.py` 的镜头节奏和已有服务端事件。运行 `python -B tools/captain_r6.py --sdk D:\CodexProjects\XG-ModEngine-SDK-0.10.0`，追加 `--check` 可只检查。修改共用时序时先执行 `python -B tools/captain_actions.py`。生成器在 build 暂存区调用 Action Studio 的 motion-publish、new、edit、visual-publish，写入 `data/xgeneration/{engine_action,engine_motion}/captain_r6` 与 `assets/xgeneration/{engine_action,r6}/captain_r6`，第一人称轨道在 `r6/captain_r6/view`。
-- `CaptainClient` 通过 SDK 的 `R6Rig.projectRigid` 直接驱动原版头、身、双臂、双腿及第二层。第一人称 `ShieldRenderer` 使用完整手臂和袖子。待机和蓄力保持盾在持盾臂外侧，右肩后撤、空手引导，出手沿体侧挥出。冲撞采用交替跨步，滑行双脚沿盾面握把两侧分开，星面朝地。复用 `CaptainPose` 的挂点和镜像，`ShieldControl`、`ShieldDrive` 和原来的战斗数值保持不变。三段命中在第 2、2、3 tick，衔接在第 5、5、7 tick。长按 6 tick 瞄准，松开 3 tick 离手。`ShieldFlight` 补充起飞第一步的重叠检测，处理整臂伸出时释放点已在目标碰撞箱内的情况。
-- SDK doctor、check、r6 和 action library index 通过。共 26 个动作、52 个动画片段，R6 的 65 份资源重复生成无差异。`CaptainMotionChecks` 在 JDK 17 上通过 R6 17,977 项和 R15 12,364 项检查，包含动作衔接、宽细臂、左右手、滑行四角和控制状态。`gradlew.bat --offline compileJava compileTestJava verifyProductionRefmap` 通过。移除临时测试代码后从原项目 `gradlew.bat --offline runClient` 启动供手测。
-- 单人集成服用临时测试图检查普通持盾不生效、美队生效，固定动作采样核对第一和第三人称画面。G2 的真实输入包测试中，三连击对铁傀儡造成 5、7、9 点，贴身投盾另造成 9 点，举盾、冲撞、滑行依次进入并退出。三目标实际标记 ID 为 32、3、33，按 33、3、32 命中并回手。该段回手之后另有非预设点按进入连击，未将后续输入计作脚本结果。尚未实测多人旁观、第三方盔甲、R6 实际斜坡操控及全部换装组合。待手感验收。
-- 之前清理本轮临时图时误删了已进入手测的 F1 文件。退出后保留下来的 17 个文件逐一核对哈希，同种子重建跑道覆盖的 8 个区块，验证 2,250 个方格，仅新增 4 个缺失区域文件。无法还原当时完整的实体状态与其他手动地形变化。后续不自动清理这些测试存档。
-
-## 2027-01-01（北京时间） / @OTtysr / 工具 ChatGPT · 美队动作重构
-
-- 本地 `codex/OTtysr/captain-shield`，基线 `71c4e56`。XG ModEngine 0.8.0 使用 embedded-core。项目 `libs/xg-engine-core.jar` 和本机 SDK 核心库是同一文件的硬链接，升级时请替换链接，切勿原地覆盖。无需另装 Forge support。美队仍仅通过 `/superpower add xgeneration:captain_america @s` 获取，振金盾牌仍在创造栏。
-- 动作源在 `tools/captain_actions.py`。修改后用 Python 生成 `data/xgeneration/engine_action/captain`、`engine_motion/captain` 和 `assets/xgeneration/r6/captain`。13 个动作包含独立的第一人称取景。以 SDK 的 `r6 --project . --warnings-as-errors` 和 `action library index --project .` 验证。客户端与服务端都需使用新版美队通道 2。
-- `ShieldControl` 管理点按缓冲、长按、格挡打断与滑行优先级。斜切、反扫、盾击分别在第 3、3、4 tick 判定。服务端按 SDK 事件执行，优先准星射线，再检查贴身盾缘。投盾第 3 tick 离手，`ShieldFlight` 复用 R6 手腕挂点。第三人称复用原版模型、WeaponThirdPersonMixin 和已有持物钩子，断臂隐藏优先。普通持盾玩家不进入美队动作。
-- 验证通过 SDK doctor、R6、动作索引、Java 17 的 `CaptainMotionChecks`（3846 项）、离线 compileJava 和 verifyProductionRefmap。测试覆盖动作资源、可见手腕距离、左右镜像、离手连续性、三连与中断。未实测战斗手感、盔甲／光影、多人旁观和接盾遮挡。未提交、推送或发布。
-
-## 2027-01-01（北京时间） / @OTtysr / 工具 ChatGPT · 美国队长持盾玩法
-
-- 本地分支 `codex/OTtysr/captain-shield`，基线 `71c4e56`。新增 `captain_america` 和 `vibranium_shield`，使用委托人提供的振金盾牌 Geo、8K 贴图和玩家原皮肤。服务端见 `captain/Captain.java`，输入、模型、动画和标记见 `captain/CaptainClient.java`。
-- 主手持盾点按左键触发三段连击。按住 6 tick 进入瞄准，32 格内按准星扫过顺序记录最多三个不同目标，松开逆序投盾。未标记时实体或墙面最多弹射三次。标记路线受墙体阻挡，失效目标跳过。飞行期间不生成可拾取物品。举盾防正面可格挡伤害，向前疾跑加速冲撞，按住跳跃优先滑行。
-- 美国队长仅通过 Palladium 指令获得。移除创造栏预装样本和编辑器资格，不加入 X 基因或异人族池。振金盾牌仍在创造栏。万磁王沿用 magneto/metal 装备标签，仅将盾牌列为金属。复用 WeaponThirdPersonMixin 和 AngelWingMesh，天使保留 body_mount 根节点。其他角色持盾不触发美队逻辑。
-- 离线 runClient 编译通过并启动窗口。验证两份 Geo 可读取、双语键、美队样本入口移除、两类随机池排除和金属标签。待实测指令激活、旧样本无法装载、普通角色与美队切换、飞盾换槽、墙角弹射、三目标顺序、前后格挡、坡面滑行和联机旁观。未提交或推送，待体验验收。
 
 ## 2027-01-01（北京时间） / @OTtysr / 工具 Dot · 当前本地主线进展整合
 

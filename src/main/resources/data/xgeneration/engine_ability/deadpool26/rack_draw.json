@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/rack_draw",
+  "charge": {
+    "mode": "instant",
+    "minTicks": 0,
+    "maxTicks": 0,
+    "holdTimeoutTicks": 0
+  },
+  "phases": [
+    {
+      "id": "reach_back",
+      "ticks": 8,
+      "cancelable": true
+    },
+    {
+      "id": "reach_holster",
+      "ticks": 8,
+      "cancelable": true
+    }
+  ],
+  "costs": [],
+  "cooldown": {
+    "ticks": 2,
+    "anchor": "exit",
+    "preCommitCancelTicks": 0
+  }
+}

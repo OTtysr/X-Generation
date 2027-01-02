@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/dual_pistol_fire",
+  "durationTicks": 6,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:gunfire"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/dual_pistol_fire",
+      "startTick": 0,
+      "endTick": 6,
+      "clipStart": 0.0,
+      "clipEnd": 0.3,
+      "blendInTicks": 0,
+      "blendOutTicks": 1,
+      "mask": "upper",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_gun_fire"
+    }
+  ],
+  "colliders": []
+}

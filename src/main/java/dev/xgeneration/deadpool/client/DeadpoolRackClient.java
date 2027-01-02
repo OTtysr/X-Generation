@@ -89,6 +89,7 @@ public final class DeadpoolRackClient {
     private static boolean charging;
     private static long chargeStartNanos;
     private static boolean chargeConsumed;
+    private static int lastLocalStoredSlot = -1;
 
     private static final HumanoidModel.ArmPose RACK_REACH = HumanoidModel.ArmPose.create(
         "XGENERATION_DEADPOOL_RACK", false, (model, entity, hand) -> applyReach(model, entity, hand));
@@ -116,17 +117,32 @@ public final class DeadpoolRackClient {
         long startNanos = (existing != null && existing.kind == kind && now - existing.startNanos < PREDICT_DEDUPE_NANOS)
             ? existing.startNanos : now;
         visual.actions.put(slot, new ActionVisual(slot, kind, startNanos, movedIn, movedOut));
+        var mc = Minecraft.getInstance();
+        if (mc.player != null && mc.player.getId() == entityId && kind == DeadpoolRack.ActionKind.STOW) {
+            lastLocalStoredSlot = slot;
+        }
     }
 
-    /** 本地提前播收纳动画，消除等待服务端回包的首帧延迟（服务端仍为权威）。 */
+    /** 本地提前播收纳或空手二次按键取回动画，消除等待服务端回包的首帧延迟（服务端仍为权威）。 */
     static void predictStore(Minecraft mc) {
         if (mc.player == null) return;
         ItemStack hand = mc.player.getMainHandItem();
         if (!hand.isEmpty() && !DeadpoolRack.canStore(hand)) return;
-        if (hand.isEmpty()) return;
         int id = mc.player.getId();
-        int slot = DeadpoolRack.preferredEmptySlot(occupiedMask(id), hand);
+        int mask = occupiedMask(id);
+        if (hand.isEmpty()) {
+            int recall = DeadpoolRack.pickRecallSlot(mask, lastLocalStoredSlot);
+            if (recall < 0) return;
+            ItemStack stored = slotStack(id, recall);
+            if (stored.isEmpty()) return;
+            EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
+            visual.actions.put(recall, new ActionVisual(recall, DeadpoolRack.ActionKind.DRAW,
+                System.nanoTime(), ItemStack.EMPTY, stored.copy()));
+            return;
+        }
+        int slot = DeadpoolRack.preferredEmptySlot(mask, hand);
         if (slot < 0) return;
+        lastLocalStoredSlot = slot;
         EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
         visual.actions.put(slot, new ActionVisual(slot, DeadpoolRack.ActionKind.STOW,
             System.nanoTime(), hand.copy(), ItemStack.EMPTY));
@@ -141,15 +157,19 @@ public final class DeadpoolRackClient {
         if (!hand.isEmpty() && !DeadpoolRack.canStore(hand)) return;
         if (stored.isEmpty()) {
             if (hand.isEmpty()) return;
+            lastLocalStoredSlot = slot;
             EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
             visual.actions.put(slot, new ActionVisual(slot, DeadpoolRack.ActionKind.STOW,
                 System.nanoTime(), hand.copy(), ItemStack.EMPTY));
             return;
         }
-        DeadpoolRack.ActionKind kind = hand.isEmpty() ? DeadpoolRack.ActionKind.DRAW : DeadpoolRack.ActionKind.SWAP;
+        boolean equipOffhand = DeadpoolRack.shouldEquipOffhand(
+            hand.isEmpty(), mc.player.getOffhandItem().isEmpty(), DeadpoolRack.canDualWieldPair(hand, stored));
+        DeadpoolRack.ActionKind kind = (hand.isEmpty() || equipOffhand)
+            ? DeadpoolRack.ActionKind.DRAW : DeadpoolRack.ActionKind.SWAP;
         EntityVisual visual = VISUALS.computeIfAbsent(id, ignored -> new EntityVisual());
         visual.actions.put(slot, new ActionVisual(slot, kind, System.nanoTime(),
-            hand.isEmpty() ? ItemStack.EMPTY : hand.copy(), stored.copy()));
+            (hand.isEmpty() || equipOffhand) ? ItemStack.EMPTY : hand.copy(), stored.copy()));
     }
 
     static EntityVisual visual(int entityId) {
@@ -221,6 +241,7 @@ public final class DeadpoolRackClient {
         charging = false;
         chargeStartNanos = 0L;
         chargeConsumed = false;
+        lastLocalStoredSlot = -1;
     }
 
     @SubscribeEvent
@@ -316,6 +337,7 @@ public final class DeadpoolRackClient {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onRenderPlayer(RenderPlayerEvent.Pre event) {
         if (!(event.getEntity() instanceof AbstractClientPlayer player)) return;
+        if (DeadpoolEngineClient.hasActiveAction(player.getId())) return;
         if (!rackVisible(player) || player.isUsingItem()) return;
         long now = System.nanoTime();
         ActionVisual action = latestActiveAction(player.getId(), now);

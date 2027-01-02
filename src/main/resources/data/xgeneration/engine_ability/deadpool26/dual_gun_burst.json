@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/dual_gun_burst",
+  "charge": {
+    "mode": "instant",
+    "minTicks": 0,
+    "maxTicks": 0,
+    "holdTimeoutTicks": 0
+  },
+  "phases": [
+    {
+      "id": "fire",
+      "ticks": 6,
+      "cancelable": true
+    },
+    {
+      "id": "reload",
+      "ticks": 20,
+      "cancelable": true
+    }
+  ],
+  "costs": [],
+  "cooldown": {
+    "ticks": 1,
+    "anchor": "exit",
+    "preCommitCancelTicks": 0
+  }
+}

@@ -1,8 +1,8 @@
 package dev.xgeneration.magneto;
 
 import dev.xgeneration.XGeneration;
-import dev.xgeneration.mixin.MagnetoLodgedArrowAccessor;
-import dev.xgeneration.mixin.MagnetoLodgedTridentAccessor;
+import dev.xgeneration.forge.mixin.MagnetoLodgedArrowAccessor;
+import dev.xgeneration.forge.mixin.MagnetoLodgedTridentAccessor;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;

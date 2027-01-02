@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_deflect",
+  "ability": "xgeneration:deadpool26/katana_deflect",
+  "phases": [
+    {
+      "phase": "guard",
+      "action": "xgeneration:deadpool26/katana_deflect"
+    },
+    {
+      "phase": "riposte",
+      "action": "xgeneration:deadpool26/katana_riposte"
+    }
+  ]
+}

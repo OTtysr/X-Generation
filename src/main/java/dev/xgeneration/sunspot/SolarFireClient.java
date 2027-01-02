@@ -13,7 +13,7 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
-import dev.xgeneration.mixin.VanillaHandInvoker;
+import dev.xgeneration.forge.mixin.VanillaHandInvoker;
 import java.util.List;
 import dev.xgeneration.MasteryPanel;
 import net.minecraft.resources.ResourceLocation;

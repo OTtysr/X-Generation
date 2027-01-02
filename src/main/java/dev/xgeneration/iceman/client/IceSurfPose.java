@@ -2,7 +2,7 @@ package dev.xgeneration.iceman.client;
 
 import com.mojang.math.Axis;
 import dev.xgeneration.iceman.IceStatus;
-import dev.xgeneration.mixin.VanillaHandInvoker;
+import dev.xgeneration.forge.mixin.VanillaHandInvoker;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.client.Minecraft;

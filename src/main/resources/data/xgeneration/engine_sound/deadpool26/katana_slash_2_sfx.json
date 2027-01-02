@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_slash_2_sfx",
+  "action": "xgeneration:deadpool26/katana_slash_2",
+  "sound": "minecraft:entity.player.attack.sweep",
+  "mode": "one_shot",
+  "anchor": {
+    "kind": "socket",
+    "socket": "left_hand"
+  },
+  "startMarker": "xgeneration:deadpool_slash_2_start",
+  "stopMarker": null,
+  "durationTicks": 8,
+  "fadeInTicks": 0,
+  "fadeOutTicks": 2,
+  "volumeStart": 0.8,
+  "volumeEnd": 0.38,
+  "pitchStart": 1.22,
+  "pitchEnd": 1.1,
+  "priority": 20
+}

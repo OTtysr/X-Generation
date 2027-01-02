@@ -1,0 +1,25 @@
+{
+  "format": 2,
+  "id": "xgeneration:deadpool26/rack_draw",
+  "ability": "xgeneration:deadpool26/rack_draw",
+  "phases": [
+    {
+      "phase": "reach_back",
+      "defaultNext": null,
+      "rules": [
+        {
+          "next": "reach_holster",
+          "cutAt": 1,
+          "requiredTags": [
+            "xgeneration:deadpool_rack_holster"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "reach_holster",
+      "defaultNext": null,
+      "rules": []
+    }
+  ]
+}

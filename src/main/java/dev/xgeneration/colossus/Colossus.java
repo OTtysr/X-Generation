@@ -415,7 +415,7 @@ public final class Colossus extends Ability {
         if(e.getEntity() instanceof ServerPlayer p && steel(p)&&powered(p)&&p.isAlive()&&!p.isSpectator()){
             // The selected-slot packet can arrive just before the attack packet in the
             // same tick. Reconcile vanilla's item modifiers before adding steel fists.
-            ((dev.xgeneration.mixin.ColossusEquipmentInvoker)p).xgeneration$refreshEquipmentForSteelAttack();
+            ((dev.xgeneration.forge.mixin.ColossusEquipmentInvoker)p).xgeneration$refreshEquipmentForSteelAttack();
             syncFists(p,p.getMainHandItem().isEmpty());
         }
     }

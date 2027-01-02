@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/fast_heal_focus",
+  "durationTicks": 10,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:regen"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/fast_heal_focus",
+      "startTick": 0,
+      "endTick": 10,
+      "clipStart": 0.0,
+      "clipEnd": 0.5,
+      "blendInTicks": 1,
+      "blendOutTicks": 2,
+      "mask": "upper",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_heal_start"
+    },
+    {
+      "tick": 1,
+      "kind": "fx",
+      "id": "xgeneration:deadpool26/regen_mist_aura",
+      "socket": "torso"
+    },
+    {
+      "tick": 1,
+      "kind": "sound",
+      "id": "minecraft:block.beacon.activate",
+      "socket": "torso",
+      "volume": 0.45,
+      "pitch": 1.55
+    },
+    {
+      "tick": 10,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_heal_end"
+    }
+  ],
+  "colliders": []
+}

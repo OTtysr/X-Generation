@@ -84,6 +84,13 @@ public final class GatlingGrenadeCheck {
         check(GatlingFeel.kickYaw(0, false, 1.0F) != GatlingFeel.kickYaw(1, false, 1.0F), "yaw pattern alternates");
         check(GatlingFeel.kickYaw(0, false, 1.0F) == GatlingFeel.kickYaw(8, false, 1.0F), "yaw pattern loops");
         check(GatlingFeel.damage(true) > GatlingFeel.damage(false), "gatling headshot multiplier");
+        check(GatlingFeel.BASE_DAMAGE > 3.5F && GatlingFeel.BASE_DAMAGE <= 5.0F, "gatling damage slightly buffed");
+        check(GatlingFeel.cinematicTarget(false, 1.0F, true) == 0.0F, "no cinematic when not holding gatling");
+        check(GatlingFeel.cinematicTarget(true, 1.0F, false) == 1.0F, "full spin reaches full cinematic");
+        check(GatlingFeel.cinematicTarget(true, 0.0F, true) > 0.4F, "ADS bracing triggers partial cinematic");
+        check(GatlingFeel.cinematicFovMultiplier(1.0F, 0.0F) < 1.0F, "cinematic narrows FOV gently");
+        check(GatlingFeel.cinematicBarHeight(1080, 0.0F) == 0 && GatlingFeel.cinematicBarHeight(1080, 1.0F) > 60,
+            "cinematic bars scale cleanly with alpha");
 
         float heat = 0.0F;
         int shots = 0;
@@ -173,5 +180,14 @@ public final class GatlingGrenadeCheck {
         check(after.visible() && Math.abs(after.tx() - idle.tx()) < 0.02F, "pose returns to idle after animation");
         GrenadeViewmodel.Pose swayed = GrenadeViewmodel.sample(-1.0, 0.0F, 0.0F, 5.0F, 4.0F, 0.0);
         check(swayed.ry() > idle.ry() && swayed.rx() > idle.rx(), "grenade sway channels");
+        // 阶段交界连续性检查（消除拔环→后摆、后摆→出手时的瞬移跳变）
+        GrenadeViewmodel.Pose b1 = GrenadeViewmodel.sample(GrenadeFeel.THROW_PIN_END - 0.001, 0.0F, 0.0F, 0.0F, 0.0F, 0.0);
+        GrenadeViewmodel.Pose a1 = GrenadeViewmodel.sample(GrenadeFeel.THROW_PIN_END + 0.001, 0.0F, 0.0F, 0.0F, 0.0F, 0.0);
+        check(Math.abs(b1.tx() - a1.tx()) < 0.01F && Math.abs(b1.ty() - a1.ty()) < 0.01F
+            && Math.abs(b1.tz() - a1.tz()) < 0.01F, "pin->windup transition must be continuous");
+        GrenadeViewmodel.Pose b2 = GrenadeViewmodel.sample(GrenadeFeel.THROW_WINDUP_END - 0.001, 0.0F, 0.0F, 0.0F, 0.0F, 0.0);
+        GrenadeViewmodel.Pose a2 = GrenadeViewmodel.sample(GrenadeFeel.THROW_WINDUP_END + 0.001, 0.0F, 0.0F, 0.0F, 0.0F, 0.0);
+        check(Math.abs(b2.tx() - a2.tx()) < 0.01F && Math.abs(b2.ty() - a2.ty()) < 0.01F
+            && Math.abs(b2.tz() - a2.tz()) < 0.01F, "windup->release transition must be continuous");
     }
 }

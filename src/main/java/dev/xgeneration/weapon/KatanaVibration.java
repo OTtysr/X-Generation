@@ -30,7 +30,7 @@ public final class KatanaVibration {
             && FeralImplants.vibranium(ForgeRegistries.ITEMS.getKey(KatanaForge.material(stack)));
     }
 
-    static float charge(ItemStack stack, long now) {
+    public static float charge(ItemStack stack, long now) {
         var tag = stack.getTag();
         if (tag == null || now >= tag.getLong(UNTIL) || !vibranium(stack)) return 0;
         return Math.max(0f, Math.min(8f, tag.getFloat(ENERGY)));
@@ -68,7 +68,7 @@ public final class KatanaVibration {
             player.getZ(), 6, .3, .2, .3, .04);
     }
 
-    static void hit(ServerPlayer player, InteractionHand hand, ItemStack sword, LivingEntity target) {
+    public static void hit(ServerPlayer player, InteractionHand hand, ItemStack sword, LivingEntity target) {
         float stored = charge(sword, player.level().getGameTime());
         if (stored > 0) {
             sword.removeTagKey(ENERGY);

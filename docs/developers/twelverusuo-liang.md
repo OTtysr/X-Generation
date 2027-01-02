@@ -1,5 +1,9 @@
 # @twelverusuo-liang
 
+## 2027-01-02 · 合并 ModEngine 0.26.0 主线（北京时间）
+
+- 上传时发现远程新提交 `292b795`，先保全本地快照 `82f49f3`，合并双方死侍、设备、角色和语言资源。与远程统一 Forge Mixin 包路径和外置引擎，保留美队移除；未覆盖双方历史。最终 compileJava、compileTestJava、processResources、verifyProductionRefmap 成功。下一条记录的 JAR 校验值仅为合并前快照。未实机测试、未发布包。
+
 ## 2027-01-02 · 当前本地进展补交（北京时间）
 
 - @twelverusuo-liang 委托 ChatGPT dot 上传当前本地源码，基线 `d2745d6`，按委托人要求直接快进 main。包含死侍病症与血液样本、裂牙成长和平 A、注入舱水体与镜头、基因分析和设备、冰人交互、配方浏览器、英雄 XP 及可选披风兼容。排除日志和已否决的战衣草稿。

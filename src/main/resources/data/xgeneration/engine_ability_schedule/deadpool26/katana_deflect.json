@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_deflect",
+  "ability": "xgeneration:deadpool26/katana_deflect",
+  "priority": 35,
+  "canPreempt": true,
+  "interruptible": true,
+  "requiredTags": [],
+  "blockedTags": [
+    "xgeneration:deadpool_downed"
+  ],
+  "activeTags": [
+    "xgeneration:deadpool_deflect_active"
+  ]
+}

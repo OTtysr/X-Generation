@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/combat_roll",
+  "ability": "xgeneration:deadpool26/combat_roll",
+  "phases": [
+    {
+      "phase": "roll",
+      "action": "xgeneration:deadpool26/combat_roll"
+    }
+  ]
+}

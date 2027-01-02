@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_combo",
+  "ability": "xgeneration:deadpool26/katana_combo",
+  "priority": 20,
+  "canPreempt": false,
+  "interruptible": true,
+  "requiredTags": [],
+  "blockedTags": [
+    "xgeneration:deadpool_downed"
+  ],
+  "activeTags": [
+    "xgeneration:deadpool_melee_active"
+  ]
+}

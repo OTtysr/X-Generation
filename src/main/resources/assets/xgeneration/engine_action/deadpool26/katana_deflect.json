@@ -1,0 +1,125 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_deflect",
+  "durationTicks": 10,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:deflect",
+    "xgeneration:guard"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/katana_deflect",
+      "startTick": 0,
+      "endTick": 10,
+      "clipStart": 0.0,
+      "clipEnd": 0.5,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "upper",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_deflect_start"
+    },
+    {
+      "tick": 2,
+      "kind": "fx",
+      "id": "xgeneration:deadpool26/deflect_spark_burst",
+      "socket": "right_hand"
+    },
+    {
+      "tick": 1,
+      "kind": "sound",
+      "id": "minecraft:item.shield.block",
+      "socket": "right_hand",
+      "volume": 0.65,
+      "pitch": 1.75
+    },
+    {
+      "tick": 10,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_deflect_end"
+    }
+  ],
+  "colliders": [
+    {
+      "id": "deflect_guard_front",
+      "bone": "root",
+      "role": "guard",
+      "startTick": 1,
+      "endTick": 9,
+      "shape": "box",
+      "center": [
+        0.0,
+        10.0,
+        -14.0
+      ],
+      "halfExtents": [
+        14.0,
+        14.0,
+        10.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "deflect_guard_r",
+      "bone": "right_hand",
+      "role": "guard",
+      "startTick": 1,
+      "endTick": 9,
+      "shape": "box",
+      "center": [
+        0.0,
+        2.0,
+        -10.0
+      ],
+      "halfExtents": [
+        11.0,
+        13.0,
+        10.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "deflect_guard_l",
+      "bone": "left_hand",
+      "role": "guard",
+      "startTick": 1,
+      "endTick": 9,
+      "shape": "box",
+      "center": [
+        0.0,
+        2.0,
+        -10.0
+      ],
+      "halfExtents": [
+        11.0,
+        13.0,
+        10.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

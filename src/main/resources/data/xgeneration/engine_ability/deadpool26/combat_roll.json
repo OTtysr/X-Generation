@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/combat_roll",
+  "charge": {
+    "mode": "instant",
+    "minTicks": 0,
+    "maxTicks": 0,
+    "holdTimeoutTicks": 0
+  },
+  "phases": [
+    {
+      "id": "roll",
+      "ticks": 15,
+      "cancelable": false
+    }
+  ],
+  "costs": [],
+  "cooldown": {
+    "ticks": 24,
+    "anchor": "commit",
+    "preCommitCancelTicks": 0
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/walk_path",
+  "clip": "xgeneration:deadpool26/walk",
+  "length": 0.8,
+  "points": [
+    {
+      "time": 0.0,
+      "position": [
+        0.0,
+        -0.0
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.05,
+      "position": [
+        0.0,
+        -0.18
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.1,
+      "position": [
+        0.0,
+        -0.36
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.15,
+      "position": [
+        0.0,
+        -0.54
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.2,
+      "position": [
+        0.0,
+        -0.72
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.25,
+      "position": [
+        0.0,
+        -0.9
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.3,
+      "position": [
+        0.0,
+        -1.08
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.35,
+      "position": [
+        0.0,
+        -1.26
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.4,
+      "position": [
+        0.0,
+        -1.44
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.45,
+      "position": [
+        0.0,
+        -1.62
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.5,
+      "position": [
+        0.0,
+        -1.8
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.55,
+      "position": [
+        0.0,
+        -1.98
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.6,
+      "position": [
+        0.0,
+        -2.16
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.65,
+      "position": [
+        0.0,
+        -2.34
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.7,
+      "position": [
+        0.0,
+        -2.52
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.75,
+      "position": [
+        0.0,
+        -2.7
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.8,
+      "position": [
+        0.0,
+        -2.88
+      ],
+      "facingDegrees": 0
+    }
+  ]
+}

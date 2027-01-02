@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/combat_roll_sfx",
+  "action": "xgeneration:deadpool26/combat_roll",
+  "sound": "minecraft:entity.player.attack.sweep",
+  "mode": "one_shot",
+  "anchor": {
+    "kind": "actor",
+    "socket": null
+  },
+  "startMarker": "xgeneration:deadpool_roll_start",
+  "stopMarker": null,
+  "durationTicks": 10,
+  "fadeInTicks": 0,
+  "fadeOutTicks": 3,
+  "volumeStart": 0.62,
+  "volumeEnd": 0.2,
+  "pitchStart": 0.85,
+  "pitchEnd": 0.68,
+  "priority": 40
+}

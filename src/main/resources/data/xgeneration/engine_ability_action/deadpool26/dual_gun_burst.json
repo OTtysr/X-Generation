@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/dual_gun_burst",
+  "ability": "xgeneration:deadpool26/dual_gun_burst",
+  "phases": [
+    {
+      "phase": "fire",
+      "action": "xgeneration:deadpool26/dual_pistol_fire"
+    },
+    {
+      "phase": "reload",
+      "action": "xgeneration:deadpool26/dual_pistol_reload"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/dual_gun_burst",
+  "ability": "xgeneration:deadpool26/dual_gun_burst",
+  "priority": 15,
+  "canPreempt": false,
+  "interruptible": true,
+  "requiredTags": [],
+  "blockedTags": [
+    "xgeneration:deadpool_downed"
+  ],
+  "activeTags": [
+    "xgeneration:deadpool_gun_active"
+  ]
+}

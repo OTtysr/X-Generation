@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/fast_heal",
+  "ability": "xgeneration:deadpool26/fast_heal",
+  "phases": [
+    {
+      "phase": "focus",
+      "action": "xgeneration:deadpool26/fast_heal_focus"
+    }
+  ]
+}

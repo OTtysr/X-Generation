@@ -112,6 +112,7 @@ public final class GatlingClient {
     private static int emptyTicks;
     private static float smoothSpin;
     private static float smoothHeat;
+    private static float cinematicAlpha;
     private static float rotorAngle;
     private static long fireStartNanos;
     private static long shakeStartNanos;
@@ -302,23 +303,30 @@ public final class GatlingClient {
         public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.getCameraEntity() != mc.player) return;
-            if (mc.options.getCameraType() != CameraType.FIRST_PERSON) return;
             if (!Gatling.isHolding(mc.player)) return;
+            stepMotion(mc);
+            boolean firstPerson = mc.options.getCameraType() == CameraType.FIRST_PERSON;
+            float viewScale = firstPerson ? 1.0F : 0.72F;
             long now = System.nanoTime();
             double age = WeaponMotion.ticksSince(shakeStartNanos, now);
             if (age >= 0.0 && age <= 10.0) {
-                float amp = GatlingFeel.shakeCurve(age) * (0.35F + 0.65F * smoothSpin);
+                float amp = GatlingFeel.shakeCurve(age) * (0.42F + 0.72F * smoothSpin) * viewScale;
                 float t = (float) age * 2.2F;
-                event.setPitch(event.getPitch() + Mth.sin(t * 2.1F) * 0.42F * amp);
-                event.setYaw(event.getYaw() + Mth.sin(t * 1.4F + 0.6F) * 0.24F * amp);
-                event.setRoll(event.getRoll() + Mth.sin(t * 1.7F + 1.1F) * 0.60F * amp);
+                event.setPitch(event.getPitch() + Mth.sin(t * 2.1F) * 0.48F * amp);
+                event.setYaw(event.getYaw() + Mth.sin(t * 1.4F + 0.6F) * 0.28F * amp);
+                event.setRoll(event.getRoll() + Mth.sin(t * 1.7F + 1.1F) * 0.72F * amp);
             }
-            // 高转速时持续的细微机械振动（仅视觉相机层，不写回玩家视角）。
-            float hum = Math.max(0.0F, smoothSpin - 0.3F) * 0.10F;
+            // 电影镜头沉重机枪倾角 + 高转速机械微震（一/三人称均生效，仅视觉层不改真实准星朝向）。
+            if (cinematicAlpha > 0.005F) {
+                float sec = (float) WeaponMotion.timeSeconds(now);
+                float heavyRoll = (0.42F * cinematicAlpha + Mth.sin(sec * 2.6F) * 0.32F * cinematicAlpha) * viewScale;
+                event.setRoll(event.getRoll() + heavyRoll);
+            }
+            float hum = Math.max(0.0F, smoothSpin - 0.25F) * 0.14F * viewScale;
             if (hum > 0.001F) {
                 float t = (float) (WeaponMotion.timeSeconds(now) * 26.0);
                 event.setRoll(event.getRoll() + Mth.sin(t * 3.1F) * hum);
-                event.setPitch(event.getPitch() + Mth.sin(t * 2.3F + 0.8F) * hum * 0.6F);
+                event.setPitch(event.getPitch() + Mth.sin(t * 2.3F + 0.8F) * hum * 0.65F);
             }
         }
 
@@ -326,11 +334,10 @@ public final class GatlingClient {
         public static void onFov(ViewportEvent.ComputeFov event) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.getCameraEntity() != mc.player) return;
-            if (!Gatling.isHolding(mc.player)) return;
             stepMotion(mc);
-            float ads = MOTION.adsBlend();
-            if (ads <= 0.001F) return;
-            event.setFOV(event.getFOV() * (1.0F - (1.0F - GatlingFeel.ADS_FOV_SCALE) * ads));
+            float ads = Gatling.isHolding(mc.player) ? MOTION.adsBlend() : 0.0F;
+            if (ads <= 0.001F && cinematicAlpha <= 0.005F) return;
+            event.setFOV(event.getFOV() * GatlingFeel.cinematicFovMultiplier(cinematicAlpha, ads));
         }
 
         @SubscribeEvent
@@ -384,6 +391,10 @@ public final class GatlingClient {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null || mc.options.hideGui) return;
             if (event.getOverlay() != VanillaGuiOverlay.HOTBAR.type()) return;
+            stepMotion(mc);
+            if (cinematicAlpha > 0.006F && mc.screen == null) {
+                drawCinematicBars(event.getGuiGraphics(), mc);
+            }
             if (!Gatling.isHolding(mc.player)) return;
             drawHud(event.getGuiGraphics(), mc);
         }
@@ -460,6 +471,9 @@ public final class GatlingClient {
         if (dt > 0.0F) {
             smoothSpin = WeaponMotion.damp(smoothSpin, localSpin, 18.0F, dt);
             smoothHeat = WeaponMotion.damp(smoothHeat, localHeat, 18.0F, dt);
+            float targetCinema = GatlingFeel.cinematicTarget(holding, smoothSpin, wantAds);
+            cinematicAlpha = WeaponMotion.damp(cinematicAlpha, targetCinema, targetCinema > cinematicAlpha ? 7.5F : 5.5F, dt);
+            if (cinematicAlpha < 0.002F && targetCinema == 0.0F) cinematicAlpha = 0.0F;
             rotorAngle = (rotorAngle + smoothSpin * GatlingFeel.ROTOR_DEG_PER_TICK * 20.0F * dt) % 360.0F;
         }
     }
@@ -568,6 +582,7 @@ public final class GatlingClient {
         smoothSpin = 0.0F;
         localHeat = 0.0F;
         smoothHeat = 0.0F;
+        cinematicAlpha = 0.0F;
         localOverheated = false;
         localOverheatStart = 0L;
         lastLocalShotTick = -1000L;
@@ -676,6 +691,28 @@ public final class GatlingClient {
     }
 
     /* ---- HUD ---- */
+
+    /** 2.39:1 电影宽银幕黑边与克制暖琥珀色重火力边缘压暗（停火/切枪平滑淡出）。 */
+    private static void drawCinematicBars(net.minecraft.client.gui.GuiGraphics g, Minecraft mc) {
+        int sw = mc.getWindow().getGuiScaledWidth();
+        int sh = mc.getWindow().getGuiScaledHeight();
+        int barH = GatlingFeel.cinematicBarHeight(sh, cinematicAlpha);
+        if (barH > 0) {
+            int barCol = (Math.round(235.0F * cinematicAlpha) << 24);
+            g.fill(0, 0, sw, barH, barCol);
+            g.fill(0, sh - barH, sw, sh, barCol);
+        }
+        // 高转速开火时叠加极轻的暖金属暗角，强化电影镜头层次感而不遮挡视野。
+        float fireGlow = cinematicAlpha * Mth.clamp((smoothSpin - 0.30F) / 0.70F, 0.0F, 1.0F);
+        int edgeAlpha = Math.round(42.0F * fireGlow);
+        if (edgeAlpha > 2) {
+            int band = Math.max(18, sh / 8);
+            int topCol = (edgeAlpha << 24) | 0x261206;
+            int clearCol = 0x00261206;
+            g.fillGradient(0, barH, sw, barH + band, topCol, clearCol);
+            g.fillGradient(0, sh - barH - band, sw, sh - barH, clearCol, topCol);
+        }
+    }
 
     private static void drawHud(net.minecraft.client.gui.GuiGraphics g, Minecraft mc) {
         long now = System.nanoTime();

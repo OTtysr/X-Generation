@@ -1,7 +1,7 @@
 package dev.xgeneration.sunspot;
 
 import dev.xgeneration.XGeneration;
-import dev.xgeneration.mixin.MagnetoLodgedArrowAccessor;
+import dev.xgeneration.forge.mixin.MagnetoLodgedArrowAccessor;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;

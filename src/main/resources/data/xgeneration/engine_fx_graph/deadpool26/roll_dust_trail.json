@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/roll_dust_trail",
+  "durationTicks": 8,
+  "roots": [
+    {
+      "node": "dust",
+      "offsetTicks": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "dust",
+      "kind": "emit",
+      "backend": "minecraft:particles",
+      "resource": "minecraft:cloud",
+      "anchor": {
+        "space": "model"
+      },
+      "durationTicks": 7,
+      "intervalTicks": 2,
+      "particleLifeTicks": 10,
+      "distribution": {
+        "shape": "box",
+        "halfExtents": [
+          0.35,
+          0.15,
+          0.35
+        ]
+      },
+      "offset": [
+        0,
+        0.2,
+        0
+      ],
+      "velocity": [
+        0,
+        0.03,
+        0.04
+      ],
+      "speed": 0.05,
+      "count": [
+        {
+          "tick": 0,
+          "value": 5
+        }
+      ],
+      "size": [
+        {
+          "tick": 0,
+          "value": 0.75
+        }
+      ],
+      "opacity": [
+        {
+          "tick": 0,
+          "value": 0.75
+        },
+        {
+          "tick": 6,
+          "value": 0.15
+        }
+      ],
+      "color": [
+        {
+          "tick": 0,
+          "value": [
+            0.82,
+            0.82,
+            0.84
+          ]
+        }
+      ]
+    }
+  ]
+}

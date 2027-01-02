@@ -1,7 +1,6 @@
 package dev.xgeneration.client;
 
 import dev.xgeneration.XGeneration;
-import dev.xgeneration.captain.Captain;
 import dev.xgeneration.genetics.Genetics;
 import dev.xgeneration.hulk.CrimsonRuby;
 import dev.xgeneration.weapon.DeadpoolKatana;
@@ -42,7 +41,6 @@ public final class CreativeTabWarmup {
             Minecraft mc = Minecraft.getInstance();
             if (mc == null) return;
             Item[] customItems = {
-                Captain.SHIELD.get(),
                 CrimsonRuby.ITEM.get(),
                 DesertEagle.ITEM.get(),
                 Shotgun.ITEM.get(),

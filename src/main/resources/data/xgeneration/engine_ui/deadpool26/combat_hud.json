@@ -1,0 +1,329 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/combat_hud",
+  "mode": "hud",
+  "elements": [
+    {
+      "id": "frame",
+      "type": "panel",
+      "parent": null,
+      "layout": {
+        "anchor": [
+          0.5,
+          1.0
+        ],
+        "pivot": [
+          0.5,
+          1.0
+        ],
+        "offset": [
+          0,
+          -25
+        ],
+        "size": [
+          74,
+          12
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 0,
+      "visibleWhen": "xgeneration:deadpool_hud_visible",
+      "color": [
+        18,
+        18,
+        22,
+        210
+      ]
+    },
+    {
+      "id": "rim_top",
+      "type": "panel",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          1,
+          1
+        ],
+        "size": [
+          72,
+          1
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 1,
+      "visibleWhen": null,
+      "color": [
+        148,
+        148,
+        154,
+        235
+      ]
+    },
+    {
+      "id": "rim_bottom",
+      "type": "panel",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          1,
+          10
+        ],
+        "size": [
+          72,
+          1
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 1,
+      "visibleWhen": null,
+      "color": [
+        52,
+        52,
+        58,
+        235
+      ]
+    },
+    {
+      "id": "combo_1",
+      "type": "panel",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          4,
+          3
+        ],
+        "size": [
+          10,
+          3
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 2,
+      "visibleWhen": "xgeneration:deadpool_combo_1",
+      "color": [
+        224,
+        42,
+        48,
+        255
+      ]
+    },
+    {
+      "id": "combo_2",
+      "type": "panel",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          16,
+          3
+        ],
+        "size": [
+          10,
+          3
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 2,
+      "visibleWhen": "xgeneration:deadpool_combo_2",
+      "color": [
+        238,
+        62,
+        54,
+        255
+      ]
+    },
+    {
+      "id": "combo_3",
+      "type": "panel",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          28,
+          3
+        ],
+        "size": [
+          10,
+          3
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 2,
+      "visibleWhen": "xgeneration:deadpool_combo_3",
+      "color": [
+        248,
+        96,
+        62,
+        255
+      ]
+    },
+    {
+      "id": "combo_4",
+      "type": "panel",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          40,
+          3
+        ],
+        "size": [
+          14,
+          3
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 2,
+      "visibleWhen": "xgeneration:deadpool_combo_4",
+      "color": [
+        255,
+        212,
+        86,
+        255
+      ]
+    },
+    {
+      "id": "deflect_lamp",
+      "type": "panel",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          58,
+          3
+        ],
+        "size": [
+          12,
+          3
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 2,
+      "visibleWhen": "xgeneration:deadpool_deflect_ready",
+      "color": [
+        242,
+        246,
+        255,
+        255
+      ]
+    },
+    {
+      "id": "roll_bar",
+      "type": "bar",
+      "parent": "frame",
+      "layout": {
+        "anchor": [
+          0,
+          0
+        ],
+        "pivot": [
+          0,
+          0
+        ],
+        "offset": [
+          4,
+          7
+        ],
+        "size": [
+          66,
+          2
+        ],
+        "sizeRatio": [
+          0,
+          0
+        ]
+      },
+      "z": 2,
+      "visibleWhen": null,
+      "color": [
+        186,
+        28,
+        36,
+        255
+      ],
+      "background": [
+        36,
+        36,
+        42,
+        235
+      ],
+      "ratioKey": "xgeneration:deadpool_roll_ready"
+    }
+  ]
+}

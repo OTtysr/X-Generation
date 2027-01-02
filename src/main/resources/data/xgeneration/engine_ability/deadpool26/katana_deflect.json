@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_deflect",
+  "charge": {
+    "mode": "instant",
+    "minTicks": 0,
+    "maxTicks": 0,
+    "holdTimeoutTicks": 0
+  },
+  "phases": [
+    {
+      "id": "guard",
+      "ticks": 10,
+      "cancelable": true
+    },
+    {
+      "id": "riposte",
+      "ticks": 11,
+      "cancelable": false
+    }
+  ],
+  "costs": [],
+  "cooldown": {
+    "ticks": 14,
+    "anchor": "exit",
+    "preCommitCancelTicks": 0
+  }
+}

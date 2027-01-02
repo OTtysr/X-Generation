@@ -1,0 +1,16 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/combat_roll",
+  "ability": "xgeneration:deadpool26/combat_roll",
+  "priority": 45,
+  "canPreempt": true,
+  "interruptible": false,
+  "requiredTags": [],
+  "blockedTags": [
+    "xgeneration:deadpool_downed"
+  ],
+  "activeTags": [
+    "xgeneration:deadpool_roll_active",
+    "xgeneration:deadpool_iframe"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_finisher_sfx",
+  "action": "xgeneration:deadpool26/katana_finisher",
+  "sound": "minecraft:item.trident.riptide_1",
+  "mode": "one_shot",
+  "anchor": {
+    "kind": "actor",
+    "socket": null
+  },
+  "startMarker": "xgeneration:deadpool_finisher_start",
+  "stopMarker": null,
+  "durationTicks": 12,
+  "fadeInTicks": 1,
+  "fadeOutTicks": 3,
+  "volumeStart": 0.85,
+  "volumeEnd": 0.3,
+  "pitchStart": 1.38,
+  "pitchEnd": 1.05,
+  "priority": 30
+}

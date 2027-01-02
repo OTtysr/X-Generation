@@ -1,0 +1,112 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/run_path",
+  "clip": "xgeneration:deadpool26/run",
+  "length": 0.6,
+  "points": [
+    {
+      "time": 0.0,
+      "position": [
+        0.0,
+        -0.0
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.05,
+      "position": [
+        0.0,
+        -0.3
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.1,
+      "position": [
+        0.0,
+        -0.6
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.15,
+      "position": [
+        0.0,
+        -0.9
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.2,
+      "position": [
+        0.0,
+        -1.2
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.25,
+      "position": [
+        0.0,
+        -1.5
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.3,
+      "position": [
+        0.0,
+        -1.8
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.35,
+      "position": [
+        0.0,
+        -2.1
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.4,
+      "position": [
+        0.0,
+        -2.4
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.45,
+      "position": [
+        0.0,
+        -2.7
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.5,
+      "position": [
+        0.0,
+        -3.0
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.55,
+      "position": [
+        0.0,
+        -3.3
+      ],
+      "facingDegrees": 0
+    },
+    {
+      "time": 0.6,
+      "position": [
+        0.0,
+        -3.6
+      ],
+      "facingDegrees": 0
+    }
+  ]
+}

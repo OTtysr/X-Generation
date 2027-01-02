@@ -1,0 +1,146 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_slash_arc",
+  "durationTicks": 6,
+  "roots": [
+    {
+      "node": "slash_group",
+      "offsetTicks": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "slash_group",
+      "kind": "group",
+      "children": [
+        {
+          "node": "steel_sparks",
+          "offsetTicks": 0
+        },
+        {
+          "node": "crimson_edge",
+          "offsetTicks": 1
+        }
+      ]
+    },
+    {
+      "id": "steel_sparks",
+      "kind": "emit",
+      "backend": "minecraft:particles",
+      "resource": "minecraft:crit",
+      "anchor": {
+        "space": "socket",
+        "socket": "right_hand"
+      },
+      "durationTicks": 4,
+      "intervalTicks": 1,
+      "particleLifeTicks": 6,
+      "distribution": {
+        "shape": "ring",
+        "radius": 0.45
+      },
+      "offset": [
+        0,
+        0,
+        -0.4
+      ],
+      "velocity": [
+        0,
+        0.04,
+        0
+      ],
+      "speed": 0.14,
+      "count": [
+        {
+          "tick": 0,
+          "value": 6
+        },
+        {
+          "tick": 3,
+          "value": 2
+        }
+      ],
+      "size": [
+        {
+          "tick": 0,
+          "value": 0.9
+        }
+      ],
+      "opacity": [
+        {
+          "tick": 0,
+          "value": 1.0
+        },
+        {
+          "tick": 3,
+          "value": 0.2
+        }
+      ],
+      "color": [
+        {
+          "tick": 0,
+          "value": [
+            0.96,
+            0.97,
+            1.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crimson_edge",
+      "kind": "emit",
+      "backend": "minecraft:particles",
+      "resource": "minecraft:sweep_attack",
+      "anchor": {
+        "space": "socket",
+        "socket": "right_hand"
+      },
+      "durationTicks": 2,
+      "intervalTicks": 0,
+      "particleLifeTicks": 5,
+      "distribution": {
+        "shape": "point"
+      },
+      "offset": [
+        0,
+        0,
+        -0.55
+      ],
+      "velocity": [
+        0,
+        0,
+        0
+      ],
+      "speed": 0.02,
+      "count": [
+        {
+          "tick": 0,
+          "value": 2
+        }
+      ],
+      "size": [
+        {
+          "tick": 0,
+          "value": 1.1
+        }
+      ],
+      "opacity": [
+        {
+          "tick": 0,
+          "value": 0.9
+        }
+      ],
+      "color": [
+        {
+          "tick": 0,
+          "value": [
+            0.85,
+            0.1,
+            0.14
+          ]
+        }
+      ]
+    }
+  ]
+}

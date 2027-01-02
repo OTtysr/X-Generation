@@ -3,7 +3,7 @@ package dev.xgeneration.iceman;
 import com.google.common.collect.MapMaker;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.magneto.MagneticIntercept;
-import dev.xgeneration.mixin.MagnetoLodgedArrowAccessor;
+import dev.xgeneration.forge.mixin.MagnetoLodgedArrowAccessor;
 import java.lang.ref.WeakReference;
 import java.util.Map;
 import java.util.Optional;

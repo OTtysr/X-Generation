@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_combo",
+  "ability": "xgeneration:deadpool26/katana_combo",
+  "phases": [
+    {
+      "phase": "slash_1",
+      "action": "xgeneration:deadpool26/katana_slash_1"
+    },
+    {
+      "phase": "slash_2",
+      "action": "xgeneration:deadpool26/katana_slash_2"
+    },
+    {
+      "phase": "slash_3",
+      "action": "xgeneration:deadpool26/katana_slash_3"
+    },
+    {
+      "phase": "finisher",
+      "action": "xgeneration:deadpool26/katana_finisher"
+    },
+    {
+      "phase": "recover",
+      "action": "xgeneration:deadpool26/katana_recover"
+    }
+  ]
+}

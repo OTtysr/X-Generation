@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "target": "forge-1.20.1",
-  "poseMode": "rigid",
+  "poseMode": "adaptive",
   "modId": "xgeneration",
   "name": "X世代",
   "package": "dev.xgeneration",

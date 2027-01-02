@@ -175,11 +175,15 @@ repositories {
     }
 }
 
-// XG ModEngine 0.10.0, embedded-core. No external support mod in run/mods.
-def xgCore = file('libs/xg-engine-core.jar')
+// Forge loads the mapped companion once. Never shade the core into X Generation.
+def supportDev = file('libs/xgengine-forge-support-dev.jar')
+if (engineRuntime != 'external-engine' || !supportDev.isFile()) {
+    throw new GradleException('XG ModEngine 0.26.0 requires its mapped Forge companion for development.')
+}
 dependencies {
-    implementation files(xgCore)
-    minecraftLibrary files(xgCore)
+    compileOnly files(supportDev)
+    testImplementation files(supportDev)
+    runtimeOnly files(supportDev)
     if (providers.gradleProperty('coexist').isPresent()) {
         runtimeOnly fg.deobf('qa.compat:original-supervillains:2.5.0-alpha.12')
     }
@@ -210,10 +214,6 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('jar') {
-    from(zipTree(xgCore)) {
-        include 'dev/xgeneration/r6/**', 'dev/xgeneration/engine/**', 'dev/xgengine/**'
-        exclude 'dev/xgeneration/r6/client/**', 'dev/xgengine/forge/**', 'dev/xgengine/flight/**'
-    }
     manifest.attributes('MixinConfigs': 'xgeneration.mixins.json', 'Implementation-Title': 'X世代', 'Implementation-Version': project.version)
     exclude '**/StormSmoke*.class', '**/KreeSmoke*.class', '**/SentinelSmoke*.class', '**/QuicksilverSmoke*.class', '**/JeanGreySmoke*.class', '**/BlackBoltSmoke*.class', '**/ScarletWitchSmoke*.class', '**/PhoenixFiveSmoke*.class', '**/MagikSmoke*.class', '**/MagikEchoSmoke*.class', '**/MagikEchoBuffSmoke*.class', '**/MagikEchoPhotonSmoke*.class', '**/WeaponQASmoke*.class', '**/GeneticsClientSmoke*.class', '**/EditorVisualSmoke*.class', '**/EditorUpgradeSmoke*.class', '**/TerrigenSmoke*.class', '**/TowerPreviewSmoke*.class', '**/JeanNpcSmoke*.class', '**/XavierSmoke*.class', '**/FossilSmoke*.class', '**/GeneStorageSmoke*.class', '**/PhoenixClientSmoke*.class', '**/PhoenixTests*.class', '**/ApocalypseClientTest*.class', '**/Apocalypse*Tests*.class', '**/MagnetoClientTest*.class', '**/MagnetoTests*.class', '**/KangTests*.class', '**/ZemoTests*.class',
             '**/VenomTests*.class', '**/VenomClientTest*.class', '**/VenomDevourClientTest*.class',

@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_combo",
+  "charge": {
+    "mode": "instant",
+    "minTicks": 0,
+    "maxTicks": 0,
+    "holdTimeoutTicks": 0
+  },
+  "phases": [
+    {
+      "id": "slash_1",
+      "ticks": 10,
+      "cancelable": true
+    },
+    {
+      "id": "slash_2",
+      "ticks": 10,
+      "cancelable": true
+    },
+    {
+      "id": "slash_3",
+      "ticks": 12,
+      "cancelable": true
+    },
+    {
+      "id": "finisher",
+      "ticks": 18,
+      "cancelable": true
+    },
+    {
+      "id": "recover",
+      "ticks": 7,
+      "cancelable": true
+    }
+  ],
+  "costs": [],
+  "cooldown": {
+    "ticks": 0,
+    "anchor": "exit",
+    "preCommitCancelTicks": 0
+  }
+}

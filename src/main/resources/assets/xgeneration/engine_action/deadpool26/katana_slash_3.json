@@ -1,0 +1,119 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_slash_3",
+  "durationTicks": 12,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:katana_combo",
+    "xgeneration:melee"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/katana_slash_3",
+      "startTick": 0,
+      "endTick": 12,
+      "clipStart": 0.0,
+      "clipEnd": 0.6,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "all",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_slash_3_start"
+    },
+    {
+      "tick": 3,
+      "kind": "sound",
+      "id": "minecraft:entity.player.attack.crit",
+      "socket": "right_hand",
+      "volume": 0.85,
+      "pitch": 1.12
+    },
+    {
+      "tick": 12,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_slash_3_end"
+    }
+  ],
+  "colliders": [
+    {
+      "id": "slash_3_arc",
+      "bone": "root",
+      "role": "hit",
+      "startTick": 2,
+      "endTick": 8,
+      "shape": "box",
+      "center": [
+        0.0,
+        10.0,
+        -21.0
+      ],
+      "halfExtents": [
+        18.0,
+        13.0,
+        17.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "cross_right_blade",
+      "bone": "right_hand",
+      "role": "hit",
+      "startTick": 2,
+      "endTick": 8,
+      "shape": "box",
+      "center": [
+        0.0,
+        6.0,
+        -12.0
+      ],
+      "halfExtents": [
+        10.0,
+        9.5,
+        15.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "cross_left_blade",
+      "bone": "left_hand",
+      "role": "hit",
+      "startTick": 2,
+      "endTick": 8,
+      "shape": "box",
+      "center": [
+        0.0,
+        6.0,
+        -12.0
+      ],
+      "halfExtents": [
+        10.0,
+        9.5,
+        15.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

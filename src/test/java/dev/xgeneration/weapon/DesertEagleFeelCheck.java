@@ -44,6 +44,11 @@ public final class DesertEagleFeelCheck {
         check(DesertEagleFeel.MAGAZINE_SIZE == 7, "magazine size");
         check(DesertEagleFeel.FIRE_COOLDOWN_TICKS > 0 && DesertEagleFeel.FIRE_COOLDOWN_TICKS < DesertEagleFeel.RELOAD_TICKS,
             "cooldown must be shorter than reload");
+        check(DesertEagleFeel.fireCooldownTicks(true) < DesertEagleFeel.fireCooldownTicks(false),
+            "dual fire cooldown must be faster than single");
+        check(DesertEagleFeel.DUAL_ALT_INTERVAL_TICKS > 0
+                && DesertEagleFeel.DUAL_ALT_INTERVAL_TICKS <= DesertEagleFeel.DUAL_FIRE_COOLDOWN_TICKS / 2,
+            "dual alternating interval fits cleanly inside dual gun cooldown");
         check(DesertEagleFeel.spreadDegrees(true, false) < DesertEagleFeel.spreadDegrees(false, false),
             "ADS spread must be tighter than hip");
         check(DesertEagleFeel.spreadDegrees(false, true) > DesertEagleFeel.spreadDegrees(false, false),

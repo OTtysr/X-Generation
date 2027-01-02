@@ -1,72 +1,72 @@
 {
   "mappings": {
-    "dev/xgeneration/mixin/ChamberWaterMixin": {
+    "dev/xgeneration/forge/mixin/ChamberWaterMixin": {
       "move": "Lnet/minecraft/world/entity/Entity;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
       "updateFluidOnEyes": "Lnet/minecraft/world/entity/Entity;m_20323_()V"
     },
-    "dev/xgeneration/mixin/ChamberCameraMixin": {
+    "dev/xgeneration/forge/mixin/ChamberCameraMixin": {
       "setup": "Lnet/minecraft/client/Camera;m_90575_(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
       "setPosition": "Lnet/minecraft/client/Camera;m_90584_(DDD)V",
       "setRotation": "Lnet/minecraft/client/Camera;m_90572_(FF)V",
       "getFluidInCamera": "Lnet/minecraft/client/Camera;m_167685_()Lnet/minecraft/world/level/material/FogType;"
     },
-    "dev/xgeneration/mixin/ShadowcatCaveViewMixin": {
+    "dev/xgeneration/forge/mixin/ShadowcatCaveViewMixin": {
       "needsFullRenderChunkUpdate": "Lnet/minecraft/client/renderer/LevelRenderer;f_194300_:Z",
       "renderLevel": "Lnet/minecraft/client/renderer/LevelRenderer;m_109599_(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
       "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_194338_(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"
     },
-    "dev/xgeneration/mixin/ShadowcatHorizontalCollisionMixin": {
+    "dev/xgeneration/forge/mixin/ShadowcatHorizontalCollisionMixin": {
       "collide": "Lnet/minecraft/world/entity/Entity;m_20272_(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"
     },
-    "dev/xgeneration/mixin/AngelDashMoveGuardMixin": {
+    "dev/xgeneration/forge/mixin/AngelDashMoveGuardMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
     },
-    "dev/xgeneration/mixin/ShadowcatMovePacketMixin": {
+    "dev/xgeneration/forge/mixin/ShadowcatMovePacketMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
       "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/server/level/ServerPlayer;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
       "isPlayerCollidingWithAnythingNew": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_288208_(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/phys/AABB;DDD)Z"
     },
-    "dev/xgeneration/mixin/IceWallCollisionMixin": {
+    "dev/xgeneration/forge/mixin/IceWallCollisionMixin": {
       "canCollideWith": "Lnet/minecraft/world/entity/Entity;m_7337_(Lnet/minecraft/world/entity/Entity;)Z"
     },
-    "dev/xgeneration/mixin/IceShieldProjectileMixin": {
+    "dev/xgeneration/forge/mixin/IceShieldProjectileMixin": {
       "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;": "Lnet/minecraft/world/entity/projectile/ProjectileUtil;m_37287_(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;",
       "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;": "Lnet/minecraft/world/entity/projectile/ProjectileUtil;m_150175_(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
       "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;": "Lnet/minecraft/world/entity/Entity;m_20191_()Lnet/minecraft/world/phys/AABB;",
       "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;": "Lnet/minecraft/world/level/Level;m_6249_(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;"
     },
-    "dev/xgeneration/mixin/IceTrailFrictionMixin": {
+    "dev/xgeneration/forge/mixin/IceTrailFrictionMixin": {
       "travel": "Lnet/minecraft/world/entity/LivingEntity;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
     },
-    "dev/xgeneration/mixin/FangCrosshairMixin": {
+    "dev/xgeneration/forge/mixin/FangCrosshairMixin": {
       "renderCrosshair": "Lnet/minecraft/client/gui/Gui;m_280130_(Lnet/minecraft/client/gui/GuiGraphics;)V",
       "renderHotbar": "Lnet/minecraft/client/gui/Gui;m_280518_(FLnet/minecraft/client/gui/GuiGraphics;)V",
       "Lnet/minecraft/client/Options;attackIndicator()Lnet/minecraft/client/OptionInstance;": "Lnet/minecraft/client/Options;m_232120_()Lnet/minecraft/client/OptionInstance;",
       "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;": "Lnet/minecraft/client/OptionInstance;m_231551_()Ljava/lang/Object;"
     },
-    "dev/xgeneration/mixin/IceShatterMeleeMixin": {
+    "dev/xgeneration/forge/mixin/IceShatterMeleeMixin": {
       "Lnet/minecraft/world/entity/player/Player;getAttackStrengthScale(F)F": "Lnet/minecraft/world/entity/player/Player;m_36403_(F)F",
       "attack(Lnet/minecraft/world/entity/Entity;)V": "Lnet/minecraft/world/entity/player/Player;m_5706_(Lnet/minecraft/world/entity/Entity;)V",
       "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z": "Lnet/minecraft/world/entity/Entity;m_6469_(Lnet/minecraft/world/damagesource/DamageSource;F)Z"
     },
-    "dev/xgeneration/mixin/IceSprayPoseMixin": {
+    "dev/xgeneration/forge/mixin/IceSprayPoseMixin": {
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/NightcrawlerPinnedMoveMixin": {
+    "dev/xgeneration/forge/mixin/NightcrawlerPinnedMoveMixin": {
       "move": "Lnet/minecraft/world/entity/Entity;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"
     },
-    "dev/xgeneration/mixin/NightcrawlerPinnedMobMixin": {
+    "dev/xgeneration/forge/mixin/NightcrawlerPinnedMobMixin": {
       "serverAiStep": "Lnet/minecraft/world/entity/Mob;m_6140_()V"
     },
-    "dev/xgeneration/mixin/StormParalysisPacketMixin": {
+    "dev/xgeneration/forge/mixin/StormParalysisPacketMixin": {
       "handlePlayerAction": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7502_(Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket;)V",
       "handleContainerClick": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5914_(Lnet/minecraft/network/protocol/game/ServerboundContainerClickPacket;)V",
       "handleSetCreativeModeSlot": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5964_(Lnet/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket;)V"
     },
-    "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
+    "dev/xgeneration/forge/mixin/NightcrawlerPinnedPacketMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
     },
-    "dev/xgeneration/mixin/StormNativeCloudFogMixin": {
+    "dev/xgeneration/forge/mixin/StormNativeCloudFogMixin": {
       "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_202423_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V",
       "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F": "Lnet/minecraft/client/multiplayer/ClientLevel;m_46722_(F)F",
       "Lnet/minecraft/client/renderer/DimensionSpecialEffects;getSunriseColor(FF)[F": "Lnet/minecraft/client/renderer/DimensionSpecialEffects;m_7518_(FF)[F",
@@ -74,212 +74,209 @@
       "renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253054_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V",
       "Lcom/mojang/blaze3d/vertex/VertexBuffer;drawWithShader(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V": "Lcom/mojang/blaze3d/vertex/VertexBuffer;m_253207_(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V"
     },
-    "dev/xgeneration/mixin/PalladiumEntityDataJoinMixin": {
+    "dev/xgeneration/forge/mixin/PalladiumEntityDataJoinMixin": {
       "handleSetEntityData(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V": "Lnet/minecraft/client/multiplayer/ClientPacketListener;m_6455_(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V"
     },
-    "dev/xgeneration/mixin/StormOvercastSkyMixin": {
+    "dev/xgeneration/forge/mixin/StormOvercastSkyMixin": {
       "getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_171660_(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;",
       "getCloudColor(F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_104808_(F)Lnet/minecraft/world/phys/Vec3;"
     },
-    "dev/xgeneration/mixin/StormDamageAccessor": {
+    "dev/xgeneration/forge/mixin/StormDamageAccessor": {
       "lastHurt": "Lnet/minecraft/world/entity/LivingEntity;f_20898_:F"
     },
-    "dev/xgeneration/mixin/ColossusEquipmentInvoker": {
+    "dev/xgeneration/forge/mixin/ColossusEquipmentInvoker": {
       "detectEquipmentUpdates": "Lnet/minecraft/world/entity/LivingEntity;m_21315_()V"
     },
-    "dev/xgeneration/mixin/CyclopsHoodMixin": {
+    "dev/xgeneration/forge/mixin/CyclopsHoodMixin": {
       "setModelProperties": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117818_(Lnet/minecraft/client/player/AbstractClientPlayer;)V"
     },
-    "dev/xgeneration/mixin/ColossusPeacefulMixin": {
+    "dev/xgeneration/forge/mixin/ColossusPeacefulMixin": {
       "aiStep()V": "Lnet/minecraft/world/entity/player/Player;m_8107_()V",
       "Lnet/minecraft/world/entity/player/Player;heal(F)V": "Lnet/minecraft/world/entity/player/Player;m_5634_(F)V",
       "Lnet/minecraft/world/food/FoodData;setFoodLevel(I)V": "Lnet/minecraft/world/food/FoodData;m_38705_(I)V"
     },
-    "dev/xgeneration/mixin/ColossusFoodMixin": {
+    "dev/xgeneration/forge/mixin/ColossusFoodMixin": {
       "tick(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/food/FoodData;m_38710_(Lnet/minecraft/world/entity/player/Player;)V",
       "addExhaustion(F)V": "Lnet/minecraft/world/food/FoodData;m_38703_(F)V"
     },
-    "dev/xgeneration/mixin/ColossusAutoArmorPartMixin": {
+    "dev/xgeneration/forge/mixin/ColossusAutoArmorPartMixin": {
       "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104306_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"
     },
-    "dev/xgeneration/mixin/FeralItemPickupMixin": {
+    "dev/xgeneration/forge/mixin/FeralItemPickupMixin": {
       "playerTouch(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/entity/item/ItemEntity;m_6123_(Lnet/minecraft/world/entity/player/Player;)V"
     },
-    "dev/xgeneration/mixin/FeralInventoryAddMixin": {
+    "dev/xgeneration/forge/mixin/FeralInventoryAddMixin": {
       "add(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z"
     },
-    "dev/xgeneration/mixin/HandRenderScopeMixin": {
+    "dev/xgeneration/forge/mixin/HandRenderScopeMixin": {
       "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7392_(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
       "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",
       "Lnet/minecraft/client/model/PlayerModel;setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/DeadpoolLimbOverlayMixin": {
+    "dev/xgeneration/forge/mixin/DeadpoolLimbOverlayMixin": {
       "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;m_7392_(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
       "Lcom/mojang/blaze3d/vertex/PoseStack;popPose:()V": "Lcom/mojang/blaze3d/vertex/PoseStack;m_85849_()V"
     },
-    "dev/xgeneration/mixin/DeadpoolLimbRenderMixin": {
+    "dev/xgeneration/forge/mixin/DeadpoolLimbRenderMixin": {
       "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7392_(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
       "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
     },
-    "dev/xgeneration/mixin/WolverineHandMixin": {
+    "dev/xgeneration/forge/mixin/WolverineHandMixin": {
       "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104301_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V",
       "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
     },
-    "dev/xgeneration/mixin/VanillaHandInvoker": {
+    "dev/xgeneration/forge/mixin/VanillaHandInvoker": {
       "renderPlayerArm": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_109346_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V"
     },
-    "dev/xgeneration/mixin/FeralAttackPoseMixin": {
+    "dev/xgeneration/forge/mixin/FeralAttackPoseMixin": {
       "setupAttackAnimation": "Lnet/minecraft/client/model/HumanoidModel;m_7884_(Lnet/minecraft/world/entity/LivingEntity;F)V",
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/ColossusScaleMixin": {
+    "dev/xgeneration/forge/mixin/ColossusScaleMixin": {
       "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7546_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V"
     },
-    "dev/xgeneration/mixin/ColossusSkinMixin": {
+    "dev/xgeneration/forge/mixin/ColossusSkinMixin": {
       "getSkinTextureLocation": "Lnet/minecraft/client/player/AbstractClientPlayer;m_108560_()Lnet/minecraft/resources/ResourceLocation;"
     },
-    "dev/xgeneration/mixin/ColossusProportionsMixin": {
+    "dev/xgeneration/forge/mixin/ColossusProportionsMixin": {
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
+    "dev/xgeneration/forge/mixin/SunspotVectorFlightMixin": {
       "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
     },
-    "dev/xgeneration/mixin/AngelPlayerRootPoseMixin": {
+    "dev/xgeneration/forge/mixin/AngelPlayerRootPoseMixin": {
       "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
     },
-    "dev/xgeneration/mixin/AngelPlayerLimbsPoseMixin": {
+    "dev/xgeneration/forge/mixin/AngelPlayerLimbsPoseMixin": {
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/PlayerMotionMixin": {
+    "dev/xgeneration/forge/mixin/PlayerMotionMixin": {
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/CaptainSkinMixin": {
-      "renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V": "Lnet/minecraft/client/model/AgeableListModel;m_7695_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"
-    },
-    "dev/xgeneration/mixin/WeaponThirdPersonMixin": {
+    "dev/xgeneration/forge/mixin/WeaponThirdPersonMixin": {
       "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
     },
-    "dev/xgeneration/mixin/DeadpoolFirstPersonItemMixin": {
+    "dev/xgeneration/forge/mixin/DeadpoolFirstPersonItemMixin": {
       "renderArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_109371_(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
     },
-    "dev/xgeneration/mixin/DeadpoolHeldItemMixin": {
+    "dev/xgeneration/forge/mixin/DeadpoolHeldItemMixin": {
       "renderArmWithItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/layers/ItemInHandLayer;m_117184_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
     },
-    "dev/xgeneration/mixin/DeadpoolArmorLayerMixin": {
+    "dev/xgeneration/forge/mixin/DeadpoolArmorLayerMixin": {
       "renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V": "Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;m_117118_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V"
     },
-    "dev/xgeneration/mixin/AeroFlightTravelMixin": {
+    "dev/xgeneration/forge/mixin/AeroFlightTravelMixin": {
       "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
     },
-    "dev/xgeneration/mixin/SunspotFlightPoseMixin": {
+    "dev/xgeneration/forge/mixin/SunspotFlightPoseMixin": {
       "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
     },
-    "dev/xgeneration/mixin/SunspotLightDimMixin": {
+    "dev/xgeneration/forge/mixin/SunspotLightDimMixin": {
       "getEmission(JLnet/minecraft/world/level/block/state/BlockState;)I": "Lnet/minecraft/world/level/lighting/BlockLightEngine;m_284436_(JLnet/minecraft/world/level/block/state/BlockState;)I"
     },
-    "dev/xgeneration/mixin/StormSuitCapeMixin": {
+    "dev/xgeneration/forge/mixin/StormSuitCapeMixin": {
       "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V": "Lnet/minecraft/client/renderer/entity/layers/CapeLayer;m_6494_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V"
     },
-    "dev/xgeneration/mixin/MagneticMassLootMixin": {
+    "dev/xgeneration/forge/mixin/MagneticMassLootMixin": {
       "getDrops(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;": "Lnet/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase;m_287290_(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;"
     },
-    "dev/xgeneration/mixin/MagnetoBankPacketMixin": {
+    "dev/xgeneration/forge/mixin/MagnetoBankPacketMixin": {
       "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
       "handlePlayerCommand": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5681_(Lnet/minecraft/network/protocol/game/ServerboundPlayerCommandPacket;)V"
     },
-    "dev/xgeneration/mixin/MagnetoHeldArrowTickMixin": {
+    "dev/xgeneration/forge/mixin/MagnetoHeldArrowTickMixin": {
       "tick": "m_8119_()V"
     },
-    "dev/xgeneration/mixin/MagnetoLodgedArrowAccessor": {
+    "dev/xgeneration/forge/mixin/MagnetoLodgedArrowAccessor": {
       "inGround": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36703_:Z",
       "inGroundTime": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36704_:I"
     },
-    "dev/xgeneration/mixin/MagnetoLodgedTridentAccessor": {
+    "dev/xgeneration/forge/mixin/MagnetoLodgedTridentAccessor": {
       "dealtDamage": "Lnet/minecraft/world/entity/projectile/ThrownTrident;f_37556_:Z"
     },
-    "dev/xgeneration/mixin/MagnetoReturnDisplayMixin": {
+    "dev/xgeneration/forge/mixin/MagnetoReturnDisplayMixin": {
       "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;m_114384_(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
       "Lcom/mojang/blaze3d/vertex/PoseStack;translate(DDD)V": "Lcom/mojang/blaze3d/vertex/PoseStack;m_85837_(DDD)V"
     },
-    "dev/xgeneration/mixin/MagneticMassChunkMixin": {
+    "dev/xgeneration/forge/mixin/MagneticMassChunkMixin": {
       "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"
     },
-    "dev/xgeneration/mixin/JeanGreyEntityGlowMixin": {
+    "dev/xgeneration/forge/mixin/JeanGreyEntityGlowMixin": {
       "shouldEntityAppearGlowing(Lnet/minecraft/world/entity/Entity;)Z": "Lnet/minecraft/client/Minecraft;m_91314_(Lnet/minecraft/world/entity/Entity;)Z"
     },
-    "dev/xgeneration/mixin/JeanGreyEntityColorMixin": {
+    "dev/xgeneration/forge/mixin/JeanGreyEntityColorMixin": {
       "getTeamColor()I": "Lnet/minecraft/world/entity/Entity;m_19876_()I"
     }
   },
   "data": {
     "searge": {
-      "dev/xgeneration/mixin/ChamberWaterMixin": {
+      "dev/xgeneration/forge/mixin/ChamberWaterMixin": {
         "move": "Lnet/minecraft/world/entity/Entity;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
         "updateFluidOnEyes": "Lnet/minecraft/world/entity/Entity;m_20323_()V"
       },
-      "dev/xgeneration/mixin/ChamberCameraMixin": {
+      "dev/xgeneration/forge/mixin/ChamberCameraMixin": {
         "setup": "Lnet/minecraft/client/Camera;m_90575_(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
         "setPosition": "Lnet/minecraft/client/Camera;m_90584_(DDD)V",
         "setRotation": "Lnet/minecraft/client/Camera;m_90572_(FF)V",
         "getFluidInCamera": "Lnet/minecraft/client/Camera;m_167685_()Lnet/minecraft/world/level/material/FogType;"
       },
-      "dev/xgeneration/mixin/ShadowcatCaveViewMixin": {
+      "dev/xgeneration/forge/mixin/ShadowcatCaveViewMixin": {
         "needsFullRenderChunkUpdate": "Lnet/minecraft/client/renderer/LevelRenderer;f_194300_:Z",
         "renderLevel": "Lnet/minecraft/client/renderer/LevelRenderer;m_109599_(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
         "Lnet/minecraft/client/renderer/LevelRenderer;setupRender(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_194338_(Lnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/culling/Frustum;ZZ)V"
       },
-      "dev/xgeneration/mixin/ShadowcatHorizontalCollisionMixin": {
+      "dev/xgeneration/forge/mixin/ShadowcatHorizontalCollisionMixin": {
         "collide": "Lnet/minecraft/world/entity/Entity;m_20272_(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"
       },
-      "dev/xgeneration/mixin/AngelDashMoveGuardMixin": {
+      "dev/xgeneration/forge/mixin/AngelDashMoveGuardMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
       },
-      "dev/xgeneration/mixin/ShadowcatMovePacketMixin": {
+      "dev/xgeneration/forge/mixin/ShadowcatMovePacketMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
         "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/server/level/ServerPlayer;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
         "isPlayerCollidingWithAnythingNew": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_288208_(Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/world/phys/AABB;DDD)Z"
       },
-      "dev/xgeneration/mixin/IceWallCollisionMixin": {
+      "dev/xgeneration/forge/mixin/IceWallCollisionMixin": {
         "canCollideWith": "Lnet/minecraft/world/entity/Entity;m_7337_(Lnet/minecraft/world/entity/Entity;)Z"
       },
-      "dev/xgeneration/mixin/IceShieldProjectileMixin": {
+      "dev/xgeneration/forge/mixin/IceShieldProjectileMixin": {
         "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;": "Lnet/minecraft/world/entity/projectile/ProjectileUtil;m_37287_(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;",
         "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;": "Lnet/minecraft/world/entity/projectile/ProjectileUtil;m_150175_(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
         "Lnet/minecraft/world/entity/Entity;getBoundingBox()Lnet/minecraft/world/phys/AABB;": "Lnet/minecraft/world/entity/Entity;m_20191_()Lnet/minecraft/world/phys/AABB;",
         "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;": "Lnet/minecraft/world/level/Level;m_6249_(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;"
       },
-      "dev/xgeneration/mixin/IceTrailFrictionMixin": {
+      "dev/xgeneration/forge/mixin/IceTrailFrictionMixin": {
         "travel": "Lnet/minecraft/world/entity/LivingEntity;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
       },
-      "dev/xgeneration/mixin/FangCrosshairMixin": {
+      "dev/xgeneration/forge/mixin/FangCrosshairMixin": {
         "renderCrosshair": "Lnet/minecraft/client/gui/Gui;m_280130_(Lnet/minecraft/client/gui/GuiGraphics;)V",
         "renderHotbar": "Lnet/minecraft/client/gui/Gui;m_280518_(FLnet/minecraft/client/gui/GuiGraphics;)V",
         "Lnet/minecraft/client/Options;attackIndicator()Lnet/minecraft/client/OptionInstance;": "Lnet/minecraft/client/Options;m_232120_()Lnet/minecraft/client/OptionInstance;",
         "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;": "Lnet/minecraft/client/OptionInstance;m_231551_()Ljava/lang/Object;"
       },
-      "dev/xgeneration/mixin/IceShatterMeleeMixin": {
+      "dev/xgeneration/forge/mixin/IceShatterMeleeMixin": {
         "Lnet/minecraft/world/entity/player/Player;getAttackStrengthScale(F)F": "Lnet/minecraft/world/entity/player/Player;m_36403_(F)F",
         "attack(Lnet/minecraft/world/entity/Entity;)V": "Lnet/minecraft/world/entity/player/Player;m_5706_(Lnet/minecraft/world/entity/Entity;)V",
         "Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z": "Lnet/minecraft/world/entity/Entity;m_6469_(Lnet/minecraft/world/damagesource/DamageSource;F)Z"
       },
-      "dev/xgeneration/mixin/IceSprayPoseMixin": {
+      "dev/xgeneration/forge/mixin/IceSprayPoseMixin": {
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       },
-      "dev/xgeneration/mixin/NightcrawlerPinnedMoveMixin": {
+      "dev/xgeneration/forge/mixin/NightcrawlerPinnedMoveMixin": {
         "move": "Lnet/minecraft/world/entity/Entity;m_6478_(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"
       },
-      "dev/xgeneration/mixin/NightcrawlerPinnedMobMixin": {
+      "dev/xgeneration/forge/mixin/NightcrawlerPinnedMobMixin": {
         "serverAiStep": "Lnet/minecraft/world/entity/Mob;m_6140_()V"
       },
-      "dev/xgeneration/mixin/StormParalysisPacketMixin": {
+      "dev/xgeneration/forge/mixin/StormParalysisPacketMixin": {
         "handlePlayerAction": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7502_(Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket;)V",
         "handleContainerClick": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5914_(Lnet/minecraft/network/protocol/game/ServerboundContainerClickPacket;)V",
         "handleSetCreativeModeSlot": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5964_(Lnet/minecraft/network/protocol/game/ServerboundSetCreativeModeSlotPacket;)V"
       },
-      "dev/xgeneration/mixin/NightcrawlerPinnedPacketMixin": {
+      "dev/xgeneration/forge/mixin/NightcrawlerPinnedPacketMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V"
       },
-      "dev/xgeneration/mixin/StormNativeCloudFogMixin": {
+      "dev/xgeneration/forge/mixin/StormNativeCloudFogMixin": {
         "renderSky(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_202423_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FLnet/minecraft/client/Camera;ZLjava/lang/Runnable;)V",
         "Lnet/minecraft/client/multiplayer/ClientLevel;getRainLevel(F)F": "Lnet/minecraft/client/multiplayer/ClientLevel;m_46722_(F)F",
         "Lnet/minecraft/client/renderer/DimensionSpecialEffects;getSunriseColor(FF)[F": "Lnet/minecraft/client/renderer/DimensionSpecialEffects;m_7518_(FF)[F",
@@ -287,140 +284,137 @@
         "renderClouds(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V": "Lnet/minecraft/client/renderer/LevelRenderer;m_253054_(Lcom/mojang/blaze3d/vertex/PoseStack;Lorg/joml/Matrix4f;FDDD)V",
         "Lcom/mojang/blaze3d/vertex/VertexBuffer;drawWithShader(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V": "Lcom/mojang/blaze3d/vertex/VertexBuffer;m_253207_(Lorg/joml/Matrix4f;Lorg/joml/Matrix4f;Lnet/minecraft/client/renderer/ShaderInstance;)V"
       },
-      "dev/xgeneration/mixin/PalladiumEntityDataJoinMixin": {
+      "dev/xgeneration/forge/mixin/PalladiumEntityDataJoinMixin": {
         "handleSetEntityData(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V": "Lnet/minecraft/client/multiplayer/ClientPacketListener;m_6455_(Lnet/minecraft/network/protocol/game/ClientboundSetEntityDataPacket;)V"
       },
-      "dev/xgeneration/mixin/StormOvercastSkyMixin": {
+      "dev/xgeneration/forge/mixin/StormOvercastSkyMixin": {
         "getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_171660_(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;",
         "getCloudColor(F)Lnet/minecraft/world/phys/Vec3;": "Lnet/minecraft/client/multiplayer/ClientLevel;m_104808_(F)Lnet/minecraft/world/phys/Vec3;"
       },
-      "dev/xgeneration/mixin/StormDamageAccessor": {
+      "dev/xgeneration/forge/mixin/StormDamageAccessor": {
         "lastHurt": "Lnet/minecraft/world/entity/LivingEntity;f_20898_:F"
       },
-      "dev/xgeneration/mixin/ColossusEquipmentInvoker": {
+      "dev/xgeneration/forge/mixin/ColossusEquipmentInvoker": {
         "detectEquipmentUpdates": "Lnet/minecraft/world/entity/LivingEntity;m_21315_()V"
       },
-      "dev/xgeneration/mixin/CyclopsHoodMixin": {
+      "dev/xgeneration/forge/mixin/CyclopsHoodMixin": {
         "setModelProperties": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117818_(Lnet/minecraft/client/player/AbstractClientPlayer;)V"
       },
-      "dev/xgeneration/mixin/ColossusPeacefulMixin": {
+      "dev/xgeneration/forge/mixin/ColossusPeacefulMixin": {
         "aiStep()V": "Lnet/minecraft/world/entity/player/Player;m_8107_()V",
         "Lnet/minecraft/world/entity/player/Player;heal(F)V": "Lnet/minecraft/world/entity/player/Player;m_5634_(F)V",
         "Lnet/minecraft/world/food/FoodData;setFoodLevel(I)V": "Lnet/minecraft/world/food/FoodData;m_38705_(I)V"
       },
-      "dev/xgeneration/mixin/ColossusFoodMixin": {
+      "dev/xgeneration/forge/mixin/ColossusFoodMixin": {
         "tick(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/food/FoodData;m_38710_(Lnet/minecraft/world/entity/player/Player;)V",
         "addExhaustion(F)V": "Lnet/minecraft/world/food/FoodData;m_38703_(F)V"
       },
-      "dev/xgeneration/mixin/ColossusAutoArmorPartMixin": {
+      "dev/xgeneration/forge/mixin/ColossusAutoArmorPartMixin": {
         "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104306_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"
       },
-      "dev/xgeneration/mixin/FeralItemPickupMixin": {
+      "dev/xgeneration/forge/mixin/FeralItemPickupMixin": {
         "playerTouch(Lnet/minecraft/world/entity/player/Player;)V": "Lnet/minecraft/world/entity/item/ItemEntity;m_6123_(Lnet/minecraft/world/entity/player/Player;)V"
       },
-      "dev/xgeneration/mixin/FeralInventoryAddMixin": {
+      "dev/xgeneration/forge/mixin/FeralInventoryAddMixin": {
         "add(Lnet/minecraft/world/item/ItemStack;)Z": "Lnet/minecraft/world/entity/player/Inventory;m_36054_(Lnet/minecraft/world/item/ItemStack;)Z"
       },
-      "dev/xgeneration/mixin/HandRenderScopeMixin": {
+      "dev/xgeneration/forge/mixin/HandRenderScopeMixin": {
         "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7392_(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
         "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V",
         "Lnet/minecraft/client/model/PlayerModel;setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       },
-      "dev/xgeneration/mixin/DeadpoolLimbOverlayMixin": {
+      "dev/xgeneration/forge/mixin/DeadpoolLimbOverlayMixin": {
         "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;m_7392_(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
         "Lcom/mojang/blaze3d/vertex/PoseStack;popPose:()V": "Lcom/mojang/blaze3d/vertex/PoseStack;m_85849_()V"
       },
-      "dev/xgeneration/mixin/DeadpoolLimbRenderMixin": {
+      "dev/xgeneration/forge/mixin/DeadpoolLimbRenderMixin": {
         "render(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7392_(Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
         "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
       },
-      "dev/xgeneration/mixin/WolverineHandMixin": {
+      "dev/xgeneration/forge/mixin/WolverineHandMixin": {
         "Lnet/minecraft/client/model/geom/ModelPart;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V": "Lnet/minecraft/client/model/geom/ModelPart;m_104301_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;II)V",
         "renderHand": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_117775_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/model/geom/ModelPart;Lnet/minecraft/client/model/geom/ModelPart;)V"
       },
-      "dev/xgeneration/mixin/VanillaHandInvoker": {
+      "dev/xgeneration/forge/mixin/VanillaHandInvoker": {
         "renderPlayerArm": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_109346_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;IFFLnet/minecraft/world/entity/HumanoidArm;)V"
       },
-      "dev/xgeneration/mixin/FeralAttackPoseMixin": {
+      "dev/xgeneration/forge/mixin/FeralAttackPoseMixin": {
         "setupAttackAnimation": "Lnet/minecraft/client/model/HumanoidModel;m_7884_(Lnet/minecraft/world/entity/LivingEntity;F)V",
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/HumanoidModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       },
-      "dev/xgeneration/mixin/ColossusScaleMixin": {
+      "dev/xgeneration/forge/mixin/ColossusScaleMixin": {
         "scale(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7546_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;F)V"
       },
-      "dev/xgeneration/mixin/ColossusSkinMixin": {
+      "dev/xgeneration/forge/mixin/ColossusSkinMixin": {
         "getSkinTextureLocation": "Lnet/minecraft/client/player/AbstractClientPlayer;m_108560_()Lnet/minecraft/resources/ResourceLocation;"
       },
-      "dev/xgeneration/mixin/ColossusProportionsMixin": {
+      "dev/xgeneration/forge/mixin/ColossusProportionsMixin": {
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       },
-      "dev/xgeneration/mixin/SunspotVectorFlightMixin": {
+      "dev/xgeneration/forge/mixin/SunspotVectorFlightMixin": {
         "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
       },
-      "dev/xgeneration/mixin/AngelPlayerRootPoseMixin": {
+      "dev/xgeneration/forge/mixin/AngelPlayerRootPoseMixin": {
         "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
       },
-      "dev/xgeneration/mixin/AngelPlayerLimbsPoseMixin": {
+      "dev/xgeneration/forge/mixin/AngelPlayerLimbsPoseMixin": {
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       },
-      "dev/xgeneration/mixin/PlayerMotionMixin": {
+      "dev/xgeneration/forge/mixin/PlayerMotionMixin": {
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       },
-      "dev/xgeneration/mixin/CaptainSkinMixin": {
-        "renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V": "Lnet/minecraft/client/model/AgeableListModel;m_7695_(Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/VertexConsumer;IIFFFF)V"
-      },
-      "dev/xgeneration/mixin/WeaponThirdPersonMixin": {
+      "dev/xgeneration/forge/mixin/WeaponThirdPersonMixin": {
         "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V": "Lnet/minecraft/client/model/PlayerModel;m_6973_(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V"
       },
-      "dev/xgeneration/mixin/DeadpoolFirstPersonItemMixin": {
+      "dev/xgeneration/forge/mixin/DeadpoolFirstPersonItemMixin": {
         "renderArmWithItem(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/ItemInHandRenderer;m_109371_(Lnet/minecraft/client/player/AbstractClientPlayer;FFLnet/minecraft/world/InteractionHand;FLnet/minecraft/world/item/ItemStack;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
       },
-      "dev/xgeneration/mixin/DeadpoolHeldItemMixin": {
+      "dev/xgeneration/forge/mixin/DeadpoolHeldItemMixin": {
         "renderArmWithItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/layers/ItemInHandLayer;m_117184_(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lnet/minecraft/world/entity/HumanoidArm;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"
       },
-      "dev/xgeneration/mixin/DeadpoolArmorLayerMixin": {
+      "dev/xgeneration/forge/mixin/DeadpoolArmorLayerMixin": {
         "renderArmorPiece(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V": "Lnet/minecraft/client/renderer/entity/layers/HumanoidArmorLayer;m_117118_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/entity/EquipmentSlot;ILnet/minecraft/client/model/HumanoidModel;)V"
       },
-      "dev/xgeneration/mixin/AeroFlightTravelMixin": {
+      "dev/xgeneration/forge/mixin/AeroFlightTravelMixin": {
         "travel(Lnet/minecraft/world/phys/Vec3;)V": "Lnet/minecraft/world/entity/player/Player;m_7023_(Lnet/minecraft/world/phys/Vec3;)V"
       },
-      "dev/xgeneration/mixin/SunspotFlightPoseMixin": {
+      "dev/xgeneration/forge/mixin/SunspotFlightPoseMixin": {
         "setupRotations(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V": "Lnet/minecraft/client/renderer/entity/player/PlayerRenderer;m_7523_(Lnet/minecraft/client/player/AbstractClientPlayer;Lcom/mojang/blaze3d/vertex/PoseStack;FFF)V"
       },
-      "dev/xgeneration/mixin/SunspotLightDimMixin": {
+      "dev/xgeneration/forge/mixin/SunspotLightDimMixin": {
         "getEmission(JLnet/minecraft/world/level/block/state/BlockState;)I": "Lnet/minecraft/world/level/lighting/BlockLightEngine;m_284436_(JLnet/minecraft/world/level/block/state/BlockState;)I"
       },
-      "dev/xgeneration/mixin/StormSuitCapeMixin": {
+      "dev/xgeneration/forge/mixin/StormSuitCapeMixin": {
         "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V": "Lnet/minecraft/client/renderer/entity/layers/CapeLayer;m_6494_(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V"
       },
-      "dev/xgeneration/mixin/MagneticMassLootMixin": {
+      "dev/xgeneration/forge/mixin/MagneticMassLootMixin": {
         "getDrops(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;": "Lnet/minecraft/world/level/block/state/BlockBehaviour$BlockStateBase;m_287290_(Lnet/minecraft/world/level/storage/loot/LootParams$Builder;)Ljava/util/List;"
       },
-      "dev/xgeneration/mixin/MagnetoBankPacketMixin": {
+      "dev/xgeneration/forge/mixin/MagnetoBankPacketMixin": {
         "handleMovePlayer": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_7185_(Lnet/minecraft/network/protocol/game/ServerboundMovePlayerPacket;)V",
         "handlePlayerCommand": "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;m_5681_(Lnet/minecraft/network/protocol/game/ServerboundPlayerCommandPacket;)V"
       },
-      "dev/xgeneration/mixin/MagnetoHeldArrowTickMixin": {
+      "dev/xgeneration/forge/mixin/MagnetoHeldArrowTickMixin": {
         "tick": "m_8119_()V"
       },
-      "dev/xgeneration/mixin/MagnetoLodgedArrowAccessor": {
+      "dev/xgeneration/forge/mixin/MagnetoLodgedArrowAccessor": {
         "inGround": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36703_:Z",
         "inGroundTime": "Lnet/minecraft/world/entity/projectile/AbstractArrow;f_36704_:I"
       },
-      "dev/xgeneration/mixin/MagnetoLodgedTridentAccessor": {
+      "dev/xgeneration/forge/mixin/MagnetoLodgedTridentAccessor": {
         "dealtDamage": "Lnet/minecraft/world/entity/projectile/ThrownTrident;f_37556_:Z"
       },
-      "dev/xgeneration/mixin/MagnetoReturnDisplayMixin": {
+      "dev/xgeneration/forge/mixin/MagnetoReturnDisplayMixin": {
         "render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V": "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;m_114384_(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
         "Lcom/mojang/blaze3d/vertex/PoseStack;translate(DDD)V": "Lcom/mojang/blaze3d/vertex/PoseStack;m_85837_(DDD)V"
       },
-      "dev/xgeneration/mixin/MagneticMassChunkMixin": {
+      "dev/xgeneration/forge/mixin/MagneticMassChunkMixin": {
         "setBlockState(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;": "Lnet/minecraft/world/level/chunk/LevelChunk;m_6978_(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/level/block/state/BlockState;"
       },
-      "dev/xgeneration/mixin/JeanGreyEntityGlowMixin": {
+      "dev/xgeneration/forge/mixin/JeanGreyEntityGlowMixin": {
         "shouldEntityAppearGlowing(Lnet/minecraft/world/entity/Entity;)Z": "Lnet/minecraft/client/Minecraft;m_91314_(Lnet/minecraft/world/entity/Entity;)Z"
       },
-      "dev/xgeneration/mixin/JeanGreyEntityColorMixin": {
+      "dev/xgeneration/forge/mixin/JeanGreyEntityColorMixin": {
         "getTeamColor()I": "Lnet/minecraft/world/entity/Entity;m_19876_()I"
       }
     }

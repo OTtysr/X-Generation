@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_recover",
+  "durationTicks": 7,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:recover"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/katana_recover",
+      "startTick": 0,
+      "endTick": 7,
+      "clipStart": 0.0,
+      "clipEnd": 0.35,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "all",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 7,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_recover_end"
+    }
+  ],
+  "colliders": []
+}

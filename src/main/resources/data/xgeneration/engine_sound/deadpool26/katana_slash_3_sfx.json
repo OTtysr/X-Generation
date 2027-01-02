@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_slash_3_sfx",
+  "action": "xgeneration:deadpool26/katana_slash_3",
+  "sound": "minecraft:entity.player.attack.crit",
+  "mode": "one_shot",
+  "anchor": {
+    "kind": "socket",
+    "socket": "right_hand"
+  },
+  "startMarker": "xgeneration:deadpool_slash_3_start",
+  "stopMarker": null,
+  "durationTicks": 10,
+  "fadeInTicks": 0,
+  "fadeOutTicks": 3,
+  "volumeStart": 0.88,
+  "volumeEnd": 0.4,
+  "pitchStart": 1.15,
+  "pitchEnd": 0.98,
+  "priority": 25
+}

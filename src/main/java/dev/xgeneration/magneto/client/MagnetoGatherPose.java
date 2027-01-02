@@ -16,7 +16,7 @@ import dev.xgeneration.client.ShaderCompat;
 import dev.xgeneration.magneto.MagnetoGatherOrbSync.Form;
 import dev.xgeneration.magneto.MagnetoFlightSync;
 import net.minecraftforge.client.event.MovementInputUpdateEvent;
-import dev.xgeneration.mixin.VanillaHandInvoker;
+import dev.xgeneration.forge.mixin.VanillaHandInvoker;
 import java.lang.ref.WeakReference;
 import java.util.IdentityHashMap;
 import java.util.Map;

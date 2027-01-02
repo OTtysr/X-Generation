@@ -31,11 +31,15 @@ public final class WeaponThirdPerson {
 
     public static void apply(PlayerModel<?> model, Player player) {
         if (player == null || !player.isAlive() || player.isSpectator() || player.isUsingItem()) return;
+        // XG ModEngine 0.26.0 死侍动作/挂架运行期间由 R6RenderBridge 接管六块骨骼，旧版欧拉角让位。
+        if (dev.xgeneration.deadpool.client.DeadpoolEngineClient.hasActiveAction(player.getId())) return;
         // 死侍挂架收纳/拔出伸手动画进行期间主动让位。
         if (DeadpoolRackClient.hasActiveReach(player.getId())) return;
         ItemStack stack = player.getMainHandItem();
         boolean holdingKatana = DeadpoolKatana.canUseCombo(player) && DeadpoolKatana.isHoldingAny(player);
-        if (stack.isEmpty() && !holdingKatana) return;
+        boolean throwingLastGrenade = isLocal(player) && stack.isEmpty()
+            && GrenadeClient.thirdPersonThrowElapsed(System.nanoTime()) >= 0.0;
+        if (stack.isEmpty() && !holdingKatana && !throwingLastGrenade) return;
 
         HumanoidArm hand = player.getMainArm();
         boolean posed = false;
@@ -52,7 +56,7 @@ public final class WeaponThirdPerson {
         } else if (stack.is(Gatling.ITEM.get())) {
             poseGatling(model, player, hand);
             posed = true;
-        } else if (stack.is(Grenade.ITEM.get())) {
+        } else if (stack.is(Grenade.ITEM.get()) || throwingLastGrenade) {
             poseGrenade(model, player, hand);
             posed = true;
         } else if (holdingKatana) {
@@ -281,9 +285,10 @@ public final class WeaponThirdPerson {
             } else {
                 float p = smoothstep((float) ((elapsed - GrenadeFeel.THROW_RELEASE_END)
                     / (GrenadeFeel.THROW_ANIM_TICKS - GrenadeFeel.THROW_RELEASE_END)));
-                mainX = Mth.lerp(p, -0.45F, mainX);
-                mainY = Mth.lerp(p, -0.36F * dir, mainY);
+                mainX = Mth.lerp(p, -0.45F + pitch * 0.45F, mainX);
+                mainY = Mth.lerp(p, -0.36F * dir + yaw * 0.5F, mainY);
                 mainZ = Mth.lerp(p, -0.18F * dir, mainZ);
+                off.xRot = Mth.lerp(p, -0.42F, off.xRot);
             }
         }
 
@@ -302,14 +307,15 @@ public final class WeaponThirdPerson {
         long now = System.nanoTime();
         int entityId = player.getId();
 
+        boolean engineKatana = dev.xgeneration.deadpool.Deadpool.powered(player);
         float bodyTwist = 0.0F;
         if (hasRight) {
-            double age = DeadpoolKatanaClient.thirdPersonSwingAge(entityId, true, now);
+            double age = engineKatana ? -1.0 : DeadpoolKatanaClient.thirdPersonSwingAge(entityId, true, now);
             int combo = DeadpoolKatanaClient.thirdPersonSwingCombo(entityId, true);
             bodyTwist += poseKatanaArm(model.rightArm, true, dual, pitch, yaw, age, combo);
         }
         if (hasLeft) {
-            double age = DeadpoolKatanaClient.thirdPersonSwingAge(entityId, false, now);
+            double age = engineKatana ? -1.0 : DeadpoolKatanaClient.thirdPersonSwingAge(entityId, false, now);
             int combo = DeadpoolKatanaClient.thirdPersonSwingCombo(entityId, false);
             bodyTwist += poseKatanaArm(model.leftArm, false, dual, pitch, yaw, age, combo);
         }
