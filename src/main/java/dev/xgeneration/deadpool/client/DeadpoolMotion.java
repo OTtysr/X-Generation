@@ -175,6 +175,12 @@ public final class DeadpoolMotion {
     public R6Pose sampleLocomotion(AbstractClientPlayer player, float partialTick) {
         if (player == null) return null;
         if (DeadpoolDamageRenderer.isDowned(player)) {
+            // Pose.SWIMMING 已将玩家整体水平放倒 90°；若再叠加 downed_prone 的 86° 骨盆前倾与下沉，
+            // 会导致叠加旋转近 180°（头朝下插进土里、双脚朝天）。
+            if (player.getPose() == net.minecraft.world.entity.Pose.SWIMMING
+                    || player.getSwimAmount(partialTick) > 0.05F) {
+                return null;
+            }
             double t = ((player.tickCount + partialTick) / 20.0) % DeadpoolKit.get().downedProneClip.length();
             return DeadpoolKit.get().downedProneClip.sample(t);
         }

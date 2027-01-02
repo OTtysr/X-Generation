@@ -336,14 +336,18 @@ public final class DeadpoolRack {
     }
 
     /**
-     * 二技能短按：按武器偏好将主手整组物品收纳到空槽。
+     * 二技能短按：站立时按武器偏好将主手整组物品收纳到空槽；
+     * 潜行（蹲下）时在双手枪与双刀之间快速拔出/切换（主手与副手各持一把）。
      *
-     * @return 实际收纳成功返回 {@code true}
+     * @return 实际收纳或双持切换成功返回 {@code true}
      */
     public static boolean storeMainHand(ServerPlayer player) {
         if (!canUse(player)) {
             if (player != null) feedback(player, "hud.xgeneration.deadpool.rack.denied");
             return false;
+        }
+        if (player.isShiftKeyDown()) {
+            return quickDualSwap(player);
         }
         ItemStack[] slots = readSlots(player);
         int mask = occupiedMask(slots);
@@ -473,6 +477,156 @@ public final class DeadpoolRack {
             feedback(player, "hud.xgeneration.deadpool.rack.swapped",
                 drawn.getHoverName(), previousHand.getHoverName());
         }
+        return true;
+    }
+
+    private static boolean isDualPistol(ItemStack stack) {
+        return !stack.isEmpty() && slotPreference(stack) == SlotPreference.HANDGUN;
+    }
+
+    private static boolean isDualKatana(ItemStack stack) {
+        if (stack.isEmpty()) return false;
+        return stack.is(RackItems.KATANAS) || dev.xgeneration.weapon.DeadpoolKatana.isKatana(stack);
+    }
+
+    private static boolean isDualBlade(ItemStack stack) {
+        return isDualKatana(stack) || (!stack.isEmpty() && stack.getItem() instanceof SwordItem);
+    }
+
+    private static int[] findDualSlots(ItemStack[] slots, boolean wantPistols) {
+        int first = -1, second = -1;
+        if (wantPistols) {
+            for (int i = 0; i < slots.length; i++) {
+                if (isDualPistol(slots[i])) {
+                    if (first < 0) first = i;
+                    else { second = i; break; }
+                }
+            }
+        } else {
+            // 优先寻找死侍武士刀，不足两把时再补普通剑类
+            for (int i = 0; i < slots.length; i++) {
+                if (isDualKatana(slots[i])) {
+                    if (first < 0) first = i;
+                    else { second = i; break; }
+                }
+            }
+            if (second < 0) {
+                for (int i = 0; i < slots.length; i++) {
+                    if (i != first && isDualBlade(slots[i])) {
+                        if (first < 0) first = i;
+                        else { second = i; break; }
+                    }
+                }
+            }
+        }
+        return new int[]{first, second};
+    }
+
+    /**
+     * 蹲下短按挂架键：快速在「双手枪」与「双刀」之间切换（主手与副手各持一把）。
+     * 原有手持武器原子放回挂架空槽（放不下或非挂架武器时安全退回背包），不复制也不丢物品。
+     */
+    public static boolean quickDualSwap(ServerPlayer player) {
+        ItemStack[] slots = readSlots(player);
+        ItemStack prevMain = player.getMainHandItem();
+        ItemStack prevOff = player.getOffhandItem();
+        boolean holdingPistols = isDualPistol(prevMain) || isDualPistol(prevOff);
+        boolean holdingBlades = isDualBlade(prevMain) || isDualBlade(prevOff);
+
+        // 手持刀剑 -> 切双手枪；空手 / 持手枪 / 其他 -> 优先拔双刀
+        boolean wantPistols = holdingBlades && !holdingPistols;
+        int[] found = findDualSlots(slots, wantPistols);
+        if (found[0] < 0 && !holdingPistols && !holdingBlades) {
+            // 空手或持杂物时挂架里没有刀剑，则回退尝试拔双手枪
+            wantPistols = true;
+            found = findDualSlots(slots, true);
+        }
+        if (found[0] < 0) {
+            feedback(player, wantPistols
+                ? "hud.xgeneration.deadpool.rack.no_pistols"
+                : "hud.xgeneration.deadpool.rack.no_katanas");
+            DeadpoolRackNet.syncTracking(player);
+            return false;
+        }
+
+        int slotA = found[0];
+        int slotB = found[1];
+        ItemStack drawMain = slots[slotA].copy();
+        slots[slotA] = ItemStack.EMPTY;
+        ItemStack drawOff = ItemStack.EMPTY;
+        if (slotB >= 0) {
+            drawOff = slots[slotB].copy();
+            slots[slotB] = ItemStack.EMPTY;
+        }
+
+        // 先清空双手并提取原物品副本，确保任何后续操作都不会产生重复引用
+        ItemStack oldMainCopy = prevMain.isEmpty() ? ItemStack.EMPTY : prevMain.copy();
+        ItemStack oldOffCopy = prevOff.isEmpty() ? ItemStack.EMPTY : prevOff.copy();
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+
+        // 若只拔出一把且原副手有不可收纳物品，可保留在副手；否则优先把原主/副手收纳回挂架
+        boolean keepOldOffInOffhand = drawOff.isEmpty() && !oldOffCopy.isEmpty() && !canStore(oldOffCopy);
+        int stowedMainSlot = -1, stowedOffSlot = -1;
+        ItemStack returnMain = ItemStack.EMPTY, returnOff = ItemStack.EMPTY;
+
+        if (!oldMainCopy.isEmpty()) {
+            if (canStore(oldMainCopy)) {
+                int dst = preferredEmptySlot(occupiedMask(slots), oldMainCopy);
+                if (dst >= 0) {
+                    slots[dst] = oldMainCopy;
+                    stowedMainSlot = dst;
+                } else {
+                    returnMain = oldMainCopy;
+                }
+            } else {
+                returnMain = oldMainCopy;
+            }
+        }
+        if (!oldOffCopy.isEmpty() && !keepOldOffInOffhand) {
+            if (canStore(oldOffCopy)) {
+                int dst = preferredEmptySlot(occupiedMask(slots), oldOffCopy);
+                if (dst >= 0) {
+                    slots[dst] = oldOffCopy;
+                    stowedOffSlot = dst;
+                } else {
+                    returnOff = oldOffCopy;
+                }
+            } else {
+                returnOff = oldOffCopy;
+            }
+        }
+
+        // 装备新拔出的双持武器到主手与副手
+        player.setItemInHand(InteractionHand.MAIN_HAND, drawMain);
+        player.setItemInHand(InteractionHand.OFF_HAND, keepOldOffInOffhand ? oldOffCopy : drawOff);
+        if (!returnMain.isEmpty()) player.getInventory().placeItemBackInInventory(returnMain);
+        if (!returnOff.isEmpty()) player.getInventory().placeItemBackInInventory(returnOff);
+
+        writeSlots(player, slots);
+        writeLastStoredSlot(player, stowedMainSlot >= 0 ? stowedMainSlot : stowedOffSlot);
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+
+        // 播放双持快拔音效与动画
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+            SoundEvents.BUNDLE_REMOVE_ONE, SoundSource.PLAYERS, 0.85F, wantPistols ? 1.32F : 1.12F);
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+            wantPistols ? SoundEvents.DISPENSER_DISPENSE : SoundEvents.ARMOR_EQUIP_IRON,
+            SoundSource.PLAYERS, 0.72F, wantPistols ? 1.45F : 1.28F);
+
+        DeadpoolRackNet.broadcastAction(player, slotA, ActionKind.DRAW,
+            stowedMainSlot == slotA ? slots[slotA] : ItemStack.EMPTY, drawMain);
+        if (slotB >= 0) {
+            DeadpoolRackNet.broadcastAction(player, slotB, ActionKind.DRAW,
+                stowedOffSlot == slotB ? slots[slotB] : ItemStack.EMPTY, drawOff);
+        }
+        DeadpoolRackNet.syncTracking(player);
+        dev.xgeneration.deadpool.engine.DeadpoolEngine.triggerRackAction(player, wantPistols);
+
+        feedback(player, wantPistols
+            ? "hud.xgeneration.deadpool.rack.dual_pistols"
+            : "hud.xgeneration.deadpool.rack.dual_katanas");
         return true;
     }
 

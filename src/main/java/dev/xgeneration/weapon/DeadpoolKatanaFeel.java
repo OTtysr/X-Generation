@@ -27,10 +27,10 @@ public final class DeadpoolKatanaFeel {
     /** 每只手的连招段数：0 斜劈、1 反手上挑、2 横斩终结。 */
     public static final int COMBO_STEPS = 3;
 
-    /** 近战有效攻击距离（格）。 */
-    public static final double REACH = 3.85;
-    /** 挥砍扇形半角余弦（约 47° 半角，总扇形 94°）。 */
-    public static final double CONE_COS = 0.68;
+    /** 近战有效攻击距离（格，贴近原版剑 3 格手感）。 */
+    public static final double REACH = 3.05;
+    /** 挥砍扇形半角余弦（约 38.7° 半角，总扇形约 77°）。 */
+    public static final double CONE_COS = 0.78;
     /** 单次挥砍最多同时命中的目标数。 */
     public static final int MAX_TARGETS = 3;
     /** 基础伤害与第三段终结斩伤害。 */

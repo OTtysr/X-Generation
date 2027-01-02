@@ -9,6 +9,7 @@ import net.minecraft.client.model.geom.builders.CubeListBuilder;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -46,7 +47,56 @@ public final class FangClaws extends RenderLayer<AbstractClientPlayer,PlayerMode
         if(!active && hands.previous[0]==0 && hands.previous[1]==0)HANDS.remove(p);
     }
 
+    /** Reversible normalized deploy time used by both the first-person hand and the nail mesh. */
+    static float changing(AbstractClientPlayer p,boolean right,float partial){
+        var h=HANDS.get(p);
+        if(h==null)return -1;
+        int i=right?0:1;
+        if(h.previous[i]==h.length[i])return -1;
+        return net.minecraft.util.Mth.lerp(partial,h.previous[i],h.length[i]);
+    }
+
+    /** Body and view gesture share the nail phase, including mid-deploy reversal.
+     * -1 means neither hand is moving. Never fabricate a transition by reading a button. */
+    static float transitionPhase(AbstractClientPlayer p,float partial){
+        float right=changing(p,true,partial),left=changing(p,false,partial);
+        return right<0?left:left<0?right:(right+left)*.5f;
+    }
+
+    /** Continuous visual ownership even when the claws are stationary or retracting. */
+    static float presence(AbstractClientPlayer p,float partial){
+        var h=HANDS.get(p);
+        if(h==null)return 0;
+        float t=net.minecraft.util.Mth.clamp(partial,0,1);
+        return Math.max(net.minecraft.util.Mth.lerp(t,h.previous[0],h.length[0]),
+                        net.minecraft.util.Mth.lerp(t,h.previous[1],h.length[1]));
+    }
+
+    /** Both visible hands have completed the claw-draw transition. The server still
+     * validates the real active rend ability, never this cosmetic state. */
+    static boolean fullyExtended(AbstractClientPlayer p){
+        var h=HANDS.get(p);
+        return h!=null&&h.length[0]>=.99f&&h.length[1]>=.99f;
+    }
+
     private FangClaws(PlayerRenderer renderer){super(renderer);}
+
+    private static final class Deployment {
+        static final int STEPS=128;
+        static final float[] VALUE=new float[STEPS+1];
+        static {
+            for(int i=0;i<=STEPS;i++)
+                VALUE[i]=(float)FangHands.deploy((double)i/STEPS).get(dev.xgeneration.r6.R6Bone.RIGHT_HAND).ty();
+        }
+    }
+
+    static float deployment(float t){
+        if(t<=0)return 0;
+        if(t>=1)return 1;
+        float f=t*Deployment.STEPS;
+        int i=(int)f;
+        return net.minecraft.util.Mth.lerp(f-i,Deployment.VALUE[i],Deployment.VALUE[i+1]);
+    }
 
     private static ModelPart segment(float width,float length,float depth){
         MeshDefinition mesh=new MeshDefinition();
@@ -62,21 +112,29 @@ public final class FangClaws extends RenderLayer<AbstractClientPlayer,PlayerMode
 
     @Override public void render(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer p,
                                  float gait,float strength,float partial,float age,float yaw,float pitch){
-        hand(pose,buffers,light,p,getParentModel().rightArm,true);
-        hand(pose,buffers,light,p,getParentModel().leftArm,false);
+        drawHand(pose,buffers,light,p,getParentModel().rightArm,true,partial);
+        drawHand(pose,buffers,light,p,getParentModel().leftArm,false,partial);
     }
 
     public static void hand(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer p,ModelPart arm,boolean right){
+        // Isolated camera-space hand already has its own wrist animation.
+        drawHand(pose,buffers,light,p,arm,right,net.minecraft.client.Minecraft.getInstance().getFrameTime());
+    }
+
+    private static void drawHand(PoseStack pose,MultiBufferSource buffers,int light,AbstractClientPlayer p,
+                                 ModelPart arm,boolean right,float partial){
         Hands hands=HANDS.get(p);
         if(hands==null || !arm.visible || p.isInvisible() || p.isSpectator())return;
         int index=right?0:1;
-        float progress=net.minecraft.util.Mth.lerp(net.minecraft.client.Minecraft.getInstance().getFrameTime(),
-                hands.previous[index],hands.length[index]);
+        float progress=Mth.lerp(Mth.clamp(partial,0f,1f),hands.previous[index],hands.length[index]);
         if(progress==0)return;
         boolean slim="slim".equals(p.getModelName());
         int overlay=LivingEntityRenderer.getOverlayCoords(p,0);
         var vertices=buffers.getBuffer(HORN);
         pose.pushPose();
+        // Both cameras and every Fang action use the already-authored native arm.
+        // The claws remain attached to its real hand, like Wolverine's wall claws;
+        // no world-aligned nail or replacement palm may steer independently.
         arm.translateAndRotate(pose);
         // Four fingertips along the outside edge; the thumb is on the inward-front corner.
         // Both vanilla hands end at y=10, with four pixels of depth and an inner edge at x=+/-1.
@@ -86,7 +144,9 @@ public final class FangClaws extends RenderLayer<AbstractClientPlayer,PlayerMode
             float finger=thumb?0f:i-1.5f;
             float t=net.minecraft.util.Mth.clamp((progress-.09f*Math.abs(finger))/.82f,0,1);
             if(t<=0)continue;
-            float length=t*t*(3-2*t);
+            // The clip's normalized right-hand Y channel is nail deployment, not world motion.
+            // The same take is played backward to retract. Preserve the five individual roots.
+            float length=deployment(t);
             pose.pushPose();
             if(thumb){
                 pose.translate((right?.35f:-.35f)/16f,10f/16f,-.95f/16f);

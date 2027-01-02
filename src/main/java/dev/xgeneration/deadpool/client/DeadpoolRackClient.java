@@ -125,7 +125,7 @@ public final class DeadpoolRackClient {
 
     /** 本地提前播收纳或空手二次按键取回动画，消除等待服务端回包的首帧延迟（服务端仍为权威）。 */
     static void predictStore(Minecraft mc) {
-        if (mc.player == null) return;
+        if (mc.player == null || mc.player.isShiftKeyDown()) return;
         ItemStack hand = mc.player.getMainHandItem();
         if (!hand.isEmpty() && !DeadpoolRack.canStore(hand)) return;
         int id = mc.player.getId();

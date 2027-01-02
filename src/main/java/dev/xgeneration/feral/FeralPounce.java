@@ -5,6 +5,7 @@ import dev.xgeneration.deadpool.Deadpool;
 import dev.xgeneration.XGeneration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.WeakHashMap;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -40,7 +41,7 @@ final class FeralPounce {
     private static final net.minecraft.core.particles.DustParticleOptions BLOOD_BURST =
         new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.68F, 0.03F, 0.04F), 1.15F);
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
-        XGeneration.id("feral_pounce"), () -> "4", "4"::equals, "4"::equals);
+        XGeneration.id("feral_pounce"), () -> "5", "5"::equals, "5"::equals);
 
     private static final class Flight {
         final Vec3 start, direction;
@@ -114,10 +115,13 @@ final class FeralPounce {
             }
         }
         Vec3 launch=launchVelocity(heading,aimPitch,fang);
+        // Capture the accepted ground gait BEFORE the skill flight invalidates its lease.
+        // This is a rendering choice only: launch, attack, cost, range and cooldown are identical.
+        boolean quadOrigin=fang && FangQuadruped.active(p);
         FLIGHTS.put(p,new Flight(p,launch.normalize(),fang));
         READY.put(p,p.tickCount+COOLDOWN);
         velocity(p,launch);
-        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Animation(p.getId(),aimPitch,fang));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),new Animation(p.getId(),p.getUUID(),aimPitch,fang,quadOrigin));
         boolean metal = !fang && FeralImplants.material(p) != null;
         p.serverLevel().playSound(null, p.blockPosition(),
             metal ? FeralClawVfx.METAL_POUNCE.get() : SoundEvents.PLAYER_ATTACK_SWEEP,
@@ -323,12 +327,16 @@ final class FeralPounce {
             ctx.setPacketHandled(true);
         }
     }
-    private record Animation(int entity,float pitch,boolean fang) {
-        void encode(FriendlyByteBuf b){b.writeVarInt(entity).writeFloat(pitch).writeBoolean(fang);}
-        static Animation decode(FriendlyByteBuf b){return new Animation(b.readVarInt(),b.readFloat(),b.readBoolean());}
+    private record Animation(int entity,UUID actor,float pitch,boolean fang,boolean quadOrigin) {
+        void encode(FriendlyByteBuf b){
+            b.writeVarInt(entity).writeUUID(actor).writeFloat(pitch).writeBoolean(fang).writeBoolean(quadOrigin);
+        }
+        static Animation decode(FriendlyByteBuf b){
+            return new Animation(b.readVarInt(),b.readUUID(),b.readFloat(),b.readBoolean(),b.readBoolean());
+        }
         static void handle(Animation m,java.util.function.Supplier<NetworkEvent.Context> supplier){
             var ctx=supplier.get();
-            ctx.enqueueWork(()->FeralCombatClient.pounce(m.entity,m.pitch,m.fang));
+            ctx.enqueueWork(()->FeralTraversalClient.acceptPounceAnimation(m.entity,m.actor,m.pitch,m.fang,m.quadOrigin));
             ctx.setPacketHandled(true);
         }
     }

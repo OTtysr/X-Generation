@@ -60,6 +60,7 @@
     "ColossusSkinMixin",
     "ColossusScaleMixin",
     "ColossusProportionsMixin",
+    "FangLateBodyFitMixin",
     "ColossusArmorContourMixin",
     "ColossusAutoArmorPartMixin",
     "StormSuitCapeMixin",

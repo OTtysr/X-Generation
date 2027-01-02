@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.InputEvent;
@@ -65,15 +66,16 @@ public final class FeralTraversalClient {
     private static double climbSpeed, sideSpeed;
     private static net.minecraft.core.Direction heldWall;
     private static final java.util.Map<net.minecraft.world.entity.LivingEntity, ClimbPose> CLIMB_POSES = new java.util.WeakHashMap<>();
-    private static final class ClimbPose {
+    static ClimbPose climbPose(net.minecraft.world.entity.player.Player p){return CLIMB_POSES.get(p);}
+    static final class ClimbPose {
         float age=-1, attach, climb, side, descent, pull, phase, pullTime, pace, hang, turn, turnVelocity, sliding;
-        boolean smoothHang;
+        boolean smoothHang,wolverine;
         int gripHand=1;
         net.minecraft.core.Direction wall;
         void step(float now,int mode,float travel,float mantlePhase){
             float dt=age<0?.5f:Mth.clamp(now-age,0,8);
             age=now;
-            float a=1-(float)Math.pow(.62,dt);
+            float a=1-(float)Math.pow(mode==0?.76:.62,dt);
             attach=Mth.lerp(a,attach,mode==0?0:1);
             boolean hanging=mode==1 || mode==6;
             // Positive Minecraft yaw turns toward the player's right, putting the wall at
@@ -162,6 +164,11 @@ public final class FeralTraversalClient {
             float stride=reach*.68f+.25f*Mth.sin(2*pose.phase)*sign;
             if(pose.smoothHang)stride+=.22f*blendWindow(reach,.03f,.8f);
             float moving=Math.min(1,pose.climb+Math.abs(pose.side))*Math.min(1,pose.pace*1.9f);
+            if(pose.wolverine){
+                // A planted claw stays extended while the opposite arm clears the wall.
+                float swing=(float)dev.xgeneration.r6.R6Curve.SMOOTHERSTEP.evalClamped((reach+1)*.5);
+                stride=Mth.lerp(swing,-.62f,.92f);
+            }
             boolean anchored=sign==pose.gripHand;
             float hanging=anchored?-2.38f:.08f;
             float yHang=anchored?sign*.29f:0;
@@ -174,6 +181,10 @@ public final class FeralTraversalClient {
             float x=Mth.lerp(moving,-1.95f,movingArm);
             float y=sign*(.11f+moving*transfer*.13f)+pose.side*.30f;
             float z=sign*(.23f+moving*(.13f+transfer*.12f))+pose.side*.22f;
+            if(pose.wolverine){
+                z+=sign*.21f*moving*Math.max(0,transfer);
+                y+=pose.side*.12f*moving;
+            }
             if(pose.smoothHang){
                 // Establish support early. The other hand stays up until the
                 // torso has begun to turn; reversing raises it before changing sides.
@@ -218,6 +229,7 @@ public final class FeralTraversalClient {
         float cycle=(step/Mth.TWO_PI)%1f;
         // Hold the support side through most of its step, then recover without throwing the heel out.
         float lift=cycle<=.57f?0:Mth.sin((cycle-.57f)/.43f*Mth.PI);
+        if(pose.wolverine)lift=lift*lift;
         float transfer=Mth.sin(step);
         float pitch=-.24f-upward*(.07f+.28f*lift)-sideways*.11f*(.5f+.5f*transfer);
         float spread=.055f+upward*.027f*lift+sideways*(.031f+.06f*Math.max(0,transfer*pose.side));
@@ -382,6 +394,135 @@ public final class FeralTraversalClient {
         } else climbSpeed=sideSpeed=0;
     }
 
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void updateWallBindings(TickEvent.ClientTickEvent event){
+        if(event.phase==TickEvent.Phase.END){
+            var mc=Minecraft.getInstance();
+            tickQuadPounces(mc);
+            WolverineWallPose.tick(mc);
+            FangEngineMotion.tick(mc);
+        }
+    }
+
+    // The ground lease can be revoked before the pounce packet arrives. Latch its
+    // accepted origin once and publish one pose clock for body and camera hands.
+    private static final java.util.Map<Player,QuadPouncePose> QUAD_POUNCES=new java.util.WeakHashMap<>();
+
+    static final class QuadPouncePose {
+        static final int LAND_TICKS=6;
+        final int began;
+        boolean seenAir,cancelled;
+        int landingAt=-1;
+        double landingFrom;
+        QuadPouncePose(int began,boolean grounded){this.began=began;seenAir=!grounded;}
+        boolean retained(int tick){return tick>=began && tick-began<=FeralPounce.flightWindow(true)+LAND_TICKS+4;}
+        boolean live(int tick){
+            if(cancelled || !retained(tick))return false;
+            return landingAt<0 || tick-landingAt<LAND_TICKS;
+        }
+        void advance(int tick,boolean grounded,boolean allowed){
+            if(!allowed || !retained(tick)){cancelled=true;return;}
+            if(cancelled)return;
+            int age=tick-began;
+            if(landingAt>=0){
+                // A fresh jump after the accepted contact is never a replay of this pounce.
+                // Five ticks of launch grace above cover normal delayed remote position updates.
+                if(!grounded)cancelled=true;
+                return;
+            }
+            if(!grounded){
+                seenAir=true;
+                if(age>FeralPounce.flightWindow(true))cancelled=true;
+            }else if(seenAir || age>=5){
+                // Observe the real grounded contact, including a short collision-stopped leap.
+                // A longer drop does not play the landing stroke in midair.
+                landingFrom=airPhase(age);
+                landingAt=tick;
+            }
+        }
+        float phase(int tick,float partial){
+            if(!live(tick))return -1;
+            double age=Math.max(0,tick-began+Mth.clamp(partial,0f,1f));
+            if(landingAt<0)return (float)airPhase(age);
+            double landAge=Math.max(0,tick-landingAt+Mth.clamp(partial,0f,1f));
+            if(landAge<2)return (float)Mth.lerp(ease(landAge/2),landingFrom,.82);
+            return (float)(.82+.18*ease((landAge-2)/(LAND_TICKS-2)));
+        }
+        private static double airPhase(double age){return .82*Mth.clamp(age/16.,0,1);}
+        private static double ease(double v){v=Mth.clamp(v,0,1);return v*v*(3-2*v);}
+    }
+
+    static void acceptPounceAnimation(int entityId,UUID owner,float pitch,boolean fang,boolean quadOrigin){
+        var mc=Minecraft.getInstance();
+        if(mc.level==null || !(mc.level.getEntity(entityId) instanceof Player p)
+                || !p.getUUID().equals(owner))return;
+        QUAD_POUNCES.remove(p);
+        if(fang && quadOrigin)QUAD_POUNCES.put(p,new QuadPouncePose(p.tickCount,p.onGround()));
+        // Existing camera kick, skill token, ordinary Fang and Wolverine pounce remain intact.
+        FeralCombatClient.pounce(entityId,pitch,fang);
+    }
+
+    private static boolean permittedQuadPounce(Player p){
+        var mc=Minecraft.getInstance();
+        return mc.level!=null && p.level()==mc.level && p.isAlive() && !p.isRemoved() && !p.isSpectator()
+            && FangCombat.canSlash(p) && !FeralDowned.isDown(p) && !wallVisual(p) && !p.isSleeping()
+            && !p.isInWaterOrBubble() && !p.isInLava() && !p.onClimbable()
+            && !p.getAbilities().flying && !p.isFallFlying()
+            && !dev.xgeneration.storm.StormParalysis.active(p);
+    }
+
+    private static void tickQuadPounces(Minecraft mc){
+        QUAD_POUNCES.entrySet().removeIf(entry->{
+            var p=entry.getKey();
+            var pose=entry.getValue();
+            if(mc.level==null || p.level()!=mc.level || p.isRemoved() || !pose.retained(p.tickCount))return true;
+            if(!mc.isPaused())pose.advance(p.tickCount,p.onGround(),permittedQuadPounce(p));
+            return false;
+        });
+    }
+
+    // Keep origin until the old ordinary pounce frame is expired, even if the new
+    // action was interrupted. Otherwise wall detach/revival could replay that old leap.
+    static boolean quadPounceOrigin(Player p){
+        var pose=QUAD_POUNCES.get(p);
+        return pose!=null && pose.retained(p.tickCount);
+    }
+
+    static boolean quadPounce(Player p){return quadPouncePhase(p,0)>=0;}
+    static float quadPouncePhase(Player p,float partial){
+        var pose=QUAD_POUNCES.get(p);
+        if(pose==null)return -1;
+        // Tick and render both observe real cancellation. Keep the origin marker so
+        // a quick retract/re-extend cannot expose the older, ordinary pounce frame.
+        if(!permittedQuadPounce(p))pose.cancelled=true;
+        return pose.phase(p.tickCount,partial);
+    }
+    static boolean quadPounceLanding(Player p){
+        var pose=QUAD_POUNCES.get(p);
+        return pose!=null && pose.landingAt>=0 && quadPounce(p);
+    }
+    static float quadPouncePitch(Player p){return FeralCombatClient.fangPouncePitch(p);}
+
+    /** A server-accepted grounded attack may cancel the cosmetic recovery tail, never the flight. */
+    static boolean interruptQuadPounceLanding(Player p){
+        if(!p.onGround() || !quadPounceLanding(p))return false;
+        QUAD_POUNCES.get(p).cancelled=true;
+        return true;
+    }
+
+    static int gripMode(){return localMode;}
+    static float gripPhase(float partial){return WOLVERINE_FEEDBACK.phase(partial);}
+    static float pullProgress(float partial){
+        var p=Minecraft.getInstance().player;
+        if(mantle==null || pullStart==null || p==null)return 0;
+        double t=partial;
+        double y=Mth.lerp(t,p.yOld,p.getY()),x=Mth.lerp(t,p.xOld,p.getX()),z=Mth.lerp(t,p.zOld,p.getZ());
+        double rise=Mth.clamp((y-pullStart.y)/Math.max(.1,mantle.y()-pullStart.y),0,1);
+        double total=Math.hypot(mantle.x()-pullStart.x,mantle.z()-pullStart.z);
+        double across=Mth.clamp(Math.hypot(x-pullStart.x,z-pullStart.z)/Math.max(.1,total),0,1);
+        return (float)(rise*.52+across*.48);
+    }
+
     public static boolean wallVisual(net.minecraft.world.entity.player.Player p){
         return (p==Minecraft.getInstance().player?localMode:FeralClimb.mode(p))!=0;
     }
@@ -411,7 +552,7 @@ public final class FeralTraversalClient {
         float fall=animation==null?0:fallFrame(animation,down,p.tickCount+e.getPartialTick());
         if(!down && fall<=0) FALLS.remove(p);
         if (down || fall>0) {
-            model.leftArmPose=model.rightArmPose=DOWN;
+            if(!FangEngineMotion.owns(p) && !FangEngineMotion.powered(p))model.leftArmPose=model.rightArmPose=DOWN;
             float yaw=Mth.rotLerp(e.getPartialTick(),p.yBodyRotO,p.yBodyRot);
             float crawl=p.getSwimAmount(e.getPartialTick());
             // A forced crawl already rotates part of the vanilla model. Finish the fall without doubling its angle.
@@ -434,39 +575,36 @@ public final class FeralTraversalClient {
             float travel=(float)(FeralClimb.vertical(visualMode)?Math.abs(p.getY()-p.yOld):
                 Math.hypot(p.getX()-p.xOld,p.getZ()-p.zOld));
             float mantlePhase=-1;
-            if(mode==5 && p==Minecraft.getInstance().player && mantle!=null && pullStart!=null){
-                double t=e.getPartialTick();
-                double y=Mth.lerp(t,p.yOld,p.getY()),x=Mth.lerp(t,p.xOld,p.getX()),z=Mth.lerp(t,p.zOld,p.getZ());
-                double rise=Mth.clamp((y-pullStart.y)/Math.max(.1,mantle.y()-pullStart.y),0,1);
-                double total=Math.hypot(mantle.x()-pullStart.x,mantle.z()-pullStart.z);
-                double across=Mth.clamp(Math.hypot(x-pullStart.x,z-pullStart.z)/Math.max(.1,total),0,1);
-                mantlePhase=(float)(rise*.52+across*.48);
-            }
+            if(mode==5 && p==Minecraft.getInstance().player)mantlePhase=pullProgress(e.getPartialTick());
             if(mode!=0){
                 var contact=p==Minecraft.getInstance().player?heldWall:
                     FeralClimb.renderWall(p);
                 if(contact!=null)pose.wall=contact;
             }
+            pose.wolverine=!beast && FeralAbility.clawsOut(p);
             pose.smoothHang=true;
             pose.step(p.tickCount+e.getPartialTick(),visualMode,travel,mantlePhase);
             if(!beast && mode!=0 && p==Minecraft.getInstance().player)
                 pose.phase=WOLVERINE_FEEDBACK.phase(e.getPartialTick());
             if(mode==0 && pose.attach<.02f)CLIMB_POSES.remove(p);
             else {
-                model.leftArmPose=model.rightArmPose=CLIMB;
+                if(!WolverineWallPose.bound(p) && !FangEngineMotion.owns(p))model.leftArmPose=model.rightArmPose=CLIMB;
 
                 if(pose.wall!=null){
                     float yaw=Mth.rotLerp(e.getPartialTick(),p.yBodyRotO,p.yBodyRot);
-                    float angle=(Mth.wrapDegrees(yaw-pose.wall.toYRot())+74f*pose.turn)*pose.attach;
+                    float smoothAttach=(float)dev.xgeneration.r6.R6Curve.SMOOTHERSTEP.evalClamped(pose.attach);
+                    float angle=(Mth.wrapDegrees(yaw-pose.wall.toYRot())+(WolverineWallPose.bound(p)?58f:74f)*pose.turn)*smoothAttach;
                     e.getPoseStack().pushPose();
-                    double plant=.036*pose.attach*pose.hang;
+                    double plant=WolverineWallPose.bound(p)
+                        ?-(.26+.11*pose.hang)*smoothAttach*(1-pose.pull*pose.pullTime)
+                        :.036*smoothAttach*pose.hang;
                     e.getPoseStack().translate(pose.wall.getStepX()*plant,0,pose.wall.getStepZ()*plant);
                     e.getPoseStack().mulPose(Axis.YP.rotationDegrees(angle));
                     ALIGNED.add(p.getUUID());
                 }
             }
         }
-        if(model.leftArmPose!=CLIMB && model.rightArmPose!=CLIMB)FeralCombatClient.thirdPerson(e);
+        if(!WolverineWallPose.bound(p) && !FangEngineMotion.owns(p) && model.leftArmPose!=CLIMB && model.rightArmPose!=CLIMB)FeralCombatClient.thirdPerson(e);
     }
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
@@ -479,9 +617,10 @@ public final class FeralTraversalClient {
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
-        COLLAPSED.clear(); ALIGNED.clear(); FALLS.clear();
+        COLLAPSED.clear(); ALIGNED.clear(); FALLS.clear(); QUAD_POUNCES.clear();
         FeralClimb.clearClient();
         FeralWallCamera.clear();
+        WolverineWallPose.clear();
         CLIMB_POSES.clear();
         clearGrip();
     }

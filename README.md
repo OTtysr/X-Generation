@@ -122,7 +122,7 @@
 | :--- | :--- |
 | 游戏 | Minecraft Java **1.20.1** · Java **17** |
 | 加载器 | Forge **47.4.28**（项目测试版本） |
-| 必需前置 | Palladium、LDLib、Photon；客户端还需 Player Animator，均需 Forge 1.20.1 兼容版本。 |
+| 必需前置 | XG ModEngine 0.28.0（客户端与服务端均安装 `xgengine-forge-support.jar`）、Palladium、LDLib、Photon；客户端还需 Player Animator，均需 Forge 1.20.1 兼容版本。 |
 | 可选联动 | ProjectE（护符供液）、Better Combat（战斗兼容）、JEI／EMI／REI（配方查看）。均不是必装项。 |
 
 1. 去 [GitHub Releases](https://github.com/OTtysr/X-Generation/releases) 找对应发布包；不确定选哪版时先看 [更新日志](CHANGELOG.md)。

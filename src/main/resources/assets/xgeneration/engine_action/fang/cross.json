@@ -1,0 +1,1 @@
+{"format":1,"id":"xgeneration:fang/cross","durationTicks":11,"poseMode":"adaptive","tags":["xgeneration:fang"],"tracks":[{"id":"main","clip":"xgeneration:fang/cross","startTick":0,"endTick":11,"clipStart":0,"clipEnd":0.55,"blendInTicks":1,"blendOutTicks":2,"mask":["torso","right_upper_arm","left_upper_arm"],"weight":1}],"events":[],"colliders":[]}

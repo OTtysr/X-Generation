@@ -1,5 +1,17 @@
 # @twelverusuo-liang
 
+## 2027-01-02 · 金刚狼第一人称爪击和攀墙（Codex）
+
+- 第一人称四种攻击共用第三人称动作时钟，独立采样手腕轨迹。攀墙按移动距离换手，翻越按实际位移压腕。调整第三人称换手与抬脚。五条动作通过 Motion Lab 60 项检查，单人客户端验证动作、攀墙和翻越。未测多人。
+
+## 2027-01-02 · 金刚狼第三人称爪击（Codex）
+
+- 普通、跑动、旋转和飞扑使用独立的 Adaptive 动作时间线和连续弹簧。保留第一人称、剑齿虎和现有服务端命中判定。Motion Lab 在 Steve 和 Alex 上检查了四条动作。单人测试入口触发动作并检查退出，未测联机。
+
+## 2027-01-02 · XG ModEngine 0.28.0（Codex）
+
+- 外置运行库升级到 0.28.0，开发仅加载 dev，玩家使用正式版。保留现有动作。Doctor、check、离线构建和 241 项死侍引擎断言通过，源码及 JAR 内 51 对镜像逐字节一致。未进行游戏内或联机验收。
+
 ## 2027-01-02 · 合并 ModEngine 0.26.0 主线（北京时间）
 
 - 上传时发现远程新提交 `292b795`，先保全本地快照 `82f49f3`，合并双方死侍、设备、角色和语言资源。与远程统一 Forge Mixin 包路径和外置引擎，保留美队移除；未覆盖双方历史。最终 compileJava、compileTestJava、processResources、verifyProductionRefmap 成功。下一条记录的 JAR 校验值仅为合并前快照。未实机测试、未发布包。
@@ -121,3 +133,11 @@
 - twelverusuo-liang 使用 Codex 修改 feral、deadpool、能量条布局、音效、能力资源与使用说明。
 - 金刚狼按住自愈键恢复全身，骨架按材料着色，更新爪子、手套和音效。裂牙共用六部位损伤与恢复，保留独立能量、吸血和两次复起。两者均无断肢或纸娃娃。
 - 生产包构建、DeadpoolLimbServerChecks、DeadpoolFastHealChecks、FangClawRecoveryChecks、FeralClawSweepChecks 通过。仍需实机检查受伤伸爪、切基因、裂牙复起及多人视角。
+
+
+## 2027-01-02 · 剑齿虎 ModEngine 动作与四足战斗（北京时间）
+
+- 分支 codex/twelverusuo-liang/feral-fang-injuries，基线 3839a6e，AI 助手 dot；新版动作依赖 XG ModEngine 0.28。
+- 剑齿虎动画整合、体型渲染时序、真实伸收爪、四足疾奔、向前扑跃、四足攻击及原飞扑适配；完整验证见 [动画开发记录](../animation-fang-modengine.md)。保留同一工作区中的引擎升级及死侍/金刚狼等现有修改。
+- 原项目 runClient 实测前扑 5.49 格、四足爪击 5 伤害、飞扑 9 伤害且消耗 25 能量；末轮实际可见连续帧 790 对无异常跳变，裸拳前后均由原版手部渲染处理。编译及生产 refmap 核查通过。未编译/发布最新生产 JAR，未做独立多人客户端实测。
+- 按委托人要求正常直接合并 main；不纳入测试存档、日志及已弃用 v2 战衣原稿。

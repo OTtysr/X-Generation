@@ -1,0 +1,1 @@
+{"format":1,"id":"xgeneration:feral/rush","durationTicks":8,"poseMode":"adaptive","tags":["xgeneration:feral"],"tracks":[{"id":"main","clip":"xgeneration:feral/rush","startTick":0,"endTick":8,"clipStart":0,"clipEnd":0.4,"blendInTicks":1,"blendOutTicks":2,"mask":["torso","right_upper_arm","left_upper_arm"],"weight":1}],"events":[],"colliders":[]}

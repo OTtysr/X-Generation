@@ -178,7 +178,7 @@ repositories {
 // Forge loads the mapped companion once. Never shade the core into X Generation.
 def supportDev = file('libs/xgengine-forge-support-dev.jar')
 if (engineRuntime != 'external-engine' || !supportDev.isFile()) {
-    throw new GradleException('XG ModEngine 0.26.0 requires its mapped Forge companion for development.')
+    throw new GradleException('XG ModEngine 0.28.0 requires its mapped Forge companion for development.')
 }
 dependencies {
     compileOnly files(supportDev)

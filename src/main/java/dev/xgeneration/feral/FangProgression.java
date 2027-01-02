@@ -40,7 +40,7 @@ public final class FangProgression {
     static final byte FB_FRENZY_HIT = 3;
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            XGeneration.id("fang_progression"), () -> "1", "1"::equals, "1"::equals);
+            XGeneration.id("fang_progression"), () -> "2", "2"::equals, "2"::equals);
     private static final Map<Integer, Integer> CLIENT_PROGRESS = new HashMap<>();
 
     private FangProgression() {}
@@ -144,17 +144,17 @@ public final class FangProgression {
 
     public static void sendRoarFeedback(ServerPlayer p, boolean levelTwo) {
         if (p == null || p.connection == null || p.isRemoved()) return;
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new CombatFeedback(FB_ROAR, levelTwo, false));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new CombatFeedback(p.getId(), FB_ROAR, levelTwo, false));
     }
 
     public static void sendFrenzyStart(ServerPlayer p, boolean levelTwo) {
         if (p == null || p.connection == null || p.isRemoved()) return;
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new CombatFeedback(FB_FRENZY_START, levelTwo, false));
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), new CombatFeedback(p.getId(), FB_FRENZY_START, levelTwo, false));
     }
 
     public static void sendFrenzyHit(ServerPlayer p, boolean levelTwo, boolean finisher) {
         if (p == null || p.connection == null || p.isRemoved()) return;
-        CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new CombatFeedback(FB_FRENZY_HIT, levelTwo, finisher));
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new CombatFeedback(p.getId(), FB_FRENZY_HIT, levelTwo, finisher));
     }
 
     @SubscribeEvent
@@ -205,14 +205,14 @@ public final class FangProgression {
         }
     }
 
-    private record CombatFeedback(byte kind, boolean levelTwo, boolean finisher) {
-        void encode(FriendlyByteBuf b) { b.writeByte(kind).writeBoolean(levelTwo).writeBoolean(finisher); }
-        static CombatFeedback decode(FriendlyByteBuf b) { return new CombatFeedback(b.readByte(), b.readBoolean(), b.readBoolean()); }
+    private record CombatFeedback(int actorId, byte kind, boolean levelTwo, boolean finisher) {
+        void encode(FriendlyByteBuf b) { b.writeVarInt(actorId).writeByte(kind).writeBoolean(levelTwo).writeBoolean(finisher); }
+        static CombatFeedback decode(FriendlyByteBuf b) { return new CombatFeedback(b.readVarInt(), b.readByte(), b.readBoolean(), b.readBoolean()); }
         static void handle(CombatFeedback msg, java.util.function.Supplier<NetworkEvent.Context> sup) {
             var ctx = sup.get();
             ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> {
-                if (msg.kind == FB_ROAR) FeralCombatClient.roarFeedback(msg.levelTwo);
-                else if (msg.kind == FB_FRENZY_START) FeralCombatClient.frenzyStartFeedback(msg.levelTwo);
+                if (msg.kind == FB_ROAR) FeralCombatClient.roarFeedback(msg.actorId, msg.levelTwo);
+                else if (msg.kind == FB_FRENZY_START) FeralCombatClient.frenzyStartFeedback(msg.actorId, msg.levelTwo);
                 else if (msg.kind == FB_FRENZY_HIT) FeralCombatClient.frenzyHitFeedback(msg.levelTwo, msg.finisher);
             }));
             ctx.setPacketHandled(true);

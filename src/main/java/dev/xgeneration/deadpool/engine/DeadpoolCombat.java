@@ -126,16 +126,21 @@ public final class DeadpoolCombat {
         boolean killedAny = false;
         LivingEntity firstHit = null;
 
+        boolean heavyAction = DeadpoolKit.ACT_KATANA_FINISHER.equals(actionId) || DeadpoolKit.ACT_KATANA_RIPOSTE.equals(actionId);
+        double maxReach = heavyAction ? 3.35 : 3.0;
+        double maxReachSqr = maxReach * maxReach;
+
         for (Entity e : level.getEntities(player, broad,
             ent -> ent instanceof LivingEntity && ent != player && ent.isAlive() && ent.isPickable() && !ent.isSpectator())) {
-            if (hitIds.contains(e.getId()) || hitIds.size() >= 6) continue;
+            if (hitIds.contains(e.getId()) || hitIds.size() >= DeadpoolKatanaFeel.MAX_TARGETS) continue;
             LivingEntity target = (LivingEntity) e;
-            AABB mcBox = target.getBoundingBox().inflate(0.18);
+            AABB mcBox = target.getBoundingBox().inflate(0.05);
             R6BoneCollider.Aabb targetAabb = new R6BoneCollider.Aabb(
                 mcBox.minX, mcBox.minY, mcBox.minZ, mcBox.maxX, mcBox.maxY, mcBox.maxZ
             );
             if (!intersectsAny(hitBoxes, targetAabb)) continue;
             Vec3 hitPos = mcBox.getCenter();
+            if (eye.distanceToSqr(hitPos) > maxReachSqr) continue;
             if (!hasLineOfSight(level, player, eye, hitPos)) continue;
 
             hitIds.add(target.getId());

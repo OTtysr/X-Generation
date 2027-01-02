@@ -1,0 +1,1 @@
+{"format":1,"id":"xgeneration:fang/quad_slash","durationTicks":8,"poseMode":"adaptive","tags":["xgeneration:fang"],"tracks":[{"id":"sweep","clip":"xgeneration:fang/quad_slash","startTick":0,"endTick":8,"clipStart":0,"clipEnd":0.4,"blendInTicks":0,"blendOutTicks":0,"mask":["right_upper_arm","right_lower_arm"],"weight":1}],"events":[],"colliders":[]}

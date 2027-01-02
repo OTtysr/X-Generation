@@ -23,7 +23,7 @@ public final class FeralClawVfx {
     private record SprintSample(net.minecraft.server.level.ServerLevel level,double x,double z,long tick,long movedAt) {}
     private static final Map<ServerPlayer,SprintSample> SPRINT = new WeakHashMap<>();
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        XGeneration.id("feral_claw_vfx"), ()->"8", "8"::equals, "8"::equals);
+        XGeneration.id("feral_claw_vfx"), ()->"9", "9"::equals, "9"::equals);
 
     private FeralClawVfx() {}
 
@@ -75,7 +75,7 @@ public final class FeralClawVfx {
 
     public static void beastSlash(ServerPlayer p,boolean right,boolean cross,float reach){
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-            new Slash(p.getId(),p.getYRot(),p.getXRot(),right,cross,true,false,false,reach,0));
+            new Slash(p.getId(),p.getYRot(),p.getXRot(),right,cross,true,false,false,false,reach,0));
     }
 
     private static boolean groundedSprint(ServerPlayer p){
@@ -113,6 +113,9 @@ public final class FeralClawVfx {
         var last=LAST.get(p);
         boolean right=last==null||!last.right;
         boolean running=fang?beastSprintSwing(p):p.isSprinting();
+        // Authoritative animation origin only. Do not overload running: the existing
+        // running flag is also used for normal strike arc geometry and damage.
+        boolean quadOrigin=fang && (FangQuadruped.active(p) || FangQuadruped.flightPhase(p)!=0);
         LAST.put(p,new Swing(now,right));
         if (!fang && FeralImplants.material(p) != null) {
             p.serverLevel().playSound(null, p.getX(), p.getEyeY()-.16, p.getZ(), METAL_SWIPE.get(),
@@ -124,7 +127,7 @@ public final class FeralClawVfx {
                     SoundSource.PLAYERS,.25f,right?1.63f:1.47f);
         }
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-                new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,fang,false,fang,0,sweepReach));
+                new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,fang,false,fang,quadOrigin,0,sweepReach));
         return new Style(right,running);
     }
 
@@ -151,18 +154,18 @@ public final class FeralClawVfx {
                 boolean right=last==null||!last.right,running=beastSprintSwing(p);
                 LAST.put(p,new Swing(now,right));
                 CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(()->p),
-                        new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,true,true,false,0,0));
+                        new Slash(p.getId(),p.getYRot(),p.getXRot(),right,running,true,true,false,false,0,0));
             });
             ctx.setPacketHandled(true);
         }
     }
 
-    private record Slash(int entity,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,boolean fang,float reach,float sweepReach) {
-        void encode(FriendlyByteBuf b){b.writeVarInt(entity).writeFloat(yaw).writeFloat(pitch).writeBoolean(right).writeBoolean(running).writeBoolean(beast).writeBoolean(basic).writeBoolean(fang).writeFloat(reach).writeFloat(sweepReach);}
-        static Slash decode(FriendlyByteBuf b){return new Slash(b.readVarInt(),b.readFloat(),b.readFloat(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readFloat(),b.readFloat());}
+    private record Slash(int entity,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,boolean fang,boolean quadOrigin,float reach,float sweepReach) {
+        void encode(FriendlyByteBuf b){b.writeVarInt(entity).writeFloat(yaw).writeFloat(pitch).writeBoolean(right).writeBoolean(running).writeBoolean(beast).writeBoolean(basic).writeBoolean(fang).writeBoolean(quadOrigin).writeFloat(reach).writeFloat(sweepReach);}
+        static Slash decode(FriendlyByteBuf b){return new Slash(b.readVarInt(),b.readFloat(),b.readFloat(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readFloat(),b.readFloat());}
         static void handle(Slash m, Supplier<NetworkEvent.Context> supplier) {
             var ctx=supplier.get();
-            ctx.enqueueWork(()->FeralClawVfxClient.slash(m.entity,m.yaw,m.pitch,m.right,m.running,m.beast,m.basic,m.fang,m.reach,m.sweepReach));
+            ctx.enqueueWork(()->FeralClawVfxClient.slash(m.entity,m.yaw,m.pitch,m.right,m.running,m.beast,m.basic,m.fang,m.quadOrigin,m.reach,m.sweepReach));
             ctx.setPacketHandled(true);
         }
     }

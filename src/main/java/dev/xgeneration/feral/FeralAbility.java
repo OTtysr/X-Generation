@@ -58,6 +58,7 @@ public final class FeralAbility extends Ability {
         FeralClawVfx.register(bus);
         FangPhysique.register();
         FangProgression.register();
+        FangQuadruped.register();
     }
 
     private static final String CLAW_DEBT = "xgeneration.clawDebt";

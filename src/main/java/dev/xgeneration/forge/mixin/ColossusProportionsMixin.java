@@ -58,7 +58,10 @@ abstract class ColossusProportionsMixin {
             if(dev.xgeneration.feral.FangPhysique.appearance(player)){
                 var model=(PlayerModel<?>)(Object)this;
                 xgeneration$nightPose=dev.xgeneration.nightcrawler.NightcrawlerWallPose.apply(model,player);
-                xgeneration$fangFit=dev.xgeneration.feral.FangBodyFit.apply(model,player);
+                // The R6 bridge accepts only unscaled native anchors. Third-person fit now
+                // happens after the engine pose is applied, before the body and equipment draw.
+                if(dev.xgeneration.feral.WolverineHandRenderScope.active())
+                    xgeneration$fangFit=dev.xgeneration.feral.FangBodyFit.apply(model,player);
                 return;
             }
             xgeneration$beastPose=dev.xgeneration.beast.BeastActionPose.apply((PlayerModel<?>)(Object)this,player);

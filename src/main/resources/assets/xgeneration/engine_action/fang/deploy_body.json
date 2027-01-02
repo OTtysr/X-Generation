@@ -1,0 +1,1 @@
+{"format":1,"id":"xgeneration:fang/deploy_body","durationTicks":20,"poseMode":"adaptive","tags":["xgeneration:fang"],"tracks":[{"id":"deployment","clip":"xgeneration:fang/deploy_body","startTick":0,"endTick":20,"clipStart":0,"clipEnd":1,"blendInTicks":0,"blendOutTicks":0,"mask":["right_upper_arm","left_upper_arm"],"weight":1}],"events":[],"colliders":[]}

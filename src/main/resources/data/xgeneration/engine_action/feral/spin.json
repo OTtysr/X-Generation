@@ -1,0 +1,1 @@
+{"format":1,"id":"xgeneration:feral/spin","durationTicks":24,"poseMode":"adaptive","tags":["xgeneration:feral"],"tracks":[{"id":"main","clip":"xgeneration:feral/spin","startTick":0,"endTick":24,"clipStart":0,"clipEnd":1.2,"blendInTicks":1,"blendOutTicks":2,"mask":["torso","right_upper_arm","left_upper_arm"],"weight":1}],"events":[],"colliders":[]}

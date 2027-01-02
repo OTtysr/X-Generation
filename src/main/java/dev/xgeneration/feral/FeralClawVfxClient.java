@@ -34,7 +34,7 @@ final class FeralClawVfxClient {
     private static final List<Ring> RINGS=new ArrayList<>();
     private static ClientLevel owner;
 
-    private record Slash(Vec3 center,Vec3 side,Vec3 up,Vec3 forward,long start,boolean right,boolean beast) {}
+    private record Slash(Player player,Vec3 center,Vec3 side,Vec3 up,Vec3 forward,long start,boolean right,boolean beast,boolean fang) {}
     private static final class Ring {
         final Player player;
         final long start;
@@ -73,29 +73,35 @@ final class FeralClawVfxClient {
         if(nativeBeast||mc.hitResult==null||mc.hitResult.getType()==HitResult.Type.MISS)FeralClawVfx.request();
     }
 
-    static void slash(int id,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,boolean fang,float reach,float sweepReach){
+    static void slash(int id,float yaw,float pitch,boolean right,boolean running,boolean beast,boolean basic,boolean fang,boolean quadOrigin,float reach,float sweepReach){
         var level=level();
         if(level==null || !(level.getEntity(id) instanceof Player p))return;
-        if(fang)FeralCombatClient.fangSwing(p,right,running);
+        // Delayed Fang packets must not replay a claw-only action after retraction.
+        if(fang && !FangCombat.canSlash(p))return;
+        if(fang)FeralCombatClient.fangSwing(p,right,running,quadOrigin);
         else if(!beast)FeralCombatClient.basicSwing(p,right,running);
         else if(basic)dev.xgeneration.beast.BeastActionPose.startBasic(p,right,running);
-        else if(net.threetag.palladium.power.PowerUtil.hasPower(p,FangCombat.POWER))
-            FeralCombatClient.fangCrossSwing(p,right,running);
-        addSlash(level,p,yaw,pitch,right,running,beast,reach);
+        // Non-basic Beast trails already have their own pounce/combo action. A player
+        // owning both powers must not accidentally switch those to a Fang claw pose.
+        addSlash(level,p,yaw,pitch,right,running,beast,reach,fang,fang&&quadOrigin);
     }
 
-    private static void addSlash(ClientLevel level,Player p,float yaw,float pitch,boolean right,boolean cross,boolean beast,float reach){
+    private static void addSlash(ClientLevel level,Player p,float yaw,float pitch,boolean right,boolean cross,boolean beast,float reach,boolean fang,boolean quad){
         int sign=right?1:-1;
-        var forward=Vec3.directionFromRotation(Mth.clamp(pitch,-56,72),yaw+(cross?0:6f*sign));
+        var forward=Vec3.directionFromRotation(quad?Mth.clamp(pitch,-18,24):Mth.clamp(pitch,-56,72),
+            yaw+(cross?0:6f*sign));
         var side=forward.cross(new Vec3(0,1,0)).normalize();
-        var center=p.getEyePosition().add(forward.scale(reach>0?Mth.clamp(reach,.80f,1.72f):cross?1.72+.012*sign:1.42))
-            .add(side.scale((cross?.11:.34)*sign)).add(0,cross?-.37:-.12,0);
+        // The actual quad claw arc is below vanilla eye height. This is solely
+        // the trail visual, not the server's damage origin or effective reach.
+        var origin=quad?p.getEyePosition().add(0,-Math.min(.9,p.getEyeHeight()*.50),0):p.getEyePosition();
+        var center=origin.add(forward.scale(quad?1.25:reach>0?Mth.clamp(reach,.80f,1.72f):cross?1.72+.012*sign:1.42))
+            .add(side.scale((quad?.26:cross?.11:.34)*sign)).add(0,quad?-.10:cross?-.37:-.12,0);
         if(SLASHES.size()>=24)SLASHES.remove(0);
         var vertical=side.cross(forward).normalize();
-        double roll=Math.toRadians((cross?43:24)*sign);
+        double roll=Math.toRadians((quad?58:cross?43:24)*sign);
         var tiltedSide=side.scale(Math.cos(roll)).subtract(vertical.scale(Math.sin(roll)));
         var tiltedUp=vertical.scale(Math.cos(roll)).add(side.scale(Math.sin(roll)));
-        SLASHES.add(new Slash(center,tiltedSide,tiltedUp,forward,level.getGameTime(),right,beast));
+        SLASHES.add(new Slash(p,center,tiltedSide,tiltedUp,forward,level.getGameTime(),right,beast,fang));
     }
 
     static void spin(int id){
@@ -111,7 +117,8 @@ final class FeralClawVfxClient {
         var level=level();
         if(level==null)return;
         long now=level.getGameTime();
-        SLASHES.removeIf(s->now-s.start>=SLASH_TICKS);
+        SLASHES.removeIf(s->now-s.start>=SLASH_TICKS ||
+            s.fang && (s.player.isRemoved() || !FangCombat.canSlash(s.player)));
         RINGS.removeIf(r->r.player.isRemoved() || now-r.start>=FeralSpin.DURATION+RING_FADE ||
             !FeralAbility.clawsOut(r.player));
         if(SLASHES.isEmpty() && RINGS.isEmpty())return;
