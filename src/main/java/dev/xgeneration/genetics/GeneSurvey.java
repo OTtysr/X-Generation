@@ -55,7 +55,6 @@ public final class GeneSurvey {
         public static Lineage[] mutantPool(){return java.util.Arrays.stream(values()).filter(l->!l.inhuman&&!dev.xgeneration.RetiredCharacters.power(l.power)).toArray(Lineage[]::new);}
     }
 
-    public static final RegistryObject<Item> COLLECTOR=ITEMS.register("gene_collector",()->new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> RAW_SAMPLE=ITEMS.register("raw_mutant_sample",()->new Item(new Item.Properties().stacksTo(16)));
     public static final RegistryObject<Fossil> FOSSIL=BLOCKS.register("mutant_fossil",Fossil::new);
     public static final RegistryObject<FossilClue> FOSSIL_CLUE=BLOCKS.register("mutant_fossil_clue",FossilClue::new);
@@ -94,17 +93,15 @@ public final class GeneSurvey {
         return Lineage.of(ResourceLocation.tryParse(item.getTag().getString(SAMPLE)));
     }
     static boolean canAnalyse(ItemStack stack){
-        return stack.is(RAW_SAMPLE.get())||dev.xgeneration.beast.BeastHuman.sample(stack);
+        return BloodSyringe.filled(stack)||stack.is(RAW_SAMPLE.get())||dev.xgeneration.beast.BeastHuman.sample(stack);
     }
     private static void deliverRaw(ServerPlayer p){
         var sample=new ItemStack(RAW_SAMPLE.get());
         if(!p.getInventory().add(sample))p.drop(sample,false);
-        p.getCooldowns().addCooldown(COLLECTOR.get(),12);
         p.playSound(SoundEvents.AMETHYST_BLOCK_CHIME,.85f,1.25f);
         p.displayClientMessage(Component.translatable("item.xgeneration.raw_mutant_sample"),true);
     }
     public static void fillTab(CreativeModeTab.Output out){
-        out.accept(COLLECTOR.get());
         out.accept(FOSSIL_ITEM.get());
         out.accept(RAW_SAMPLE.get());
         out.accept(Genetics.ACTIVATOR.get());
@@ -139,8 +136,8 @@ public final class GeneSurvey {
             return level.getBlockState(pos.below()).isFaceSturdy(level,pos.below(),net.minecraft.core.Direction.UP);
         }
         @Override public InteractionResult use(BlockState state,Level level,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
-            if(!p.getItemInHand(hand).is(COLLECTOR.get())||p.isSpectator())return InteractionResult.PASS;
-            if(p instanceof ServerPlayer server&&!p.getCooldowns().isOnCooldown(COLLECTOR.get())&&level.removeBlock(pos,false)){
+            if(hand!=InteractionHand.MAIN_HAND||p.isSpectator())return InteractionResult.PASS;
+            if(p instanceof ServerPlayer server&&level.removeBlock(pos,false)){
                 deliverRaw(server);
             }
             return InteractionResult.sidedSuccess(level.isClientSide);

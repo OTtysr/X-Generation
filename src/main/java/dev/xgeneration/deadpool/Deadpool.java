@@ -86,6 +86,12 @@ public final class Deadpool {
     static final String FAST_HEAL_TICKS_KEY = "xgeneration.deadpool.fast_heal_ticks";
     static final String ENERGY_KEY = "xgeneration.deadpool.energy";
     static final String DOWNED_KEY = "xgeneration.deadpool.downed";
+    public static final String SERUM_FACTORS_KEY = "xgeneration.deadpool.serum_factors";
+    private static final String SURGERY_ACTIVE_UNTIL_KEY = "xgeneration.deadpool.surgery_until";
+    private static final java.util.UUID SERUM_DAMAGE_UUID = java.util.UUID.fromString("8d21a8e2-45be-49f8-8c7b-4f8d22e91f01");
+    private static final java.util.UUID SERUM_HEALTH_UUID = java.util.UUID.fromString("8d21a8e2-45be-49f8-8c7b-4f8d22e91f02");
+    private static final java.util.UUID SERUM_SPEED_UUID = java.util.UUID.fromString("8d21a8e2-45be-49f8-8c7b-4f8d22e91f03");
+    private static final java.util.UUID SERUM_ATK_SPEED_UUID = java.util.UUID.fromString("8d21a8e2-45be-49f8-8c7b-4f8d22e91f04");
 
     /**
      * 死侍六肢体枚举，用于服务端独立生命值存储、命中判定、快速恢复目标以及客户端纸娃娃渲染与选区。
@@ -126,6 +132,7 @@ public final class Deadpool {
     public static void init(IEventBus modBus) {
         DeadpoolNet.register();
         DeadpoolRackNet.register();
+        DeadpoolIllness.register(modBus);
     }
 
     public static boolean powered(Player player) {
@@ -304,6 +311,215 @@ public final class Deadpool {
         int nextTicks = active ? heal.remainingTicks() : 0;
         return new EnergyHealStep(heal.hp(), nextEnergy, nextTicks, active,
             heal.changed() || exhausted || Math.abs(nextEnergy - clampedEnergy) > 0.001F);
+    }
+
+    /** 写入通过武器 X 实验舱注入的四种金刚狼基因因子（0..100）：0=自愈、1=感官、2=肌肉强化、3=神经强化。 */
+    public static void applySerumFactors(ServerPlayer player, int[] factors) {
+        if (player == null || factors == null || factors.length < 4) return;
+        int[] clamped = new int[4];
+        for (int i = 0; i < 4; i++) clamped[i] = Mth.clamp(factors[i], 0, 100);
+        player.getPersistentData().putIntArray(SERUM_FACTORS_KEY, clamped);
+        syncSerumAttributes(player, true);
+    }
+
+    /** 读取死侍的四种基因因子；未通过手术直接赋予死侍能力时返回原版死侍基线 {15, 0, 0, 0}。 */
+    public static int[] serumFactors(ServerPlayer player) {
+        if (player == null) return new int[]{15, 0, 0, 0};
+        var data = player.getPersistentData();
+        if (!data.contains(SERUM_FACTORS_KEY)) return new int[]{15, 0, 0, 0};
+        int[] stored = data.getIntArray(SERUM_FACTORS_KEY);
+        if (stored.length < 4) return new int[]{15, 0, 0, 0};
+        return new int[]{
+            Mth.clamp(stored[0], 0, 100),
+            Mth.clamp(stored[1], 0, 100),
+            Mth.clamp(stored[2], 0, 100),
+            Mth.clamp(stored[3], 0, 100)
+        };
+    }
+
+    /** 纯函数：根据自愈因子容量（实验舱 0~20%）计算死侍被动肢体自愈间隔（刻）。15% 对应原版 60 刻，20% 为 42 刻。 */
+    public static int deadpoolRegenIntervalFor(int healFactor) {
+        int f = Mth.clamp(healFactor, 0, 100);
+        if (f <= 15) return Math.round(90.0F - 30.0F * (f / 15.0F));
+        return Math.max(25, Math.round(60.0F - 18.0F * ((f - 15) / 5.0F)));
+    }
+
+    /** 纯函数：根据自愈因子容量（实验舱 0~20%）计算死侍自愈能量每刻自然回复量。15% 对应原版 0.25F，20% 为 0.32F。 */
+    public static float deadpoolEnergyRegenFor(int healFactor) {
+        int f = Mth.clamp(healFactor, 0, 100);
+        if (f <= 15) return 0.15F + 0.10F * (f / 15.0F);
+        return Math.min(0.45F, 0.25F + 0.07F * ((f - 15) / 5.0F));
+    }
+
+    /** 纯函数：根据自愈因子容量（实验舱 0~20%）计算死侍倒地复苏速度倍率（0.75× ~ 1.25×）。 */
+    public static float deadpoolReviveRateFor(int healFactor) {
+        int f = Mth.clamp(healFactor, 0, 20);
+        return 0.75F + 0.50F * (f / 20.0F);
+    }
+
+    /** 死侍改造手术成功率（默认含 500 mB 伤害药水基准）。 */
+    public static float surgerySuccessChance(int healFactor) {
+        return surgerySuccessChance(healFactor, 500);
+    }
+
+    /**
+     * 死侍改造手术成功率：自愈因子（0~20%）与伤害药水含量均可提高觉醒成功率（仍有失败死亡风险，上限 80%）。
+     */
+    public static float surgerySuccessChance(int healFactor, int harmMb) {
+        float base = 0.20F + 0.18F * (Mth.clamp(healFactor, 0, 20) / 20.0F);
+        float harmBonus = 0.36F * Math.min(1.0F, Math.max(0, harmMb) / 3000.0F);
+        return Mth.clamp(base + harmBonus, 0.15F, 0.80F);
+    }
+
+    /**
+     * 死侍手术过程伤害倍率：伤害药水越多手术伤害越剧烈；普通水含量越高，对手术伤害的缓冲减弱越明显。
+     */
+    public static float surgeryDamageScale(int plainWaterMb, int harmMb) {
+        float waterMitigation = 1.0F - 0.60F * (Mth.clamp(plainWaterMb, 0, 4000) / 4000.0F);
+        float harmAmplify = 0.85F + 1.15F * (Mth.clamp(harmMb, 0, 3500) / 3500.0F);
+        return waterMitigation * harmAmplify;
+    }
+
+    /** 实验舱四项因子各自的吸收上限：自愈 20%、感官 2%、肌肉强化 8%、神经强化 7%。 */
+    public static final int[] CHAMBER_MAX_FACTORS = {20, 2, 8, 7};
+    /** 实验舱单因子最高上限（自愈 20%）。 */
+    public static final int CHAMBER_MAX_SINGLE_FACTOR = 20;
+    /** 实验舱四项因子总吸收上限（严格不超过 20%）。 */
+    public static final int CHAMBER_MAX_TOTAL_FACTORS = 20;
+
+    /**
+     * 在实验舱内混入新倒入的血清因子：
+     * <ul>
+     *   <li>实验舱单次吸收效率有限且受各自上限（自愈 20%、感官 2%、肌肉 8%、神经 7%）与总上限 20% 约束；</li>
+     *   <li>含量高的一方会大幅稀释其余较弱因子；</li>
+     *   <li>感官因子（索引 1）极其脆弱，只要有其他因子更高就会被大概率严重稀释。</li>
+     * </ul>
+     */
+    public static int[] mixSerumFactors(int[] current, int[] added) {
+        int[] out = new int[4];
+        int max = 0;
+        for (int i = 0; i < 4; i++) {
+            int c = (current != null && i < current.length) ? Math.max(0, current[i]) : 0;
+            int a = (added != null && i < added.length) ? Math.max(0, added[i]) : 0;
+            out[i] = c + Math.round(a * 0.50F);
+            if (out[i] > max) max = out[i];
+        }
+        if (max <= 0) return out;
+        int sum = 0;
+        for (int i = 0; i < 4; i++) {
+            if (out[i] < max && out[i] > 0) {
+                double gap = (double) (max - out[i]) / max;
+                double keep = Math.pow(Math.max(0.05D, 1.0D - 0.65D * gap), 1.35D);
+                // 感官因子更容易被高含量因子稀释淘汰
+                if (i == 1) keep *= Math.max(0.15D, 1.0D - 0.60D * gap);
+                out[i] = (int) Math.floor(out[i] * keep);
+            }
+            out[i] = Math.min(CHAMBER_MAX_FACTORS[i], out[i]);
+            sum += out[i];
+        }
+        if (sum > CHAMBER_MAX_TOTAL_FACTORS) {
+            double[] weights = new double[4];
+            double wSum = 0.0D;
+            for (int i = 0; i < 4; i++) {
+                weights[i] = out[i] > 0 ? Math.pow(out[i], 1.30D) : 0.0D;
+                wSum += weights[i];
+            }
+            if (wSum > 0.0D) {
+                int assigned = 0;
+                int maxIdx = 0;
+                for (int i = 0; i < 4; i++) {
+                    out[i] = Math.min(CHAMBER_MAX_FACTORS[i], (int) Math.floor(weights[i] / wSum * CHAMBER_MAX_TOTAL_FACTORS));
+                    assigned += out[i];
+                    if (out[i] > out[maxIdx]) maxIdx = i;
+                }
+                if (assigned < CHAMBER_MAX_TOTAL_FACTORS) {
+                    out[maxIdx] = Math.min(CHAMBER_MAX_FACTORS[maxIdx], out[maxIdx] + (CHAMBER_MAX_TOTAL_FACTORS - assigned));
+                }
+            }
+        }
+        for (int i = 0; i < 4; i++) out[i] = Mth.clamp(out[i], 0, CHAMBER_MAX_FACTORS[i]);
+        return out;
+    }
+
+    /** 手术进行中按进度（0~1）逐步生效舱内基因因子（自愈回血、感官短距高亮、肌肉/神经属性渐增）。 */
+    public static void applySurgeryProgress(ServerPlayer player, int[] factors, float progress) {
+        if (player == null || factors == null || factors.length < 4) return;
+        player.getPersistentData().putLong(SURGERY_ACTIVE_UNTIL_KEY, player.level().getGameTime() + 15L);
+        float p = Mth.clamp(progress, 0.0F, 1.0F);
+        double muscleRatio = (Math.min(CHAMBER_MAX_FACTORS[2], Math.max(0, factors[2])) / (double) CHAMBER_MAX_FACTORS[2]) * p;
+        double neuralRatio = (Math.min(CHAMBER_MAX_FACTORS[3], Math.max(0, factors[3])) / (double) CHAMBER_MAX_FACTORS[3]) * p;
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,
+            SERUM_DAMAGE_UUID, "xgeneration.deadpool.muscle_damage", 3.2D * muscleRatio,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH,
+            SERUM_HEALTH_UUID, "xgeneration.deadpool.muscle_health", 6.0D * muscleRatio,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
+            SERUM_SPEED_UUID, "xgeneration.deadpool.neural_speed", 0.18D * neuralRatio,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL);
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED,
+            SERUM_ATK_SPEED_UUID, "xgeneration.deadpool.neural_attack_speed", 0.20D * neuralRatio,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL);
+        if (factors[0] > 0 && p >= 0.20F && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
+            player.heal(0.35F * p * (Math.min(20, factors[0]) / 20.0F));
+        }
+        if (factors[1] > 0 && p >= 0.40F && !player.isSpectator()) {
+            double radius = 6.0D + 6.0D * p * (Math.min(CHAMBER_MAX_FACTORS[1], factors[1]) / (double) CHAMBER_MAX_FACTORS[1]);
+            var threats = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                player.getBoundingBox().inflate(radius),
+                mob -> mob.isAlive() && !mob.isAlliedTo(player) && player.distanceToSqr(mob) <= radius * radius
+                    && (mob instanceof net.minecraft.world.entity.monster.Enemy || mob.getTarget() == player));
+            for (var mob : threats) {
+                mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, 25, 0, false, false), player);
+            }
+        }
+    }
+
+    /** 手术中途取消或失败时，清除手术期间临时叠加的基因属性。 */
+    public static void clearSurgeryProgress(ServerPlayer player) {
+        if (player == null) return;
+        player.getPersistentData().remove(SURGERY_ACTIVE_UNTIL_KEY);
+        if (!powered(player)) syncSerumAttributes(player, false);
+    }
+
+    private static void syncSerumAttributes(ServerPlayer player, boolean activeDeadpool) {
+        int[] f = activeDeadpool ? serumFactors(player) : new int[]{0, 0, 0, 0};
+        double muscleRatio = Math.min(CHAMBER_MAX_FACTORS[2], f[2]) / (double) CHAMBER_MAX_FACTORS[2];
+        double neuralRatio = Math.min(CHAMBER_MAX_FACTORS[3], f[3]) / (double) CHAMBER_MAX_FACTORS[3];
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE,
+            SERUM_DAMAGE_UUID, "xgeneration.deadpool.muscle_damage",
+            activeDeadpool ? 3.2D * muscleRatio : 0.0D,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH,
+            SERUM_HEALTH_UUID, "xgeneration.deadpool.muscle_health",
+            activeDeadpool ? 6.0D * muscleRatio : 0.0D,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADDITION);
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED,
+            SERUM_SPEED_UUID, "xgeneration.deadpool.neural_speed",
+            activeDeadpool ? 0.18D * neuralRatio : 0.0D,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL);
+        applyModifier(player, net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED,
+            SERUM_ATK_SPEED_UUID, "xgeneration.deadpool.neural_attack_speed",
+            activeDeadpool ? 0.20D * neuralRatio : 0.0D,
+            net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.MULTIPLY_TOTAL);
+        if (!activeDeadpool && player.getHealth() > player.getMaxHealth()) {
+            player.setHealth(player.getMaxHealth());
+        }
+    }
+
+    private static void applyModifier(ServerPlayer player, net.minecraft.world.entity.ai.attributes.Attribute attr,
+                                      java.util.UUID id, String name, double amount,
+                                      net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation op) {
+        var inst = player.getAttribute(attr);
+        if (inst == null) return;
+        var existing = inst.getModifier(id);
+        if (amount <= 1.0E-4D) {
+            if (existing != null) inst.removeModifier(id);
+            return;
+        }
+        if (existing != null && Math.abs(existing.getAmount() - amount) < 1.0E-4D) return;
+        if (existing != null) inst.removeModifier(id);
+        inst.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(id, name, amount, op));
     }
 
     /** 返回被动肢体自愈间隔（刻）：金刚狼与剑齿虎恢复更快，死侍保持默认节奏。 */
@@ -495,6 +711,8 @@ public final class Deadpool {
         if (event.getEntity().level().isClientSide || !(event.getEntity() instanceof ServerPlayer player)) return;
         if (!usesLimbRecovery(player) || player.isSpectator() || player.isCreative()) return;
         if (event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        // 实验舱内金属灌注致死不触发趴地复苏（避免横趴卡进 1×1 舱壁，必须靠按住自愈撑过去）
+        if (dev.xgeneration.feral.ImplantChamber.activeChamberBase(player) != null) return;
         event.setCanceled(true);
         player.setHealth(1.0F);
         player.clearFire();
@@ -551,6 +769,22 @@ public final class Deadpool {
         if (!usesLimbDamage(player) || player.isSpectator() || player.isCreative()) return;
         DamageSource source = event.getSource();
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) return;
+        // 实验舱内金属灌注：保留可见的皮肉损伤与血花反馈，但限制肢体血量下限（>= 7.0F，约 65% 伤损上限），
+        // 不会把头与四肢体素完全蚀空；同时不吸走本体伤害，必须按住自愈技能对抗致死扣血。
+        if (dev.xgeneration.feral.ImplantChamber.activeChamberBase(player) != null) {
+            float chamberAmount = event.getAmount();
+            if (chamberAmount > 0f) {
+                Limb target = Limb.values()[player.getRandom().nextInt(Limb.values().length)];
+                float minHp = MAX_LIMB_HP * 0.35F;
+                float cur = current(player, target);
+                float next = Math.max(minHp, cur - chamberAmount * 0.85F);
+                if (next < cur) {
+                    store(player, target, next);
+                    DeadpoolNet.sync(player);
+                }
+            }
+            return;
+        }
         if (isDowned(player)) {
             event.setCanceled(true);
             return;
@@ -768,8 +1002,10 @@ public final class Deadpool {
     }
 
     private static boolean recoverLimbs(ServerPlayer player, boolean feral) {
+        int interval = feral ? FERAL_REGEN_INTERVAL
+            : (powered(player) ? deadpoolRegenIntervalFor(serumFactors(player)[0]) : REGEN_INTERVAL);
         boolean dirty = false;
-        if (player.level().getGameTime() % limbRegenInterval(feral) == 0) {
+        if (player.level().getGameTime() % interval == 0) {
             for (Limb limb : Limb.values()) {
                 float hp = current(player, limb);
                 if (hp < limb.max()) {
@@ -804,12 +1040,29 @@ public final class Deadpool {
             return;
         }
         if (!player.isAlive() || !recovery) {
+            if (!player.isAlive() || player.level().getGameTime() > player.getPersistentData().getLong(SURGERY_ACTIVE_UNTIL_KEY)) {
+                syncSerumAttributes(player, false);
+            }
             if (player.getForcedPose() == Pose.SWIMMING && player.getPersistentData().contains(DOWNED_KEY)) {
                 player.setForcedPose(null);
             }
             boolean changed = clearStoredState(player.getPersistentData());
             if (changed && player.isAlive()) DeadpoolNet.sync(player);
             return;
+        }
+        boolean isDeadpool = powered(player);
+        syncSerumAttributes(player, isDeadpool);
+        int[] factors = isDeadpool ? serumFactors(player) : null;
+        // 感官因子（极难继承，上限 2%）：短距离直觉感知周围敌对威胁并短暂高亮（6~12 格）。
+        if (isDeadpool && factors[1] > 0 && player.tickCount % 20 == 0 && !player.isSpectator()) {
+            double radius = 6.0D + 6.0D * (Math.min(CHAMBER_MAX_FACTORS[1], factors[1]) / (double) CHAMBER_MAX_FACTORS[1]);
+            var threats = player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                player.getBoundingBox().inflate(radius),
+                mob -> mob.isAlive() && !mob.isAlliedTo(player) && player.distanceToSqr(mob) <= radius * radius
+                    && (mob instanceof net.minecraft.world.entity.monster.Enemy || mob.getTarget() == player));
+            for (var mob : threats) {
+                mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, 25, 0, false, false), player);
+            }
         }
 
         // 濒死趴地复苏状态：强制趴在原地，急速耗能回满血；若能量先空则等回满再补满血条，满血后起身。
@@ -903,7 +1156,9 @@ public final class Deadpool {
         } else {
             float prevEnergy = energy(player);
             if (prevEnergy < MAX_ENERGY) {
-                float nextEnergy = stepPassiveEnergyRegen(prevEnergy, feral);
+                float nextEnergy = (!feral && isDeadpool)
+                    ? Math.min(MAX_ENERGY, prevEnergy + deadpoolEnergyRegenFor(factors[0]))
+                    : stepPassiveEnergyRegen(prevEnergy, feral);
                 storeEnergy(player, nextEnergy);
                 if (nextEnergy >= MAX_ENERGY || player.tickCount % 2 == 0) {
                     dirty = true;
@@ -946,6 +1201,14 @@ public final class Deadpool {
                 player.setForcedPose(null);
             }
             clearStoredState(player.getPersistentData());
+        }
+    }
+
+    @SubscribeEvent
+    public static void cloneSerum(PlayerEvent.Clone event) {
+        var old = event.getOriginal().getPersistentData();
+        if (old.contains(SERUM_FACTORS_KEY)) {
+            event.getEntity().getPersistentData().putIntArray(SERUM_FACTORS_KEY, old.getIntArray(SERUM_FACTORS_KEY));
         }
     }
 

@@ -30,7 +30,7 @@ import net.threetag.palladium.power.PowerManager;
 import net.threetag.palladium.power.PowerUtil;
 import net.threetag.palladium.util.context.DataContext;
 
-/** Mastery is earned only by successful server-side skill outcomes. Powers owns the actual unlocked marker. */
+/** Native mastery counters come from successful server-side skill outcomes or admin XP. Powers owns the actual unlocked marker. */
 public final class MagnetoProgression {
     public static final int REFLECT_REQUIRED=4, HIT_REQUIRED=8, THIRD_RETURNS=12, THIRD_HITS=24;
     public static final String MARKER="magneto_level_two";
@@ -85,6 +85,34 @@ public final class MagnetoProgression {
     }
     public static int level(ServerPlayer p){return progress(p).rank();}
 
+    /** Cumulative admin XP: each complete native mastery stage is worth 100 XP. */
+    public static int heroXp(ServerPlayer p){
+        var earned=progress(p);
+        if(!earned.complete()){
+            return Math.min(earned.returns*100/REFLECT_REQUIRED,earned.impacts*100/HIT_REQUIRED);
+        }
+        return 100+Math.min((earned.returns-REFLECT_REQUIRED)*100/(THIRD_RETURNS-REFLECT_REQUIRED),
+            (earned.impacts-HIT_REQUIRED)*100/(THIRD_HITS-HIT_REQUIRED));
+    }
+
+    /** Translate admin XP back into the real progression requirements, without simulating skill hits. */
+    public static void setHeroXp(ServerPlayer p,int xp,boolean preserve){
+        if(p==null)return;
+        int target=Math.max(0,Math.min(200,xp));
+        // Floor each metric so fractional admin XP cannot unlock a rank ahead of its boundary.
+        int returns=target<=100?target*REFLECT_REQUIRED/100
+            :REFLECT_REQUIRED+(target-100)*(THIRD_RETURNS-REFLECT_REQUIRED)/100;
+        int impacts=target<=100?target*HIT_REQUIRED/100
+            :HIT_REQUIRED+(target-100)*(THIRD_HITS-HIT_REQUIRED)/100;
+        var before=progress(p);
+        var next=new Progress(preserve?Math.max(before.returns,returns):returns,
+            preserve?Math.max(before.impacts,impacts):impacts);
+        persist(p,next);
+        if(PowerUtil.hasPower(p,MagnetoPreview.POWER_ID)){
+            send(p,next,SESSIONS.computeIfAbsent(p,ignored->new Session()),true);
+        }
+    }
+
     /** Client gates use Palladium's synchronized native unlocking result, never an input packet or client-only NBT. */
     public static boolean isLevelTwo(LivingEntity e){
         if(e instanceof ServerPlayer p)return level(p)>=2 && PowerUtil.hasPower(p,MagnetoPreview.POWER_ID);
@@ -108,14 +136,17 @@ public final class MagnetoProgression {
         if(reflect){if(session.reflectAt==tick)return;session.reflectAt=tick;}
         else {if(session.hitAt==tick)return;session.hitAt=tick;}
         var next=new Progress(before.returns+(reflect?1:0),before.impacts+(reflect?0:1));
+        persist(p,next);
+        send(p,next,session,true);
+        if(next.rank()==3)p.displayClientMessage(Component.translatable("ability.xgeneration.magneto.mastery_three"),true);
+        else if(!before.complete() && next.complete())p.displayClientMessage(Component.translatable("message.xgeneration.magneto.mastered"),true);
+    }
+    private static void persist(ServerPlayer p,Progress next){
         var root=p.getPersistentData();
         var persisted=root.getCompound(Player.PERSISTED_NBT_TAG);
         var mastery=persisted.getCompound(DATA);
         mastery.putInt(REFLECT,next.returns);mastery.putInt(HIT,next.impacts);
         persisted.put(DATA,mastery);root.put(Player.PERSISTED_NBT_TAG,persisted);
-        send(p,next,session,true);
-        if(next.rank()==3)p.displayClientMessage(Component.translatable("ability.xgeneration.magneto.mastery_three"),true);
-        else if(!before.complete() && next.complete())p.displayClientMessage(Component.translatable("message.xgeneration.magneto.mastered"),true);
     }
     private static void clonePlayer(PlayerEvent.Clone e){
         if(!(e.getEntity() instanceof ServerPlayer to))return;

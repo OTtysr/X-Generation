@@ -1,0 +1,7 @@
+{
+  "parent": "xgeneration:item/syringe",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "fluid": "minecraft:block/red_concrete"
+  }
+}

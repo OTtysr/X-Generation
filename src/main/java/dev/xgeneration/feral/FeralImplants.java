@@ -44,7 +44,14 @@ public final class FeralImplants {
     private static final TagKey<Item> GOLD = TagKey.create(Registries.ITEM, new ResourceLocation("forge", "ingots/gold"));
     private static final TagKey<Item> EXTRAS = TagKey.create(Registries.ITEM, XGeneration.id("implant_materials"));
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-        XGeneration.id("feral_implants"), () -> "6", "6"::equals, "6"::equals);
+        XGeneration.id("feral_implants"), () -> "7", "7"::equals, "7"::equals);
+    private static final byte FB_HOT_IGNITE = 1, FB_HOT_HIT = 2, FB_VIB_ABSORB = 3, FB_VIB_RELEASE = 4;
+    private static final net.minecraft.core.particles.DustParticleOptions HOT_DUST =
+        new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1.0f, 0.36f, 0.08f), 1.25f);
+    private static final net.minecraft.core.particles.DustParticleOptions VIB_DUST =
+        new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.58f, 0.25f, 1.0f), 1.2f);
+    private static final net.minecraft.core.particles.DustParticleOptions VIB_CYAN =
+        new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.28f, 0.88f, 1.0f), 1.05f);
 
     private static final java.util.Map<ServerPlayer,Rage> RAGE = new java.util.WeakHashMap<>();
     private record Rage(int end, int next) {}
@@ -70,6 +77,8 @@ public final class FeralImplants {
         CHANNEL.registerMessage(2, DownedStatus.class, DownedStatus::encode, DownedStatus::decode, DownedStatus::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(4, QuietHealth.class, QuietHealth::encode, QuietHealth::decode, QuietHealth::handle,
+            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(5, ImplantFeedback.class, ImplantFeedback::encode, ImplantFeedback::decode, ImplantFeedback::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         FeralDowned.register();
         FeralClimb.register();
@@ -175,13 +184,41 @@ public final class FeralImplants {
     static int rageHit(ServerPlayer p, net.minecraft.world.entity.LivingEntity target) {
         if (!adamantium(material(p))) return 0;
         Rage rage = RAGE.get(p);
+        var world = p.serverLevel();
         if ((rage == null || p.tickCount >= rage.next) && p.getHealth() <= p.getMaxHealth() * .4f) {
             RAGE.put(p, new Rage(p.tickCount + 120, p.tickCount + 500));
             sync(p);
             p.displayClientMessage(ImplantChamber.message("hot_claws"), true);
+            // 艾德曼热爪点燃瞬间：炽热金属轰鸣 + 炙烤嘶鸣 + 火星爆散 + 镜头热浪脉冲
+            world.playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.BLAZE_SHOOT,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.78f, 0.72f);
+            world.playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.55f, 1.55f);
+            world.playSound(null, p.blockPosition(), FeralClawVfx.METAL_EXTEND.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.75f, 0.85f);
+            world.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME,
+                p.getX(), p.getY(.58), p.getZ(), 18, .35, .35, .35, .07);
+            world.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA,
+                p.getX(), p.getY(.58), p.getZ(), 6, .25, .25, .25, .05);
+            world.sendParticles(HOT_DUST,
+                p.getX(), p.getY(.58), p.getZ(), 14, .32, .32, .32, .05);
+            sendFeedback(p, FB_HOT_IGNITE, 1.0f);
         }
         if (!hot(p)) return 0;
         target.setSecondsOnFire(3);
+        // 艾德曼热爪命中：灼烧嘶鸣 + 炽热金属切入 + 火星飞溅 + 镜头/爪部顿挫
+        double tx = target.getX(), ty = target.getY(.58), tz = target.getZ();
+        world.playSound(null, tx, ty, tz, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+            net.minecraft.sounds.SoundSource.PLAYERS, 0.62f, 1.38f + p.getRandom().nextFloat() * 0.25f);
+        world.playSound(null, tx, ty, tz, FeralClawVfx.METAL_IMPACT.get(),
+            net.minecraft.sounds.SoundSource.PLAYERS, 0.68f, 1.16f);
+        world.playSound(null, tx, ty, tz, net.minecraft.sounds.SoundEvents.FIRECHARGE_USE,
+            net.minecraft.sounds.SoundSource.PLAYERS, 0.36f, 1.32f);
+        world.sendParticles(net.minecraft.core.particles.ParticleTypes.FLAME, tx, ty, tz, 10, .25, .25, .25, .08);
+        world.sendParticles(net.minecraft.core.particles.ParticleTypes.LAVA, tx, ty, tz, 4, .18, .18, .18, .05);
+        world.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE, tx, ty, tz, 6, .22, .22, .22, .04);
+        world.sendParticles(HOT_DUST, tx, ty, tz, 8, .24, .24, .24, .05);
+        sendFeedback(p, FB_HOT_HIT, 1.0f);
         return 2;
     }
     static void tickRage(ServerPlayer p) {
@@ -190,9 +227,17 @@ public final class FeralImplants {
         if (rage.end > 0 && p.tickCount >= rage.end) {
             RAGE.put(p, new Rage(0,rage.next));
             sync(p);
+            p.serverLevel().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.42f, 1.25f);
+            p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                p.getX(), p.getY(.55), p.getZ(), 8, .25, .25, .25, .03);
         } else if (hot(p) && FeralAbility.clawsOut(p) && p.tickCount % 5 == 0) {
             p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SMALL_FLAME,
                 p.getX(),p.getY(.55),p.getZ(),3,.25,.2,.25,.015);
+            if (p.tickCount % 15 == 0) {
+                p.serverLevel().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.CAMPFIRE_CRACKLE,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.35f, 1.3f);
+            }
         }
         if (p.tickCount >= rage.next) RAGE.remove(p);
     }
@@ -249,6 +294,12 @@ public final class FeralImplants {
         if (id == null) return;
         if (vibranium(id) && source.is(DamageTypeTags.IS_PROJECTILE)) {
             event.setAmount(event.getAmount() * .80f);
+            p.serverLevel().playSound(null, p.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.65f, 1.45f);
+            p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                p.getX(), p.getY(.6), p.getZ(), 5, .28, .28, .28, .08);
+            p.serverLevel().sendParticles(VIB_DUST,
+                p.getX(), p.getY(.6), p.getZ(), 4, .25, .25, .25, .04);
         }
         if (!isGold(id)) return;
         if (source.is(DamageTypes.LAVA)) event.setAmount(event.getAmount() * 1.50f);
@@ -269,12 +320,28 @@ public final class FeralImplants {
             if (charge != null && attacker.tickCount < charge.expires()) {
                 CHARGES.remove(attacker);
                 float release=Math.min(charge.energy(),RELEASE_MAX);
+                float ratio=net.minecraft.util.Mth.clamp(release/RELEASE_MAX, 0.35f, 1.0f);
                 event.setAmount(event.getAmount() + release);
                 var target = event.getEntity();
-                attacker.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SONIC_BOOM,
-                    target.getX(), target.getY(.55), target.getZ(), 1, 0, 0, 0, 0);
-                attacker.serverLevel().playSound(null, target.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
-                    net.minecraft.sounds.SoundSource.PLAYERS, 1f, .7f);
+                var world = attacker.serverLevel();
+                double tx = target.getX(), ty = target.getY(.55), tz = target.getZ();
+                // 振金动能释放：音爆重击 + 紫青动能波纹 + 强力击退 + 镜头冲击反馈
+                world.sendParticles(net.minecraft.core.particles.ParticleTypes.SONIC_BOOM, tx, ty, tz, 1, 0, 0, 0, 0);
+                world.sendParticles(VIB_DUST, tx, ty, tz, 16, .35, .35, .35, .12);
+                world.sendParticles(VIB_CYAN, tx, ty, tz, 10, .30, .30, .30, .10);
+                world.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, tx, ty, tz, 12, .28, .28, .28, .18);
+                world.playSound(null, target.blockPosition(), net.minecraft.sounds.SoundEvents.WARDEN_SONIC_BOOM,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.55f + 0.45f * ratio, 1.18f - 0.22f * ratio);
+                world.playSound(null, target.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_CHIME,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 1.0f, 0.65f);
+                world.playSound(null, target.blockPosition(), FeralClawVfx.METAL_IMPACT.get(),
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.85f, 0.9f);
+                double dx = attacker.getX() - tx, dz = attacker.getZ() - tz;
+                if (dx * dx + dz * dz > 1.0E-4D) {
+                    target.knockback(0.55D + 0.75D * ratio, dx, dz);
+                    target.hurtMarked = true;
+                }
+                sendFeedback(attacker, FB_VIB_RELEASE, ratio);
                 attacker.displayClientMessage(vibraniumMessage("release", amount(release)).withStyle(ChatFormatting.AQUA), true);
             }
         }
@@ -293,6 +360,18 @@ public final class FeralImplants {
         var next = new Charge(Math.min(CHARGE_MAX,stored+absorbed),
             existing == null ? player.tickCount + CHARGE_WINDOW : existing.expires());
         CHARGES.put(player, next);
+        // 振金动能吸收：紫青能量波纹 + 共振音调随蓄能升高 + 沉稳阻尼镜头微震
+        float ratio = net.minecraft.util.Mth.clamp(next.energy() / CHARGE_MAX, 0.25f, 1.0f);
+        var world = player.serverLevel();
+        world.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_CLUSTER_HIT,
+            net.minecraft.sounds.SoundSource.PLAYERS, 0.65f + 0.35f * ratio, 0.75f + 0.55f * ratio);
+        world.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE,
+            net.minecraft.sounds.SoundSource.PLAYERS, 0.32f * ratio, 1.3f + 0.4f * ratio);
+        world.sendParticles(VIB_DUST, player.getX(), player.getY(.55), player.getZ(), 10, .35, .35, .35, .05);
+        world.sendParticles(VIB_CYAN, player.getX(), player.getY(.55), player.getZ(), 6, .30, .30, .30, .06);
+        world.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+            player.getX(), player.getY(.55), player.getZ(), 6, .32, .32, .32, .08);
+        sendFeedback(player, FB_VIB_ABSORB, ratio);
         showCharge(player, next);
     }
 
@@ -315,6 +394,10 @@ public final class FeralImplants {
         int until=charge.expires()+VIBRANIUM_LOCKOUT;
         if(player.tickCount<until){
             VIBRANIUM_COOLDOWN.put(player,until);
+            player.serverLevel().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_BREAK,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.5f, 0.6f);
+            player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE,
+                player.getX(), player.getY(.55), player.getZ(), 6, .25, .25, .25, .03);
             player.displayClientMessage(vibraniumMessage("dissipated").withStyle(ChatFormatting.GRAY),true);
         }
     }
@@ -393,6 +476,28 @@ public final class FeralImplants {
         static void handle(DownedStatus packet, java.util.function.Supplier<NetworkEvent.Context> context) {
             var ctx = context.get();
             ctx.enqueueWork(() -> FeralDowned.syncClient(packet.player, packet.down));
+            ctx.setPacketHandled(true);
+        }
+    }
+
+    private static void sendFeedback(ServerPlayer player, byte kind, float intensity) {
+        if (player == null || player.connection == null || player.isRemoved()) return;
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new ImplantFeedback(kind, intensity));
+    }
+
+    private record ImplantFeedback(byte kind, float intensity) {
+        void encode(FriendlyByteBuf b) { b.writeByte(kind).writeFloat(intensity); }
+        static ImplantFeedback decode(FriendlyByteBuf b) { return new ImplantFeedback(b.readByte(), b.readFloat()); }
+        static void handle(ImplantFeedback msg, java.util.function.Supplier<NetworkEvent.Context> context) {
+            var ctx = context.get();
+            ctx.enqueueWork(() -> DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT, () -> () -> {
+                switch (msg.kind) {
+                    case FB_HOT_IGNITE -> FeralCombatClient.hotClawIgniteFeedback();
+                    case FB_HOT_HIT -> FeralCombatClient.hotClawHitFeedback();
+                    case FB_VIB_ABSORB -> FeralCombatClient.vibraniumAbsorbFeedback(msg.intensity);
+                    case FB_VIB_RELEASE -> FeralCombatClient.vibraniumReleaseFeedback(msg.intensity);
+                }
+            }));
             ctx.setPacketHandled(true);
         }
     }

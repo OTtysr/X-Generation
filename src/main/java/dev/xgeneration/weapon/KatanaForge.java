@@ -27,9 +27,9 @@ public record KatanaForge(ResourceLocation id, boolean blade) implements Smithin
     private static final RegistryObject<RecipeSerializer<KatanaForge>> SERIALIZER =
         SERIALIZERS.register("katana_smithing", Serializer::new);
     private static final String MATERIAL = "xgeneration.blade_material";
-    private static final TagKey<Item> TITANIUM = TagKey.create(Registries.ITEM,
+    public static final TagKey<Item> TITANIUM = TagKey.create(Registries.ITEM,
         ResourceLocation.tryParse("forge:ingots/titanium"));
-    private static final TagKey<Item> ALLOYS = TagKey.create(Registries.ITEM, XGeneration.id("katana_alloys"));
+    public static final TagKey<Item> ALLOYS = TagKey.create(Registries.ITEM, XGeneration.id("katana_alloys"));
 
     static void register(IEventBus bus) {
         SERIALIZERS.register(bus);

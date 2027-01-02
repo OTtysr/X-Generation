@@ -8,10 +8,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 
-/** Save at most ten completed traversal sites. Completed means clear on the far side, not merely unclipped. */
+/** Ten mastery entries at most: genuinely completed traversal sites and explicit hero-XP credits. */
 public final class ShadowcatProgress {
     public static final int REQUIRED = 10;
     private static final String SITES = "xgeneration.shadowcat.crossings";
+    private static final String HERO_XP_CREDIT = "hero_xp_credit";
 
     private ShadowcatProgress() {}
 
@@ -22,6 +23,36 @@ public final class ShadowcatProgress {
     }
 
     public static int level(Player player) { return count(player) >= REQUIRED ? 2 : 1; }
+
+    /** Cumulative hero XP represented by the authoritative traversal count. */
+    public static int heroXp(ServerPlayer p) { return count(p) * 100 / REQUIRED; }
+
+    /**
+     * Apply a persistent mastery grant without fabricating completed wall locations.
+     * The same native level, stamina and sync path observes the updated count.
+     * Exact lowering removes granted credits first, then recent real sites if needed.
+     */
+    public static void setHeroXp(ServerPlayer p, int xp, boolean preserve) {
+        int current = count(p);
+        int target = Mth.clamp(xp, 0, 100) * REQUIRED / 100;
+        if (preserve) target = Math.max(current, target);
+        if (target == current) return;
+        var root = p.getPersistentData();
+        if (!root.contains(Player.PERSISTED_NBT_TAG, Tag.TAG_COMPOUND))
+            root.put(Player.PERSISTED_NBT_TAG, new CompoundTag());
+        var persisted = root.getCompound(Player.PERSISTED_NBT_TAG);
+        ListTag sites = persisted.getList(SITES, Tag.TAG_COMPOUND);
+        for (int i = sites.size() - 1; i >= 0 && sites.size() > target; i--) {
+            if (sites.getCompound(i).getBoolean(HERO_XP_CREDIT)) sites.remove(i);
+        }
+        while (sites.size() > target) sites.remove(sites.size() - 1);
+        while (sites.size() < target) {
+            var credit = new CompoundTag();
+            credit.putBoolean(HERO_XP_CREDIT, true);
+            sites.add(credit);
+        }
+        persisted.put(SITES, sites);
+    }
 
     public static void recordCrossing(ServerPlayer player, BlockPos wall) { recordCrossing(player, wall, wall); }
 
@@ -35,7 +66,7 @@ public final class ShadowcatProgress {
         String dimension = player.level().dimension().location().toString();
         for (int i = 0; i < sites.size(); i++) {
             var entry = sites.getCompound(i);
-            if (!dimension.equals(entry.getString("world"))) continue;
+            if (entry.getBoolean(HERO_XP_CREDIT) || !dimension.equals(entry.getString("world"))) continue;
             BlockPos a = BlockPos.of(entry.getLong("a")), b = BlockPos.of(entry.getLong("b"));
             if (sameSite(first, a) || sameSite(first, b) || sameSite(last, a) || sameSite(last, b)) return;
         }

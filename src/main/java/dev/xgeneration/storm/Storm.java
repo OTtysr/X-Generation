@@ -705,6 +705,7 @@ public final class Storm {
     static int sparkingTicks(ServerPlayer caster) {
         State state=STATES.get(caster);
         if (state==null || !caster.isAlive() || caster.isRemoved() || caster.isCreative() || caster.isSpectator()) return 0;
+        if (!StormProgression.isLevelThree(caster)) { state.sparkingUntil=0; return 0; }
         long left=state.sparkingUntil-caster.serverLevel().getGameTime();
         return (int)Math.max(0,Math.min(StormProgression.SPARKING_TICKS,left));
     }

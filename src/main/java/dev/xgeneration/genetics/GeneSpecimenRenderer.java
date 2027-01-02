@@ -22,15 +22,21 @@ final class GeneSpecimenRenderer {
         var sample=bay.get(Genetics.LAB_BAY);
         if(!GeneSurvey.canAnalyse(sample))return;
         var a=GeneAnalysis.read(sample);
+        boolean blood=BloodSyringe.filled(sample);
         float t=(bay.getLevel().getGameTime()%12000)+partial;
         if(a.scanned()){
-            for(var e:a.spine())if(a.alive(e[0])&&a.alive(e[1]))
-                connect(mesh,a,e,e[0]<GeneAnalysis.GREEN?GREEN:AMBER,t);
+            for(var e:a.spine())if(a.alive(e[0])&&a.alive(e[1])){
+                int col=blood?(GeneAnalysis.BLOOD_FACTOR_LIGHT[GeneAnalysis.bloodFactorOfNode(e[0])]&0xFFFFFF)
+                    :(e[0]<GeneAnalysis.GREEN?GREEN:AMBER);
+                connect(mesh,a,e,col,t);
+            }
             for(int i=0;i<GeneAnalysis.LINKS;i++)if(a.linked(i))
                 connect(mesh,a,a.edge(i),a.bypass(i)?BLUE:AMBER,t);
             for(int i=0;i<GeneAnalysis.NODES;i++)if(a.alive(i)){
                 boolean orange=i>=GeneAnalysis.GREEN;
-                mesh.halo(x(a,i),y(a,i),radius(i),orange?AMBER:GREEN,t,i,orange);
+                int col=blood?(GeneAnalysis.BLOOD_FACTOR_LIGHT[GeneAnalysis.bloodFactorOfNode(i)]&0xFFFFFF)
+                    :(orange?AMBER:GREEN);
+                mesh.halo(x(a,i),y(a,i),radius(i),col,t,i,orange);
             }
         }else{
             mesh.halo(-.07f,1.11f,.018f,BLUE,t,1,false);
@@ -46,7 +52,9 @@ final class GeneSpecimenRenderer {
         }
         for(int i=0;i<GeneAnalysis.NODES;i++)if(a.alive(i)){
             boolean orange=i>=GeneAnalysis.GREEN;
-            sphere(pose.last(),spheres,x(a,i),y(a,i),radius(i),orange?AMBER:GREEN,pulse(t,i,orange));
+            int col=blood?(GeneAnalysis.BLOOD_FACTOR_LIGHT[GeneAnalysis.bloodFactorOfNode(i)]&0xFFFFFF)
+                :(orange?AMBER:GREEN);
+            sphere(pose.last(),spheres,x(a,i),y(a,i),radius(i),col,pulse(t,i,orange));
         }
     }
     private static float radius(int i){return i==0?.023f:i>=GeneAnalysis.GREEN?.017f:.019f;}

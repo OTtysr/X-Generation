@@ -36,6 +36,18 @@ public final class NightcrawlerProgress {
     public static int count(ServerPlayer p){
         return Mth.clamp(p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).getInt(USES),0,CAP_AT);
     }
+    /** Native mastery floors: 50 successful casts = level 2, 100 = level 3. */
+    public static int heroXp(ServerPlayer p){return count(p)*2;}
+    /** Command-only progression edit. Odd XP is retained by the cumulative XP ledger. */
+    public static void setHeroXp(ServerPlayer p,int xp,boolean preserve){
+        int n=Mth.clamp(xp,0,CAP_AT*2)/2;
+        if(preserve)n=Math.max(count(p),n);
+        put(p,n);
+        invalidate(p);
+        publish(p);
+        NightcrawlerRush.invalidateDisplay(p);
+        NightcrawlerMotion.status(p,0,NightcrawlerRush.energy(p));
+    }
     public static int cap(ServerPlayer p){return capForCount(count(p));}
     public static int capForCount(int count){return count>=CAP_AT?MAX_CAP:START_CAP;}
     public static boolean team(ServerPlayer p){return count(p)>=TEAM_AT;}

@@ -78,7 +78,7 @@ final class FossilSmoke {
                 drops.forEach(ItemEntity::discard);
                 p.getInventory().items.replaceAll(st->GeneSurvey.sampleType(st)!=null?ItemStack.EMPTY:st);
                 repeat(p);
-                p.getInventory().setItem(0,new ItemStack(GeneSurvey.COLLECTOR.get()));
+                p.getInventory().setItem(0,ItemStack.EMPTY);
             });
             case 142,160 -> GeneticsClientSmoke.block(mc,GeneticsClientSmoke.magnetoFossil);
             case 177 -> {

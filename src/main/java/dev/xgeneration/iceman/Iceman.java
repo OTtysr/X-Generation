@@ -148,6 +148,79 @@ public final class Iceman extends Ability {
         return evidenceCount(get(player),ELITE_TARGETS,ELITE_SHELL_MASTERY);
     }
 
+    /**
+     * Native mastery work, normalized to 100 XP per stage. Use the least complete
+     * required objective, so finishing just one objective cannot unlock a tier.
+     */
+    public static int heroXp(ServerPlayer p) {
+        if (level(p)==1) {
+            return masteryWallBlocked(p) ? masteryTrailSteps(p)*100/TRAIL_MASTERY : 0;
+        }
+        return 100+Math.min(eliteProjectileBlocks(p)*100/ELITE_PROJECTILE_MASTERY,
+            eliteFrozenTargets(p)*100/ELITE_SHELL_MASTERY);
+    }
+
+    /**
+     * Apply administrator XP to the same persisted evidence read by the normal
+     * level/skill gates. Round down towards the tier boundary: partial XP must
+     * never satisfy a whole unfinished objective ahead of its threshold.
+     */
+    public static void setHeroXp(ServerPlayer p,int xp,boolean preserve) {
+        xp = net.minecraft.util.Mth.clamp(xp,0,200);
+        int oldLevel=level(p);
+        var data=edit(p);
+
+        int steps=Math.min(xp,100)*TRAIL_MASTERY/100;
+        data.putInt(STEPS,preserve ? Math.max(masteryTrailSteps(p),steps) : steps);
+        boolean blocked=xp>=100 || (preserve && masteryWallBlocked(p));
+        data.putBoolean(BLOCKED,blocked);
+        if (!blocked) data.remove(LEVEL_II_SHOT);
+
+        int elite=Math.max(0,xp-100);
+        creditEvidence(data,ELITE_SHOTS,elite*ELITE_PROJECTILE_MASTERY/100,preserve);
+        creditEvidence(data,ELITE_TARGETS,elite*ELITE_SHELL_MASTERY/100,preserve);
+
+        // A direct change does not trigger the training FX or refill cold.
+        // Only revoke active state that would no longer be allowed.
+        if (level(p)<oldLevel && data.contains(COLD)) setCold(p,data.getInt(COLD));
+        if (powered(p)) {
+            var s=state(p);
+            if (level(p)<2 && (s.form || iceForm(p))) {
+                IceCombat.forget(p);
+                stopForm(p,s);
+            }
+            sync(p,s);
+        }
+    }
+
+    private static final String XP_RECEIPT_PREFIX="xgeneration:hero_xp_credit/";
+
+    private static void creditEvidence(CompoundTag data,String key,int target,boolean preserve) {
+        var list=data.getList(key,Tag.TAG_STRING);
+        if (!preserve) {
+            while (list.size()>target) {
+                // Retain real gameplay receipts in preference to command credits.
+                int remove=list.size()-1;
+                for (int i=list.size()-1;i>=0;i--) {
+                    if (list.getString(i).startsWith(XP_RECEIPT_PREFIX)) {
+                        remove=i;
+                        break;
+                    }
+                }
+                list.remove(remove);
+            }
+        }
+        int index=0;
+        while (list.size()<target) {
+            // Credit entries are deliberately not entity UUIDs: a subsequent real
+            // projectile or mob can never collide with an administrator receipt.
+            var credit=StringTag.valueOf(XP_RECEIPT_PREFIX+(index++));
+            if (!list.contains(credit)) list.add(credit);
+        }
+        if (list.isEmpty()) data.remove(key);
+        else data.put(key,list);
+    }
+
     private static int evidenceCount(CompoundTag data,String key,int cap) {
         return data.contains(key,Tag.TAG_LIST) ? Math.min(cap,data.getList(key,Tag.TAG_STRING).size()) : 0;
     }

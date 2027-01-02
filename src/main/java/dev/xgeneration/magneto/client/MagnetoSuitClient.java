@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.PalladiumCapeCompat;
 import dev.xgeneration.magneto.MagnetoSuits;
 import dev.xgeneration.magneto.MagnetoFlightKinematics;
 import java.io.Reader;
@@ -141,7 +142,11 @@ public final class MagnetoSuitClient {
                         shoe.y = 6f * (1f-shoe.yScale);
                     }
                 }
-                model.animateCape(wearer, Minecraft.getInstance().getFrameTime());
+                // This model is cached per armor fit, not per wearer. Re-evaluate ownership
+                // on every request so one player's optional cape never hides another's.
+                model.externalCape = slot == EquipmentSlot.CHEST && wearer instanceof AbstractClientPlayer player
+                    && PalladiumCapeCompat.ownsMagnetoCape(player, style);
+                if (!model.externalCape) model.animateCape(wearer, Minecraft.getInstance().getFrameTime());
                 return model;
             }
         };
@@ -156,6 +161,25 @@ public final class MagnetoSuitClient {
     }
 
     private static ModelPart empty() { return new ModelPart(List.of(),Map.of()); }
+
+    /** Independent cape-only model for the optional Palladium cloth renderer. */
+    public static ModelPart capeOnlyRoot(MagnetoSuits.Style style) {
+        LayerDefinition layer = LAYERS.get(style);
+        if (layer == null) return null;
+        ModelPart cape = layer.bakeRoot().getChild("body").getChild("cape");
+        // Fold the native chest artwork fit into the direct cape attachment. The empty body
+        // remains a vanilla pose anchor, while the atlas geometry and authored pitch are kept.
+        cape.setPos(cape.x * 1.027f, cape.y * 1.015f + 6f * (1f - 1.015f), cape.z * 1.04f);
+        cape.xScale *= 1.027f;
+        cape.yScale *= 1.015f;
+        cape.zScale *= 1.04f;
+        cape.setInitialPose(cape.storePose());
+        Map<String,ModelPart> parts = new HashMap<>();
+        for (String key : List.of("head","hat","right_arm","left_arm","right_leg","left_leg"))
+            parts.put(key, empty());
+        parts.put("body", new ModelPart(List.of(), Map.of("cape", cape)));
+        return new ModelPart(List.of(), parts);
+    }
 
     private static SuitModel bake(Fit fit) {
         var geo = LAYERS.get(fit.style()).bakeRoot();
@@ -203,6 +227,7 @@ public final class MagnetoSuitClient {
         private MagnetoCapeMotion.State capeMotion;
         private float proneWeight;
         private boolean magneticBoost;
+        private boolean externalCape;
 
         SuitModel(ModelPart root,ModelPart cape) {
             super(root); this.cape=cape;
@@ -234,6 +259,18 @@ public final class MagnetoSuitClient {
 
         @Override public void renderToBuffer(PoseStack pose, VertexConsumer vertices, int light, int overlay,
                                              float r, float g, float b, float a) {
+            if (cape != null && externalCape) {
+                // A compatible layer has claimed this cape. Keep the armor/glint draw,
+                // but suppress both the static cape bone and the native animated cloth.
+                boolean wasVisible = cape.visible;
+                cape.visible = false;
+                try {
+                    super.renderToBuffer(pose,vertices,light,overlay,r,g,b,a);
+                } finally {
+                    cape.visible = wasVisible;
+                }
+                return;
+            }
             if (cape==null || capeMesh==null || capeMotion==null || !body.visible || !cape.visible) {
                 super.renderToBuffer(pose,vertices,light,overlay,r,g,b,a);
                 return;

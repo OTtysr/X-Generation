@@ -1,1 +1,12 @@
-{"parent":"item/generated","textures":{"layer0":"xgeneration:item/beast_stabilizing_antidote"}}
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "xgeneration:item/blood_serum_fill_1",
+    "layer1": "minecraft:item/potion"
+  },
+  "overrides": [
+    { "predicate": { "xgeneration:fill": 0.25 }, "model": "xgeneration:item/blood_serum_fill_2" },
+    { "predicate": { "xgeneration:fill": 0.50 }, "model": "xgeneration:item/blood_serum_fill_3" },
+    { "predicate": { "xgeneration:fill": 0.75 }, "model": "xgeneration:item/blood_serum_fill_4" }
+  ]
+}

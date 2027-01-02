@@ -1,5 +1,21 @@
 # @twelverusuo-liang
 
+## 2027-01-02 · 当前本地进展补交（北京时间）
+
+- @twelverusuo-liang 委托 ChatGPT dot 上传当前本地源码，基线 `d2745d6`，按委托人要求直接快进 main。包含死侍病症与血液样本、裂牙成长和平 A、注入舱水体与镜头、基因分析和设备、冰人交互、配方浏览器、英雄 XP 及可选披风兼容。排除日志和已否决的战衣草稿。
+- 补齐 ChamberCameraMixin.setup 的 Mojmap/SRG 映射，将受保护的镜头位置/转向方法改为有双区映射的 Invoker，保留镜头行为。JDK 17 离线 compileJava、compileTestJava、verifyProductionRefmap、jar 通过。Windows 重混淆原命令超过长度限制，使用现有 ForgeGradle Renamer 2.0.4 参数文件完成重混淆；核验最终 JAR 3880 项、三处镜头映射以及生产 getLookVector 调用。SHA-256 `8A2957701D63924EF42A4228BE2DCDCD10476D8B5394B5AC1559EBC05030EAE8`。未启动游戏或发布 Release；玩法、旧档、联机、光影待实测。
+
+## 2027-01-01 · 英雄经验管理员命令（北京时间）
+
+- @twelverusuo-liang 使用 ChatGPT dot，基线 `0fc3c88` 加本地披风兼容。新增 `/xhero xp add|query|set`；以每 100 XP 为一级，接入万磁王、暴风女、太阳黑子、冰人、幻影猫、夜行者真实成长储存、解锁及原生同步。英雄所有权、管理员权限、目标选择、经验边界、零散 XP 保存、降级清理；不改原版经验。说明见 [英雄 XP 指令](../hero-xp.md)。
+- 原项目 JDK17 离线 build、verifyProductionRefmap、reobfJar 通过；HeroXpCommandChecks 1,832 项数值、真实指令树、权限与参数检查通过。独立 JVM 无 Forge 转换，不能完全解析玩家选择器或执行游戏中的命令；未进游戏或测试真实多人/存档。
+
+## 2027-01-01 · Palladium Capes 可选兼容（北京时间）
+
+- @twelverusuo-liang 使用 ChatGPT dot 开发，基线 `0fc3c88`。万磁王四套胸甲通过 Palladium cape-only 渲染层交给可选物理插件；暴风女两套胸甲保留原披风几何、正反面纹理与经典97肩腕锚点，接入插件布料运动。未安装、禁用或无法获取物理数据时保持原有渲染；服务器不需要插件。
+- 兼容目标：[Palladium Capes 1.2.0 Fix](https://modrinth.com/mod/palladium-capes/version/EOhFUIC5)（Forge 1.20.1，Palladium 4.5.9+）。不包含第三方插件 JAR、代码或素材；原版及 MOD 盔甲仍按原路径渲染。
+- 原项目 JDK17 离线 build、verifyProductionRefmap、reobfJar 通过；StormCapeCompatChecks 10,407 项、MagnetoCapeMotionChecks 51,744 个网格点和 5,005 个姿态样本通过。PalladiumCapeApiContractChecks 在无插件及官方 Fix JAR 类路径分别通过回退与真实公开接口解析。未启动游戏，实际披风、飞行、光影和多人外观仍待实机确认。
+
 ## 2027-01-01 · 部位战损与战衣显示补交（北京时间）
 
 - @twelverusuo-liang 使用 ChatGPT dot 上传本地已有改动，分支 `codex/twelverusuo-liang/feral-fang-injuries`，基线 `bb3d680`。涉及共享部位战损渲染、64×64 金刚狼战衣体素外层、第一人称袖筒避让和盔甲部位可见性状态恢复。

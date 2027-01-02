@@ -59,6 +59,7 @@ public final class FangPhysique {
     public static boolean appearance(Player p){
         return p!=null && (!(p instanceof ServerPlayer server)||server.gameMode!=null) && p.isAlive() && !p.isSpectator()
                 && (PowerUtil.hasPower(p,FangCombat.POWER)||SuperpowerUtil.getSuperpowerIds(p).contains(FangCombat.POWER))
+                && FangProgression.isLevelTwo(p)
                 && !otherForm(p);
     }
 

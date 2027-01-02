@@ -26,6 +26,7 @@ public final class XGeneration {
                 .displayItems((params, output) -> {
                     output.accept(dev.xgeneration.genetics.Genetics.BLOCK_ITEM.get());
                     output.accept(dev.xgeneration.genetics.Genetics.STORAGE.get());
+                    output.accept(dev.xgeneration.genetics.Genetics.SYRINGE.get());
                     dev.xgeneration.genetics.GeneSurvey.fillTab(output);
                     dev.xgeneration.feral.ImplantChamber.fillTab(output);
                     dev.xgeneration.feral.AlloyFurnace.fillTab(output);
@@ -136,7 +137,8 @@ public final class XGeneration {
         }
         for (var entry : event.getMappings(Registries.ITEM, ID)) {
             if (table.equals(entry.getKey()) || id("tailoring_cloth").equals(entry.getKey())
-                    || id("tailoring_pigment").equals(entry.getKey())) entry.ignore();
+                    || id("tailoring_pigment").equals(entry.getKey())
+                    || id("gene_collector").equals(entry.getKey())) entry.ignore();
         }
         for (var entry : event.getMappings(Registries.MENU, ID)) {
             if (table.equals(entry.getKey())) entry.ignore();

@@ -257,6 +257,50 @@ public final class DeadpoolFastHealChecks {
         if (ticks >= 400) {
             throw new AssertionError("feral energy regen did not finish faster than baseline: ticks=" + ticks);
         }
+
+        // 死侍基因因子缩放：15% 对应原版死侍基准，20% 显著更快，0% 慢于基准。
+        assertEq("deadpool.serum.regen15", Deadpool.deadpoolRegenIntervalFor(15), Deadpool.REGEN_INTERVAL);
+        if (!(Deadpool.deadpoolRegenIntervalFor(20) < Deadpool.REGEN_INTERVAL
+                && Deadpool.deadpoolRegenIntervalFor(0) > Deadpool.REGEN_INTERVAL)) {
+            throw new AssertionError("deadpool serum regen scaling out of order");
+        }
+        if (!(Deadpool.deadpoolEnergyRegenFor(20) > Deadpool.ENERGY_REGEN_PER_TICK
+                && Deadpool.deadpoolEnergyRegenFor(0) < Deadpool.ENERGY_REGEN_PER_TICK)) {
+            throw new AssertionError("deadpool serum energy scaling out of order");
+        }
+        float lowChance = Deadpool.surgerySuccessChance(5);
+        float highChance = Deadpool.surgerySuccessChance(20);
+        if (!(lowChance > 0.15F && lowChance < highChance && highChance < 0.55F)) {
+            throw new AssertionError("deadpool surgery chance out of range: low=" + lowChance + " high=" + highChance);
+        }
+        float highHarmChance = Deadpool.surgerySuccessChance(15, 3000);
+        float lowHarmChance = Deadpool.surgerySuccessChance(15, 500);
+        if (!(highHarmChance > lowHarmChance && highHarmChance <= 0.80F)) {
+            throw new AssertionError("damaging potion should boost survival chance: high=" + highHarmChance + " low=" + lowHarmChance);
+        }
+        float dryDmg = Deadpool.surgeryDamageScale(0, 2000);
+        float bufferedDmg = Deadpool.surgeryDamageScale(2000, 2000);
+        if (!(bufferedDmg < dryDmg && bufferedDmg > 0.0F)) {
+            throw new AssertionError("plain water should mitigate surgery damage: dry=" + dryDmg + " buffered=" + bufferedDmg);
+        }
+        int[] diluted = Deadpool.mixSerumFactors(new int[]{8, 6, 6, 6}, new int[]{18, 0, 0, 0});
+        if (!(diluted[0] >= 14 && diluted[0] <= 20 && diluted[1] <= diluted[2] && diluted[2] < 6 && diluted[3] < 6)) {
+            throw new AssertionError("dominant factor should heavily dilute weaker factors (sensory most): " + java.util.Arrays.toString(diluted));
+        }
+        int[] cappedSensory = Deadpool.mixSerumFactors(new int[]{0, 2, 0, 0}, new int[]{0, 20, 0, 0});
+        int[] cappedMuscle = Deadpool.mixSerumFactors(new int[]{0, 0, 6, 0}, new int[]{0, 0, 20, 0});
+        int[] cappedNeural = Deadpool.mixSerumFactors(new int[]{0, 0, 0, 5}, new int[]{0, 0, 0, 20});
+        if (cappedSensory[1] > 2 || cappedMuscle[2] > 8 || cappedNeural[3] > 7) {
+            throw new AssertionError("factor caps exceeded: sensory=" + cappedSensory[1] + " muscle=" + cappedMuscle[2] + " neural=" + cappedNeural[3]);
+        }
+        int[] saturated = Deadpool.mixSerumFactors(new int[]{18, 6, 6, 6}, new int[]{25, 0, 0, 0});
+        int sum = saturated[0] + saturated[1] + saturated[2] + saturated[3];
+        if (!(sum <= Deadpool.CHAMBER_MAX_TOTAL_FACTORS
+                && sum <= 20
+                && saturated[0] <= 20
+                && saturated[1] <= 1)) {
+            throw new AssertionError("chamber absorption should stay <= 20% and dilute sensory: " + java.util.Arrays.toString(saturated));
+        }
     }
 
     private static void checkDownedReviveCycle() {

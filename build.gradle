@@ -201,6 +201,7 @@ dependencies {
     compileOnly fg.deobf('mezz.jei:jei-1.20.1-common-api:15.74.0.233') { transitive = false }
     compileOnly fg.deobf('mezz.jei:jei-1.20.1-forge-api:15.74.0.233') { transitive = false }
     compileOnly fg.deobf('dev.emi:emi-forge:1.1.24+1.20.1:api') { transitive = false }
+    runtimeOnly fg.deobf('dev.emi:emi-forge:1.1.24+1.20.1') { transitive = false }
     compileOnly fg.deobf('me.shedaniel:RoughlyEnoughItems-api-forge:12.1.785') { transitive = false }
     // REI's public API exposes Cloth math and Architectury fluid types.
     compileOnly fg.deobf('me.shedaniel.cloth:cloth-config-forge:11.1.136') { transitive = false }

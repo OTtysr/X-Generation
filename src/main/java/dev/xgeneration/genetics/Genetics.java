@@ -48,6 +48,9 @@ public final class Genetics {
     public static final RegistryObject<Block> EDITOR=BLOCKS.register("gene_editor",Editor::new);
     public static final RegistryObject<Item> BLOCK_ITEM=ITEMS.register("gene_editor",()->new BlockItem(EDITOR.get(),new Item.Properties()));
     public static final RegistryObject<Item> ACTIVATOR=ITEMS.register("x_gene_activator",()->new Activator(new Item.Properties().stacksTo(16)));
+    public static final RegistryObject<Item> SYRINGE=ITEMS.register("syringe",()->new BloodSyringe(false));
+    public static final RegistryObject<Item> BLOOD=ITEMS.register("feral_blood",()->new BloodSyringe(true));
+    public static final RegistryObject<Item> SERUM=ITEMS.register("blood_serum",BloodSyringe.SerumItem::new);
     public static final RegistryObject<Item> STORAGE=ITEMS.register("gene_storage",()->new Storage(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<BlockEntityType<StorageBay>> BAY=BLOCK_ENTITIES.register("gene_storage_bay",
         ()->BlockEntityType.Builder.of(StorageBay::new,EDITOR.get()).build(null));
@@ -403,9 +406,13 @@ public final class Genetics {
                 brewProgress++;
                 if(brewProgress>=brewDuration){
                     var sample=cells.get(LAB_BAY);
-                    var result=dev.xgeneration.beast.BeastHuman.sample(sample)
-                        ?dev.xgeneration.beast.BeastHuman.brewAntidote(sample,GeneAnalysis.read(sample).furIntegrity(),brewLabOutfit):activatorDose(brewPurity);
-                    cells.set(LAB_BAY,ItemStack.EMPTY);
+                    boolean bloodSample=BloodSyringe.filled(sample);
+                    var result=bloodSample
+                        ?BloodSyringe.brewSerum(sample)
+                        :(dev.xgeneration.beast.BeastHuman.sample(sample)
+                            ?dev.xgeneration.beast.BeastHuman.brewAntidote(sample,GeneAnalysis.read(sample).furIntegrity(),brewLabOutfit)
+                            :activatorDose(brewPurity));
+                    cells.set(LAB_BAY,bloodSample?new ItemStack(SYRINGE.get()):ItemStack.EMPTY);
                     cells.set(BOTTLE_BAY,result);
                     brewProgress=0;brewActive=false;catalystCommitted=false;brewWaterRate=0;brewLabOutfit=false;brewDuration=BREW_TICKS;
                     sync();
@@ -567,6 +574,7 @@ public final class Genetics {
             var sample=bay.get(LAB_BAY);
             if(!GeneSurvey.canAnalyse(sample))return false;
             var lab=GeneAnalysis.read(sample);
+            if(BloodSyringe.filled(sample))return lab.scanned()&&BloodSyringe.hasAnyFactor(sample);
             if(!lab.scanned()||!lab.ready())return false;
             if(dev.xgeneration.beast.BeastHuman.sample(sample))
                 return dev.xgeneration.beast.BeastHuman.canAnalyseFur(sample,p);
@@ -677,6 +685,7 @@ public final class Genetics {
     private static boolean analyse(ServerPlayer p,StorageBay bay,int button){
         var sample=bay.get(LAB_BAY);
         if(!GeneSurvey.canAnalyse(sample)||bay.brewing()||bay.scanning())return false;
+        boolean blood=BloodSyringe.filled(sample);
         boolean fur=dev.xgeneration.beast.BeastHuman.sample(sample);
         if(fur&&!dev.xgeneration.beast.BeastHuman.canAnalyseFur(sample,p)){
             p.displayClientMessage(Component.translatable("gui.xgeneration.lab.fur_owner"),true);
@@ -693,6 +702,7 @@ public final class Genetics {
             else{
                 if(fur)dev.xgeneration.beast.BeastHuman.bindFurOnScan(result,p);
                 prepared.scan(p);
+                if(blood)result.getOrCreateTag().putBoolean("Analyzed",true);
             }
             bay.startScan(sample,result);
             p.containerMenu.broadcastChanges();
@@ -701,9 +711,9 @@ public final class Genetics {
         var lab=new GeneAnalysis(sample);
         if(!lab.scanned())return false;
         if(button==GeneAnalysis.BOTTLE){
-            if(!lab.ready())return false;
+            if(blood?!BloodSyringe.hasAnyFactor(sample):!lab.ready())return false;
             var inv=p.getInventory();
-            boolean noCatalyst=fur||lab.perfect();
+            boolean noCatalyst=blood||fur||lab.perfect();
             int shard=noCatalyst?-1:find(inv,Items.AMETHYST_SHARD);
             if(!bay.get(BOTTLE_BAY).is(Items.GLASS_BOTTLE)||(!p.getAbilities().instabuild&&!noCatalyst&&shard<0)){
                 p.displayClientMessage(Component.translatable("gui.xgeneration.lab.reagents"),true);

@@ -72,7 +72,7 @@ public final class AlloyFurnace {
     static final int LAVA_BUCKET_MB=1000;
     public static final int LAVA_CAPACITY=4*LAVA_BUCKET_MB;
     public static final ResourceLocation VIBRANIUM = new ResourceLocation("palladium","vibranium_ingot");
-    private static final ResourceLocation VOLCANITE = new ResourceLocation("projecte","volcanite_amulet");
+    static final ResourceLocation VOLCANITE = new ResourceLocation("projecte","volcanite_amulet");
     private AlloyFurnace(){}
     public static void register(IEventBus bus){
         BLOCKS.register(bus); ITEMS.register(bus); ENTITIES.register(bus); MENUS.register(bus);
@@ -325,7 +325,11 @@ public final class AlloyFurnace {
             for(int i=0;i<SIZE;i++){
                 int slot=i;
                 addSlot(new Slot(cells,i,34+29*i,45){
-                    @Override public boolean mayPlace(ItemStack stack){return !busy()&&(slot!=FUEL||lava()<LAVA_CAPACITY&&!pouring())&&matches(slot,stack);}
+                    @Override public boolean mayPlace(ItemStack stack){
+                        if(busy())return false;
+                        if(slot==FUEL && lava()>=LAVA_CAPACITY && !AlloyLava.isVolcanite(stack))return false;
+                        return matches(slot,stack);
+                    }
                     @Override public boolean mayPickup(Player p){return slot>=FUEL||!busy();}
                     @Override public int getMaxStackSize(){return slot==FUEL?1:super.getMaxStackSize();}
                 });

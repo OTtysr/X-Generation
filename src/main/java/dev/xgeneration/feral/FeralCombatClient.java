@@ -168,14 +168,262 @@ public final class FeralCombatClient {
         }
     }
 
-    static void reset(){POUNCES.clear();SPINS.clear();SPIN_POSES.clear();BASIC_SWINGS.clear();FANG_SWINGS.clear();useLatched=false;}
+    private static int impactStartTick = -1000;
+    private static int launchStartTick = -1000;
+    private static boolean impactFang;
+    private static int impactSide = 1;
+    private static int roarStartTick = -1000;
+    private static boolean roarLv2;
+    private static int frenzyStartTick = -1000;
+    private static boolean frenzyLv2;
+    private static int frenzyHitTick = -1000;
+    private static boolean frenzyHitLv2;
+    private static boolean frenzyHitFinisher;
+    private static int frenzyHitSide = 1;
+    private static int hotIgniteTick = -1000;
+    private static int hotHitTick = -1000;
+    private static int hotHitSide = 1;
+    private static int vibAbsorbTick = -1000;
+    private static float vibAbsorbPower;
+    private static int vibReleaseTick = -1000;
+    private static float vibReleasePower;
+    private static int vibReleaseSide = 1;
+
+    static void reset(){
+        POUNCES.clear();SPINS.clear();SPIN_POSES.clear();BASIC_SWINGS.clear();FANG_SWINGS.clear();
+        useLatched=false;impactStartTick=-1000;launchStartTick=-1000;
+        roarStartTick=-1000;frenzyStartTick=-1000;frenzyHitTick=-1000;
+        hotIgniteTick=-1000;hotHitTick=-1000;vibAbsorbTick=-1000;vibReleaseTick=-1000;
+    }
 
     static void pounce(int id,float pitch,boolean fang){
-        var level=Minecraft.getInstance().level;
+        var mc=Minecraft.getInstance();
+        var level=mc.level;
         if(level!=null && level.getEntity(id) instanceof Player p){
             if(fang)FANG_SWINGS.remove(p);
             POUNCES.put(p,new PouncePose(p.tickCount,pitch,fang));
+            if(p==mc.player) launchStartTick=p.tickCount;
         }
+    }
+
+    /** 飞扑插中/撕裂目标时的客户端镜头震动、FOV 顿挫与第一人称利爪回扯反馈。 */
+    static void pounceImpact(boolean fang, boolean metal){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        impactStartTick=p.tickCount;
+        impactFang=fang;
+        impactSide=-impactSide;
+    }
+
+    /** 剑齿虎震吼：仰头震颤 + 气浪 FOV 外扩反馈。 */
+    static void roarFeedback(boolean levelTwo){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        roarStartTick=p.tickCount;
+        roarLv2=levelTwo;
+    }
+
+    /** 剑齿虎二技能（嗜血狂暴）开启瞬间：肾上腺素镜头震颤 + FOV 脉冲。 */
+    static void frenzyStartFeedback(boolean levelTwo){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        frenzyStartTick=p.tickCount;
+        frenzyLv2=levelTwo;
+    }
+
+    /** 剑齿虎二技能（嗜血狂暴）开启后的每次有效攻击：干脆交替翻滚 + 镜头顿挫。 */
+    static void frenzyHitFeedback(boolean levelTwo, boolean finisher){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        frenzyHitTick=p.tickCount;
+        frenzyHitLv2=levelTwo;
+        frenzyHitFinisher=finisher;
+        frenzyHitSide=-frenzyHitSide;
+    }
+
+    /** 金刚狼艾德曼热爪点燃：热浪 FOV 外扩 + 炽热微震。 */
+    static void hotClawIgniteFeedback(){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        hotIgniteTick=p.tickCount;
+    }
+
+    /** 金刚狼艾德曼热爪命中：灼烧切入顿挫 + 交替翻滚。 */
+    static void hotClawHitFeedback(){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        hotHitTick=p.tickCount;
+        hotHitSide=-hotHitSide;
+    }
+
+    /** 金刚狼振金吸收伤害：沉稳阻尼微震 + 能量内收感。 */
+    static void vibraniumAbsorbFeedback(float ratio){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        vibAbsorbTick=p.tickCount;
+        vibAbsorbPower=Mth.clamp(ratio,0.25f,1.0f);
+    }
+
+    /** 金刚狼振金动能释放：音爆级重击顿挫 + FOV 冲击回弹。 */
+    static void vibraniumReleaseFeedback(float ratio){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        vibReleaseTick=p.tickCount;
+        vibReleasePower=Mth.clamp(ratio,0.35f,1.0f);
+        vibReleaseSide=-vibReleaseSide;
+    }
+
+    @SubscribeEvent
+    public static void onCameraImpact(net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles event){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        float partial=(float)event.getPartialTick();
+        // 起跳前冲微倾
+        float launchAge=(p.tickCount-launchStartTick)+partial;
+        if(launchAge>=0f && launchAge<10f){
+            float lt=1f-launchAge/10f;
+            event.setPitch(event.getPitch()+1.8f*lt*lt);
+        }
+        // 插中目标瞬间：干脆的仰头上挑 + 阻尼翻滚震动
+        float hitAge=(p.tickCount-impactStartTick)+partial;
+        if(hitAge>=0f && hitAge<8f){
+            float decay=1f-hitAge/8f;
+            float power=(impactFang?1.22f:1.0f)*decay*decay;
+            float pitchKick=-4.2f*power*Mth.sin(Math.min(1f,hitAge/3.5f)*Mth.HALF_PI);
+            float rollShake=impactSide*3.6f*power*Mth.cos(hitAge*2.1f);
+            event.setPitch(event.getPitch()+pitchKick);
+            event.setRoll(event.getRoll()+rollShake);
+        }
+        // 震吼：仰头咆哮 + 高频声浪震颤（二级力度更强）
+        float roarAge=(p.tickCount-roarStartTick)+partial;
+        if(roarAge>=0f && roarAge<14f){
+            float decay=1f-roarAge/14f;
+            float amp=(roarLv2?1.35f:1.0f)*decay*decay;
+            float headBack=-3.8f*amp*Mth.sin(Math.min(1f,roarAge/4.5f)*Mth.HALF_PI);
+            float tremorP=1.35f*amp*Mth.sin(roarAge*3.4f);
+            float tremorR=2.4f*amp*Mth.cos(roarAge*4.1f);
+            event.setPitch(event.getPitch()+headBack+tremorP);
+            event.setRoll(event.getRoll()+tremorR);
+        }
+        // 二技能开启：短暂肾上腺素低沉抖动
+        float fStartAge=(p.tickCount-frenzyStartTick)+partial;
+        if(fStartAge>=0f && fStartAge<10f){
+            float decay=1f-fStartAge/10f;
+            float amp=(frenzyLv2?1.2f:1.0f)*decay*decay;
+            event.setPitch(event.getPitch()-1.9f*amp*Mth.sin(fStartAge*1.8f));
+            event.setRoll(event.getRoll()+2.1f*amp*Mth.cos(fStartAge*3.6f));
+        }
+        // 二技能开启后的每次撕裂命中：左右交替干脆甩头顿挫
+        float fHitAge=(p.tickCount-frenzyHitTick)+partial;
+        if(fHitAge>=0f && fHitAge<5.5f){
+            float decay=1f-fHitAge/5.5f;
+            float amp=(frenzyHitLv2?1.25f:1.0f)*(frenzyHitFinisher?1.2f:1.0f)*decay*decay;
+            float kick=-2.4f*amp*Mth.sin(Math.min(1f,fHitAge/2.2f)*Mth.HALF_PI);
+            float snap=frenzyHitSide*2.7f*amp*Mth.cos(fHitAge*2.4f);
+            event.setPitch(event.getPitch()+kick);
+            event.setRoll(event.getRoll()+snap);
+        }
+        // 艾德曼热爪点燃：炽热高频微震
+        float hotIgAge=(p.tickCount-hotIgniteTick)+partial;
+        if(hotIgAge>=0f && hotIgAge<11f){
+            float decay=1f-hotIgAge/11f;
+            float amp=decay*decay;
+            event.setPitch(event.getPitch()-2.2f*amp*Mth.sin(hotIgAge*1.9f));
+            event.setRoll(event.getRoll()+2.0f*amp*Mth.cos(hotIgAge*3.8f));
+        }
+        // 艾德曼热爪命中：滚烫切入顿挫 + 交替甩头
+        float hotHitAge=(p.tickCount-hotHitTick)+partial;
+        if(hotHitAge>=0f && hotHitAge<5.5f){
+            float decay=1f-hotHitAge/5.5f;
+            float amp=decay*decay;
+            event.setPitch(event.getPitch()-2.3f*amp*Mth.sin(Math.min(1f,hotHitAge/2.0f)*Mth.HALF_PI));
+            event.setRoll(event.getRoll()+hotHitSide*2.4f*amp*Mth.cos(hotHitAge*2.6f));
+        }
+        // 振金吸收伤害：沉稳共振微颤
+        float vibAbsAge=(p.tickCount-vibAbsorbTick)+partial;
+        if(vibAbsAge>=0f && vibAbsAge<6f){
+            float decay=1f-vibAbsAge/6f;
+            float amp=vibAbsorbPower*decay*decay;
+            event.setPitch(event.getPitch()+1.4f*amp*Mth.sin(vibAbsAge*2.6f));
+            event.setRoll(event.getRoll()+1.6f*amp*Mth.cos(vibAbsAge*4.2f));
+        }
+        // 振金动能释放：音爆冲击上挑 + 强阻尼翻滚
+        float vibRelAge=(p.tickCount-vibReleaseTick)+partial;
+        if(vibRelAge>=0f && vibRelAge<9f){
+            float decay=1f-vibRelAge/9f;
+            float amp=vibReleasePower*decay*decay;
+            event.setPitch(event.getPitch()-4.8f*amp*Mth.sin(Math.min(1f,vibRelAge/3.0f)*Mth.HALF_PI));
+            event.setRoll(event.getRoll()+vibReleaseSide*4.0f*amp*Mth.cos(vibRelAge*2.3f));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onFovImpact(net.minecraftforge.client.event.ViewportEvent.ComputeFov event){
+        var p=Minecraft.getInstance().player;
+        if(p==null)return;
+        float partial=(float)event.getPartialTick();
+        double fov=event.getFOV();
+        // 起跳速度感 FOV 略微拉开
+        float launchAge=(p.tickCount-launchStartTick)+partial;
+        if(launchAge>=0f && launchAge<12f){
+            float lt=launchAge/12f;
+            float env=Mth.sin(lt*Mth.PI);
+            fov+=5.5D*env;
+        }
+        // 插中瞬间镜头瞬间收紧再弹回，制造扎实顿挫感
+        float hitAge=(p.tickCount-impactStartTick)+partial;
+        if(hitAge>=0f && hitAge<7f){
+            float ht=hitAge/7f;
+            float punch=Mth.sin(ht*Mth.PI)*(1f-ht*0.35f);
+            fov-=(impactFang?6.5D:5.2D)*punch;
+        }
+        // 震吼冲击波 FOV 外扩
+        float roarAge=(p.tickCount-roarStartTick)+partial;
+        if(roarAge>=0f && roarAge<14f){
+            float rt=roarAge/14f;
+            float wave=Mth.sin(rt*Mth.PI)*(1f-rt*0.25f);
+            fov+=(roarLv2?10.5D:7.2D)*wave;
+        }
+        // 二技能开启瞬间 FOV 爆发脉冲
+        float fStartAge=(p.tickCount-frenzyStartTick)+partial;
+        if(fStartAge>=0f && fStartAge<10f){
+            float ft=fStartAge/10f;
+            fov+=(frenzyLv2?6.8D:5.2D)*Mth.sin(ft*Mth.PI);
+        }
+        // 二技能开启后的每次命中短促收紧顿挫
+        float fHitAge=(p.tickCount-frenzyHitTick)+partial;
+        if(fHitAge>=0f && fHitAge<5f){
+            float ht=fHitAge/5f;
+            float crunch=Mth.sin(ht*Mth.PI)*(1f-ht*0.3f);
+            fov-=(frenzyHitLv2?4.2D:3.1D)*(frenzyHitFinisher?1.2D:1.0D)*crunch;
+        }
+        // 艾德曼热爪点燃：热浪外扩
+        float hotIgAge=(p.tickCount-hotIgniteTick)+partial;
+        if(hotIgAge>=0f && hotIgAge<11f){
+            fov+=6.0D*Mth.sin((hotIgAge/11f)*Mth.PI);
+        }
+        // 艾德曼热爪命中：短促收紧灼烧感
+        float hotHitAge=(p.tickCount-hotHitTick)+partial;
+        if(hotHitAge>=0f && hotHitAge<5f){
+            float ht=hotHitAge/5f;
+            fov-=3.6D*Mth.sin(ht*Mth.PI)*(1f-ht*0.3f);
+        }
+        // 振金吸收：能量内收微缩
+        float vibAbsAge=(p.tickCount-vibAbsorbTick)+partial;
+        if(vibAbsAge>=0f && vibAbsAge<6f){
+            fov-=2.6D*vibAbsorbPower*Mth.sin((vibAbsAge/6f)*Mth.PI);
+        }
+        // 振金动能释放：先紧缩再冲击波外扩回弹
+        float vibRelAge=(p.tickCount-vibReleaseTick)+partial;
+        if(vibRelAge>=0f && vibRelAge<9f){
+            if(vibRelAge<2.8f){
+                fov-=4.8D*vibReleasePower*Mth.sin((vibRelAge/2.8f)*Mth.PI);
+            }else{
+                float rt=(vibRelAge-2.8f)/6.2f;
+                fov+=5.8D*vibReleasePower*Mth.sin(rt*Mth.PI)*(1f-rt*0.3f);
+            }
+        }
+        event.setFOV(fov);
     }
 
     static void spin(int id){
@@ -537,14 +785,22 @@ public final class FeralCombatClient {
     private static void renderFirstPersonThrust(Minecraft mc,RenderHandEvent event,HumanoidArm arm,float frame){
         var renderer=(dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
         float extension=firstPersonThrust(frame);
+        float fHitAge=mc.player==null?99f:(mc.player.tickCount-frenzyHitTick)+event.getPartialTick();
+        float frenzyKick=(fHitAge>=0f && fHitAge<4.5f)?Mth.sin((fHitAge/4.5f)*Mth.PI)*(frenzyHitLv2?1.2f:1.0f):0f;
+        float hotAge=mc.player==null?99f:(mc.player.tickCount-hotHitTick)+event.getPartialTick();
+        float hotKick=(hotAge>=0f && hotAge<4.5f)?Mth.sin((hotAge/4.5f)*Mth.PI)*1.05f:0f;
+        float vibAge=mc.player==null?99f:(mc.player.tickCount-vibReleaseTick)+event.getPartialTick();
+        float vibKick=(vibAge>=0f && vibAge<6f)?Mth.sin((vibAge/6f)*Mth.PI)*1.45f*vibReleasePower:0f;
+        float punchKick=Math.max(frenzyKick,Math.max(hotKick,vibKick));
         int side=arm==HumanoidArm.RIGHT?1:-1;
         var pose=event.getPoseStack();
         pose.pushPose();
         try{
-            pose.translate(-side*.31f*extension,.07f*extension,-.57f*extension);
+            pose.translate(-side*(.31f*extension+.08f*punchKick),.07f*extension-.04f*punchKick,-.57f*extension-.14f*punchKick);
             // Move the wrist forward along depth. Tilt the claws around the wrist, not around the camera.
             pose.translate(side*.65f,-.60f,-.78f);
-            pose.mulPose(Axis.XP.rotationDegrees(-38f*extension));
+            pose.mulPose(Axis.XP.rotationDegrees(-38f*extension-12f*punchKick));
+            pose.mulPose(Axis.ZP.rotationDegrees(side*10f*punchKick));
             pose.translate(-side*.65f,.60f,.78f);
             renderer.xgeneration$renderPlayerArm(pose,event.getMultiBufferSource(),event.getPackedLight(),
                 event.getEquipProgress(),0,arm);
@@ -559,10 +815,26 @@ public final class FeralCombatClient {
         int side=arm==HumanoidArm.RIGHT?1:-1;
         float drive=Math.max(follow*.9f,dive);
         // Vanilla empty-hand anchor plus a mirrored raise and diagonal slash.
+        float hitAge=(p.tickCount-impactStartTick)+event.getPartialTick();
+        float jab=0f, rip=0f;
+        if(dive>.01f && hitAge>=0f && hitAge<7f){
+            if(hitAge<2.2f){
+                jab=Mth.sin((hitAge/2.2f)*Mth.HALF_PI);
+            }else{
+                float t=(hitAge-2.2f)/4.8f;
+                jab=1f-t;
+                rip=Mth.sin(t*Mth.PI);
+            }
+        }
         pose.pushPose();
-        pose.translate(side*(.64f-.28f*drive-.11f*follow),-.60f-.50f*(1-drive)+.25f*follow-event.getEquipProgress()*.3f,-.72f-.18f*dive);
-        pose.mulPose(Axis.YP.rotationDegrees(side*(45+57*follow-20*dive)));
-        pose.mulPose(Axis.ZP.rotationDegrees(side*(-19*follow+7*dive)));
+        pose.translate(
+            side*(.64f-.28f*drive-.11f*follow-.14f*jab+.12f*rip),
+            -.60f-.50f*(1-drive)+.25f*follow-event.getEquipProgress()*.3f+.06f*jab-.09f*rip,
+            -.72f-.18f*dive-.24f*jab+.10f*rip
+        );
+        pose.mulPose(Axis.YP.rotationDegrees(side*(45+57*follow-20*dive-16*jab+22*rip)));
+        pose.mulPose(Axis.ZP.rotationDegrees(side*(-19*follow+7*dive+14*jab-18*rip)));
+        pose.mulPose(Axis.XP.rotationDegrees(-14f*jab+10f*rip));
         drawAnchoredHand(renderer,p,event,arm,side);
         pose.popPose();
     }

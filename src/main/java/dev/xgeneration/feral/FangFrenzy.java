@@ -92,9 +92,12 @@ public final class FangFrenzy {
         ability.startActivationTimer(p,DURATION);
         ability.startCooldown(p,COOLDOWN);
         var world=p.serverLevel();
-        world.playSound(null,p.blockPosition(),SoundEvents.WOLF_GROWL,SoundSource.PLAYERS,.9f,.65f);
-        world.sendParticles(new DustParticleOptions(new org.joml.Vector3f(.75f,.12f,.06f),.95f),
-                p.getX(),p.getY()+p.getBbHeight()*.64,p.getZ(),12,.32,.36,.32,.03);
+        boolean lv2=FangProgression.isLevelTwo(p);
+        world.playSound(null,p.blockPosition(),SoundEvents.WOLF_GROWL,SoundSource.PLAYERS,1.0f,lv2?.55f:.65f);
+        world.playSound(null,p.blockPosition(),SoundEvents.RAVAGER_ROAR,SoundSource.PLAYERS,0.45f,lv2?1.2f:1.35f);
+        world.sendParticles(new DustParticleOptions(new org.joml.Vector3f(.78f,.10f,.05f),lv2?1.25f:1.0f),
+                p.getX(),p.getY()+p.getBbHeight()*.64,p.getZ(),lv2?22:15,.38,.42,.38,.05);
+        FangProgression.sendFrenzyStart(p,lv2);
         return true;
     }
 
@@ -143,13 +146,26 @@ public final class FangFrenzy {
         finally{restore(p,previous);}
     }
 
-    // Return the original pounce's heal amount plus one only when its exact, positive damage event was seen.
+    // Return the original pounce's heal amount scaled by level, plus frenzy bonus only when its exact positive damage event was seen.
     static int pounceHit(ServerPlayer p,LivingEntity target,DamageSource source,float amount){
-        if(!eligibleHit(p,target,source))return target.hurt(source,amount)?2:0;
+        boolean lv2=FangProgression.isLevelTwo(p);
+        int baseHeal=FangProgression.pounceLifesteal(p,false);
+        int frenzyHeal=FangProgression.pounceLifesteal(p,true);
+        if(!eligibleHit(p,target,source)){
+            boolean landed=target.hurt(source,amount);
+            if(landed)FangProgression.recordProgress(p,3);
+            return landed?baseHeal:0;
+        }
         var marker=new Hit(target,source,true);
         var previous=HITS.put(p,marker);
-        try{return target.hurt(source,amount)?(marker.consumed?3:2):0;}
-        finally{restore(p,previous);}
+        try{
+            boolean landed=target.hurt(source,amount);
+            if(landed){
+                FangProgression.recordProgress(p,3);
+                if(marker.consumed)FangProgression.sendFrenzyHit(p,lv2,true);
+            }
+            return landed?(marker.consumed?frenzyHeal:baseHeal):0;
+        }finally{restore(p,previous);}
     }
 
     private static void restore(ServerPlayer p,Hit previous){

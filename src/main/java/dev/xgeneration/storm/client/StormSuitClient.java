@@ -3,7 +3,9 @@ package dev.xgeneration.storm.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.xgeneration.XGeneration;
+import dev.xgeneration.client.PalladiumCapeCompat;
 import dev.xgeneration.storm.StormSuits;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -46,12 +48,17 @@ public final class StormSuitClient {
             @Override public HumanoidModel<?> getHumanoidArmorModel(LivingEntity wearer,ItemStack stack,
                 EquipmentSlot slot,HumanoidModel<?> original){
                 var m=ARMOR.computeIfAbsent(new Fit(p.style,slot,slim(wearer)),StormSuitClient::bake);
-                // Retain only numbers: the armor model cache is shared by players, stands and worlds.
+                // Retain only detached motion values, never the wearer: this model cache is shared.
                 float pt=Minecraft.getInstance().getFrameTime();
                 m.age=wearer.tickCount+pt;
                 m.motion=Mth.clamp(wearer.walkAnimation.speed(pt),0,1);
                 m.flight=wearer.isFallFlying() || (wearer instanceof AbstractClientPlayer ap && !ap.onGround() &&
                     (ap.getAbilities().flying || ap.getDeltaMovement().horizontalDistanceSqr()>.018));
+                m.capeMotion=null;
+                m.capeSampled=false;
+                m.capePartial=pt;
+                m.capeWearer=slot==EquipmentSlot.CHEST && wearer instanceof AbstractClientPlayer player
+                    ? new WeakReference<>(player) : null;
                 return m;
             }
         };
@@ -113,8 +120,10 @@ public final class StormSuitClient {
     }
     private static final class SuitModel extends HumanoidModel<LivingEntity>{
         final Fit fit;float age,motion;boolean flight;
+        PalladiumCapeCompat.Motion capeMotion;
+        WeakReference<AbstractClientPlayer> capeWearer; float capePartial; boolean capeSampled;
         // Reused model-local cloth vertices: no retained wearer, simulation tick, packet or world mutation.
-        final Vector3f[] grid=new Vector3f[35];
+        final Vector3f[] grid=new Vector3f[63];
         SuitModel(ModelPart root,Fit fit){super(root);this.fit=fit;for(int i=0;i<grid.length;i++)grid[i]=new Vector3f();}
         @Override public void renderToBuffer(PoseStack ps,VertexConsumer vc,int light,int overlay,float r,float g,float b,float a){
             super.renderToBuffer(ps,vc,light,overlay,r,g,b,a);
@@ -124,14 +133,22 @@ public final class StormSuitClient {
                 // Match AgeableListModel's native body group for small humanoid wearers.
                 if(young){ps.scale(.5f,.5f,.5f);ps.translate(0,24f/16f,0);}
                 body.translateAndRotate(ps);
+                // Sample in the actual posed body frame to respect root flight tilt. Cache per request.
+                if(!capeSampled){
+                    capeSampled=true;
+                    var player=capeWearer==null?null:capeWearer.get();
+                    capeMotion=PalladiumCapeCompat.sample(player,capePartial,ps);
+                    capeWearer=null;
+                }
+                var external=capeMotion;
                 boolean classic=fit.style()==StormSuits.Style.ANIMATED_97;
                 if(classic){
                     badge(ps,vc,-3.10f,1.93f,-2.435f,1.84f,light,overlay,r,g,b,a);
                     badge(ps,vc, 3.10f,1.93f,-2.435f,1.84f,light,overlay,r,g,b,a);
-                    cloth(ps,vc,-1,light,overlay,r,g,b,a);cloth(ps,vc,1,light,overlay,r,g,b,a);
+                    cloth(ps,vc,-1,external,light,overlay,r,g,b,a);cloth(ps,vc,1,external,light,overlay,r,g,b,a);
                 }else{
                     badge(ps,vc,0,10.04f,-2.52f,2.20f,light,overlay,r,g,b,a);
-                    cloth(ps,vc,0,light,overlay,r,g,b,a);
+                    cloth(ps,vc,0,external,light,overlay,r,g,b,a);
                 }
             }finally{ps.popPose();}
         }
@@ -142,10 +159,16 @@ public final class StormSuitClient {
             ap.last().pose().transformPosition(v);
             return new Matrix4f(bp.last().pose()).invert().transformPosition(v).mul(16);
         }
-        private void cloth(PoseStack ps,VertexConsumer vc,int side,int light,int overlay,float r,float g,float b,float alpha){
+        private void cloth(PoseStack ps,VertexConsumer vc,int side,PalladiumCapeCompat.Motion external,
+                           int light,int overlay,float r,float g,float b,float alpha){
             boolean split=side!=0;var wrist=split?wristInBody(side):null;
-            int nx=split?4:6,ny=4;
+            boolean simulated=validMotion(external);
+            int nx=split?4:6,ny=simulated?8:4;
             float surge=Math.min(1f,motion*.68f+(flight?.82f:0)),angle=age*.089f;
+            // Leave the old procedural cape completely unchanged if the addon is unavailable.
+            // With physics active, retain the cut and folds, but let its sampled angles drive motion.
+            float flutter=simulated?(.18f-.08f*Mth.clamp(external.wetness(),0,1)):1f;
+            if(simulated)surge*=.18f;
             for(int j=0;j<=ny;j++)for(int i=0;i<=nx;i++){
                 float u=(float)i/nx,t=(float)j/ny,t2=t*t;
                 float x,y,z,phase=angle-.96f*t;
@@ -157,19 +180,20 @@ public final class StormSuitClient {
                     x=side*(Mth.lerp(outer,1.06f,anchorX)+t*(1.25f+outer*(1.0f+1.1f*surge)));
                     y=Mth.lerp(t,Mth.lerp(outer,.58f,anchorY),20.25f+1.85f*Mth.sin(Mth.PI*u)+.76f*u-2.8f*surge);
                     z=Mth.lerp(outer,2.61f,anchorZ)+t*(2.25f+1.42f*Mth.sin(Mth.PI*u))+
-                        t2*(2.05f+7f*surge+(.42f+.48f*surge)*Mth.sin(phase+u*4+side*.25f));
+                        t2*(2.05f+7f*surge+flutter*(.42f+.48f*surge)*Mth.sin(phase+u*4+side*.25f));
                 }else{
                     float cross=u*2-1,edge=Math.abs(cross);
                     float width=Mth.lerp(t,3.80f,6.16f+1.20f*surge);
-                    x=cross*width+t2*.43f*Mth.sin(phase);
-                    y=Mth.lerp(t,.32f+.25f*edge,21.9f-1.6f*edge-2.3f*surge)+t2*.32f*Mth.cos(phase+u*4);
+                    x=cross*width+t2*.43f*flutter*Mth.sin(phase);
+                    y=Mth.lerp(t,.32f+.25f*edge,21.9f-1.6f*edge-2.3f*surge)+t2*.32f*flutter*Mth.cos(phase+u*4);
                     z=2.61f+t*(2.45f+1.05f*Mth.cos(2*Mth.PI*cross))+
-                        t2*(1.90f+8.0f*surge+(.52f+.43f*surge)*Mth.sin(phase+u*3));
+                        t2*(1.90f+8.0f*surge+flutter*(.52f+.43f*surge)*Mth.sin(phase+u*3));
                 }
                 // A crouched torso tips posteriorly; set the drape back instead of following its rotation into the legs.
                 if(crouching)z+=t*5.5f;
                 grid[j*(nx+1)+i].set(x/16f,y/16f,z/16f);
             }
+            if(simulated)deformCapeRows(grid,nx,ny,side,flight,body.xRot,external);
             for(int j=0;j<ny;j++)for(int i=0;i<nx;i++){
                 int k=j*(nx+1)+i;
                 var p=grid[k];var q=grid[k+1];var h=grid[k+nx+1];var s=grid[k+nx+2];
@@ -183,6 +207,77 @@ public final class StormSuitClient {
                 // Slight thickness separates the gold-edged outer face and the deeper lining in no-cull armor buffers.
                 sheet(ps,vc,p,q,s,h,u0,u1,v0,v1,0,.0030f,xx,yy,zz,light,overlay,r,g,b,alpha);
                 sheet(ps,vc,p,q,s,h,u0,u1,v0,v1,.5f,-.0030f,-xx,-yy,-zz,light,overlay,r,g,b,alpha);
+            }
+        }
+    }
+    private static boolean validMotion(PalladiumCapeCompat.Motion m){
+        if(m==null||m.pitch()==null||m.side()==null||m.pitch().length==0||
+            m.pitch().length!=m.side().length||m.pitch().length>256)return false;
+        if(!Float.isFinite(m.wetness())||!Float.isFinite(m.wallClearance())||
+            !Float.isFinite(m.leftFlare())||!Float.isFinite(m.rightFlare()))return false;
+        for(float p:m.pitch())if(!Float.isFinite(p))return false;
+        for(float s:m.side())if(!Float.isFinite(s))return false;
+        return true;
+    }
+    private static float resample(float[] samples,float t){
+        float at=Mth.clamp(t*samples.length-.5f,0,samples.length-1);
+        int i=(int)at;
+        return Mth.lerp(at-i,samples[i],samples[Math.min(i+1,samples.length-1)]);
+    }
+    /**
+     * Warp the existing tailored panels, in body-local block units. The sampled angles
+     * are radians (+pitch toward the back, +side toward model +X), clearance is in blocks.
+     * Integrate each longitudinal strip rather than rotating the entire cape as one slab.
+     * Row zero is never moved: classic cape wrists/clavicles and film cape shoulders stay attached.
+     */
+    static void deformCapeRows(Vector3f[] grid,int nx,int ny,int side,boolean flight,float bodyPitch,
+                               PalladiumCapeCompat.Motion sample){
+        if(!validMotion(sample)||nx<1||ny<1||grid.length<(nx+1)*(ny+1))return;
+        int stride=nx+1;
+        float clearance=Mth.clamp(sample.wallClearance(),0,1.65f);
+        // Keep a trailing drape during native fast flight instead of a rigid vertical board.
+        // The model already follows the posed torso; avoid pitching the cape up a second time.
+        float positiveTilt=Float.isFinite(bodyPitch)?Mth.clamp(bodyPitch,0,.7f):0;
+        float cap=Math.min(flight?1.02f:1.22f,1.26f-positiveTilt);
+        for(int i=0;i<=nx;i++){
+            Vector3f anchor=grid[i];
+            float lastRestY=anchor.y,lastRestZ=anchor.z;
+            float y=anchor.y,z=anchor.z,sway=0;
+            float farZ=z+clearance;
+            float u=(float)i/nx;
+            for(int j=1;j<=ny;j++){
+                Vector3f point=grid[j*stride+i];
+                float baseX=point.x,baseY=point.y,baseZ=point.z;
+                float dy=Math.max(.001f,baseY-lastRestY),dz=baseZ-lastRestZ;
+                float length=(float)Math.hypot(dy,dz);
+                lastRestY=baseY;lastRestZ=baseZ;
+                float t=(float)j/ny,mid=(j-.5f)/ny,rootWeight=.30f+.70f*t;
+                float rest=(float)Math.atan2(Math.max(0,dz),dy);
+                float p=Mth.clamp(resample(sample.pitch(),mid),0,1.54f);
+                float target=Mth.clamp(.65f*rest+.85f*p,.06f,cap);
+                float angle=Mth.clamp(Mth.lerp(rootWeight,rest,target),.04f,cap);
+                float sideAngle=Mth.clamp(resample(sample.side(),mid),-.75f,.75f);
+                float shift=length*Mth.sin(sideAngle)*rootWeight*(side==0?.52f:.30f);
+                sway+=shift;
+                float bendLength=(float)Math.sqrt(Math.max(0,length*length-shift*shift));
+                float wantedZ=z+bendLength*Mth.sin(angle);
+                // Respect the native wall clearance without losing the strip length. The
+                // existing fitted cloth's back contour is the body/leg separation baseline.
+                float floor=Math.min(baseZ,farZ);
+                float nextZ=Mth.clamp(Math.max(wantedZ,floor),z,Math.min(farZ,z+.97f*bendLength));
+                float back=nextZ-z;
+                y+=(float)Math.sqrt(Math.max(0,bendLength*bendLength-back*back));
+                z=nextZ;
+                float flare=Mth.clamp(baseX<0?sample.leftFlare():sample.rightFlare(),0,.72f);
+                float x=baseX+sway;
+                if(side==0)x+=baseX*flare*t*t*.25f;
+                else{
+                    // Opposite wing may never cross the centerline, and inner cloth keeps
+                    // its original silhouette while the free outside edge can spread.
+                    x+=side*(1-u)*flare*t*t*.12f;
+                    x=side*Math.max(.015f,side*x);
+                }
+                point.set(x,y,z);
             }
         }
     }

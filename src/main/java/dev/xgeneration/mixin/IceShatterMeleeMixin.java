@@ -3,6 +3,7 @@ package dev.xgeneration.mixin;
 import dev.xgeneration.feral.FangCombat;
 import dev.xgeneration.feral.FangClawRecovery;
 import dev.xgeneration.feral.FangFrenzy;
+import dev.xgeneration.feral.FangProgression;
 import dev.xgeneration.feral.FeralClawSweep;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,28 +32,30 @@ abstract class IceShatterMeleeMixin implements FeralClawSweep.AirAccess {
         xgeneration$actualCharge=charge;
         if(!FangCombat.canSlash(player))return charge;
         xgeneration$prepareFang(player,charge);
-        return xgeneration$clawCount<4?1:charge;
+        return xgeneration$clawCount<FangProgression.comboLimit(player)?1:charge;
     }
 
     @Unique private void xgeneration$prepareFang(Player player,float charge){
+        int limit=FangProgression.comboLimit(player);
         if(charge>=1){
             xgeneration$clawCount=0;
             xgeneration$lastClaw=null;
         }
-        if(charge>=1||xgeneration$clawCount>=4)FangClawRecovery.update(player,xgeneration$clawCount>=4);
+        if(charge>=1||xgeneration$clawCount>=limit)FangClawRecovery.update(player,xgeneration$clawCount>=limit);
     }
 
     @Unique private void xgeneration$advanceFang(Player actor,DamageSource source){
+        int limit=FangProgression.comboLimit(actor);
         xgeneration$clawCount++;
-        if(xgeneration$clawCount==4&&actor instanceof ServerPlayer owner)FangClawRecovery.update(owner,true);
-        xgeneration$lastClaw=xgeneration$clawCount<4?source:null;
+        if(xgeneration$clawCount==limit&&actor instanceof ServerPlayer owner)FangClawRecovery.update(owner,true);
+        xgeneration$lastClaw=xgeneration$clawCount<limit?source:null;
     }
 
     @Redirect(method="attack(Lnet/minecraft/world/entity/Entity;)V",at=@At(value="INVOKE",
         target="Lnet/minecraft/world/entity/Entity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)Z"))
     private boolean xgeneration$shatterPrimaryMelee(Entity target,DamageSource source,float amount) {
         Player actor=(Player)(Object)this;
-        boolean fang=FangCombat.canSlash(actor),chain=fang&&xgeneration$clawCount<4&&target instanceof LivingEntity;
+        boolean fang=FangCombat.canSlash(actor),chain=fang&&xgeneration$clawCount<FangProgression.comboLimit(actor)&&target instanceof LivingEntity;
         var preceding=chain?xgeneration$lastClaw:null;
         var server=actor instanceof ServerPlayer p?p:null;
         FeralClawSweep.Swing swing=null;
@@ -82,7 +85,7 @@ abstract class IceShatterMeleeMixin implements FeralClawSweep.AirAccess {
         boolean fang=FangCombat.canSlash(p);
         float charge=p.getAttackStrengthScale(.5f);
         if(fang)xgeneration$prepareFang(p,charge);
-        boolean chain=fang&&xgeneration$clawCount<4;
+        boolean chain=fang&&xgeneration$clawCount<FangProgression.comboLimit(p);
         var swing=FeralClawSweep.beginAir(p,fang?chain:charge>=.9f);
         if(swing==null)return;
         p.resetAttackStrengthTicker();

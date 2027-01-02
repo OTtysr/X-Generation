@@ -124,7 +124,36 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         imageWidth=330;imageHeight=208;titleLabelX=12;titleLabelY=6;
     }
     @SubscribeEvent public static void setup(FMLClientSetupEvent e){
-        e.enqueueWork(()->MenuScreens.register(Genetics.MENU.get(),GeneScreen::new));
+        e.enqueueWork(()->{
+            MenuScreens.register(Genetics.MENU.get(),GeneScreen::new);
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                Genetics.SERUM.get(),XGeneration.id("fill"),
+                (stack,level,entity,seed)->BloodSyringe.fillLevel(stack));
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                Genetics.ACTIVATOR.get(),XGeneration.id("fill"),
+                (stack,level,entity,seed)->Genetics.activatorPurity(stack)/100.0F);
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                dev.xgeneration.beast.BeastHuman.ANTIDOTE.get(),XGeneration.id("fill"),
+                (stack,level,entity,seed)->dev.xgeneration.beast.BeastHuman.antidoteIntegrity(stack)/100.0F);
+            net.minecraft.client.renderer.item.ItemProperties.register(
+                Genetics.SYRINGE.get(),XGeneration.id("draw"),
+                (stack,level,entity,seed)->BloodSyringe.drawProgress(stack,entity));
+        });
+    }
+    @SubscribeEvent public static void itemColors(net.minecraftforge.client.event.RegisterColorHandlersEvent.Item e){
+        e.register((stack,tint)->tint==0?BloodSyringe.liquidColor(stack):0xFFFFFF,Genetics.SERUM.get());
+        e.register((stack,tint)->tint==0?lerpRgb(0x5B736C,0x36E8D0,Genetics.activatorPurity(stack)/100.0F):0xFFFFFF,
+            Genetics.ACTIVATOR.get());
+        e.register((stack,tint)->tint==0?lerpRgb(0x5A6F8E,0x2D7BE8,dev.xgeneration.beast.BeastHuman.antidoteIntegrity(stack)/100.0F):0xFFFFFF,
+            dev.xgeneration.beast.BeastHuman.ANTIDOTE.get());
+        e.register((stack,tint)->tint==0?0x3B6EE8:0xFFFFFF,dev.xgeneration.beast.BeastHuman.CATALYST.get());
+    }
+    private static int lerpRgb(int a,int b,float t){
+        float f=Math.max(0f,Math.min(1f,t));
+        int r=Math.round(((a>>16)&255)*(1f-f)+((b>>16)&255)*f);
+        int g=Math.round(((a>>8)&255)*(1f-f)+((b>>8)&255)*f);
+        int bl=Math.round((a&255)*(1f-f)+(b&255)*f);
+        return (r<<16)|(g<<8)|bl;
     }
 
     private ItemStack cell(int slot){return menu.getSlot(slot).getItem();}
@@ -231,9 +260,13 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         g.pose().popPose();
     }
     private void graph(GuiGraphics g,GeneAnalysis a,int mx,int my){
+        boolean blood=BloodSyringe.filled(cell(Genetics.LAB_BAY));
         int selected=hovered(a,mx,my);
-        for(var e:a.spine())if(a.alive(e[0])&&a.alive(e[1]))
-            line(g,px(a,e[0]),py(a,e[0]),px(a,e[1]),py(a,e[1]),e[0]<8?0xFF579082:0xFFAC7A5A);
+        for(var e:a.spine())if(a.alive(e[0])&&a.alive(e[1])){
+            int lineColor=blood?GeneAnalysis.BLOOD_FACTOR_DARK[GeneAnalysis.bloodFactorOfNode(e[0])]
+                :(e[0]<8?0xFF579082:0xFFAC7A5A);
+            line(g,px(a,e[0]),py(a,e[0]),px(a,e[1]),py(a,e[1]),lineColor);
+        }
         for(int i=0;i<GeneAnalysis.LINKS;i++){
             var e=a.edge(i);boolean enabled=a.canEdit(i),linked=a.linked(i),repair=a.bypass(i);
             if(!enabled&&!linked)continue;
@@ -248,6 +281,18 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         for(int i=0;i<GeneAnalysis.NODES;i++)if(a.alive(i)){
             int x=px(a,i),y=py(a,i);
             if(selected==GeneAnalysis.REMOVE_BASE+i)drawOutline(g,x-8,y-8,17,17,0xFF426F95);
+            if(blood){
+                int f=GeneAnalysis.bloodFactorOfNode(i);
+                int topColor=GeneAnalysis.BLOOD_FACTOR_LIGHT[f];
+                int botColor=GeneAnalysis.BLOOD_FACTOR_DARK[f];
+                for(int dy=-6;dy<=6;dy++){
+                    int r=(int)Math.sqrt(36-dy*dy);
+                    g.fill(x-r,y+dy,x+r+1,y+dy+1,dy<0?topColor:botColor);
+                }
+                if(i==0)drawOutline(g,x-3,y-3,7,7,INK);
+                else g.fill(x-2,y-2,x+1,y,GeneAnalysis.BLOOD_FACTOR_SPEC[f]);
+                continue;
+            }
             boolean green=i<8;
             int tint=green?0xFF91D5AF:0xFFF0A273;
             for(int dy=-6;dy<=6;dy++){
@@ -304,6 +349,42 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
             return;
         }
         var a=analysis();
+        var blood=cell(Genetics.LAB_BAY);
+        if(BloodSyringe.filled(blood)){
+            boolean scanned=a.scanned()&&!menu.scanning();
+            boolean ready=scanned||BloodSyringe.analyzed(blood);
+            if(menu.scanning())scanBar(g);
+            else button(g,39,30,125,22,msg(a.scanned()?"reset":"scan"),a.scanned()?canRescan(a):canScan(a));
+            if(!scanned)centered(g,msg(menu.scanning()?"scan_status":"start"),10,115,154,TEXT_MUTED);
+            if(scanned){
+                String specimen=String.format(java.util.Locale.ROOT,"%02X-%02X",a.morphology()+1,a.pattern()+1);
+                lineOf(g,msg("specimen_id",specimen),12,183,95,TEXT_MUTED);
+                lineOf(g,msg("segments",a.survivingNodes()),12,193,83,TEXT_PRIMARY);
+            }else lineOf(g,msg("awaiting"),12,183,150,TEXT_MUTED);
+            lineOf(g,msg("water_short",menu.waterMb()*100/Genetics.WATER_CAPACITY),102,185,42,TEXT_MUTED);
+            lineOf(g,msg("donor",blood.getTag().getString("DonorName")),176,31,140,TEXT_PRIMARY);
+            if(!ready){
+                lineOf(g,blood.getHoverName(),176,46,140,TEXT_MUTED);
+            }else{
+                int[] factors=a.effectiveBloodFactors(blood.getTag().getIntArray("Factors"));
+                for(int i=0;i<4;i++){
+                    int y=42+i*11;
+                    int barColor=GeneAnalysis.BLOOD_FACTOR_BAR[i];
+                    g.fill(176,y+1,179,y+7,barColor);
+                    lineOf(g,msg("factor_"+i),181,y,57,factors[i]==0?TEXT_MUTED:TEXT_PRIMARY);
+                    g.fill(240,y+2,290,y+7,0xFFB4C9D9);
+                    int fillW=Math.round(50f*factors[i]/100f);
+                    if(fillW>0)g.fill(240,y+2,240+fillW,y+7,barColor);
+                    String pct=factors[i]+"%";
+                    g.drawString(font,pct,317-font.width(pct),y,factors[i]==0?TEXT_MUTED:TEXT_PRIMARY,false);
+                }
+            }
+            if(menu.brewing())brewBar(g);
+            else if(cell(Genetics.BOTTLE_BAY).is(Genetics.SERUM.get())){
+                button(g,176,88,116,20,msg("serum_ready"),false);
+            }else button(g,176,88,116,20,msg("bottle"),menu.canBottle());
+            return;
+        }
         boolean scanned=raw()&&a.scanned()&&!menu.scanning();
         if(menu.scanning())scanBar(g);
         else button(g,39,30,125,22,msg(a.scanned()?"reset":"scan"),a.scanned()?canRescan(a):canScan(a));
@@ -342,6 +423,8 @@ public final class GeneScreen extends AbstractContainerScreen<Genetics.GeneMenu>
         if(menu.brewing())brewBar(g);
         else if(cell(Genetics.BOTTLE_BAY).is(Genetics.ACTIVATOR.get())){
             button(g,176,88,116,20,msg("brew_ready"),false);
+        }else if(cell(Genetics.BOTTLE_BAY).is(Genetics.SERUM.get())){
+            button(g,176,88,116,20,msg("serum_ready"),false);
         }else button(g,176,88,116,20,msg("bottle"),menu.canBottle());
     }
     private void scanBar(GuiGraphics g){

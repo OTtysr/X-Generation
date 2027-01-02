@@ -28,7 +28,7 @@ public final class RecipeCatalog {
     private RecipeCatalog() {}
 
     public enum Category {
-        ALLOY("alloy"),GENE_EDITOR("gene_editor"),GENE_STORAGE("gene_storage"),IMPLANT("implant"),FOSSIL("fossil");
+        ALLOY("alloy"),GENE_EDITOR("gene_editor"),GENE_STORAGE("gene_storage"),IMPLANT("implant"),FOSSIL("fossil"),KATANA_FORGE("katana_forge");
         private final String path;
         Category(String path){this.path=path;}
         public ResourceLocation id(){return XGeneration.id(path);}
@@ -37,7 +37,8 @@ public final class RecipeCatalog {
             case ALLOY -> AlloyFurnace.FURNACE_ITEM.get();
             case GENE_EDITOR,GENE_STORAGE -> Genetics.BLOCK_ITEM.get();
             case IMPLANT -> ImplantChamber.ITEM.get();
-            case FOSSIL -> GeneSurvey.COLLECTOR.get();
+            case FOSSIL -> GeneSurvey.FOSSIL_ITEM.get();
+            case KATANA_FORGE -> Items.SMITHING_TABLE;
         });}
     }
 
@@ -92,7 +93,7 @@ public final class RecipeCatalog {
                 List.of(new ItemStack(ImplantChamber.ADAMANTIUM.get(),AlloyFurnace.YIELD)),
                 List.of(new FluidStack(Fluids.LAVA,AlloyFurnace.LAVA_CAPACITY)),AlloyFurnace.TIME,0,note("alloy")));
         }
-        rows.add(row(Category.FOSSIL,"collect",List.of(input(stack(GeneSurvey.FOSSIL_ITEM.get())),catalyst(stack(GeneSurvey.COLLECTOR.get()))),
+        rows.add(row(Category.FOSSIL,"collect",List.of(input(stack(GeneSurvey.FOSSIL_ITEM.get()))),
             List.of(stack(GeneSurvey.RAW_SAMPLE.get())),List.of(),0,0,note("fossil")));
         ItemStack raw=stack(GeneSurvey.RAW_SAMPLE.get()),fur=stack(BeastHuman.FUR_SAMPLE.get()),bottle=stack(Items.GLASS_BOTTLE);
         Input sample=new Input(List.of(raw,fur),false);
@@ -130,6 +131,26 @@ public final class RecipeCatalog {
             .sorted(Comparator.comparing(material->String.valueOf(ForgeRegistries.ITEMS.getKey(material.getItem())))).toList();
         if(!materials.isEmpty()) rows.add(row(Category.IMPLANT,"surgery",List.of(new Input(materials,false)),List.of(),
             List.of(new FluidStack(Fluids.WATER,ImplantChamber.CAPACITY)),ImplantChamber.TOTAL_TICKS,ImplantChamber.SURGERY_FE,note("implant")));
+        List<ItemStack> titaniums = ForgeRegistries.ITEMS.getValues().stream().filter(item -> item != Items.AIR)
+            .map(RecipeCatalog::stack).filter(s -> s.is(dev.xgeneration.weapon.KatanaForge.TITANIUM))
+            .sorted(Comparator.comparing(s -> String.valueOf(ForgeRegistries.ITEMS.getKey(s.getItem())))).toList();
+        List<ItemStack> alloys = ForgeRegistries.ITEMS.getValues().stream().filter(item -> item != Items.AIR)
+            .map(RecipeCatalog::stack)
+            .filter(s -> !s.is(dev.xgeneration.weapon.KatanaForge.TITANIUM)
+                && (s.is(dev.xgeneration.weapon.KatanaForge.ALLOYS) || FeralImplants.valid(s)))
+            .sorted(Comparator.comparing(s -> String.valueOf(ForgeRegistries.ITEMS.getKey(s.getItem())))).toList();
+        if (!titaniums.isEmpty() && !alloys.isEmpty()) {
+            rows.add(row(Category.KATANA_FORGE, "blade",
+                List.of(input(stack(dev.xgeneration.weapon.DeadpoolKatana.TEMPLATE.get())),
+                    new Input(titaniums, false), new Input(alloys, false)),
+                List.of(stack(dev.xgeneration.weapon.DeadpoolKatana.BLADE.get())),
+                List.of(), 0, 0, note("katana_blade")));
+        }
+        rows.add(row(Category.KATANA_FORGE, "assemble",
+            List.of(input(stack(dev.xgeneration.weapon.DeadpoolKatana.BLADE.get())),
+                input(stack(dev.xgeneration.weapon.DeadpoolKatana.HILT.get()))),
+            List.of(stack(dev.xgeneration.weapon.DeadpoolKatana.ITEM.get())),
+            List.of(), 0, 0, note("katana_assemble")));
         return List.copyOf(rows);
     }
 

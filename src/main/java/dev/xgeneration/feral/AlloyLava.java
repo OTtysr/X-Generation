@@ -19,15 +19,22 @@ final class AlloyLava {
         return stack!=null && !stack.isEmpty() && stack.getFluid().is(FluidTags.LAVA);
     }
 
+    static boolean isVolcanite(ItemStack stack){
+        return stack!=null && !stack.isEmpty()
+            && AlloyFurnace.VOLCANITE.equals(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem()));
+    }
+
     static boolean acceptsContainer(ItemStack stack){
         if(stack.isEmpty()) return false;
-        if(stack.is(Items.LAVA_BUCKET)) return true;
+        if(stack.is(Items.LAVA_BUCKET) || isVolcanite(stack)) return true;
         var handler=FluidUtil.getFluidHandler(stack.copyWithCount(1)).orElse(null);
         return handler!=null && !simulate(handler,AlloyFurnace.LAVA_BUCKET_MB).isEmpty();
     }
 
     static Transfer drainContainer(ItemStack stack,int room){
         if(stack.isEmpty() || room<=0) return null;
+        // 熔岩护符放入燃料槽后保留物品，持续向熔炉补充岩浆。
+        if(isVolcanite(stack)) return new Transfer(Math.min(AlloyFurnace.LAVA_BUCKET_MB,room),stack);
         // Preserve vanilla's legacy full bucket and empty bucket return, even on a top-up.
         if(stack.is(Items.LAVA_BUCKET)) return new Transfer(AlloyFurnace.LAVA_BUCKET_MB,new ItemStack(Items.BUCKET));
         int limit=Math.min(AlloyFurnace.LAVA_BUCKET_MB,room);

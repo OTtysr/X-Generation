@@ -236,5 +236,40 @@ final class GeneAnalysis {
     static String percent(int basis){
         return basis%100==0?Integer.toString(basis/100):String.format(java.util.Locale.ROOT,"%.2f",basis/100.0);
     }
+    static final int[] BLOOD_FACTOR_BAR={0xFFB83849,0xFF2B8FA3,0xFFD17A22,0xFF7B4AC2};
+    static final int[] BLOOD_FACTOR_LIGHT={0xFFE86676,0xFF56D0E3,0xFFF5B257,0xFFB480F0};
+    static final int[] BLOOD_FACTOR_DARK={0xFFB83849,0xFF2B8FA3,0xFFD17A22,0xFF7B4AC2};
+    static final int[] BLOOD_FACTOR_SPEC={0xFFFFD0D6,0xFFD2FAFF,0xFFFFE7C2,0xFFEAD9FF};
+
+    /** 血液样本中 16 个基因圆球与四种因子的均匀归属（每种因子各 4 颗）：0=自愈、1=感官、2=肌肉强化、3=神经强化。 */
+    static int bloodFactorOfNode(int node){
+        if(node<4)return 0;
+        if(node<8)return 1;
+        if(node<12)return 2;
+        return 3;
+    }
+
+    /** 按当前存活圆球比例实时计算血液样本的四种因子百分比；某因子圆球全部点掉后归零。 */
+    int[] effectiveBloodFactors(int[] baseFactors){
+        int[] out=new int[4];
+        if(baseFactors==null||baseFactors.length<4)return out;
+        if(!scanned()){
+            System.arraycopy(baseFactors,0,out,0,4);
+            return out;
+        }
+        int[] total=new int[4], kept=new int[4];
+        for(int n=0;n<NODES;n++){
+            int f=bloodFactorOfNode(n);
+            total[f]++;
+            if(alive(n))kept[f]++;
+        }
+        for(int f=0;f<4;f++){
+            int base=Math.max(0,baseFactors[f]);
+            if(base==0||kept[f]==0)out[f]=0;
+            else out[f]=Math.max(1,Math.round(base*(kept[f]/(float)total[f])));
+        }
+        return out;
+    }
+
     boolean perfect(){return ready()&&purity()==100&&integrity()==100;}
 }

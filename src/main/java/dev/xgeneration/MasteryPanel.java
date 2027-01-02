@@ -42,7 +42,8 @@ public final class MasteryPanel {
         XGeneration.id("sunspot"),dev.xgeneration.sunspot.SolarFireClient::progress,
         XGeneration.id("iceman"),IceMasteryPanel::progress,
         XGeneration.id("shadowcat"),ShadowcatMasteryPanel::progress,
-        XGeneration.id("nightcrawler"),NightcrawlerMasteryPanel::progress);
+        XGeneration.id("nightcrawler"),NightcrawlerMasteryPanel::progress,
+        XGeneration.id("fang"),dev.xgeneration.feral.FangMasteryPanel::progress);
     private static final int[] COLORS={0xffe8add8,0xffb5c8f9,0xffffdc83};
 
     private MasteryPanel() {}

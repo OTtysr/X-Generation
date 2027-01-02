@@ -329,6 +329,39 @@ public final class SolarFire {
         return sparkingUnlocked(data.getInt(HITS_KEY),data.getInt(KILLS_KEY));
     }
 
+    /** Normalized cumulative mastery, derived solely from authoritative training counters. */
+    public static int heroXp(ServerPlayer p){
+        var data=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        int hits=Mth.clamp(data.getInt(HITS_KEY),0,SPARKING_HIT_GOAL);
+        int kills=Mth.clamp(data.getInt(KILLS_KEY),0,SPARKING_KILL_GOAL);
+        if(mastered(hits,kills)){
+            int hitXp=(hits-HIT_GOAL)*100/(SPARKING_HIT_GOAL-HIT_GOAL);
+            int killXp=(kills-KILL_GOAL)*100/(SPARKING_KILL_GOAL-KILL_GOAL);
+            return 100+Math.min(hitXp,killXp);
+        }
+        return Math.min(hits*100/HIT_GOAL,kills*100/KILL_GOAL);
+    }
+
+    /** Server command adapter. Only training counters are advanced/reset, never solar charge or combat. */
+    public static void setHeroXp(ServerPlayer p,int xp,boolean preserve){
+        xp=Mth.clamp(xp,0,200);
+        var root=p.getPersistentData();
+        var data=root.getCompound(Player.PERSISTED_NBT_TAG);
+        int oldHits=data.getInt(HITS_KEY),oldKills=data.getInt(KILLS_KEY);
+        // Round down to native whole events; the command ledger keeps sub-event XP.
+        // Thus neither tier can unlock a single XP early.
+        int hits=xp<100?xp*HIT_GOAL/100:HIT_GOAL+(xp-100)*(SPARKING_HIT_GOAL-HIT_GOAL)/100;
+        int kills=xp<100?xp*KILL_GOAL/100:KILL_GOAL+(xp-100)*(SPARKING_KILL_GOAL-KILL_GOAL)/100;
+        if(preserve){
+            hits=Math.max(hits,oldHits);
+            kills=Math.max(kills,oldKills);
+        }
+        data.putInt(HITS_KEY,hits);
+        data.putInt(KILLS_KEY,kills);
+        if(!mastered(oldHits,oldKills) && mastered(hits,kills))data.putBoolean(MANUAL_KEY,true);
+        root.put(Player.PERSISTED_NBT_TAG,data);
+        if(SuperpowerUtil.hasSuperpower(p,POWER))syncEnergyNow(p);
+    }
     static boolean tracking(ServerPlayer p){
         var data=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
         return mastered(data.getInt(HITS_KEY),data.getInt(KILLS_KEY)) && !data.getBoolean(MANUAL_KEY);

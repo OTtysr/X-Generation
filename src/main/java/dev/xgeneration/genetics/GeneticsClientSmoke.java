@@ -101,7 +101,7 @@ public final class GeneticsClientSmoke {
         level.setBlockAndUpdate(fossil,GeneSurvey.FOSSIL.get().defaultBlockState());
         magnetoFossil=editor.west(2);
         level.setBlockAndUpdate(magnetoFossil,GeneSurvey.FOSSIL.get().defaultBlockState());
-        p.getInventory().setItem(0,new ItemStack(GeneSurvey.COLLECTOR.get()));
+        p.getInventory().setItem(0,ItemStack.EMPTY);
         p.getInventory().setItem(1,new ItemStack(Genetics.STORAGE.get()));p.getInventory().setItem(2,new ItemStack(Genetics.STORAGE.get()));
         for(var gene:GeneSurvey.Lineage.values()){
             p.getInventory().add(new ItemStack(gene.primary,2));

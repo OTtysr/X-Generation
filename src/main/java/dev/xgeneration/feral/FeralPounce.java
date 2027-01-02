@@ -37,8 +37,10 @@ final class FeralPounce {
     private static final Map<ServerPlayer,Integer> READY=new WeakHashMap<>();
     private record Pending(float yaw,float pitch,int expires,net.minecraft.server.level.ServerLevel level) {}
     private static final Map<ServerPlayer,Pending> PENDING=new WeakHashMap<>();
+    private static final net.minecraft.core.particles.DustParticleOptions BLOOD_BURST =
+        new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.68F, 0.03F, 0.04F), 1.15F);
     private static final net.minecraftforge.network.simple.SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
-        XGeneration.id("feral_pounce"), () -> "3", "3"::equals, "3"::equals);
+        XGeneration.id("feral_pounce"), () -> "4", "4"::equals, "4"::equals);
 
     private static final class Flight {
         final Vec3 start, direction;
@@ -60,6 +62,8 @@ final class FeralPounce {
         CHANNEL.registerMessage(0,Intent.class,Intent::encode,Intent::decode,Intent::handle,
             Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(1,Animation.class,Animation::encode,Animation::decode,Animation::handle,
+            Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2,HitFeedback.class,HitFeedback::encode,HitFeedback::decode,HitFeedback::handle,
             Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         MinecraftForge.EVENT_BUS.addListener(FeralPounce::tick);
     }
@@ -117,7 +121,10 @@ final class FeralPounce {
         boolean metal = !fang && FeralImplants.material(p) != null;
         p.serverLevel().playSound(null, p.blockPosition(),
             metal ? FeralClawVfx.METAL_POUNCE.get() : SoundEvents.PLAYER_ATTACK_SWEEP,
-            SoundSource.PLAYERS, .75f, metal ? 1f : .84f);
+            SoundSource.PLAYERS, .82f, metal ? 1f : .84f);
+        // 起跳瞬间脚下气流爆尘，强化飞扑爆发力
+        p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+            p.getX(), p.getY() + 0.12, p.getZ(), 7, 0.25, 0.05, 0.25, 0.06);
         return true;
     }
 
@@ -233,23 +240,52 @@ final class FeralPounce {
             // Wolverine's original material hooks stay unchanged. Keep the Fang marker through
             // hurt() only, so its ordinary-melee heal doesn't stack with its pounce heal.
             if(!f.fang)FLIGHTS.remove(p);
+            boolean hitLanded = false;
+            boolean metal = !f.fang && FeralImplants.material(p) != null;
             try{
                 if(!MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.player.AttackEntityEvent(p,nearest))){
                     f.resolvingFangHit=f.fang;
                     if(f.fang){
                         int heal=FangFrenzy.pounceHit(p,nearest,p.damageSources().playerAttack(p),9f);
-                        if(heal>0)p.heal(heal);
-                    } else if (nearest.hurt(p.damageSources().playerAttack(p), 4f) && FeralImplants.material(p) != null) {
-                        p.serverLevel().playSound(null, nearest.getX(), nearest.getY(.5), nearest.getZ(),
-                            FeralClawVfx.METAL_IMPACT.get(), SoundSource.PLAYERS, .95f, 1f);
+                        if(heal>0){p.heal(heal); hitLanded = true;}
+                        else if(nearest.hurtTime > 0) hitLanded = true;
+                    } else if (nearest.hurt(p.damageSources().playerAttack(p), 4f)) {
+                        hitLanded = true;
                     }
                     f.resolvingFangHit=false;
                 }
             }finally{
                 FLIGHTS.remove(p); // One hit per activation, including shielded/cancelled hits.
             }
+            if(hitLanded){
+                var sl = p.serverLevel();
+                double hx = nearest.getX(), hy = nearest.getY(0.55), hz = nearest.getZ();
+                // 穿刺/撕裂层次音效：金属利爪带金属刺入声，剑齿虎带野兽低吼，共同叠加重击穿透声
+                if(metal){
+                    sl.playSound(null, hx, hy, hz, FeralClawVfx.METAL_IMPACT.get(), SoundSource.PLAYERS, 1.0f, 0.94f);
+                }
+                sl.playSound(null, hx, hy, hz, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 0.72f, metal ? 1.15f : 0.90f);
+                sl.playSound(null, hx, hy, hz, SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.95f, f.fang ? 0.76f : 0.86f);
+                if(f.fang){
+                    sl.playSound(null, hx, hy, hz, SoundEvents.WOLF_GROWL, SoundSource.PLAYERS, 0.42f, 0.62f);
+                }
+                // 血花、暴击火花与爪痕粒子爆发
+                sl.sendParticles(BLOOD_BURST, hx, hy, hz, 18, 0.24, 0.30, 0.24, 0.14);
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, hx, hy, hz, 14, 0.22, 0.26, 0.22, 0.20);
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK, hx, hy, hz, 1, 0.0, 0.0, 0.0, 0.0);
+                if(metal){
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, hx, hy, hz, 10, 0.20, 0.25, 0.20, 0.18);
+                }
+                // 命中目标产生明显受击顿挫与击退，攻击者获得利爪嵌入后的轻微回弹感
+                Vec3 dir = f.direction;
+                nearest.push(dir.x * 0.42, 0.18, dir.z * 0.42);
+                nearest.hurtMarked = true;
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new HitFeedback(f.fang, metal));
+            }
             Vec3 motion=p.getDeltaMovement();
-            velocity(p,new Vec3(motion.x*.24,Math.min(motion.y,.07),motion.z*.24));
+            velocity(p, hitLanded
+                ? new Vec3(motion.x * 0.12, Math.max(0.11, Math.min(motion.y, 0.14)), motion.z * 0.12)
+                : new Vec3(motion.x * 0.24, Math.min(motion.y, 0.07), motion.z * 0.24));
             return;
         }
         if(endOfRange || p.horizontalCollision || age>3 && (p.onGround() || p.verticalCollision))FLIGHTS.remove(p);
@@ -293,6 +329,15 @@ final class FeralPounce {
         static void handle(Animation m,java.util.function.Supplier<NetworkEvent.Context> supplier){
             var ctx=supplier.get();
             ctx.enqueueWork(()->FeralCombatClient.pounce(m.entity,m.pitch,m.fang));
+            ctx.setPacketHandled(true);
+        }
+    }
+    private record HitFeedback(boolean fang,boolean metal) {
+        void encode(FriendlyByteBuf b){b.writeBoolean(fang);b.writeBoolean(metal);}
+        static HitFeedback decode(FriendlyByteBuf b){return new HitFeedback(b.readBoolean(),b.readBoolean());}
+        static void handle(HitFeedback m,java.util.function.Supplier<NetworkEvent.Context> supplier){
+            var ctx=supplier.get();
+            ctx.enqueueWork(()->FeralCombatClient.pounceImpact(m.fang,m.metal));
             ctx.setPacketHandled(true);
         }
     }

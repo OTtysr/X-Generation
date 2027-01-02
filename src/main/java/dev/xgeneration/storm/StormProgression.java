@@ -76,6 +76,61 @@ public final class StormProgression {
                 stats.getDouble(OVERLOAD),stats.getBoolean(SPARKING));
     }
 
+    /** Cumulative, native mastery XP for the administrative hero XP command. */
+    public static int heroXp(ServerPlayer p) {
+        return cumulativeXp(progress(p));
+    }
+
+    static int cumulativeXp(Progress current) {
+        if (current.complete()) {
+            if (current.sparkingUnlocked) return 200;
+            return 100+(int)Math.floor(current.overload*100.0/OVERLOAD_POINTS);
+        }
+        // All three challenges are required: do not average away a missing challenge.
+        return Math.min(current.flight*100/FLIGHT_TICKS,
+                Math.min(current.wind*100/WIND_HITS,current.lightning*100/LIGHTNING_HITS));
+    }
+
+    /**
+     * Map the command onto real saved counters, not a second mastery system. An additive
+     * award must not erase progress the player has already earned in another challenge.
+     * Exact awards permit administrative demotion. Mastery itself never starts Sparking.
+     */
+    public static void setHeroXp(ServerPlayer p,int xp,boolean preserve) {
+        if (p==null) return;
+        Progress before=progress(p);
+        int target=Mth.clamp(xp,0,200);
+        if (preserve) target=Math.max(target,cumulativeXp(before));
+        int first=Math.min(100,target);
+        // Ceiling keeps each discrete challenge at or above the requested XP. The
+        // 1800-tick flight meter can represent each exact first-stage percentage.
+        int flight=(first*FLIGHT_TICKS+99)/100;
+        int wind=(first*WIND_HITS+99)/100;
+        int lightning=(first*LIGHTNING_HITS+99)/100;
+        boolean unlocked=target==200;
+        double overload=target>=100 && !unlocked ? (target-100)*OVERLOAD_POINTS/100.0 : 0;
+        if (preserve) {
+            flight=Math.max(flight,before.flight);
+            wind=Math.max(wind,before.wind);
+            lightning=Math.max(lightning,before.lightning);
+            // Lv3 players can still charge a repeat Sparking cycle; don't erase it on add.
+            if (before.complete() && (!unlocked || before.sparkingUnlocked))
+                overload=Math.max(overload,before.overload);
+        }
+        var root=p.getPersistentData();
+        CompoundTag persisted=root.getCompound(Player.PERSISTED_NBT_TAG),stats=persisted.getCompound(KEY);
+        stats.putInt(FLIGHT,flight);
+        stats.putInt(WIND,wind);
+        stats.putInt(LIGHTNING,lightning);
+        stats.putBoolean(SPARKING,unlocked);
+        if (overload>0) stats.putDouble(OVERLOAD,overload);
+        else stats.remove(OVERLOAD);
+        persisted.put(KEY,stats);
+        root.put(Player.PERSISTED_NBT_TAG,persisted);
+        Session session=SESSIONS.get(p);
+        if (session!=null) session.sent=null; // refresh through the normal owner packet next tick
+    }
+
     private static Progress checked(int flight,int wind,int lightning,double overload,boolean unlocked) {
         boolean eligible=flight>=FLIGHT_TICKS && wind>=WIND_HITS && lightning>=LIGHTNING_HITS;
         double safe=eligible && Double.isFinite(overload) && overload>=0 && overload<OVERLOAD_POINTS ? overload : 0;
