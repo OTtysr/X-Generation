@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/deflect_spark_burst",
+  "durationTicks": 6,
+  "roots": [
+    {
+      "node": "sparks",
+      "offsetTicks": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sparks",
+      "kind": "emit",
+      "backend": "minecraft:particles",
+      "resource": "minecraft:electric_spark",
+      "anchor": {
+        "space": "socket",
+        "socket": "right_hand"
+      },
+      "durationTicks": 4,
+      "intervalTicks": 1,
+      "particleLifeTicks": 8,
+      "distribution": {
+        "shape": "cone",
+        "length": 0.5,
+        "angleDegrees": 42
+      },
+      "offset": [
+        0,
+        0.1,
+        -0.4
+      ],
+      "velocity": [
+        0,
+        0.08,
+        -0.1
+      ],
+      "speed": 0.25,
+      "count": [
+        {
+          "tick": 0,
+          "value": 10
+        },
+        {
+          "tick": 3,
+          "value": 3
+        }
+      ],
+      "size": [
+        {
+          "tick": 0,
+          "value": 0.85
+        }
+      ],
+      "opacity": [
+        {
+          "tick": 0,
+          "value": 1.0
+        }
+      ],
+      "color": [
+        {
+          "tick": 0,
+          "value": [
+            1.0,
+            0.88,
+            0.42
+          ]
+        }
+      ]
+    }
+  ]
+}

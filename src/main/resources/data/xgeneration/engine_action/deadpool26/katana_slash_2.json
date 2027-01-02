@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_slash_2",
+  "durationTicks": 10,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:katana_combo",
+    "xgeneration:melee"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/katana_slash_2",
+      "startTick": 0,
+      "endTick": 10,
+      "clipStart": 0.0,
+      "clipEnd": 0.5,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "all",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_slash_2_start"
+    },
+    {
+      "tick": 3,
+      "kind": "sound",
+      "id": "minecraft:entity.player.attack.sweep",
+      "socket": "left_hand",
+      "volume": 0.75,
+      "pitch": 1.22
+    },
+    {
+      "tick": 10,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_slash_2_end"
+    }
+  ],
+  "colliders": [
+    {
+      "id": "slash_2_arc",
+      "bone": "root",
+      "role": "hit",
+      "startTick": 3,
+      "endTick": 7,
+      "shape": "box",
+      "center": [
+        0.0,
+        10.0,
+        -20.0
+      ],
+      "halfExtents": [
+        16.5,
+        13.0,
+        16.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "left_blade_arc",
+      "bone": "left_hand",
+      "role": "hit",
+      "startTick": 3,
+      "endTick": 7,
+      "shape": "box",
+      "center": [
+        0.0,
+        6.0,
+        -12.0
+      ],
+      "halfExtents": [
+        9.5,
+        9.5,
+        14.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

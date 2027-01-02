@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_cross_cleave",
+  "durationTicks": 8,
+  "roots": [
+    {
+      "node": "cleave_ring",
+      "offsetTicks": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cleave_ring",
+      "kind": "emit",
+      "backend": "minecraft:particles",
+      "resource": "minecraft:crit",
+      "anchor": {
+        "space": "model"
+      },
+      "durationTicks": 6,
+      "intervalTicks": 1,
+      "particleLifeTicks": 8,
+      "distribution": {
+        "shape": "ring",
+        "radius": 0.95
+      },
+      "offset": [
+        0,
+        1.0,
+        -0.3
+      ],
+      "velocity": [
+        0,
+        0.06,
+        0
+      ],
+      "speed": 0.22,
+      "count": [
+        {
+          "tick": 0,
+          "value": 12
+        },
+        {
+          "tick": 5,
+          "value": 4
+        }
+      ],
+      "size": [
+        {
+          "tick": 0,
+          "value": 1.2
+        }
+      ],
+      "opacity": [
+        {
+          "tick": 0,
+          "value": 1.0
+        },
+        {
+          "tick": 5,
+          "value": 0.15
+        }
+      ],
+      "color": [
+        {
+          "tick": 0,
+          "value": [
+            0.95,
+            0.16,
+            0.2
+          ]
+        },
+        {
+          "tick": 5,
+          "value": [
+            1.0,
+            0.95,
+            0.96
+          ]
+        }
+      ]
+    }
+  ]
+}

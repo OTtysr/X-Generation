@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/dual_pistol_reload",
+  "durationTicks": 20,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:reload"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/dual_pistol_reload",
+      "startTick": 0,
+      "endTick": 20,
+      "clipStart": 0.0,
+      "clipEnd": 1.0,
+      "blendInTicks": 2,
+      "blendOutTicks": 2,
+      "mask": "upper",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_reload_start"
+    },
+    {
+      "tick": 14,
+      "kind": "sound",
+      "id": "minecraft:block.iron_trapdoor.close",
+      "socket": "right_hand",
+      "volume": 0.55,
+      "pitch": 1.65
+    },
+    {
+      "tick": 20,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_reload_end"
+    }
+  ],
+  "colliders": []
+}

@@ -137,6 +137,21 @@ public final class DeadpoolKatana {
         InteractionHand hand = handForPhysicalSide(player, physicalRight);
         if (!isKatana(player.getItemInHand(hand))) return;
 
+        // XG ModEngine 0.26.0: route Deadpool's katana strikes through the authoritative
+        // GAS AbilityController + Flow v2 cutAt combo + server bone-OBB hit frames.
+        if (Deadpool.powered(player)) {
+            long now = player.level().getGameTime();
+            if (isDualWielding(player)) {
+                player.getPersistentData().putLong(DEFLECT_UNTIL_KEY, now + DeadpoolKatanaFeel.DEFLECT_WINDOW_TICKS);
+            }
+            dev.xgeneration.deadpool.engine.DeadpoolEngine.handleClientIntent(
+                player,
+                dev.xgeneration.deadpool.engine.DeadpoolKit.ABILITY_KATANA_COMBO,
+                dev.xgengine.ability.AbilityController.Input.PRESS
+            );
+            return;
+        }
+
         long now = player.level().getGameTime();
         CompoundTag data = player.getPersistentData();
         String handKey = physicalRight ? NEXT_RIGHT_KEY : NEXT_LEFT_KEY;
@@ -270,6 +285,12 @@ public final class DeadpoolKatana {
      */
     public static boolean tryDeflectBullet(LivingEntity target, Vec3 shooterOrigin, Vec3 hitPos) {
         if (!(target instanceof ServerPlayer defender) || !defender.isAlive() || defender.isSpectator()) return false;
+        // 1. Authoritative 0.26.0 GUARD OBB check (also sets deadpool_deflect_parried for cutAt riposte!).
+        if (dev.xgeneration.deadpool.engine.DeadpoolEngine.tryDeflectWithGuardObb(defender, hitPos)) {
+            Vec3 sparkAt = hitPos != null ? hitPos : defender.getEyePosition().add(defender.getViewVector(1.0F).scale(0.8));
+            spawnDeflectFx(defender, sparkAt);
+            return true;
+        }
         long now = defender.level().getGameTime();
         boolean inWindow = now <= defender.getPersistentData().getLong(DEFLECT_UNTIL_KEY);
         Vec3 look = defender.getViewVector(1.0F);

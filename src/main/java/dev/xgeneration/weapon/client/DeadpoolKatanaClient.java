@@ -114,9 +114,6 @@ public final class DeadpoolKatanaClient {
             return;
         }
         recordEntitySwing(entityId, physicalRight, comboStep, now);
-        if (mc.level != null && mc.level.getEntity(entityId) instanceof Player p) {
-            spawnTrail(p, physicalRight, comboStep, now);
-        }
     }
 
     private static void recordEntitySwing(int entityId, boolean physicalRight, int comboStep, long now) {
@@ -172,8 +169,11 @@ public final class DeadpoolKatanaClient {
             ? 1000L : (long) Math.max(0.0, Math.floor(WeaponMotion.ticksSince(lastSwingNanos, now)));
         sustainedFatigue = DeadpoolKatanaFeel.nextFatigue(sustainedFatigue, elapsedTicks);
         int weight = KatanaForge.weight(player.getItemInHand(DeadpoolKatana.handForPhysicalSide(player, physicalRight)));
-        int handCd = DeadpoolKatanaFeel.handCooldownTicks(sustainedFatigue, weight);
-        int crossCd = DeadpoolKatanaFeel.crossHandStaggerTicks(sustainedFatigue, weight);
+        boolean engineDriven = dev.xgeneration.deadpool.Deadpool.powered(player);
+        // 死侍 0.26.0 引擎由服务端 Flow v2 cutAt 权威控制连招节拍，客户端保持轻快 4t 缓冲发送，
+        // 避免旧版 14t 疲劳冷却在第四段后卡断无限连招输入窗口。
+        int handCd = engineDriven ? 4 : DeadpoolKatanaFeel.handCooldownTicks(sustainedFatigue, weight);
+        int crossCd = engineDriven ? 3 : DeadpoolKatanaFeel.crossHandStaggerTicks(sustainedFatigue, weight);
         int combo;
         if (physicalRight) {
             double since = WeaponMotion.ticksSince(rightSwingNanos, now);
@@ -197,7 +197,6 @@ public final class DeadpoolKatanaClient {
         lastSwingRight = physicalRight;
 
         recordEntitySwing(player.getId(), physicalRight, combo, now);
-        spawnTrail(player, physicalRight, combo, now);
         DeadpoolKatanaNet.sendSlash(physicalRight, combo);
     }
 

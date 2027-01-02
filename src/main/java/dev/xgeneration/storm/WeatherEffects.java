@@ -206,7 +206,7 @@ public final class WeatherEffects {
 
     private static void hurt(LivingEntity e,ResourceKey<DamageType> key,float points) {
         var type=e.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(key);
-        var access=(dev.xgeneration.mixin.StormDamageAccessor)e;
+        var access=(dev.xgeneration.forge.mixin.StormDamageAccessor)e;
         int cooldown=e.invulnerableTime;
         float previous=access.xgeneration$getPreviousHit();
         try {

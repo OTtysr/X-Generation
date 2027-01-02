@@ -28,6 +28,13 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.xgeneration]]
+modId="xgengine"
+mandatory=true
+versionRange="[0.26.0,0.27)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.xgeneration]]
 modId="palladium"
 mandatory=true
 versionRange="[4.5.0,)"

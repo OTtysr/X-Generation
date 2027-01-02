@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/fast_heal",
+  "ability": "xgeneration:deadpool26/fast_heal",
+  "priority": 30,
+  "canPreempt": true,
+  "interruptible": true,
+  "requiredTags": [],
+  "blockedTags": [
+    "xgeneration:deadpool_downed"
+  ],
+  "activeTags": [
+    "xgeneration:deadpool_heal_active"
+  ]
+}

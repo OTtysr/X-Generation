@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "id": "xgeneration:deadpool26/dual_gun_burst",
+  "ability": "xgeneration:deadpool26/dual_gun_burst",
+  "phases": [
+    {
+      "phase": "fire",
+      "defaultNext": null,
+      "rules": [
+        {
+          "next": "reload",
+          "cutAt": 2,
+          "requiredTags": [
+            "xgeneration:deadpool_request_reload"
+          ]
+        },
+        {
+          "next": "reload",
+          "requiredTags": [
+            "xgeneration:deadpool_request_reload"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "reload",
+      "defaultNext": null,
+      "rules": []
+    }
+  ]
+}

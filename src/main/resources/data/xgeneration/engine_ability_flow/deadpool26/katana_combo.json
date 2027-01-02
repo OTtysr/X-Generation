@@ -1,0 +1,86 @@
+{
+  "format": 2,
+  "id": "xgeneration:deadpool26/katana_combo",
+  "ability": "xgeneration:deadpool26/katana_combo",
+  "phases": [
+    {
+      "phase": "slash_1",
+      "defaultNext": "recover",
+      "rules": [
+        {
+          "next": "slash_2",
+          "cutAt": 6,
+          "pressWindow": {
+            "from": 1,
+            "to": 5
+          }
+        },
+        {
+          "next": "slash_2",
+          "pressWindow": {
+            "from": 6,
+            "to": 9
+          }
+        }
+      ]
+    },
+    {
+      "phase": "slash_2",
+      "defaultNext": "recover",
+      "rules": [
+        {
+          "next": "slash_3",
+          "cutAt": 6,
+          "pressWindow": {
+            "from": 1,
+            "to": 5
+          }
+        },
+        {
+          "next": "slash_3",
+          "pressWindow": {
+            "from": 6,
+            "to": 9
+          }
+        }
+      ]
+    },
+    {
+      "phase": "slash_3",
+      "defaultNext": "recover",
+      "rules": [
+        {
+          "next": "finisher",
+          "cutAt": 8,
+          "requiredTags": [
+            "xgeneration:deadpool_dual_katana"
+          ],
+          "pressWindow": {
+            "from": 2,
+            "to": 7
+          }
+        },
+        {
+          "next": "finisher",
+          "requiredTags": [
+            "xgeneration:deadpool_dual_katana"
+          ],
+          "pressWindow": {
+            "from": 8,
+            "to": 11
+          }
+        }
+      ]
+    },
+    {
+      "phase": "finisher",
+      "defaultNext": null,
+      "rules": []
+    },
+    {
+      "phase": "recover",
+      "defaultNext": null,
+      "rules": []
+    }
+  ]
+}

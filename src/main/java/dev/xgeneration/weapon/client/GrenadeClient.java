@@ -278,13 +278,12 @@ public final class GrenadeClient {
             ModelPart ring = ringBone;
             if (lever != null) lever.zRot = lever.getInitialPose().zRot + LEVER_POP_RADIANS;
             if (ring != null) ring.x = ring.getInitialPose().x + RING_PULL_PIXELS;
-            Vec3 vel = entity.getDeltaMovement();
-            float speed = (float) Math.min(1.0, vel.length() / 0.6);
-            float spin = (entity.tickCount + partialTick) * (10.0F + 28.0F * speed);
+            float spin = entity.interpolatedSpinDeg(partialTick);
+            float tilt = entity.interpolatedTiltDeg(partialTick);
             pose.pushPose();
             pose.translate(0.0, 0.20, 0.0);
             pose.mulPose(Axis.YP.rotationDegrees(spin));
-            pose.mulPose(Axis.XP.rotationDegrees(Math.min(25.0F, (float) vel.length() * 45.0F)));
+            pose.mulPose(Axis.XP.rotationDegrees(tilt));
             pose.scale(ENTITY_SCALE, -ENTITY_SCALE, ENTITY_SCALE);
             pose.translate(-CENTER_X, -CENTER_Y, -CENTER_Z);
             root.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(TEX)), packedLight, OverlayTexture.NO_OVERLAY);

@@ -6,7 +6,7 @@ import dev.xgeneration.XGeneration;
 import java.util.Map;
 import dev.xgeneration.iceman.IceStatus;
 import dev.xgeneration.iceman.Iceman;
-import dev.xgeneration.mixin.VanillaHandInvoker;
+import dev.xgeneration.forge.mixin.VanillaHandInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;

@@ -28,6 +28,10 @@ public final class GrenadeEntity extends Entity {
     private int fuseTicks;
     private boolean exploded;
     private int bounceCooldown;
+    private float prevSpinDeg;
+    private float spinDeg;
+    private float prevTiltDeg;
+    private float tiltDeg;
     @Nullable
     private UUID ownerUuid;
 
@@ -46,9 +50,40 @@ public final class GrenadeEntity extends Entity {
 
     /** 以视线方向投出（带上抛补偿）。 */
     public void launch(Vec3 look) {
+        launch(look, Vec3.ZERO);
+    }
+
+    /** 以视线方向投出并继承投掷者部分水平移速，跑动投掷更跟手。 */
+    public void launch(Vec3 look, Vec3 shooterVel) {
         Vec3 dir = look.lengthSqr() > 1e-6 ? look.normalize() : new Vec3(0.0, 0.0, 1.0);
-        setDeltaMovement(dir.x * GrenadeFeel.THROW_SPEED, dir.y * GrenadeFeel.THROW_SPEED + GrenadeFeel.THROW_UP_BIAS,
-            dir.z * GrenadeFeel.THROW_SPEED);
+        Vec3 carry = shooterVel == null ? Vec3.ZERO : new Vec3(shooterVel.x * 0.35, Math.max(0.0, shooterVel.y) * 0.15, shooterVel.z * 0.35);
+        setDeltaMovement(
+            dir.x * GrenadeFeel.THROW_SPEED + carry.x,
+            dir.y * GrenadeFeel.THROW_SPEED + GrenadeFeel.THROW_UP_BIAS + carry.y,
+            dir.z * GrenadeFeel.THROW_SPEED + carry.z);
+    }
+
+    public float interpolatedSpinDeg(float partialTick) {
+        return net.minecraft.util.Mth.lerp(partialTick, prevSpinDeg, spinDeg);
+    }
+
+    public float interpolatedTiltDeg(float partialTick) {
+        return net.minecraft.util.Mth.lerp(partialTick, prevTiltDeg, tiltDeg);
+    }
+
+    /** 平滑吸收服务端位置同步，避免覆盖客户端连续抛物线预测产生 10Hz 顿挫。 */
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int lerpSteps, boolean teleport) {
+        Vec3 current = position();
+        double distSqr = current.distanceToSqr(x, y, z);
+        if (teleport || distSqr > 0.36) {
+            setPos(x, y, z);
+        } else if (distSqr > 1.0E-4) {
+            setPos(
+                net.minecraft.util.Mth.lerp(0.35, current.x, x),
+                net.minecraft.util.Mth.lerp(0.35, current.y, y),
+                net.minecraft.util.Mth.lerp(0.35, current.z, z));
+        }
     }
 
     public int fuseTicks() {
@@ -73,7 +108,16 @@ public final class GrenadeEntity extends Entity {
     public void tick() {
         super.tick();
         if (level().isClientSide) {
-            // 客户端引信火花与烟雾轨迹（仅视觉）。
+            // 客户端同步跑同一套物理步进，保证 60/144fps 帧间插值丝滑无顿挫。
+            stepPhysics(false);
+            Vec3 v = getDeltaMovement();
+            double spd = v.length();
+            prevSpinDeg = spinDeg;
+            prevTiltDeg = tiltDeg;
+            if (spd > GrenadeFeel.STOP_SPEED) {
+                spinDeg = (spinDeg + (float) Math.min(34.0, 6.0 + spd * 34.0)) % 360.0F;
+                tiltDeg = (tiltDeg + (float) Math.min(28.0, spd * 26.0)) % 360.0F;
+            }
             if (tickCount % 2 == 0) {
                 level().addParticle(ParticleTypes.SMOKE, getX(), getY() + 0.28, getZ(),
                     (random.nextDouble() - 0.5) * 0.02, 0.035, (random.nextDouble() - 0.5) * 0.02);
@@ -95,7 +139,10 @@ public final class GrenadeEntity extends Entity {
             return;
         }
         if (bounceCooldown > 0) bounceCooldown--;
+        stepPhysics(true);
+    }
 
+    private void stepPhysics(boolean serverSide) {
         Vec3 vel = getDeltaMovement();
         vel = new Vec3(vel.x * GrenadeFeel.AIR_DRAG, vel.y * GrenadeFeel.AIR_DRAG - GrenadeFeel.GRAVITY,
             vel.z * GrenadeFeel.AIR_DRAG);
@@ -147,7 +194,7 @@ public final class GrenadeEntity extends Entity {
             if (vy < 0.0) vy = 0.0;
         }
         setDeltaMovement(vx, vy, vz);
-        if (bounced && bounceCooldown <= 0) {
+        if (serverSide && bounced && bounceCooldown <= 0) {
             bounceCooldown = 3;
             double impact = Math.abs(dy - vel.y);
             float volume = (float) Math.max(0.18, Math.min(0.85, 0.25 + impact * 0.9));

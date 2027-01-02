@@ -55,41 +55,57 @@ public final class GrenadeViewmodel {
         boolean visible = true;
 
         if (throwElapsed >= 0.0 && throwElapsed < GrenadeFeel.THROW_ANIM_TICKS) {
+            // 阶段关键锚点统一提取，保证 1→2→3→4 四段首尾连续无坐标跳变。
+            float pinX = tx - 0.05F;
+            float pinY = ty + 0.06F;
+            float pinZ = tz - 0.03F;
+            float pinRz = rz - 10.0F;
+
+            float windX = tx + 0.12F;
+            float windY = ty + 0.10F;
+            float windZ = tz + 0.10F;
+            float windRx = rx - 18.0F;
+            float windRy = ry + 18.0F;
+            float windRz = rz + 16.0F;
+
             if (throwElapsed < GrenadeFeel.THROW_PIN_END) {
                 // 阶段 1：拔保险环——手雷微微抬向镜头，拉环后拉、保险柄弹开。
                 float p = smooth((float) (throwElapsed / GrenadeFeel.THROW_PIN_END));
-                tx -= 0.05F * p;
-                ty += 0.06F * p;
-                tz -= 0.03F * p;
-                rz -= 10.0F * p;
+                tx = lerp(tx, pinX, p);
+                ty = lerp(ty, pinY, p);
+                tz = lerp(tz, pinZ, p);
+                rz = lerp(rz, pinRz, p);
                 ringPull = smooth(clamp01((float) ((throwElapsed - 0.4) / 3.2)));
                 leverPop = smooth(clamp01((float) ((throwElapsed - 1.0) / 2.8)));
             } else if (throwElapsed < GrenadeFeel.THROW_WINDUP_END) {
-                // 阶段 2：后摆蓄力——手雷向右后上方收回。
+                // 阶段 2：后摆蓄力——从拔环终点平滑拉向右后上方。
                 float p = smooth((float) ((throwElapsed - GrenadeFeel.THROW_PIN_END)
                     / (GrenadeFeel.THROW_WINDUP_END - GrenadeFeel.THROW_PIN_END)));
+                ringPull = 1.0F;
                 leverPop = 1.0F;
-                tx += 0.12F * p;
-                ty += 0.10F * p;
-                tz += 0.10F * p;
-                rx -= 18.0F * p;
-                ry += 18.0F * p;
-                rz += 16.0F * p;
+                tx = lerp(pinX, windX, p);
+                ty = lerp(pinY, windY, p);
+                tz = lerp(pinZ, windZ, p);
+                rx = lerp(rx, windRx, p);
+                ry = lerp(ry, windRy, p);
+                rz = lerp(pinRz, windRz, p);
             } else if (throwElapsed < GrenadeFeel.THROW_RELEASE_END) {
-                // 阶段 3：前挥投出——手雷向前下方甩出并快速自转。
-                float p = smooth((float) ((throwElapsed - GrenadeFeel.THROW_WINDUP_END)
+                // 阶段 3：前挥投出——从后摆顶点利落甩臂前抛（ease-out 爆发感）。
+                float raw = clamp01((float) ((throwElapsed - GrenadeFeel.THROW_WINDUP_END)
                     / (GrenadeFeel.THROW_RELEASE_END - GrenadeFeel.THROW_WINDUP_END)));
+                float p = 1.0F - (1.0F - raw) * (1.0F - raw);
+                ringPull = 1.0F;
                 leverPop = 1.0F;
-                tx = lerp(tx + 0.12F, 0.16F, p);
-                ty = lerp(ty + 0.10F, -0.02F, p);
-                tz = lerp(tz + 0.10F, -0.90F, p);
-                rx = lerp(-18.0F, 55.0F, p);
-                ry = lerp(ry + 18.0F, -16.0F, p);
-                rz = lerp(16.0F, -22.0F, p);
-                visible = p < 0.88F;
+                tx = lerp(windX, 0.16F, p);
+                ty = lerp(windY, -0.02F, p);
+                tz = lerp(windZ, -0.90F, p);
+                rx = lerp(windRx, 55.0F, p);
+                ry = lerp(windRy, -16.0F, p);
+                rz = lerp(windRz, -22.0F, p);
+                visible = raw < 0.72F;
             } else {
-                // 阶段 4：收手跟随——手雷已离手，手向右下回收。
-                float p = clamp01((float) ((throwElapsed - GrenadeFeel.THROW_RELEASE_END)
+                // 阶段 4：收手跟随——手雷已离手，等待冷却后自然回位。
+                float p = smooth((float) ((throwElapsed - GrenadeFeel.THROW_RELEASE_END)
                     / (GrenadeFeel.THROW_ANIM_TICKS - GrenadeFeel.THROW_RELEASE_END)));
                 leverPop = 1.0F;
                 float e = 1.0F - p;

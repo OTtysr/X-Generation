@@ -1,0 +1,31 @@
+{
+  "format": 2,
+  "id": "xgeneration:deadpool26/katana_deflect",
+  "ability": "xgeneration:deadpool26/katana_deflect",
+  "phases": [
+    {
+      "phase": "guard",
+      "defaultNext": null,
+      "rules": [
+        {
+          "next": "riposte",
+          "cutAt": 5,
+          "requiredTags": [
+            "xgeneration:deadpool_deflect_parried"
+          ]
+        },
+        {
+          "next": "riposte",
+          "requiredTags": [
+            "xgeneration:deadpool_deflect_parried"
+          ]
+        }
+      ]
+    },
+    {
+      "phase": "riposte",
+      "defaultNext": null,
+      "rules": []
+    }
+  ]
+}

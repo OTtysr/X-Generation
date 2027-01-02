@@ -1,0 +1,85 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/alex",
+  "poseMode": "adaptive",
+  "profile": "alex",
+  "sampleRateHz": 20,
+  "horizonsTicks": [
+    3,
+    6,
+    10
+  ],
+  "weights": {
+    "position": 1.0,
+    "velocity": 0.35,
+    "trajectoryPosition": 32.0,
+    "trajectoryFacing": 2.0
+  },
+  "normalization": {
+    "mode": "zscore",
+    "minStdDev": 0.02
+  },
+  "clips": [
+    {
+      "clip": "xgeneration:deadpool26/idle",
+      "trajectory": "xgeneration:deadpool26/idle_path",
+      "tags": [
+        "xgeneration:ground",
+        "xgeneration:idle"
+      ]
+    },
+    {
+      "clip": "xgeneration:deadpool26/walk",
+      "trajectory": "xgeneration:deadpool26/walk_path",
+      "tags": [
+        "xgeneration:ground",
+        "xgeneration:walk",
+        "xgeneration:gait"
+      ]
+    },
+    {
+      "clip": "xgeneration:deadpool26/run",
+      "trajectory": "xgeneration:deadpool26/run_path",
+      "tags": [
+        "xgeneration:ground",
+        "xgeneration:run",
+        "xgeneration:gait"
+      ]
+    },
+    {
+      "clip": "xgeneration:deadpool26/backward",
+      "trajectory": "xgeneration:deadpool26/backward_path",
+      "tags": [
+        "xgeneration:ground",
+        "xgeneration:backward",
+        "xgeneration:gait"
+      ]
+    },
+    {
+      "clip": "xgeneration:deadpool26/strafe_left",
+      "trajectory": "xgeneration:deadpool26/strafe_left_path",
+      "tags": [
+        "xgeneration:ground",
+        "xgeneration:strafe_left",
+        "xgeneration:gait"
+      ]
+    },
+    {
+      "clip": "xgeneration:deadpool26/strafe_right",
+      "trajectory": "xgeneration:deadpool26/strafe_right_path",
+      "tags": [
+        "xgeneration:ground",
+        "xgeneration:strafe_right",
+        "xgeneration:gait"
+      ]
+    },
+    {
+      "clip": "xgeneration:deadpool26/crouch_idle",
+      "trajectory": "xgeneration:deadpool26/crouch_idle_path",
+      "tags": [
+        "xgeneration:ground",
+        "xgeneration:crouch"
+      ]
+    }
+  ]
+}

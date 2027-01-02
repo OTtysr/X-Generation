@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/rack_reach_back",
+  "durationTicks": 8,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:rack"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/rack_reach_back",
+      "startTick": 0,
+      "endTick": 8,
+      "clipStart": 0.0,
+      "clipEnd": 0.4,
+      "blendInTicks": 1,
+      "blendOutTicks": 2,
+      "mask": "upper",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_rack_back_start"
+    },
+    {
+      "tick": 3,
+      "kind": "sound",
+      "id": "minecraft:item.bundle.remove_one",
+      "socket": "right_hand",
+      "volume": 0.7,
+      "pitch": 1.25
+    },
+    {
+      "tick": 8,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_rack_back_end"
+    }
+  ],
+  "colliders": []
+}

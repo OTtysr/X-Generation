@@ -1,7 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "package": "dev.xgeneration.mixin",
+  "package": "dev.xgeneration.forge.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "xgeneration.refmap.json",
   "mixins": [
@@ -54,7 +54,6 @@
     "FeralAttackPoseMixin",
     "IceSprayPoseMixin",
     "WeaponThirdPersonMixin",
-    "CaptainSkinMixin",
     "VanillaHandInvoker",
     "ColossusSkinMixin",
     "ColossusScaleMixin",

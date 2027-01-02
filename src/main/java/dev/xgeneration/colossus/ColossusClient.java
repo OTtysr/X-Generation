@@ -190,7 +190,7 @@ public final class ColossusClient {
     }
     private static void firstPersonGuard(RenderHandEvent e,Minecraft mc,float amount){
         var stack=e.getPoseStack();
-        var renderer=(dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
+        var renderer=(dev.xgeneration.forge.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
         e.setCanceled(true);
         for(var arm:HumanoidArm.values()){
             int side=arm==HumanoidArm.RIGHT?1:-1;
@@ -228,7 +228,7 @@ public final class ColossusClient {
             stack.mulPose(Axis.XP.rotationDegrees(13*wind-27*drive));
             stack.mulPose(Axis.YP.rotationDegrees(side*(12*wind-16*drive)));
             stack.translate(-side*.66,.62,.77);
-            ((dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer()).xgeneration$renderPlayerArm(
+            ((dev.xgeneration.forge.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer()).xgeneration$renderPlayerArm(
                 stack,e.getMultiBufferSource(),e.getPackedLight(),e.getEquipProgress(),0,p.getMainArm());
         }finally{stack.popPose();}
     }

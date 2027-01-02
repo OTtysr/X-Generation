@@ -176,9 +176,9 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
             return scale * (stack.is(RackItems.KATANAS) ? .48F : .34F);
         }
         if (preference == DeadpoolRack.SlotPreference.GRENADE) scale *= .45F;
-        if (longGun) scale *= slot < 2 ? .69F : .53F;
+        if (longGun) scale *= slot < 2 ? (heavy ? .74F : .96F) : .53F;
         if (pistol && slot < 2) scale *= .72F;
-        if (slot < 2 && longGun) a[2] += heavy ? 2.8F : 1.0F;
+        if (slot < 2 && longGun) a[2] += heavy ? 2.8F : 1.25F;
         if (DeadpoolRackLayout.thigh(slot) && pistol) {
             holsterFrame(pose, slot, a);
             scale *= HOLSTER_SCALE;
@@ -194,7 +194,7 @@ public final class DeadpoolRackLayer extends RenderLayer<AbstractClientPlayer, P
             pose.mulPose(Axis.ZP.rotationDegrees(90));
             if ((slot & 1) != 0 && !(DeadpoolRackLayout.thigh(slot) && pistol)) pose.mulPose(Axis.XP.rotationDegrees(180));
         } else if (stack.getItem() instanceof net.minecraft.world.item.TieredItem) {
-            pose.mulPose(Axis.ZP.rotationDegrees(45));
+            pose.mulPose(Axis.ZP.rotationDegrees(-45));
         }
         return scale;
     }

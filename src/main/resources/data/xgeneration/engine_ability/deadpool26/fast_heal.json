@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/fast_heal",
+  "charge": {
+    "mode": "instant",
+    "minTicks": 0,
+    "maxTicks": 0,
+    "holdTimeoutTicks": 0
+  },
+  "phases": [
+    {
+      "id": "focus",
+      "ticks": 10,
+      "cancelable": true
+    }
+  ],
+  "costs": [],
+  "cooldown": {
+    "ticks": 10,
+    "anchor": "exit",
+    "preCommitCancelTicks": 0
+  }
+}

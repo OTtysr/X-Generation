@@ -211,7 +211,7 @@ public final class BeastActionPose {
         e.setCanceled(true);
         if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
         var mc=Minecraft.getInstance();
-        var inv=(dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
+        var inv=(dev.xgeneration.forge.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
         var pose=e.getPoseStack();
         float dir=f.arm==HumanoidArm.RIGHT?1:-1,w=f.weight,travel=f.travel;
         // Keep the other hand at rest; only the selected arm crosses the view.
@@ -244,7 +244,7 @@ public final class BeastActionPose {
         if(f.weight<=.01f)return;
         e.setCanceled(true);
         if(e.getHand()!=net.minecraft.world.InteractionHand.MAIN_HAND)return;
-        var inv=(dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
+        var inv=(dev.xgeneration.forge.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
         var pose=e.getPoseStack();
         for(var hand:HumanoidArm.values()){
             boolean right=hand==HumanoidArm.RIGHT;

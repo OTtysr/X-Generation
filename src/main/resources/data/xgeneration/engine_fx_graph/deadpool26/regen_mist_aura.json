@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/regen_mist_aura",
+  "durationTicks": 10,
+  "roots": [
+    {
+      "node": "mist",
+      "offsetTicks": 0
+    }
+  ],
+  "nodes": [
+    {
+      "id": "mist",
+      "kind": "emit",
+      "backend": "minecraft:particles",
+      "resource": "minecraft:heart",
+      "anchor": {
+        "space": "model"
+      },
+      "durationTicks": 9,
+      "intervalTicks": 2,
+      "particleLifeTicks": 12,
+      "distribution": {
+        "shape": "ring",
+        "radius": 0.55
+      },
+      "offset": [
+        0,
+        0.9,
+        0
+      ],
+      "velocity": [
+        0,
+        0.06,
+        0
+      ],
+      "speed": 0.04,
+      "count": [
+        {
+          "tick": 0,
+          "value": 4
+        }
+      ],
+      "size": [
+        {
+          "tick": 0,
+          "value": 0.8
+        }
+      ],
+      "opacity": [
+        {
+          "tick": 0,
+          "value": 0.9
+        }
+      ],
+      "color": [
+        {
+          "tick": 0,
+          "value": [
+            0.96,
+            0.34,
+            0.42
+          ]
+        }
+      ]
+    }
+  ]
+}

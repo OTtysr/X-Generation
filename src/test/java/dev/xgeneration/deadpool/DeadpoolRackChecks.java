@@ -269,6 +269,16 @@ public final class DeadpoolRackChecks {
         expect(DeadpoolRack.ActionKind.byId(99) == DeadpoolRack.ActionKind.STOW, "huge action id falls back stow");
         expect("xgeneration.deadpool.rack".equals(DeadpoolRack.DATA_KEY), "persistent NBT key stable");
         expect("weapon_rack".equals(DeadpoolRack.ABILITY), "ability id stable");
+
+        // 二次按键取回上次收纳槽位 + 主手有武器取出可双持武器自动取到副手
+        expect(DeadpoolRack.pickRecallSlot(0, 0) == -1, "empty rack recall rejected");
+        expect(DeadpoolRack.pickRecallSlot(0b00101, 2) == 2, "recall prefers last stored slot");
+        expect(DeadpoolRack.pickRecallSlot(0b01001, 2) == 0, "recall falls back to first occupied slot when last slot empty");
+        expect(DeadpoolRack.pickRecallSlot(0b01000, -1) == 3, "recall works with unset last slot");
+        expect(DeadpoolRack.shouldEquipOffhand(false, true, true), "dual weapon equips to empty offhand when main hand holds pair");
+        expect(!DeadpoolRack.shouldEquipOffhand(true, true, true), "empty main hand draws to main hand not offhand");
+        expect(!DeadpoolRack.shouldEquipOffhand(false, false, true), "occupied offhand falls back to main hand swap");
+        expect(!DeadpoolRack.shouldEquipOffhand(false, true, false), "non-matching weapon swaps main hand");
     }
 
     // ------------------------------------------------------------------ 动画数学
@@ -597,6 +607,8 @@ public final class DeadpoolRackChecks {
             && !layerSource.contains("DesertEagle"), "rack layer has no hardcoded weapon whitelist");
         expect(layerSource != null && layerSource.contains("ItemDisplayContext.FIXED")
             && layerSource.contains("renderStatic"), "rack layer renders real item models");
+        expect(layerSource != null && !layerSource.contains("Axis.ZP.rotationDegrees(45)"),
+            "back swords must use -45 deg alignment so neither back sword flips upside down");
     }
 
     private static JsonObject readJson(String resourcePath) {

@@ -48,6 +48,8 @@ public final class Deadpool {
     public static final ResourceLocation ID = new ResourceLocation(XGeneration.ID, "deadpool");
     /** 一技能「定向快速自愈」在 Palladium 能力表中的键名。 */
     public static final String FAST_HEAL_ABILITY = "limb_fast_heal";
+    /** 三技能「战术八向翻滚」在 Palladium 能力表中的键名。 */
+    public static final String COMBAT_ROLL_ABILITY = "combat_roll";
     /** 单个肢体的最大独立生命值。 */
     public static final float MAX_LIMB_HP = 20.0F;
     /** 常规被动缓慢自愈的间隔（刻）。 */
@@ -126,6 +128,7 @@ public final class Deadpool {
     public static void init(IEventBus modBus) {
         DeadpoolNet.register();
         DeadpoolRackNet.register();
+        dev.xgeneration.deadpool.engine.DeadpoolEngine.init();
     }
 
     public static boolean powered(Player player) {
@@ -275,6 +278,7 @@ public final class Deadpool {
         // 最长维持 120 刻（6 秒），期间每 4 刻恢复 1 点生命并持续消耗能量，满血或能量耗尽时提前结束。
         data.putInt(FAST_HEAL_TICKS_KEY, 120);
         DeadpoolNet.sync(player);
+        dev.xgeneration.deadpool.engine.DeadpoolEngine.triggerFastHealAction(player);
         return true;
     }
 

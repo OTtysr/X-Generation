@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/fast_heal_sfx",
+  "action": "xgeneration:deadpool26/fast_heal_focus",
+  "sound": "minecraft:block.beacon.activate",
+  "mode": "one_shot",
+  "anchor": {
+    "kind": "actor",
+    "socket": null
+  },
+  "startMarker": "xgeneration:deadpool_heal_start",
+  "stopMarker": null,
+  "durationTicks": 10,
+  "fadeInTicks": 1,
+  "fadeOutTicks": 4,
+  "volumeStart": 0.48,
+  "volumeEnd": 0.2,
+  "pitchStart": 1.55,
+  "pitchEnd": 1.75,
+  "priority": 25
+}

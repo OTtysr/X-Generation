@@ -146,7 +146,7 @@ public final class FeralCombatClient {
             if(strike!=null)renderFirstPersonThrust(mc,event,strike.arm,strike.frame(mc.player,event.getPartialTick()));
             return;
         }
-        var renderer=(dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
+        var renderer=(dev.xgeneration.forge.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
         var pose=event.getPoseStack();
         for(var arm:HumanoidArm.values()){
             boolean main=arm==mc.player.getMainArm();
@@ -535,7 +535,7 @@ public final class FeralCombatClient {
     }
 
     private static void renderFirstPersonThrust(Minecraft mc,RenderHandEvent event,HumanoidArm arm,float frame){
-        var renderer=(dev.xgeneration.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
+        var renderer=(dev.xgeneration.forge.mixin.VanillaHandInvoker)mc.getEntityRenderDispatcher().getItemInHandRenderer();
         float extension=firstPersonThrust(frame);
         int side=arm==HumanoidArm.RIGHT?1:-1;
         var pose=event.getPoseStack();

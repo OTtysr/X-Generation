@@ -12,7 +12,7 @@ import dev.kosmx.playerAnim.impl.IAnimatedPlayer;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationFactory;
 import dev.xgeneration.XGeneration;
-import dev.xgeneration.mixin.VanillaHandInvoker;
+import dev.xgeneration.forge.mixin.VanillaHandInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;

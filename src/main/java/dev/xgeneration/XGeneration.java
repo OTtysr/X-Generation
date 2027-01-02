@@ -34,7 +34,6 @@ public final class XGeneration {
                         if(profile.equals(id("beast")))output.accept(dev.xgeneration.beast.BeastHuman.CATALYST.get());
                     }
                     output.accept(dev.xgeneration.genetics.Genetics.freshGeneSample(id("deadpool")));
-                    output.accept(dev.xgeneration.captain.Captain.SHIELD.get());
                     output.accept(dev.xgeneration.hulk.CrimsonRuby.ITEM.get());
                     dev.xgeneration.genetics.Terrigen.fillTab(output);
                     dev.xgeneration.mutant.MutantMobs.fillTab(output);
@@ -105,7 +104,6 @@ public final class XGeneration {
         dev.xgeneration.shadowcat.ShadowcatSuits.init(bus);
         dev.xgeneration.sunspot.SunspotBlocks.register(bus);
         dev.xgeneration.sunspot.SolarFire.init(bus);
-        dev.xgeneration.captain.Captain.register(bus);
         dev.xgeneration.nightcrawler.NightcrawlerSuits.init(bus);
         dev.xgeneration.colossus.ColossusSuits.init(bus);
         dev.xgeneration.feral.FeralAbility.init(bus);

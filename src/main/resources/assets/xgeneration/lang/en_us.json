@@ -1,7 +1,4 @@
 {
-  "suit.xgeneration.captain_america": "Captain America",
-  "item.xgeneration.vibranium_shield": "Vibranium Shield",
-  "ability.xgeneration.captain_america.shield.desc": "Tap attack three times to combo. Hold to aim with the shield flat and mark up to three targets. Release to hit them in reverse order. Hold use to guard.",
   "recipe.xgeneration.browser.inputs": "Ingredients",
   "recipe.xgeneration.browser.outputs": "Results",
   "recipe.xgeneration.browser.catalysts": "Tools and catalysts",
@@ -1140,6 +1137,8 @@
   "ability.xgeneration.deadpool.weapon_rack": "Deadpool Weapon Rack",
   "item.xgeneration.deadpool_belt": "Deadpool Belt",
   "ability.xgeneration.deadpool.weapon_rack.desc": "Tap to stow a weapon, using the equipped belt first. Two back mounts and three holsters. Hold to inspect, drag to rotate and click to store, draw or swap. Release to close.",
+  "ability.xgeneration.deadpool.combat_roll": "8-Way Combat Roll",
+  "ability.xgeneration.deadpool.combat_roll.desc": "Spend healing energy to perform a high-priority 8-directional evasive roll with brief i-frames, canceling attack or reload recovery.",
   "hud.xgeneration.deadpool.rack.slot.back_right": "Right Back",
   "hud.xgeneration.deadpool.rack.slot.back_left": "Left Back",
   "hud.xgeneration.deadpool.rack.slot.thigh_right": "Right Hip Holster",

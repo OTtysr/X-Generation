@@ -64,7 +64,7 @@ public final class DeadpoolKatanaNet {
         CHANNEL.sendToServer(new SlashReqMsg(physicalRight, comboStep));
     }
 
-    static void sendBroadcast(ServerPlayer target, int entityId, boolean physicalRight, int comboStep,
+    public static void sendBroadcast(ServerPlayer target, int entityId, boolean physicalRight, int comboStep,
                               boolean hitEntity, boolean kill) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> target),
             new SwingBroadcastMsg(entityId, physicalRight, comboStep, hitEntity, kill));

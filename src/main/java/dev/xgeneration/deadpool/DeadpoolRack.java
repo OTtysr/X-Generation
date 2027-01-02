@@ -197,6 +197,50 @@ public final class DeadpoolRack {
     }
 
     private static final String RESERVE = DATA_KEY + ".legacy_item";
+    private static final String LAST_SLOT_KEY = DATA_KEY + ".last_slot";
+
+    /** 纯函数：空手短按挂架键时，优先取回上次收纳的槽位；若该槽已空则回退到首个有物品的槽位，全空返回 -1。 */
+    public static int pickRecallSlot(int occupiedMask, int lastStoredSlot) {
+        if (isValidSlot(lastStoredSlot) && (occupiedMask & (1 << lastStoredSlot)) != 0) {
+            return lastStoredSlot;
+        }
+        for (int slot = 0; slot < DeadpoolRackLayout.SLOT_COUNT; slot++) {
+            if ((occupiedMask & (1 << slot)) != 0) return slot;
+        }
+        return -1;
+    }
+
+    /** 纯函数：主手已有武器且副手为空时，若取出的是可与主手组成双持的武器，则自动取到副手（另一只手）。 */
+    public static boolean shouldEquipOffhand(boolean handEmpty, boolean offhandEmpty, boolean matchingDualWeapon) {
+        return !handEmpty && offhandEmpty && matchingDualWeapon;
+    }
+
+    /** 判断主手武器与待取出武器是否属于同一类可双持武器（双持沙漠之鹰或双持死侍武士刀）。 */
+    public static boolean canDualWieldPair(ItemStack held, ItemStack drawn) {
+        if (held == null || drawn == null || held.isEmpty() || drawn.isEmpty()) return false;
+        if (held.is(dev.xgeneration.weapon.DesertEagle.ITEM.get())
+                && drawn.is(dev.xgeneration.weapon.DesertEagle.ITEM.get())) {
+            return true;
+        }
+        return dev.xgeneration.weapon.DeadpoolKatana.isKatana(held)
+                && dev.xgeneration.weapon.DeadpoolKatana.isKatana(drawn);
+    }
+
+    private static int readLastStoredSlot(Player player) {
+        CompoundTag tag = carrier(player).getTag();
+        if (tag == null || !tag.contains(LAST_SLOT_KEY, Tag.TAG_INT)) return -1;
+        return tag.getInt(LAST_SLOT_KEY);
+    }
+
+    private static void writeLastStoredSlot(Player player, int slot) {
+        ItemStack equipment = carrier(player);
+        if (equipment.isEmpty()) return;
+        if (isValidSlot(slot)) {
+            equipment.getOrCreateTag().putInt(LAST_SLOT_KEY, slot);
+        } else {
+            equipment.removeTagKey(LAST_SLOT_KEY);
+        }
+    }
 
     // Keep both shoulders and thighs. Old belt contents move to the calf and
     // any free mount. A full rack releases the last stack on the first draw.
@@ -306,6 +350,10 @@ public final class DeadpoolRack {
         ItemStack hand = player.getMainHandItem();
         if (rejectNonWeapon(player, hand)) return false;
         if (hand.isEmpty()) {
+            int recallSlot = pickRecallSlot(mask, readLastStoredSlot(player));
+            if (recallSlot >= 0) {
+                return takeSlot(player, recallSlot);
+            }
             feedback(player, "hud.xgeneration.deadpool.rack.empty_hand");
             DeadpoolRackNet.syncTracking(player);
             return false;
@@ -321,6 +369,7 @@ public final class DeadpoolRack {
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         slots[slot] = moved;
         writeSlots(player, slots);
+        writeLastStoredSlot(player, slot);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
 
@@ -328,6 +377,8 @@ public final class DeadpoolRack {
             SoundEvents.BUNDLE_INSERT, SoundSource.PLAYERS, 0.72F, 1.18F + 0.05F * slot);
         DeadpoolRackNet.broadcastAction(player, slot, ActionKind.STOW, moved, ItemStack.EMPTY);
         DeadpoolRackNet.syncTracking(player);
+        dev.xgeneration.deadpool.engine.DeadpoolEngine.triggerRackAction(
+            player, DeadpoolRackLayout.parentPart(slot) != DeadpoolRackLayout.PARENT_BODY);
         feedback(player, "hud.xgeneration.deadpool.rack.stored",
             moved.getHoverName(), Component.translatable(DeadpoolRackLayout.slotTranslationKey(slot)));
         return true;
@@ -364,6 +415,7 @@ public final class DeadpoolRack {
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             slots[slot] = moved;
             writeSlots(player, slots);
+            writeLastStoredSlot(player, slot);
             player.getInventory().setChanged();
             player.containerMenu.broadcastChanges();
 
@@ -376,6 +428,25 @@ public final class DeadpoolRack {
             return true;
         }
         ItemStack drawn = stored.copy();
+        ItemStack offhand = player.getOffhandItem();
+        if (shouldEquipOffhand(hand.isEmpty(), offhand.isEmpty(), canDualWieldPair(hand, drawn))) {
+            // 主手已持有一把同类型可双持武器且副手为空：直接取到另一只手凑成双持，保留主手原武器。
+            player.setItemInHand(InteractionHand.OFF_HAND, drawn);
+            slots[slot] = ItemStack.EMPTY;
+            writeSlots(player, slots);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.BUNDLE_REMOVE_ONE, SoundSource.PLAYERS, 0.8F, 1.25F + 0.04F * slot);
+            DeadpoolRackNet.broadcastAction(player, slot, ActionKind.DRAW, ItemStack.EMPTY, drawn);
+            DeadpoolRackNet.syncTracking(player);
+            dev.xgeneration.deadpool.engine.DeadpoolEngine.triggerRackAction(
+                player, DeadpoolRackLayout.parentPart(slot) != DeadpoolRackLayout.PARENT_BODY);
+            feedback(player, "hud.xgeneration.deadpool.rack.taken",
+                drawn.getHoverName(), Component.translatable(DeadpoolRackLayout.slotTranslationKey(slot)));
+            return true;
+        }
         ItemStack previousHand = hand.isEmpty() ? ItemStack.EMPTY : hand.copy();
         // 原子交换：主手与槽位各自只保留一份真实堆叠引用副本，不产生额外物品。
         player.setItemInHand(InteractionHand.MAIN_HAND, drawn);
@@ -393,6 +464,8 @@ public final class DeadpoolRack {
         }
         DeadpoolRackNet.broadcastAction(player, slot, kind, previousHand.isEmpty() ? ItemStack.EMPTY : previousHand, drawn);
         DeadpoolRackNet.syncTracking(player);
+        dev.xgeneration.deadpool.engine.DeadpoolEngine.triggerRackAction(
+            player, DeadpoolRackLayout.parentPart(slot) != DeadpoolRackLayout.PARENT_BODY);
         if (previousHand.isEmpty()) {
             feedback(player, "hud.xgeneration.deadpool.rack.taken",
                 drawn.getHoverName(), Component.translatable(DeadpoolRackLayout.slotTranslationKey(slot)));

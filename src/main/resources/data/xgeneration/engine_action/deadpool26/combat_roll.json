@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/combat_roll",
+  "durationTicks": 15,
+  "poseMode": "adaptive",
+  "tags": [
+    "xgeneration:deadpool",
+    "xgeneration:evade",
+    "xgeneration:iframe"
+  ],
+  "tracks": [
+    {
+      "id": "main",
+      "clip": "xgeneration:deadpool26/combat_roll",
+      "startTick": 0,
+      "endTick": 15,
+      "clipStart": 0.0,
+      "clipEnd": 0.75,
+      "blendInTicks": 0,
+      "blendOutTicks": 0,
+      "mask": "all",
+      "weight": 1
+    }
+  ],
+  "events": [
+    {
+      "tick": 0,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_roll_start"
+    },
+    {
+      "tick": 1,
+      "kind": "fx",
+      "id": "xgeneration:deadpool26/roll_dust_trail",
+      "socket": "pelvis"
+    },
+    {
+      "tick": 1,
+      "kind": "sound",
+      "id": "minecraft:entity.player.attack.sweep",
+      "socket": "pelvis",
+      "volume": 0.55,
+      "pitch": 0.85
+    },
+    {
+      "tick": 15,
+      "kind": "marker",
+      "id": "xgeneration:deadpool_roll_end"
+    }
+  ],
+  "colliders": [
+    {
+      "id": "roll_evade_zone",
+      "bone": "pelvis",
+      "role": "trigger",
+      "startTick": 1,
+      "endTick": 10,
+      "shape": "box",
+      "center": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "halfExtents": [
+        8.0,
+        8.0,
+        8.0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

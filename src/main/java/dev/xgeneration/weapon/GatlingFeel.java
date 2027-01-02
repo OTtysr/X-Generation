@@ -28,8 +28,8 @@ public final class GatlingFeel {
     public static final float RATE_MIN = 4.0F;
     public static final float RATE_MAX = 20.0F;
 
-    /** 单发基础伤害（2 颗心）；爆头倍率 1.35。 */
-    public static final float BASE_DAMAGE = 3.5F;
+    /** 单发基础伤害（小幅提升至 4.2）；爆头倍率 1.35。 */
+    public static final float BASE_DAMAGE = 4.2F;
     public static final float HEADSHOT_MULTIPLIER = 1.35F;
     /** 命中判定射程（格）。 */
     public static final double RANGE = 80.0;
@@ -67,6 +67,8 @@ public final class GatlingFeel {
     public static final float VIEWMODEL_KICK_PITCH = 4.6F;
     /** 瞄准时 FOV 缩放比例（收窄 22%）。 */
     public static final float ADS_FOV_SCALE = 0.78F;
+    /** 电影视角黑边占屏高上限（单侧 8.5%，营造 2.39:1 宽银幕重火力压迫感）。 */
+    public static final float CINEMATIC_BAR_RATIO = 0.085F;
 
     private static final float[] KICK_YAW_PATTERN = {0.85F, -0.55F, 1.0F, -0.75F, 0.5F, -0.9F, 0.65F, -0.4F};
 
@@ -185,6 +187,30 @@ public final class GatlingFeel {
     public static float shakeCurve(double ageTicks) {
         if (ageTicks < 0) return 0.0F;
         return (float) Math.exp(-ageTicks * 0.85);
+    }
+
+    /** 电影视角目标权重（0..1）：预热/连射或抵肩架枪时平滑推入宽银幕电影感，停火后自然退出。 */
+    public static float cinematicTarget(boolean holding, float spin, boolean ads) {
+        if (!holding) return 0.0F;
+        float s = clamp01(spin);
+        float spinWeight = s <= 0.12F ? 0.0F : clamp01((s - 0.12F) / 0.58F);
+        float adsWeight = ads ? 0.55F : 0.0F;
+        return Math.max(spinWeight, adsWeight);
+    }
+
+    /** 电影视角与开镜共同作用下的 FOV 缩放倍率（宽银幕轻度推近，不产生过度隧道视野）。 */
+    public static float cinematicFovMultiplier(float cinematic, float ads) {
+        float c = clamp01(cinematic);
+        float a = clamp01(ads);
+        float adsScale = 1.0F - (1.0F - ADS_FOV_SCALE) * a;
+        float cinemaScale = 1.0F - 0.085F * c * (1.0F - 0.45F * a);
+        return adsScale * cinemaScale;
+    }
+
+    /** 电影视角上下黑边像素高度（单侧）。 */
+    public static int cinematicBarHeight(int screenHeight, float cinematic) {
+        if (screenHeight <= 0) return 0;
+        return Math.round(screenHeight * CINEMATIC_BAR_RATIO * clamp01(cinematic));
     }
 
     private static float pulse(double x, double center, double halfWidth) {

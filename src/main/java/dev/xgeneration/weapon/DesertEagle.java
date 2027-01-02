@@ -107,7 +107,8 @@ public final class DesertEagle {
         if (reloading(stack, now)) return;
         String timer = off ? NEXT_SHOT_KEY + ".off" : NEXT_SHOT_KEY;
         if (now < player.getPersistentData().getLong(timer)) return;
-        ads &= !dual(player);
+        boolean isDual = dual(player);
+        ads &= !isDual;
 
         int ammo = ammo(stack);
         if (ammo <= 0) {
@@ -117,7 +118,9 @@ public final class DesertEagle {
             startReload(player, stack);
             return;
         }
-        player.getPersistentData().putLong(timer, now + DesertEagleFeel.FIRE_COOLDOWN_TICKS);
+        // 服务端预留 1 刻网络抖动容差，防止客户端正常节奏连射被吞发导致无声无弹。
+        int cooldown = Math.max(1, DesertEagleFeel.fireCooldownTicks(isDual) - 1);
+        player.getPersistentData().putLong(timer, now + cooldown);
         setAmmo(player, stack, ammo - 1);
 
         boolean moving = player.getDeltaMovement().horizontalDistanceSqr() > 0.012 || !player.onGround();
@@ -187,12 +190,16 @@ public final class DesertEagle {
             }
         }
 
-        // 分层枪声：高频破空 + 中频爆响 + 金属机件回弹，同一刻对齐。
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.35F, 1.85F);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 0.55F, 0.78F);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.70F, 1.5F);
+        // 分层枪声：射手本机在开火瞬间直播防卡音/丢音，服务端向周围其他玩家广播 3D 枪声。
+        float jitter = (player.getRandom().nextFloat() - 0.5F) * 0.10F;
+        level.playSound(player, player.getX(), player.getY(), player.getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.34F, 1.85F + jitter);
+        level.playSound(player, player.getX(), player.getY(), player.getZ(), SoundEvents.FIREWORK_ROCKET_BLAST, SoundSource.PLAYERS, 0.55F, 0.80F + jitter * 0.8F);
+        level.playSound(player, player.getX(), player.getY(), player.getZ(), SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.68F, 1.52F + jitter);
 
         DesertEagleNet.sendState(player, stack, ammo - 1, 0);
+        if (isDual) {
+            dev.xgeneration.deadpool.engine.DeadpoolEngine.triggerDualGunAction(player, false);
+        }
         if (level instanceof ServerLevel serverLevel) {
             for (ServerPlayer viewer : serverLevel.players()) {
                 if (viewer.distanceToSqr(player) <= 96.0 * 96.0) {
@@ -223,6 +230,9 @@ public final class DesertEagle {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.IRON_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.55F, 1.35F);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.LEVER_CLICK, SoundSource.PLAYERS, 0.40F, 0.9F);
         DesertEagleNet.sendState(player, stack, ammo, DesertEagleFeel.RELOAD_TICKS);
+        if (dual(player)) {
+            dev.xgeneration.deadpool.engine.DeadpoolEngine.triggerDualGunAction(player, true);
+        }
         return true;
     }
 

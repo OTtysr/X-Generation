@@ -1,7 +1,4 @@
 {
-  "suit.xgeneration.captain_america": "美国队长",
-  "item.xgeneration.vibranium_shield": "振金盾牌",
-  "ability.xgeneration.captain_america.shield.desc": "主手持盾，点按左键三连击，长按横盾瞄准，扫过最多三个目标，松手逆序投盾。按住右键防御。",
   "recipe.xgeneration.browser.inputs": "材料",
   "recipe.xgeneration.browser.outputs": "产出",
   "recipe.xgeneration.browser.catalysts": "工具与催化物",
@@ -1140,6 +1137,8 @@
   "ability.xgeneration.deadpool.weapon_rack": "死侍武器挂架",
   "item.xgeneration.deadpool_belt": "死侍腰带",
   "ability.xgeneration.deadpool.weapon_rack.desc": "短按收纳主手武器，优先使用已佩戴的腰带。两个背部刀架，三个枪袋。长按打开挂架，拖动旋转，左键存入、取用或交换，松开退出。",
+  "ability.xgeneration.deadpool.combat_roll": "战术八向翻滚",
+  "ability.xgeneration.deadpool.combat_roll.desc": "消耗自愈能量向当前移动方向（8 向）高优先级翻滚闪避，可打断攻击或换弹后摇并附带短暂无敌帧。",
   "hud.xgeneration.deadpool.rack.slot.back_right": "右后背",
   "hud.xgeneration.deadpool.rack.slot.back_left": "左后背",
   "hud.xgeneration.deadpool.rack.slot.thigh_right": "右腰枪袋",

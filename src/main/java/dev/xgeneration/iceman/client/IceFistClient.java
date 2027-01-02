@@ -3,7 +3,7 @@ package dev.xgeneration.iceman.client;
 import dev.xgeneration.XGeneration;
 import dev.xgeneration.iceman.IceStatus;
 import dev.xgeneration.iceman.Iceman;
-import dev.xgeneration.mixin.VanillaHandInvoker;
+import dev.xgeneration.forge.mixin.VanillaHandInvoker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;

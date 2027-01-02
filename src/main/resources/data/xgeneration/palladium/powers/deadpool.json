@@ -57,6 +57,28 @@
           }
         ]
       }
+    },
+    "combat_roll": {
+      "type": "palladium:dummy",
+      "title": {
+        "translate": "ability.xgeneration.deadpool.combat_roll"
+      },
+      "description": {
+        "translate": "ability.xgeneration.deadpool.combat_roll.desc"
+      },
+      "icon": {
+        "type": "palladium:texture",
+        "texture": "xgeneration:textures/gui/deadpool/combat_roll.png"
+      },
+      "list_index": 2,
+      "conditions": {
+        "enabling": [
+          {
+            "type": "palladium:held",
+            "key_type": "key_bind"
+          }
+        ]
+      }
     }
   }
 }

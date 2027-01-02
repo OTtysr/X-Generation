@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "xgeneration:deadpool26/katana_deflect_sfx",
+  "action": "xgeneration:deadpool26/katana_deflect",
+  "sound": "minecraft:item.shield.block",
+  "mode": "one_shot",
+  "anchor": {
+    "kind": "socket",
+    "socket": "right_hand"
+  },
+  "startMarker": "xgeneration:deadpool_deflect_start",
+  "stopMarker": null,
+  "durationTicks": 10,
+  "fadeInTicks": 0,
+  "fadeOutTicks": 3,
+  "volumeStart": 0.72,
+  "volumeEnd": 0.3,
+  "pitchStart": 1.72,
+  "pitchEnd": 1.5,
+  "priority": 35
+}

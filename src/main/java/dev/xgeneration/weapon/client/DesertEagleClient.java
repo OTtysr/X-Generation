@@ -25,13 +25,17 @@ import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
@@ -98,6 +102,8 @@ public final class DesertEagleClient {
     private static int lastSlot = -1;
     private static long shakeStartNanos;
     private static boolean wasDual;
+    private static boolean dualAltNextRight;
+    private static int dualAltCooldown;
     private static final Pistol MAIN = new Pistol(false), OFF = new Pistol(true);
     private static final java.util.Map<Player,long[]> remoteShots = new java.util.WeakHashMap<>();
 
@@ -232,6 +238,31 @@ public final class DesertEagleClient {
             boolean leftMain = attackGun(mc.player) == MAIN;
             MAIN.tick(mc,holding,leftMain ? attack : use);
             OFF.tick(mc,dual,leftMain ? use : attack);
+            if (dualAltCooldown > 0) dualAltCooldown--;
+            if (holding && dual && mc.screen == null && mc.isWindowActive() && attack && use) {
+                // 双枪按住左右键：以固定交替节拍快速连续左右射击，不抢同帧声道。
+                MAIN.buffered = OFF.buffered = 0;
+                if (dualAltCooldown <= 0) {
+                    Pistol primary = dualAltNextRight ? rightGun(mc.player) : attackGun(mc.player);
+                    Pistol secondary = dualAltNextRight ? attackGun(mc.player) : rightGun(mc.player);
+                    if (canFireReady(mc, primary)) {
+                        tryFire(mc, primary);
+                        dualAltNextRight = !dualAltNextRight;
+                        dualAltCooldown = DesertEagleFeel.DUAL_ALT_INTERVAL_TICKS;
+                    } else if (canFireReady(mc, secondary)) {
+                        tryFire(mc, secondary);
+                        dualAltNextRight = (secondary != rightGun(mc.player));
+                        dualAltCooldown = DesertEagleFeel.DUAL_ALT_INTERVAL_TICKS;
+                    } else if (MAIN.ammo <= 0 && OFF.ammo <= 0
+                            && MAIN.reloadStart == 0 && OFF.reloadStart == 0
+                            && MAIN.cooldown == 0 && OFF.cooldown == 0) {
+                        DesertEagleNet.sendReload();
+                        dualAltCooldown = DesertEagleFeel.DUAL_FIRE_COOLDOWN_TICKS;
+                    }
+                }
+            } else if (!attack || !use) {
+                if (!attack && !use) dualAltCooldown = 0;
+            }
             TRACERS.removeIf(tracer -> clientTicks - tracer.bornTick >= 4);
         }
 
@@ -445,28 +476,50 @@ public final class DesertEagleClient {
         return gun.reloadStart == 0 && gun.ammo < DesertEagleFeel.MAGAZINE_SIZE;
     }
 
+    private static boolean canFireReady(Minecraft mc, Pistol gun) {
+        LocalPlayer player = mc.player;
+        return player != null
+            && DesertEagle.isHolding(player)
+            && player.isAlive()
+            && !player.isSpectator()
+            && (!gun.off || DesertEagle.dual(player))
+            && gun.cooldown == 0
+            && gun.reloadStart == 0
+            && gun.ammo > 0
+            && !DeadpoolDamageRenderer.isArmSevered(player, gun == rightGun(player));
+    }
+
     private static void requestFire(Minecraft mc, Pistol gun, boolean mousePress) {
         refreshHands(mc);
         if (gun.pressed && !mousePress) return;
         gun.pressed = true;
         if (gun.reloadStart != 0) return;
+        // 双枪同时按住左右键时，若另一只手刚射完，交由交替节拍器顺延 3 刻发射，避免两把枪同刻撞声。
+        if (DesertEagle.dual(mc.player) && mc.options.keyAttack.isDown() && mc.options.keyUse.isDown()
+                && dualAltCooldown > 0) {
+            return;
+        }
         if (gun.cooldown > 0) {
             gun.buffered = System.nanoTime() + FIRE_BUFFER_NANOS;
             return;
         }
         gun.buffered = 0;
-        tryFire(mc,gun);
+        if (tryFire(mc, gun) && DesertEagle.dual(mc.player)) {
+            dualAltNextRight = (gun != rightGun(mc.player));
+            dualAltCooldown = DesertEagleFeel.DUAL_ALT_INTERVAL_TICKS;
+        }
     }
 
-    private static void tryFire(Minecraft mc, Pistol gun) {
+    private static boolean tryFire(Minecraft mc, Pistol gun) {
         LocalPlayer player = mc.player;
         if (!DesertEagle.isHolding(player) || player.isSpectator() || !player.isAlive()
                 || (gun.off && !DesertEagle.dual(player)) || gun.cooldown > 0 || gun.reloadStart != 0
-                || DeadpoolDamageRenderer.isArmSevered(player, gun == rightGun(player))) return;
-        boolean ads = !DesertEagle.dual(player) && MOTION.adsBlend() > 0.5F;
+                || DeadpoolDamageRenderer.isArmSevered(player, gun == rightGun(player))) return false;
+        boolean dual = DesertEagle.dual(player);
+        boolean ads = !dual && MOTION.adsBlend() > 0.5F;
         if (gun.ammo > 0) {
             gun.ammo--;
-            gun.cooldown = DesertEagleFeel.FIRE_COOLDOWN_TICKS;
+            gun.cooldown = DesertEagleFeel.fireCooldownTicks(dual);
             long now = System.nanoTime();
             gun.fired = now;
             shakeStartNanos = now;
@@ -478,8 +531,43 @@ public final class DesertEagleClient {
                 DesertEagleFeel.KICK_RECOVERY_RATIO,
                 DesertEagleFeel.KICK_RECOVERY_DURATION_TICKS);
             spawnLocalMuzzleFx(mc, player, gun.off);
+            playLocalShotSound(mc, player.getRandom(), dual);
+            DesertEagleNet.sendFire(ads, gun.off);
+            return true;
         }
-        DesertEagleNet.sendFire(ads,gun.off);
+        DesertEagleNet.sendFire(ads, gun.off);
+        return false;
+    }
+
+    /** 射手本机零延迟分层枪声（Attenuation.NONE 防距离裁切/网络丢包静默，微调音高防连射同相抵消）。 */
+    private static void playLocalShotSound(Minecraft mc, RandomSource random, boolean dual) {
+        var sounds = mc.getSoundManager();
+        float jitter = (random.nextFloat() - 0.5F) * 0.12F;
+        float volScale = dual ? 0.88F : 1.0F;
+        playUiPlayerSound(sounds, SoundEvents.FIREWORK_ROCKET_BLAST, 0.58F * volScale, 0.80F + jitter * 0.7F, random);
+        playUiPlayerSound(sounds, SoundEvents.IRON_TRAPDOOR_CLOSE, 0.68F * volScale, 1.54F + jitter, random);
+        playUiPlayerSound(sounds, SoundEvents.GENERIC_EXPLODE, 0.30F * volScale, 1.88F + jitter, random);
+    }
+
+    private static void playUiPlayerSound(
+            net.minecraft.client.sounds.SoundManager manager,
+            SoundEvent event,
+            float volume,
+            float pitch,
+            RandomSource random) {
+        manager.play(new SimpleSoundInstance(
+            event.getLocation(),
+            SoundSource.PLAYERS,
+            volume,
+            pitch,
+            random,
+            false,
+            0,
+            SoundInstance.Attenuation.NONE,
+            0.0,
+            0.0,
+            0.0,
+            true));
     }
 
     private static void spawnLocalMuzzleFx(Minecraft mc, LocalPlayer player, boolean off) {
@@ -508,6 +596,8 @@ public final class DesertEagleClient {
     private static void resetState() {
         MOTION.reset();
         wasHolding = wasDual = false;
+        dualAltNextRight = false;
+        dualAltCooldown = 0;
         lastSlot = -1;
         MAIN.equip(ItemStack.EMPTY,0);
         OFF.equip(ItemStack.EMPTY,0);
@@ -598,8 +688,8 @@ public final class DesertEagleClient {
                             pose.pushPose();
                             if (thirdPerson) {
                                 // Cancel the baked item corner offset and anchor the geo grip at the palm.
-                                pose.translate(0.5, 0.5 - 3.5/16.0/0.9, 0.5);
-                                pose.scale(0.58F, -0.58F, 0.58F);
+                                pose.translate(0.5, 0.5 - 2.6/16.0/0.9, 0.5);
+                                pose.scale(0.42F, -0.42F, 0.42F);
                                 pose.translate(-5/16.0, -20/16.0, 0.0);
                             } else {
                                 float itemScale = context == ItemDisplayContext.FIXED ? FIXED_SCALE : ITEM_SCALE;

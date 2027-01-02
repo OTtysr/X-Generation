@@ -16,7 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
-import dev.xgeneration.mixin.MagnetoLodgedArrowAccessor;
+import dev.xgeneration.forge.mixin.MagnetoLodgedArrowAccessor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;

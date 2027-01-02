@@ -14,8 +14,12 @@ package dev.xgeneration.weapon;
 public final class DesertEagleFeel {
     /** 弹匣容量（.50 AE，7 发）。 */
     public static final int MAGAZINE_SIZE = 7;
-    /** 两发之间的最小间隔（刻）。 */
+    /** 单持两发之间的最小间隔（刻）。 */
     public static final int FIRE_COOLDOWN_TICKS = 9;
+    /** 双持模式下单把枪的最小射击间隔（刻），配合左右交替实现连贯快射。 */
+    public static final int DUAL_FIRE_COOLDOWN_TICKS = 6;
+    /** 双持模式按住左右键时的左右交替节奏间隔（刻，约 6.7 发/秒）。 */
+    public static final int DUAL_ALT_INTERVAL_TICKS = 3;
     /** 换弹总时长（刻）。 */
     public static final int RELOAD_TICKS = 34;
     /** 换弹三段节拍：卸弹匣结束、装弹匣结束、拉套筒结束（刻）。 */
@@ -78,6 +82,11 @@ public final class DesertEagleFeel {
     /** 伤害计算：爆头 1.5 倍。 */
     public static float damage(boolean headshot) {
         return BASE_DAMAGE * (headshot ? HEADSHOT_MULTIPLIER : 1.0F);
+    }
+
+    /** 根据是否双持返回单把枪的射击冷却（刻）。 */
+    public static int fireCooldownTicks(boolean dual) {
+        return dual ? DUAL_FIRE_COOLDOWN_TICKS : FIRE_COOLDOWN_TICKS;
     }
 
     /**

@@ -1,5 +1,21 @@
 # 《X世代》主线交接
 
+## 2027-01-02（北京时间） / @OTtysr / 工具 Gemini（整合 ChatGPT 0.26.0 基线） · SDK 0.26.0 + 移除美国队长 + 死侍全面接入引擎与手感重做
+
+- 本地分支 `codex/OTtysr/captain-engine-026`（基线 `d2745d6`，同步核对 `origin/main` 为 `d2745d6` 无远端新提交）快进合入 `main` 并推送 `origin/main`。版本号维持 `1.0.0-alpha.30`，未发布新 Release 包。
+- **引擎升级与美队撤下（ChatGPT 基线）**：接入 XG ModEngine SDK 0.26.0（`engineRuntime=external-engine`、`libs/xgengine-forge-support-dev.jar`、`libs/xg-engine-core.jar`、`engine-project.json`、`dev/xgeneration/combat/{ActionLibrary,SkeletalContact}.java`），Mixin 迁至 `dev.xgeneration.forge.mixin.*`；完整撤下美国队长角色、振金盾牌、能力、动作、渲染、网络与工具脚本，其他角色不变。
+- **死侍全面接入 XG ModEngine 0.26.0 与手感重做**：
+  - 完整接入 `dev/xgeneration/deadpool/engine/{DeadpoolKit,DeadpoolEnginePure,DeadpoolCombat,DeadpoolEngine,DeadpoolEngineNet,DeadpoolSpring}.java` 与客户端 `DeadpoolMotion`、`DeadpoolPhoton`、`DeadpoolMorpheHud`、`DeadpoolEngineClient`，以及 136 份 `data ↔ assets` 一致引擎数据（`tools/deadpool26/` 生成与校验）。
+  - 基于 UE4.27 `TwinSword Animset Expansion` 经无奇点 SO(3) 转换（`ue4_to_r6.py`，60 Hz 关键帧）并做 3D 多视角预览审核（`preview_r6.py`），实装双武士刀 4 段无缝循环连招（零冷却、`finisher` / `recover` 服务端缓冲零间隙续连，移除杂乱连段粒子）、双刀格挡/反击、背部抽收刀、以及 Palladium 三技能 8 向贴地战斗翻滚（含 `combat_roll.png` 与中英文词条）。
+  - 全程接入 `R6RenderBridge.bindLayeredAction` 叠加二阶 `so(3)` 弹性弹簧解算器（`DeadpoolSpring`），在挺拔对称原版移动基底上提供丝滑 Q 弹曲线过渡、起跳/落地回弹与翻滚起身衔接，消除切回原版 1 帧跳变与 20 Hz 抖动。
+  - 武器/挂架/手雷细节同步收口：修正背部下界合金剑朝向、双持沙鹰按住左右键快速交替连射与防音效卡吞、调整第三人称手枪与背部霰弹枪比例、收刀后再按可取出并支持单手换双持自动入副手、加强加特林伤害与电影镜头表现、平滑手雷投掷手感。
+- **验证与未测**：`tools/deadpool26/generate.py --check`（136 份逐字节一致）、JDK 17 离线 `compileJava compileTestJava processResources verifyProductionRefmap`、8 组离线回归检查（含 `DeadpoolEngineChecks` 241 项、`DeadpoolRackChecks` 1,323 项、`DeadpoolKatanaChecks` 162 项、自愈/肢体/沙鹰/加特林手雷/霰弹枪）、SDK 0.26.0 `doctor`/`r6 --warnings-as-errors`/`check`/`catalog scan`/`resource-release`（0 错 0 警）与多轮 `runClient` 单人实机均通过。**未测项**：多人联机远端同步、Oculus 光影兼容、旧存档美队盾牌/能力自动迁移、发布 JAR 尚未另行打包上传。详见[个人记录](docs/developers/OTtysr.md)。
+
+## 2027-01-02（北京时间） / @OTtysr / 工具 ChatGPT · 移除美国队长
+
+- 本地分支 `codex/OTtysr/captain-engine-026`，基线 `d2745d6`。已撤下角色、振金盾牌、能力、动作、渲染、网络和专用制作及测试入口，移除创造栏、金属标签、语言及持物渲染钩子中的关联。保留 SDK 0.26 和通用战斗组件，其他角色的振金、冰盾和武士刀不变。以下历史合并记录不代表当前可用内容。
+- 离线编译、资源处理、测试源编译、生产映射校验与打包通过。新 JAR 的 3384 个条目中未检出旧角色类、注册 ID 或资产。普通客户端启动后，日志显示载入存档时仅缺少已移除的振金盾牌物品，随后成功进入世界并正常退出。继续加载会移除旧盾牌，未验证旧能力迁移、自动备份或多人联机。未提交、推送或发布。
+
 ## 2027-01-02（北京时间） / @OTtysr / 工具 ChatGPT · 主线合并
 
 - 合并远程 `3d4e028` 和本地 `8b976de`，共同基线 `71c4e56`。保留 @twelverusuo-liang 的部位战损、战衣适配、武士刀锻造与格挡、Curios 独立腰带，接入本地美队持盾、死侍五槽与双持沙鹰、琴的普通人模式。移除 Uzi。版本保持 alpha.30，未发布新包。
